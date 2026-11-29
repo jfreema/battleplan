@@ -161,3 +161,25 @@ Expect a rating with an "Users interact" notice. Don't pick anything aimed at ch
 ```
 BattlePlan for Android: team chat, the schedule and RSVPs (each player on their own row), polls, documents, plays, and dues (partial payments, and who owes what). Thanks for testing: tell us what breaks at support@getbattleplan.app.
 ```
+
+## Release notes (production)
+
+Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
+
+**1.4.8** (ROADMAP task 507; 487 characters). Android's production track had 1.4.6 (below), and no 1.4.7 was built for Android, so these carry 1.4.7's icon and colors too ([STORE-LISTING.md](STORE-LISTING.md) has both versions' App Store notes).
+
+```
+A new app icon: the B as a tank rolling on a basketball, a soccer ball, and a baseball. New colors: Black, Army green, and Graphite have coral tags and tabs and a yellow send button, and Royal & Gold is now Royal & Yellow.
+
+• The Team tab lists each person once, with their role on their player row
+• Players without a number show their initials
+• Team cards count players and members
+• Team colors are easier to tap, and TalkBack can pick one
+• Typing @ in a chat shows names right away
+```
+
+**1.4.6** (build 581, the first production release, written in the Play Console and rolled out to everyone on 2026-11-28; 176 characters):
+
+```
+BattlePlan is now on Google Play! Team chat, schedules with RSVPs and reminders, attendance, polls, documents, dues tracking and a plays board for your team. Free, with no ads.
+```

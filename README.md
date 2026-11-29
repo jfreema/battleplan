@@ -38,4 +38,4 @@ Flutter (web, iOS, and Android from one codebase) and Firebase: Authentication, 
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): running it locally with the Firebase emulators, testing, and releasing.
 - [STORE-CHECKLIST.md](docs/STORE-CHECKLIST.md): what has to be done before the App Store and Google Play will approve the apps.
 - [STORE-LISTING.md](docs/STORE-LISTING.md): the App Store listing, age rating answers, and App Review notes, ready to paste in.
-- [STORE-LISTING-PLAY.md](docs/STORE-LISTING-PLAY.md): the Google Play listing and App content answers, ready to paste in.
+- [STORE-LISTING-PLAY.md](docs/STORE-LISTING-PLAY.md): the Google Play listing, App content answers, and release notes, ready to paste in.
