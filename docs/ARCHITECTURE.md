@@ -1485,7 +1485,7 @@ Repo conventions:
 | Widget + golden | Key screens and components; accessibility checks, contrast included, in **all seven schemes** (`bootCampSchemes`), where the text contrast check (`textContrast`, `test/helpers/contrast.dart`) skips outlined lettering (`OutlinedText`, found by its semantics identifier), which reads by its ink outline or its fill and is checked so in `camp_lettering_test.dart`; golden images with real fonts in every scheme (`test/goldens/readable/<scene>_<scheme>.png`), compared on macOS only, for review; every screen at iPad sizes in portrait, landscape, Split View, and Slide Over, failing on any overflow (`ipad_layout_test.dart`, store checklist 1.12) | `test/` |
 | Integration | The real app on an iPhone or iPad simulator or an Android emulator, against the emulators with the seed (`e2e_test.dart`, store checklist 1.13): sign up with email, set up, join by code, pick a player from the chat's card and ask to be linked (PLAYER-3), chat, post a photo (a stand-in for the system picker), have the coach approve the claim, and RSVP; the team and players flows below join it | `integration_test/`, against emulators |
 | Functions | Services, handlers, and every trigger's early-exit conditions | `functions/test/` |
-| Rules | Every collection and role, cross-team isolation, one RSVP per event and player, the message rate limit | `functions/test/rules/` |
+| Rules | Every collection and role, cross-team isolation, one RSVP per event and player, the message rate limit; and every list of values the rules write by hand, against its master list in `shared/constants.json` or the app (#46, a unit test with no emulator) | `functions/test/rules/`, `functions/test/unit/rules_lists.test.ts` |
 
 Integration flows:
 

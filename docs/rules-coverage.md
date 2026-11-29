@@ -8,6 +8,8 @@ Reviewed 2026-10-12, and updated the same day for one team type (pending players
 
 **Roles:** *Signed out* has no auth. *Other team* is an admin or member of another team. *Member* is on the team. *Guardian* is a member linked to the player, as a parent or guardian or as the player themselves (`self`); the rules treat both relations alike (`isGuardian`). A *proposer* is the member who added a pending player. *Admin* has the team's `admin` role. *Owner* has `owner`; the rules treat it like admin everywhere (checked in `coverage.test.ts`). *Super admin* has the `superAdmin` claim and isn't on the team, except where a cell says "on the team".
 
+**Value lists:** the rules write out by hand the values a field may hold (the sports, event types, RSVP answers, color schemes, team and bubble colors, document types, and the rest), since they can't read `shared/constants.json`. `functions/test/unit/rules_lists.test.ts` (#46, 2026-11-29; a unit test in `npm --prefix functions test`, no emulator) finds every `in [...]` and value `hasOnly([...])` in both files, 33 lists, and checks each against its master list in `shared/constants.json` or the app, so a value added to one and not the other fails there, with the rules line and the value, instead of in the app as permission-denied, and a list it doesn't know fails until it's added to its table. The tables below count only the emulator tests.
+
 **Test files:** F `firestore.test.ts`, T `teams.test.ts`, A `admin.test.ts`, P `polls.test.ts`, S `schedule.test.ts`, D `documents.test.ts`, N `notifications.test.ts`, U `users.test.ts`, St `storage.test.ts`, PD `player_details.test.ts`, As `assignments.test.ts`, Du `dues.test.ts`, C `coverage.test.ts`.
 
 ## Bugs found and fixed

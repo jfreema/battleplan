@@ -280,11 +280,21 @@ void main() {
       await needs(['functions/test/unit/fixtures/series_vectors.json']),
       only({'app', 'functions'}),
     );
-    // The server's palette.test.ts reads the app's chat colors.
-    expect(
-      await needs(['lib/features/groups/domain/chat_colors.dart']),
-      only({'app', 'functions', 'web', 'deploy'}),
-    );
+    // The server's palette.test.ts reads the app's chat colors, and
+    // rules_lists.test.ts its chat backgrounds, play board variants and
+    // document types (#46).
+    for (final path in [
+      'lib/features/groups/domain/chat_colors.dart',
+      'lib/features/groups/domain/group.dart',
+      'lib/features/plays/domain/play.dart',
+      'lib/features/documents/domain/document.dart',
+    ]) {
+      expect(
+        await needs([path]),
+        only({'app', 'functions', 'web', 'deploy'}),
+        reason: path,
+      );
+    }
     // The server's push_sw.test.ts reads the web app's push worker.
     expect(
       await needs(['web/firebase-messaging-sw.js']),

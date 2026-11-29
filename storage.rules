@@ -4,6 +4,8 @@ rules_version = '2';
 // with cross-service rules. Every upload under groups/{g}/ needs underQuota:
 // a full team can't add photos, documents, a logo, or a background (STORE-4).
 // No file is larger than 10 MB (STORE-1, Limits.maxUploadMb and maxImageMb).
+// Its lists of values are checked against the app's, with firestore.rules',
+// by functions/test/unit/rules_lists.test.ts (#46).
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }

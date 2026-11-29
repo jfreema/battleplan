@@ -79,9 +79,13 @@ needs_of() {
     # the app's tests read (Info.plist, AndroidManifest.xml).
     test/* | integration_test/* | dart_test.yaml | analysis_options.yaml | ios/* | android/*)
       echo app ;;
-    # The app's chat colors, which the server's palette test reads to check
-    # its own list against.
-    lib/features/groups/domain/chat_colors.dart) echo app functions web ;;
+    # The app's files the server's tests read to check their own lists
+    # against: the chat colors (palette.test.ts), and the chat backgrounds,
+    # the play board variants and the document types, which the rules list
+    # by hand (rules_lists.test.ts).
+    lib/features/groups/domain/chat_colors.dart | lib/features/groups/domain/group.dart | \
+      lib/features/plays/domain/play.dart | lib/features/documents/domain/document.dart)
+      echo app functions web ;;
     # The app itself: its tests, and the web app in the Hosting build.
     lib/* | assets/* | pubspec.yaml | pubspec.lock | l10n.yaml | build.yaml) echo app web ;;
     # The web app's page, icons and scripts: only the Hosting build reads

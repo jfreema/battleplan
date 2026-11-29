@@ -5,7 +5,10 @@ rules_version = '2';
 // secures each read and write. Functions use the Admin SDK and bypass these
 // rules; they enforce the same matrix themselves (SPEC §3).
 //
-// Rules changes ship with tests in functions/test/rules (SPEC ENG-7).
+// Rules changes ship with tests in functions/test/rules (SPEC ENG-7). The
+// lists of values written out below (sports, event types, color schemes,
+// and the rest) are checked against shared/constants.json and the app by
+// functions/test/unit/rules_lists.test.ts (#46): a new one goes in its table.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -106,7 +109,7 @@ service cloud.firestore {
             || (p.timeZone is string && p.timeZone.matches('[A-Za-z][A-Za-z0-9_+/-]{0,63}')))
         // The default color scheme (SET-2) and the icon color (SET-8). Keep
         // the lists in step with teamScheme and avatarColor in
-        // shared/constants.json (users.test.ts checks).
+        // shared/constants.json (rules_lists.test.ts checks).
         && (p.get('colorScheme', null) == null
             || p.colorScheme in ['army', 'darkarmy', 'light', 'dark', 'navy', 'sky', 'skyblue', 'candypop', 'wildcat', 'purplegold', 'scoreboard',
                  'graphite', 'tealwave', 'tropicblue', 'deserttan', 'sugarrush',
@@ -120,7 +123,7 @@ service cloud.firestore {
     // The global notification switches (NOTIF-4): known keys, true or false.
     // 'events' is the key before New events and Event changes were split.
     // Keep the keys in step with notificationPref in shared/constants.json
-    // (users.test.ts checks), plus the old 'events'.
+    // (rules_lists.test.ts checks), plus the old 'events'.
     function validPrefs(n) {
       return n is map
         && n.keys().hasOnly(['messages', 'directMessages', 'replies', 'mentions', 'polls',
