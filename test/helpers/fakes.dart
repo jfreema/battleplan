@@ -458,6 +458,7 @@ class FakeGroupRepository implements GroupRepository {
       (null, final n?, final d?) => 'name $n description $d',
       (null, final n?, null) => 'name $n',
       (null, null, final d?) => 'description $d',
+      _ when color != null => 'color $color',
       _ => 'other',
     });
   }

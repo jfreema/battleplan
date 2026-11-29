@@ -1145,9 +1145,12 @@ InputDecoration gumdropField({String? hint, Widget? suffixIcon}) =>
 TextStyle? gumdropFieldText(BuildContext context) =>
     Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.2);
 
-/// The team color picker (design §3.18): 34 px swatches eight to a row,
-/// spread across, the picked one ringed in the page color and the text
-/// color with a white check. With [allowNone], a "No color" swatch first.
+/// The team color picker (design §3.18): 34 px swatches in full rows, five
+/// across for the fifteen colors and four across with [allowNone]'s "No
+/// color" first (#51), each in a cell at least 48 px square to tap and no
+/// wider than [teamColorCellMax], so the swatches don't drift apart on a
+/// big screen; the picked one ringed in the page color and the text color
+/// with a white check.
 class TeamColorGrid extends StatelessWidget {
   const new({
     required this.selected,
@@ -1164,34 +1167,52 @@ class TeamColorGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final options = <int?>[if (allowNone) null, ...teamColorValues];
+    final columns = teamColorColumns(options.length);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Eight across, spread over a phone's width; no wider than 416 on a
-        // big screen, so the swatches don't drift apart.
-        final width = math.min(constraints.maxWidth, 8 * 52.0);
-        final columns = (width / 40).floor().clamp(4, 8);
-        final cell = width / columns;
-        return Wrap(
-          children: [
-            for (final argb in options)
-              SizedBox(
-                width: cell,
-                height: 48,
-                child: _Swatch(
-                  argb: argb,
-                  selected: argb == selected,
-                  label: argb == null
-                      ? l10n.noTeamColor
-                      : teamColorName(l10n, argb),
-                  onTap: () => onPick(argb),
-                ),
-              ),
-          ],
+        // Spread over a phone's width, each at least a finger's width and
+        // at most [teamColorCellMax], starting where the page's other
+        // controls start.
+        final cell = (constraints.maxWidth / columns).clamp(
+          kMinInteractiveDimension,
+          teamColorCellMax,
+        );
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          heightFactor: 1,
+          child: SizedBox(
+            width: columns * cell,
+            child: Wrap(
+              children: [
+                for (final argb in options)
+                  SizedBox(
+                    width: cell,
+                    height: kMinInteractiveDimension,
+                    child: _Swatch(
+                      argb: argb,
+                      selected: argb == selected,
+                      label: argb == null
+                          ? l10n.noTeamColor
+                          : teamColorName(l10n, argb),
+                      onTap: () => onPick(argb),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
       },
     );
   }
 }
+
+/// How many swatches go across for [count] of them (#51), so every row is
+/// full: five for the fifteen team colors, four for sixteen with "No color".
+int teamColorColumns(int count) =>
+    const [5, 4, 6, 3].firstWhere((c) => count % c == 0, orElse: () => 5);
+
+/// The widest a swatch's cell gets.
+const teamColorCellMax = 64.0;
 
 class _Swatch extends StatelessWidget {
   const new({
@@ -1215,6 +1236,9 @@ class _Swatch extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       label: label,
+      // A tap of its own, so a screen reader can press it (#51): the
+      // InkResponse's is left out with the rest below.
+      onTap: onTap,
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
