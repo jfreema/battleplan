@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- The link preview, website/images/og.jpg (1200 x 630): what shows beside a
+  shared getbattleplan.app link or an invite link (the invite page uses it
+  too). It is the top of the website as a new visitor sees it, in Army green,
+  the scheme the site opens in (#118), drawn with the site's own stylesheet:
+  the camouflage with its halftone, the logo and the name, the coral tag and
+  the heading with BattlePlan. in coral (#121), the lead, and three phones,
+  the plain team chat in front (#107: Cyclone's chat, no poll, here in Army
+  green, team-chat-army.webp beside this file) with Thunder's schedule in
+  Black and in Army green turned behind it, and the "Free! No ads" star.
+
+  Render it from the repo root with headless Chrome, then save it as a JPEG
+  at quality 85:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --force-device-scale-factor=1 --allow-file-access-from-files --window-size=1200,630 \
+    --virtual-time-budget=5000 --screenshot=$PWD/store/link-preview/og.png \
+    file://$PWD/store/link-preview/og.html
+  sips -s format jpeg -s formatOptions 85 store/link-preview/og.png --out website/images/og.jpg
+  rm store/link-preview/og.png
+-->
+<html lang="en" data-scheme="army">
+<head>
+<meta charset="utf-8">
+<title>BattlePlan link preview</title>
+<link rel="stylesheet" href="../../website/site.css">
+<style>
+/* site.css names its fonts and pictures from the site's root; from this
+   file they are two folders up, so they're named again here. */
+@font-face { font-family: "Lilita One"; src: url("../../website/fonts/lilita-one.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Battleplan Sans"; src: url("../../website/fonts/battleplan-sans-regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Battleplan Sans"; src: url("../../website/fonts/battleplan-sans-bold.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Battleplan Sans"; src: url("../../website/fonts/battleplan-sans-black.woff2") format("woff2"); font-weight: 900; }
+@font-face { font-family: "Battleplan Stencil"; src: url("../../website/fonts/battleplan-stencil.woff2") format("woff2"); font-weight: 900; }
+/* The camouflage and the star are pictures named by site.css's tokens,
+   which a browser resolves from site.css's folder: so they're set here as
+   backgrounds, from this file's. */
+
+/* The page is the picture. */
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+.hero {
+  position: absolute; inset: 0; padding: 0; border-bottom: 0;
+  background: url("../../website/images/camo-army.svg") center / cover, var(--hero-ground);
+}
+.burst::before { background: url("../../website/images/burst-coral.svg") center / 100% 100% no-repeat; }
+
+/* Left: the logo and the name, as the site's header has them, then the
+   heading and the lead. */
+.brand { position: absolute; left: 56px; top: 40px; display: flex; align-items: center; gap: 14px; }
+.brand .logo { width: 76px; height: 76px; }
+.brand .name { width: auto; height: 46px; }
+.copy { position: absolute; left: 60px; top: 156px; width: 560px; }
+.home .copy h1 { font-size: 80px; margin: 0; }
+.home .copy h1 .eyebrow { font-size: 18px; margin-bottom: 24px; }
+.home .copy .lead { margin: 22px 0 0; font-size: 24px; line-height: 1.4; max-width: 500px; text-wrap: balance; }
+
+/* Right: the site's stage of three phones, a little larger, running off
+   the bottom edge as the site's do under the fold. */
+.media { position: absolute; left: 618px; top: 70px; width: 560px; }
+.media .stage { max-width: none; }
+.media .stage .burst { --bs: 138px; right: -6px; top: -4%; }
+</style>
+</head>
+<body>
+<main class="home">
+  <section class="hero">
+    <div class="brand">
+      <img class="logo" src="../../website/logo.svg" alt="">
+      <img class="name" src="../../website/wordmark.svg" alt="BattlePlan">
+    </div>
+    <div class="copy">
+      <h1><span class="eyebrow">For Groups and Sports Teams</span> Every team needs a <span class="hl">BattlePlan.</span></h1>
+      <p class="lead">Team chat, schedules, RSVPs, polls, dues, and plays for sports teams and groups. Free, with no ads.</p>
+    </div>
+    <div class="media">
+      <div class="stage">
+        <div class="phone p-mid"><img src="team-chat-army.webp" alt=""></div>
+        <div class="phone p-left"><img src="../../website/images/schedule-dark.webp" alt=""></div>
+        <div class="phone p-right"><img src="../../website/images/schedule-army.webp" alt=""></div>
+        <span class="burst" aria-hidden="true">Free!<br>No ads</span>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
