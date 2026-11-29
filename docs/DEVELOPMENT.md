@@ -163,7 +163,7 @@ On Android, tick **End-to-end test APK** in **Android build**, install the `-e2e
 
 ## App Check
 
-App Check proves requests come from the real apps (ARCH §6.9). It runs in **monitor mode** until the console shows nearly all traffic verified, then it's enforced on Functions, Firestore, and Storage.
+App Check proves requests come from the real apps (ARCH §6.9). It runs in **monitor mode** until the console shows nearly all traffic verified, then it's enforced on Functions, Firestore, and Storage. Where it stands (2026-11-29, #5): neither project has a web reCAPTCHA Enterprise key, so the repository has no `APP_CHECK_WEB_KEY_PROD` or `APP_CHECK_WEB_KEY_DEV` variable and the web app sends no tokens; TODO.md (Phase 2) has the steps, then the metrics decide when to enforce.
 
 **The app** (`lib/app/app_check.dart`, started in `bootstrap.dart` right after `Firebase.initializeApp`, with token auto-refresh on):
 
@@ -265,6 +265,11 @@ A few files are read from both sides and run both: `functions/src/shared/constan
 The App job runs its checks first and then the tests, a test file on each of the machine's cores at once (`--concurrency`), the biggest files first, which is how CI's command differs from a plain `flutter test`. GitHub's Linux machines have four cores for a public repository and two for a private one, and in a private repository each job is billed for its minutes, rounded up (ARCH §9, Minutes), so what a push leaves out is also what it isn't billed for.
 
 **On your Mac.** With the repository private and the repository variable `CI_ON_MAC` set to `on` (`tools/setup_mac_runner.sh --ci`, [Building on your Mac](#iphone-and-ipad-builds)), the App job, the Web build and the Functions job run on the owner's Mac, free, on all of its cores (ROADMAP task 486). What changed and the deploy to dev stay on GitHub's machines, so the sign-in to Google never happens on the Mac, and so do pull requests' runs. The Mac runs one job at a time, so the three take turns, and a push waits while the Mac is asleep or nobody is logged in (for up to a day; then the run fails). Before a few days away from the Mac, run `tools/setup_mac_runner.sh --ci-off`, or set `CI_ON_MAC` to `off` in the repository's settings (Secrets and variables, Actions, Variables), and pushes run on GitHub's machines again. The Functions job starts the Firebase emulators on their usual ports, so it fails if emulators are already running on the Mac for something else. The jobs' commands work on both machines: `getconf` and `wc` where they used `nproc` and `find -printf`, and the Mac's own PDFium.
+
+## Security alerts and the server's account
+
+- **Dependabot alerts** (#5): GitHub emails an alert when a library the app (pub), the server (npm) or a workflow uses has a known hole, once alerts are on (TODO.md). When one comes: update just that package (`flutter pub upgrade <package>`, or `npm --prefix functions update <package>`, or the action's version in the workflow), run CI's checks, and commit; an update the package's own range won't take is a version bump in `pubspec.yaml` or `functions/package.json`. There's no Dependabot version-update file: its pull requests would each run CI.
+- **The functions' own account** (#5): `tools/setup_functions_service_account.sh dev|prod` makes `functions-runtime@<project>` with only what the functions use (its comment lists each role and why). Until the code names it in `setGlobalOptions` (`serviceAccount`), they run as the default compute account. Run the script in a project before the code that names the account reaches it, dev first, and when a function starts using another Google service, add its role to the script and run it again.
 
 ## Where code goes
 
