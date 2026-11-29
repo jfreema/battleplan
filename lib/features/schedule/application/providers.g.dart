@@ -1014,7 +1014,7 @@ final class MyParticipantsProvider
   }
 }
 
-String _$myParticipantsHash() => r'a0d881ac59507f60435f3a0f3d46409d92c7b85f';
+String _$myParticipantsHash() => r'2c195ce432cfa740d6e9b005864b911d00baab9f';
 
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
 /// players they're linked to, as the player or a guardian; in a basic
@@ -1111,7 +1111,7 @@ final class MyParticipantsReadyProvider
 }
 
 String _$myParticipantsReadyHash() =>
-    r'497baea27338a7d8f2e4323b37f898440640e7be';
+    r'c5f988cb7de6e6a72b90f270f2ba718661235368';
 
 /// Whether [myParticipants] is final for [groupId]: the team's players
 /// and my links to them have arrived (or failed). A basic group needs

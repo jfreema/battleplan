@@ -53,7 +53,7 @@ class ChatLookScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     return GumdropScaffold(
       maxWidth: 560,
       title: l10n.chatLook,
@@ -76,7 +76,7 @@ class TeamSchemeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final themes = ref.watch(themeOverridesProvider);
     final mine =
         (usableScheme(ref.watch(defaultSchemeControllerProvider), themes) ??

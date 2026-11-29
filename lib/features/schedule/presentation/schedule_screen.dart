@@ -46,7 +46,7 @@ class ScheduleScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final canCreate =
@@ -476,7 +476,7 @@ class _EmptyUpcoming extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final id = groupId.value;
@@ -729,7 +729,7 @@ class ScheduleEventRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final g = event.groupId;
-    final group = ref.watch(groupProvider(g)).value;
+    final group = ref.watch(settledGroupProvider(g)).value;
     final participants = ref.watch(myParticipantsProvider(g));
     // A basic group counts its members (TEAM-14).
     final players = (group?.hasPlayers ?? true)

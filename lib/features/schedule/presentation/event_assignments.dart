@@ -170,9 +170,13 @@ class EventAssignmentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final async = ref.watch(eventProvider(eventId));
+    // Without its counts: the assignments don't show them (#54).
+    final async = ref.watch(
+      eventProvider(eventId)
+          .select((e) => e.whenData((e) => e?.withoutAnswers())),
+    );
     final event = async.value;
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     if (event == null || group == null) {
       return GumdropScaffold(
         maxWidth: 720,

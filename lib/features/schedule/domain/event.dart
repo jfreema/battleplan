@@ -70,6 +70,15 @@ abstract class Event with _$Event {
 
   const new _();
 
+  /// This event without what every answer and edit changes (#54): its
+  /// counts and [updatedAt]. What a screen that shows neither watches, so
+  /// an answer coming in doesn't draw it again.
+  Event withoutAnswers() => copyWith(
+    rsvpCounts: const RsvpCounts(),
+    staffCounts: const RsvpCounts(),
+    updatedAt: null,
+  );
+
   bool get isCanceled => canceledAt != null;
 
   bool get isGame => type == EventType.game;

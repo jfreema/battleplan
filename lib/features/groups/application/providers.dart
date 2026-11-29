@@ -122,6 +122,16 @@ const groupRetryFirst = Duration(seconds: 30);
 /// The longest wait between reads of an unreadable team.
 const groupRetryMax = Duration(minutes: 10);
 
+/// [group] without what each chat message changes (#54): the team doc gets
+/// a new newest message with every message, and a screen watching the
+/// whole of it was drawn again for each. Watch this where the screen
+/// doesn't show the newest message, or select the fields it does show; the
+/// rest of the team, and whether it's loading or gone, are as [group]'s.
+@riverpod
+AsyncValue<Group?> settledGroup(Ref ref, GroupId id) => ref.watch(
+  groupProvider(id).select((g) => g.whenData((g) => g?.withoutNewestMessage())),
+);
+
 /// The switcher's list: one group read per membership (ARCH §6.2 query
 /// table), most recent activity first, archived teams last.
 @Riverpod(keepAlive: true)
@@ -130,6 +140,8 @@ AsyncValue<List<MyTeam>> myTeams(Ref ref) {
   return memberships.whenData((list) {
     final teams = <MyTeam>[];
     for (final m in list) {
+      // The whole team, newest message included: the list is in order of
+      // it, and shows its preview (#54 keeps the full watch here).
       final group = ref.watch(groupProvider(m.groupId)).value;
       if (group != null) teams.add(MyTeam(group: group, membership: m));
     }
@@ -189,7 +201,8 @@ Membership? myMembership(Ref ref, GroupId groupId) {
       ?.where((m) => m.groupId == groupId)
       .firstOrNull;
   if (team != null) return team;
-  if (!(ref.watch(groupProvider(groupId)).value?.isDirect ?? false)) {
+  if (!(ref.watch(groupProvider(groupId).select((g) => g.value?.isDirect)) ??
+      false)) {
     return null;
   }
   final me = ref.watch(authUserProvider).value?.uid;
@@ -223,7 +236,8 @@ bool viewingAsSuperAdmin(Ref ref, GroupId groupId) {
   if (!memberships.hasValue || memberships.isLoading) return false;
   if (memberships.value!.any((m) => m.groupId == groupId)) return false;
   // My own direct conversation (CHAT-19) isn't among my teams.
-  return !(ref.watch(groupProvider(groupId)).value?.isDirect ?? false);
+  return !(ref.watch(groupProvider(groupId).select((g) => g.value?.isDirect)) ??
+      false);
 }
 
 /// Saves edits to [groupId] (TEAM-5, CHAT-18): directly for its admins,

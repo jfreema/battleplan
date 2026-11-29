@@ -56,9 +56,15 @@ class EventFormRoute extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final sourceId = eventId ?? fromEventId;
-    final source = sourceId == null ? null : ref.watch(eventProvider(sourceId));
+    // Without its counts: the form doesn't show them (#54).
+    final source = sourceId == null
+        ? null
+        : ref.watch(
+            eventProvider(sourceId)
+                .select((e) => e.whenData((e) => e?.withoutAnswers())),
+          );
     final series = source?.value?.seriesId == null || eventId == null
         ? null
         : ref.watch(eventSeriesProvider(source!.value!.seriesId!));

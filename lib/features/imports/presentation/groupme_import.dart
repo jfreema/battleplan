@@ -351,7 +351,7 @@ class _GroupMeImportState extends ConsumerState<GroupMeImportForm> {
 
   /// The team's free storage, or null before the team is read.
   int? _freeBytes() {
-    final team = ref.watch(groupProvider(widget.groupId)).value;
+    final team = ref.watch(settledGroupProvider(widget.groupId)).value;
     if (team == null || team.storageQuotaBytes <= 0) return null;
     return math.max(0, team.storageQuotaBytes - team.storageBytes);
   }

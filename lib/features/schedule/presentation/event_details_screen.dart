@@ -68,7 +68,7 @@ class EventDetailsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final async = ref.watch(eventProvider(eventId));
     final event = async.value;
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final zone = ref.watch(viewerTimeZoneProvider).value;
     if (event == null || group == null || zone == null) {
       return Scaffold(

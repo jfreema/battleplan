@@ -59,7 +59,7 @@ AsyncValue<List<DuePayer>> myPayers(Ref ref, GroupId groupId) {
   if (!memberships.hasValue) return _pending(memberships);
   final me = ref.watch(myMembershipProvider(groupId));
   if (me == null) return const AsyncData([]);
-  final group = ref.watch(groupProvider(groupId));
+  final group = ref.watch(settledGroupProvider(groupId));
   if (!group.hasValue) return _pending(group);
   final List<Participant> people;
   if (group.value?.isGroup ?? false) {

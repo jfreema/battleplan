@@ -248,7 +248,9 @@ class PhotoTray extends _$PhotoTray {
 /// than the person's read marker, so a read team costs nothing.
 @riverpod
 Future<int> unreadCount(Ref ref, GroupId groupId) async {
-  final last = ref.watch(groupProvider(groupId)).value?.lastMessageAt;
+  final last = ref.watch(
+    groupProvider(groupId).select((g) => g.value?.lastMessageAt),
+  );
   final membership = ref.watch(myMembershipProvider(groupId));
   if (last == null || membership == null) return 0;
   final read = membership.lastReadAt;
@@ -938,12 +940,19 @@ List<String> pinnedMessageIds(Ref ref, GroupId groupId) => [
 /// (CHAT-14), not live: a live roster is re-read on every member's read
 /// marker. Read only when something needs it: typing @, an older message
 /// with mentions but no names of its own, or opening an author's page.
+/// The names on the phone come at once, and the server's replace them
+/// (#54), so the first @ doesn't wait on the network.
 @riverpod
-Future<Map<String, String>> teamNames(Ref ref, GroupId groupId) async => {
-  for (final m
-      in await ref.watch(memberRepositoryProvider).fetchRoster(groupId))
-    if (m.displayName.trim().isNotEmpty) m.uid.value: m.displayName.trim(),
-};
+Stream<Map<String, String>> teamNames(Ref ref, GroupId groupId) => ref
+    .watch(memberRepositoryProvider)
+    .fetchRosterCacheFirst(groupId)
+    .map(
+      (roster) => {
+        for (final m in roster)
+          if (m.displayName.trim().isNotEmpty)
+            m.uid.value: m.displayName.trim(),
+      },
+    );
 
 /// [teamNames], empty until it arrives.
 @riverpod

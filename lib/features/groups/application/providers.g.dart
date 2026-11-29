@@ -476,6 +476,118 @@ final class GroupFamily extends $Family
   String toString() => r'groupProvider';
 }
 
+/// [group] without what each chat message changes (#54): the team doc gets
+/// a new newest message with every message, and a screen watching the
+/// whole of it was drawn again for each. Watch this where the screen
+/// doesn't show the newest message, or select the fields it does show; the
+/// rest of the team, and whether it's loading or gone, are as [group]'s.
+
+@ProviderFor(settledGroup)
+final settledGroupProvider = SettledGroupFamily._();
+
+/// [group] without what each chat message changes (#54): the team doc gets
+/// a new newest message with every message, and a screen watching the
+/// whole of it was drawn again for each. Watch this where the screen
+/// doesn't show the newest message, or select the fields it does show; the
+/// rest of the team, and whether it's loading or gone, are as [group]'s.
+
+final class SettledGroupProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Group?>,
+          AsyncValue<Group?>,
+          AsyncValue<Group?>
+        >
+    with $Provider<AsyncValue<Group?>> {
+  /// [group] without what each chat message changes (#54): the team doc gets
+  /// a new newest message with every message, and a screen watching the
+  /// whole of it was drawn again for each. Watch this where the screen
+  /// doesn't show the newest message, or select the fields it does show; the
+  /// rest of the team, and whether it's loading or gone, are as [group]'s.
+  SettledGroupProvider._({
+    required SettledGroupFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'settledGroupProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$settledGroupHash();
+
+  @override
+  String toString() {
+    return r'settledGroupProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<Group?>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<Group?> create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return settledGroup(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<Group?> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<Group?>>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is SettledGroupProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$settledGroupHash() => r'4058139ce170d609858ce4d24230d9dddde2479a';
+
+/// [group] without what each chat message changes (#54): the team doc gets
+/// a new newest message with every message, and a screen watching the
+/// whole of it was drawn again for each. Watch this where the screen
+/// doesn't show the newest message, or select the fields it does show; the
+/// rest of the team, and whether it's loading or gone, are as [group]'s.
+
+final class SettledGroupFamily extends $Family
+    with $FunctionalFamilyOverride<AsyncValue<Group?>, GroupId> {
+  SettledGroupFamily._()
+    : super(
+        retry: null,
+        name: r'settledGroupProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// [group] without what each chat message changes (#54): the team doc gets
+  /// a new newest message with every message, and a screen watching the
+  /// whole of it was drawn again for each. Watch this where the screen
+  /// doesn't show the newest message, or select the fields it does show; the
+  /// rest of the team, and whether it's loading or gone, are as [group]'s.
+
+  SettledGroupProvider call(GroupId id) =>
+      SettledGroupProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'settledGroupProvider';
+}
+
 /// The switcher's list: one group read per membership (ARCH §6.2 query
 /// table), most recent activity first, archived teams last.
 
@@ -741,7 +853,7 @@ final class MyMembershipProvider
   }
 }
 
-String _$myMembershipHash() => r'6db40062e5ba9ae9d8511799b59bd07c0d97bde7';
+String _$myMembershipHash() => r'2866a8b2e41e5055fb4273f1a804c497a6afece7';
 
 /// The signed-in person's membership on [groupId], if any: of a team, or
 /// of a direct conversation (CHAT-19), which isn't among my teams and is
@@ -900,7 +1012,7 @@ final class ViewingAsSuperAdminProvider
 }
 
 String _$viewingAsSuperAdminHash() =>
-    r'452fef99ee1b3c818872f0d790a4f19d04e60e1b';
+    r'181c0fdb7c0580c69c80c7bbd8de075888d4719a';
 
 /// True while a super admin looks at a team they aren't on (ADMIN-3 View
 /// team): its tabs, read-only, with the "Viewing as super admin" banner and

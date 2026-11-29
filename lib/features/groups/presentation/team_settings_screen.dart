@@ -431,7 +431,7 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final group = ref.watch(groupProvider(widget.groupId)).value;
+    final group = ref.watch(settledGroupProvider(widget.groupId)).value;
     if (group == null) {
       return GumdropScaffold(
         maxWidth: 560,

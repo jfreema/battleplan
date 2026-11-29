@@ -35,7 +35,7 @@ class PlayerDetailsRoute extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final players = ref.watch(playersProvider(groupId));
     final links = ref.watch(guardianLinksProvider(groupId));
     final memberships = ref.watch(myMembershipsProvider);

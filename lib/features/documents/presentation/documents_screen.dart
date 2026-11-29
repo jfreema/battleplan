@@ -79,7 +79,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final groupId = widget.groupId;
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final view = ref.watch(documentsViewOptionsProvider);
     final state = ref.watch(teamDocumentsProvider(groupId, view.sort));

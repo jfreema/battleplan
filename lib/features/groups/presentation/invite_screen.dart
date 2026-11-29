@@ -59,7 +59,7 @@ class InviteScreen extends ConsumerWidget {
     final isAdmin =
         (ref.watch(myMembershipProvider(groupId))?.isAdmin ?? false) ||
         (ref.watch(authUserProvider).value?.isSuperAdmin ?? false);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final name = group?.name ?? '';
     final isGroup = group?.isGroup ?? false;
     final created = _openedByCreate(context);

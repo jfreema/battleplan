@@ -111,7 +111,7 @@ class _ChatSearchScreenState extends ConsumerState<ChatSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(widget.groupId)).value;
+    final group = ref.watch(settledGroupProvider(widget.groupId)).value;
     final direct = group?.isDirect ?? false;
     final me = ref.watch(authUserProvider).value?.uid;
     final other = direct ? group?.people[group.otherThan(me)]?.name : null;

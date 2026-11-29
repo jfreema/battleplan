@@ -180,7 +180,10 @@ class _PlayerRsvpHistoryScreenState
     final scheme = theme.colorScheme;
     final zone = ref.watch(viewerTimeZoneProvider).value ?? 'UTC';
     final allowMaybe =
-        ref.watch(groupProvider(widget.groupId)).value?.settings.allowMaybe ??
+        ref.watch(
+          groupProvider(widget.groupId)
+              .select((g) => g.value?.settings.allowMaybe),
+        ) ??
         true;
     if (history.entries.isEmpty) {
       return [

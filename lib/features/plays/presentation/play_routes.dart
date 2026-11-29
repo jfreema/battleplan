@@ -24,7 +24,7 @@ class PlaysRoute extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     if (group == null) {

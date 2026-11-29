@@ -1282,7 +1282,11 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
 
     final Widget row;
     if (count == 0) {
-      final name = ref.watch(groupProvider(widget.groupId)).value?.name ?? '';
+      final name =
+          ref.watch(
+            groupProvider(widget.groupId).select((g) => g.value?.name),
+          ) ??
+          '';
       row = Semantics(
         button: true,
         label: l10n.searchChat,
@@ -1596,7 +1600,7 @@ class _NextSeason extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final next = ref.watch(groupProvider(groupId)).value;
+    final next = ref.watch(settledGroupProvider(groupId)).value;
     if (next == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: Space.sm),

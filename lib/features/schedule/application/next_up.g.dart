@@ -186,7 +186,7 @@ final class NextUpProvider
   }
 }
 
-String _$nextUpHash() => r'a99793c03a2b8329b4087d325effc888dadd27e4';
+String _$nextUpHash() => r'5dc9dc073bd792c87d7a742a544924c3d53736d5';
 
 /// [groupId]'s next event that hasn't ended, within [nextUpDays] (#43), with
 /// my answers to it: one source for the chat's Next up strip and the line on

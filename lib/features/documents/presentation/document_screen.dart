@@ -54,7 +54,7 @@ class DocumentScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final doc = ref.watch(documentProvider(docId));
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final d = doc.value;
     if (doc.isLoading && d == null) {

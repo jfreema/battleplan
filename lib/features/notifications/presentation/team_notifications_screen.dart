@@ -29,7 +29,7 @@ class TeamNotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final membership = ref.watch(myMembershipProvider(groupId));
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final now = DateTime.now();
 
     // Opened from Team settings, as usual; Settings' Notifications says so

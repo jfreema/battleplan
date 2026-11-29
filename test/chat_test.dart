@@ -539,6 +539,40 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets(
+      "typing @ suggests the phone's names at once, then the server's (#54)",
+      (tester) async {
+        final repo = FakeMessageRepository([msg(1)]);
+        final members =
+            FakeMemberRepository([
+                testMembership('a', 'coach', role: MemberRole.owner),
+                testMembership('a', 'sam', name: 'Sam Rivera'),
+                testMembership('a', 'sal', name: 'Sal Ortiz'),
+              ])
+              ..cachedRosters['a'] = [
+                testMembership('a', 'sam', name: 'Sam Rivera'),
+              ]
+              ..serverRoster = Completer<void>();
+        await openChat(
+          tester,
+          repo,
+          readAt: msg(1).createdAt,
+          members: members,
+        );
+        await tester.enterText(composer(), 'Thanks @sa');
+        await tester.pump();
+        await tester.pump();
+        // The server hasn't answered: the names on the phone.
+        expect(find.widgetWithText(ListTile, 'Sam Rivera'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Sal Ortiz'), findsNothing);
+        members.serverRoster!.complete();
+        await tester.pumpAndSettle();
+        // Now everyone, a newer member included.
+        expect(find.widgetWithText(ListTile, 'Sam Rivera'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Sal Ortiz'), findsOneWidget);
+      },
+    );
+
     testWidgets('typing @ suggests people; the one picked is named', (
       tester,
     ) async {

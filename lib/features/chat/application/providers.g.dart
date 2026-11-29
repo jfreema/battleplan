@@ -300,7 +300,7 @@ final class UnreadCountProvider
   }
 }
 
-String _$unreadCountHash() => r'126fba42fdffa16acf229832582ba1e894de69dd';
+String _$unreadCountHash() => r'8e0faee83604fe7873ff15c67f75fa7755363b27';
 
 /// A team's unread message count for the switcher and the Chat tab, up to
 /// 100 (CHAT-9). It only queries when the team's last message is newer
@@ -700,6 +700,8 @@ final class PinnedMessageIdsFamily extends $Family
 /// (CHAT-14), not live: a live roster is re-read on every member's read
 /// marker. Read only when something needs it: typing @, an older message
 /// with mentions but no names of its own, or opening an author's page.
+/// The names on the phone come at once, and the server's replace them
+/// (#54), so the first @ doesn't wait on the network.
 
 @ProviderFor(teamNames)
 final teamNamesProvider = TeamNamesFamily._();
@@ -708,21 +710,25 @@ final teamNamesProvider = TeamNamesFamily._();
 /// (CHAT-14), not live: a live roster is re-read on every member's read
 /// marker. Read only when something needs it: typing @, an older message
 /// with mentions but no names of its own, or opening an author's page.
+/// The names on the phone come at once, and the server's replace them
+/// (#54), so the first @ doesn't wait on the network.
 
 final class TeamNamesProvider
     extends
         $FunctionalProvider<
           AsyncValue<Map<String, String>>,
           Map<String, String>,
-          FutureOr<Map<String, String>>
+          Stream<Map<String, String>>
         >
     with
         $FutureModifier<Map<String, String>>,
-        $FutureProvider<Map<String, String>> {
+        $StreamProvider<Map<String, String>> {
   /// Everyone's name on a team, by ID, read once while the chat is open
   /// (CHAT-14), not live: a live roster is re-read on every member's read
   /// marker. Read only when something needs it: typing @, an older message
   /// with mentions but no names of its own, or opening an author's page.
+  /// The names on the phone come at once, and the server's replace them
+  /// (#54), so the first @ doesn't wait on the network.
   TeamNamesProvider._({
     required TeamNamesFamily super.from,
     required GroupId super.argument,
@@ -746,12 +752,12 @@ final class TeamNamesProvider
 
   @$internal
   @override
-  $FutureProviderElement<Map<String, String>> $createElement(
+  $StreamProviderElement<Map<String, String>> $createElement(
     $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  ) => $StreamProviderElement(pointer);
 
   @override
-  FutureOr<Map<String, String>> create(Ref ref) {
+  Stream<Map<String, String>> create(Ref ref) {
     final argument = this.argument as GroupId;
     return teamNames(ref, argument);
   }
@@ -767,15 +773,17 @@ final class TeamNamesProvider
   }
 }
 
-String _$teamNamesHash() => r'7bf6d8c9ad2177460f2d4d68970343e1198ea981';
+String _$teamNamesHash() => r'843a811f0ec5580b60cec5acbb3b670311146f3f';
 
 /// Everyone's name on a team, by ID, read once while the chat is open
 /// (CHAT-14), not live: a live roster is re-read on every member's read
 /// marker. Read only when something needs it: typing @, an older message
 /// with mentions but no names of its own, or opening an author's page.
+/// The names on the phone come at once, and the server's replace them
+/// (#54), so the first @ doesn't wait on the network.
 
 final class TeamNamesFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<Map<String, String>>, GroupId> {
+    with $FunctionalFamilyOverride<Stream<Map<String, String>>, GroupId> {
   TeamNamesFamily._()
     : super(
         retry: null,
@@ -789,6 +797,8 @@ final class TeamNamesFamily extends $Family
   /// (CHAT-14), not live: a live roster is re-read on every member's read
   /// marker. Read only when something needs it: typing @, an older message
   /// with mentions but no names of its own, or opening an author's page.
+  /// The names on the phone come at once, and the server's replace them
+  /// (#54), so the first @ doesn't wait on the network.
 
   TeamNamesProvider call(GroupId groupId) =>
       TeamNamesProvider._(argument: groupId, from: this);

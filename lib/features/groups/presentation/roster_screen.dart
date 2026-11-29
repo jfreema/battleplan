@@ -77,7 +77,7 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
     final l10n = AppLocalizations.of(context);
     final roster = ref.watch(rosterProvider(widget.groupId));
     final me = ref.watch(myMembershipProvider(widget.groupId));
-    final group = ref.watch(groupProvider(widget.groupId)).value;
+    final group = ref.watch(settledGroupProvider(widget.groupId)).value;
     // A basic group has no players, guardians, or coaches (TEAM-14): its
     // people are its admins and members.
     final hasPlayers = group?.hasPlayers ?? true;
@@ -651,7 +651,11 @@ class MemberCard extends ConsumerWidget {
     final repo = ref.read(memberRepositoryProvider);
     // The Team tab's name: People on a basic group (TEAM-14).
     final rosterLabel =
-        ref.watch(groupProvider(this.member.groupId)).value?.hasPlayers ?? true
+        ref.watch(
+              groupProvider(this.member.groupId)
+                  .select((g) => g.value?.hasPlayers),
+            ) ??
+            true
         ? l10n.tabTeam
         : l10n.groupPeople;
     // Kept live, so sharing my contact info shows on the card at once.
@@ -699,7 +703,10 @@ class MemberCard extends ConsumerWidget {
     final badge = roleBadge(l10n, member.role);
     // Nobody coaches a basic group (TEAM-14).
     final hasPlayers =
-        ref.watch(groupProvider(member.groupId)).value?.hasPlayers ?? true;
+        ref.watch(
+          groupProvider(member.groupId).select((g) => g.value?.hasPlayers),
+        ) ??
+        true;
     final coach = hasPlayers && member.isCoach;
     // A play maker (#63): admins make plays anyway, so only for others.
     final canMakePlays = hasPlayers && !member.isAdmin;
@@ -976,7 +983,7 @@ class _SharedContact extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final name = member.displayName;
-    final group = ref.watch(groupProvider(member.groupId)).value;
+    final group = ref.watch(settledGroupProvider(member.groupId)).value;
     final open = group != null && !group.isArchived;
     final contact = _contact(ref);
     final shares = contact.phone != null || contact.email != null;

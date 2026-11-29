@@ -406,7 +406,10 @@ class _TeamSnapImportState extends ConsumerState<TeamSnapImportForm> {
           title: l10n.importEvents,
           subtitle: l10n.importEventsHelp,
         ),
-        if (ref.watch(groupProvider(widget.groupId)).value?.hasPlayers ?? true)
+        if (ref.watch(
+              groupProvider(widget.groupId).select((g) => g.value?.hasPlayers),
+            ) ??
+            true)
           box(
             value: _players,
             onChanged: (v) => _players = v,
@@ -556,7 +559,7 @@ class _TeamSnapImportState extends ConsumerState<TeamSnapImportForm> {
 
   /// The team's free storage, or null before the team is read.
   int? _freeBytes() {
-    final team = ref.watch(groupProvider(widget.groupId)).value;
+    final team = ref.watch(settledGroupProvider(widget.groupId)).value;
     if (team == null || team.storageQuotaBytes <= 0) return null;
     return math.max(0, team.storageQuotaBytes - team.storageBytes);
   }

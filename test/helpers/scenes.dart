@@ -497,6 +497,7 @@ Future<void> pumpTeam(
   List<Event>? events,
   FakePollRepository? pollRepo,
   MemberRole? role,
+  FakeGroupRepository? groupRepo,
   List<Override> overrides = const [],
 }) async {
   final eventRepo = FakeEventRepository(events ?? sceneEvents);
@@ -519,6 +520,7 @@ Future<void> pumpTeam(
     auth: FakeAuthRepository(user: user),
     prefs: _prefs(scheme: scheme),
     groups: {'a': team ?? sceneTeam},
+    groupRepo: groupRepo,
     // My pick on the scene team is the same scheme (SET-2).
     memberships: [
       for (final m in sceneMembers)

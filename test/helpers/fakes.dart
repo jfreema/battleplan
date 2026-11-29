@@ -697,6 +697,23 @@ class FakeMemberRepository implements MemberRepository {
   /// How many times the roster was read once (fetchRoster).
   int rosterFetches = 0;
 
+  /// What the phone has of each team's roster before the server answers
+  /// ([fetchRosterCacheFirst], #54), by team ID; nothing unless a test
+  /// puts it there.
+  final Map<String, List<Membership>> cachedRosters = {};
+
+  /// Holds the server's roster back until it completes, so a test sees the
+  /// phone's names first.
+  Completer<void>? serverRoster;
+
+  @override
+  Stream<List<Membership>> fetchRosterCacheFirst(GroupId groupId) async* {
+    final cached = cachedRosters[groupId.value];
+    if (cached != null && cached.isNotEmpty) yield cached;
+    await serverRoster?.future;
+    yield await fetchRoster(groupId);
+  }
+
   @override
   Stream<List<Membership>> watchRoster(GroupId groupId) async* {
     List<Membership> team() =>

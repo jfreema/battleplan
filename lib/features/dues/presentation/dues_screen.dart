@@ -87,7 +87,7 @@ class DuesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final admin = isDuesAdmin(ref, groupId);
     final isGroup = group?.isGroup ?? false;
     final archived = group?.isArchived ?? false;
@@ -376,7 +376,7 @@ class _MyDues extends ConsumerWidget {
     final c = GumdropColors.of(context);
     final mine = ref.watch(myChargesProvider(groupId));
     final payers = ref.watch(myPayersProvider(groupId)).value ?? const [];
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final list = mine.value;
     if (list == null) {
       return mine.hasError
@@ -858,7 +858,7 @@ class DueDetailScreen extends ConsumerWidget {
     final chargesAsync = ref.watch(dueChargesProvider(groupId, dueId));
     // Who owes most first, then who paid, then who's waived; by name.
     final charges = [...?chargesAsync.value]..sort(compareShares);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final archived = group?.isArchived ?? false;
     final canEdit = isDuesAdmin(ref, groupId) && !archived;
     final totals = dueTotals(charges);
@@ -1296,7 +1296,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final group = ref.watch(groupProvider(widget.groupId)).value;
+    final group = ref.watch(settledGroupProvider(widget.groupId)).value;
     final duesAsync = _isEdit
         ? ref.watch(teamDuesProvider(widget.groupId))
         : null;

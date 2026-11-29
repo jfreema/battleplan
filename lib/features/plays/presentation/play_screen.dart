@@ -242,7 +242,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     final l10n = AppLocalizations.of(context);
     final async = ref.watch(playProvider(widget.playId));
     final play = async.value;
-    final group = ref.watch(groupProvider(widget.groupId)).value;
+    final group = ref.watch(settledGroupProvider(widget.groupId)).value;
     final me = ref.watch(myMembershipProvider(widget.groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final canEdit =

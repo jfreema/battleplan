@@ -67,7 +67,7 @@ class MediaScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final membership = ref.watch(myMembershipProvider(groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     // Opened from Team settings, as usual; Admin settings, the storage
     // warning, and the admin panel say so when they open it (#14).
     final back = backLabelFrom(

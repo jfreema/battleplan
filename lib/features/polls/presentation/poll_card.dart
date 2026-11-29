@@ -210,7 +210,8 @@ class _PollCardState extends ConsumerState<PollCard> {
         (ref.watch(authUserProvider).value?.isSuperAdmin ?? false);
     // Archived teams are read-only (TEAM-9): results show, nothing changes.
     final archived =
-        ref.watch(groupProvider(groupId)).value?.isArchived ?? false;
+        ref.watch(groupProvider(groupId).select((g) => g.value?.isArchived)) ??
+        false;
     // A super admin viewing the team sees results but can't vote (ADMIN-3).
     final viewing = ref.watch(viewingAsSuperAdminProvider(groupId));
     if (value.closedAt == null) _rebuildAt(value.closesAt);
@@ -251,7 +252,8 @@ class _PollCardState extends ConsumerState<PollCard> {
           ].join(' · ')
         : null;
     final playerCount =
-        ref.watch(groupProvider(groupId)).value?.playerCount ?? 0;
+        ref.watch(groupProvider(groupId).select((g) => g.value?.playerCount)) ??
+        0;
     final voted = perPlayer
         ? l10n.pollPlayersVoted(
             value.voterCount,

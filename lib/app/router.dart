@@ -118,7 +118,10 @@ final _teamsLoading = Provider<int>(
       ref
           .watch(myMembershipsProvider)
           .value
-          ?.where((m) => ref.watch(groupProvider(m.groupId)).isLoading)
+          ?.where(
+            (m) =>
+                ref.watch(groupProvider(m.groupId).select((g) => g.isLoading)),
+          )
           .length ??
       0,
 );

@@ -137,7 +137,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     } else if (items.isEmpty && center.reachedEnd) {
       final isGroup =
           groupId != null &&
-          (ref.watch(groupProvider(groupId)).value?.isGroup ?? false);
+          (ref.watch(groupProvider(groupId).select((g) => g.value?.isGroup)) ??
+              false);
       body = EmptyState(
         icon: AppIcons.notifications,
         message: groupId == null
@@ -195,7 +196,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     // is the same for every team; the bell on Teams goes back to Teams.
     final teamName = groupId == null
         ? null
-        : ref.watch(groupProvider(groupId)).value?.name;
+        : ref.watch(groupProvider(groupId).select((g) => g.value?.name));
     return GumdropScaffold(
       // In the 560 px column that Settings and Teams keep to on a wide
       // screen, the title and back row over it, rather than rows stretched

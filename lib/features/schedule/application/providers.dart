@@ -190,7 +190,8 @@ Stream<List<Rsvp>> eventRsvps(Ref ref, GroupId groupId, EventId eventId) =>
 List<Participant> myParticipants(Ref ref, GroupId groupId) {
   final me = ref.watch(myMembershipProvider(groupId));
   if (me == null) return const [];
-  if (ref.watch(groupProvider(groupId)).value?.isGroup ?? false) {
+  if (ref.watch(groupProvider(groupId).select((g) => g.value?.isGroup)) ??
+      false) {
     return participantsFor(me: me, isTeam: false);
   }
   return participantsFor(
@@ -206,7 +207,7 @@ List<Participant> myParticipants(Ref ref, GroupId groupId) {
 /// neither. Lets a card wait for its RSVP rows rather than grow them.
 @riverpod
 bool myParticipantsReady(Ref ref, GroupId groupId) {
-  final group = ref.watch(groupProvider(groupId)).value;
+  final group = ref.watch(settledGroupProvider(groupId)).value;
   if (group == null) return false;
   if (group.isGroup) return true;
   return !ref.watch(playersProvider(groupId)).isLoading &&

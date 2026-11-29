@@ -67,7 +67,7 @@ class ColorSchemeScreen extends ConsumerWidget {
       });
       return const Scaffold();
     }
-    final group = id == null ? null : ref.watch(groupProvider(id)).value;
+    final group = id == null ? null : ref.watch(settledGroupProvider(id)).value;
     final isGroup = group?.isGroup ?? false;
     // Each pick as the Boot Camp Mix scheme it's drawn in (#85), so a pick
     // the app no longer offers checks its closest; a saved theme that isn't

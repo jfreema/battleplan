@@ -31,7 +31,7 @@ class TeamInfoScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final viewing = ref.watch(viewingAsSuperAdminProvider(groupId));
     final admin =
         (ref.watch(myMembershipProvider(groupId))?.isAdmin ?? false) ||

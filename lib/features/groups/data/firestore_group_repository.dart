@@ -400,12 +400,29 @@ class FirestoreMemberRepository implements MemberRepository {
     });
   }
 
+  Query<Map<String, dynamic>> _rosterQuery(GroupId groupId) => _db
+      .collection(Collections.groupMembers)
+      .where('groupId', isEqualTo: groupId.value)
+      .orderBy(FieldPath.documentId);
+
+  @override
+  Stream<List<Membership>> fetchRosterCacheFirst(GroupId groupId) async* {
+    try {
+      final cached = await _rosterQuery(groupId)
+          .limit(Limits.queryLimitMax)
+          .get(const GetOptions(source: Source.cache));
+      if (cached.docs.isNotEmpty) {
+        yield [for (final d in cached.docs) membershipFromFirestore(d.data())];
+      }
+    } on Object {
+      // Nothing to read on this device: the server's, below.
+    }
+    yield await fetchRoster(groupId);
+  }
+
   @override
   Future<List<Membership>> fetchRoster(GroupId groupId) async {
-    final q = _db
-        .collection(Collections.groupMembers)
-        .where('groupId', isEqualTo: groupId.value)
-        .orderBy(FieldPath.documentId);
+    final q = _rosterQuery(groupId);
     final all = <Membership>[];
     for (String? after; ;) {
       final page = await (after == null ? q : q.startAfter([after]))

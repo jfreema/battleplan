@@ -343,7 +343,7 @@ class _CardRsvps extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!event.rsvpEnabled) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     if (group == null) return const SizedBox.shrink();
     final me = ref.watch(myMembershipProvider(groupId));
     final now = DateTime.now();

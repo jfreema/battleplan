@@ -92,7 +92,7 @@ class _CalendarLinkState extends ConsumerState<CalendarLinkScreen> {
     final groupId = widget.groupId;
     final group = groupId == null
         ? null
-        : ref.watch(groupProvider(groupId)).value;
+        : ref.watch(settledGroupProvider(groupId)).value;
     // Opened from Team settings (#14), or Your schedule (#22).
     final back = backLabelFrom(
       context,

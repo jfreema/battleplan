@@ -74,7 +74,7 @@ Stream<List<Event>> _soonestEvents(Ref ref, GroupId groupId, DateTime from) =>
 /// no listener.
 @riverpod
 AsyncValue<NextUp?> nextUp(Ref ref, GroupId groupId, {bool onTeams = false}) {
-  final group = ref.watch(groupProvider(groupId)).value;
+  final group = ref.watch(settledGroupProvider(groupId)).value;
   final zone = ref.watch(viewerTimeZoneProvider).value;
   final today = ref.watch(viewerTodayProvider);
   if (group == null || zone == null || today == null) {

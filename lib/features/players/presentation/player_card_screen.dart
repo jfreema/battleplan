@@ -114,7 +114,7 @@ class PlayerCardScreen extends ConsumerWidget {
       links: links,
     );
     final seesDetails = writesDetails || superAdmin;
-    final group = ref.watch(groupProvider(groupId)).value;
+    final group = ref.watch(settledGroupProvider(groupId)).value;
     final detailsEditable =
         group != null && !group.isArchived && group.suspendedAt == null;
 

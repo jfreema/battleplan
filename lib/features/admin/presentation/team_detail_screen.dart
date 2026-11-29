@@ -45,6 +45,8 @@ class AdminTeamScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    // The whole team, newest message included: the page shows when it
+    // was (#54 keeps the full watch for this super-admin page).
     final group = ref.watch(groupProvider(groupId));
     final detail = ref.watch(adminTeamProvider(groupId));
     final g = group.value;

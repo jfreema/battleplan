@@ -46,7 +46,7 @@ class DirectChatScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final me = ref.watch(authUserProvider).value?.uid;
-    final group = ref.watch(groupProvider(groupId));
+    final group = ref.watch(settledGroupProvider(groupId));
     final membership = ref.watch(myMembershipProvider(groupId));
     final g = group.value;
     // One I'm not in, or that's gone, reads as null.

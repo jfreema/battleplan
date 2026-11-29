@@ -20,6 +20,8 @@ AsyncValue<List<DirectChat>> myDirectChats(Ref ref) {
   return ref.watch(myDirectMembershipsProvider).whenData((list) {
     final chats = <DirectChat>[];
     for (final m in list) {
+      // The whole conversation, newest message included: Messages shows
+      // its line and is in order of it (#54 keeps the full watch here).
       final group = ref.watch(groupProvider(m.groupId)).value;
       if (group == null) continue;
       final chat = DirectChat(group: group, membership: m);

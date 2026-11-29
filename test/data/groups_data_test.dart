@@ -473,6 +473,23 @@ void main() {
       });
     });
 
+    test("reads the roster once, the phone's copy first and then the server's (#54)", () async {
+      final repo = FirestoreMemberRepository(db, functions);
+      final once = await repo.fetchRoster(_g);
+      expect([for (final m in once) m.uid.value], ['alex', 'sam']);
+      final lists = await repo.fetchRosterCacheFirst(_g).toList();
+      // The server's comes last, everyone on the team; the device's copy,
+      // when it has one, before it.
+      expect(lists.length, inInclusiveRange(1, 2));
+      expect([for (final m in lists.last) m.uid.value], ['alex', 'sam']);
+      // A team with nobody on it here: the server's answer alone.
+      final none = await repo
+          .fetchRosterCacheFirst(const GroupId('none'))
+          .toList();
+      expect(none, hasLength(1));
+      expect(none.single, isEmpty);
+    });
+
     test('watches the roster and my memberships', () async {
       final repo = FirestoreMemberRepository(db, functions);
       final roster = await repo.watchRoster(_g).first;

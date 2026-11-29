@@ -384,8 +384,21 @@ class _MessageTileState extends ConsumerState<MessageTile> {
   VoidCallback? _authorTap(Message m) {
     if (m.isSystem || m.importedFrom != null) return null;
     return () async {
-      final names = await ref.read(teamNamesProvider(m.groupId).future);
-      if (!names.containsKey(m.authorId) || !mounted) return;
+      // Kept while it's read, as nothing may be watching the names yet.
+      final keep = ref.listenManual(teamNamesProvider(m.groupId), (_, _) {});
+      try {
+        final names = await ref.read(teamNamesProvider(m.groupId).future);
+        // The phone's copy of the roster may be from before they joined
+        // (#54): then the server's.
+        if (!names.containsKey(m.authorId) &&
+            !(await ref.read(memberRepositoryProvider).fetchRoster(m.groupId))
+                .any((x) => x.uid.value == m.authorId)) {
+          return;
+        }
+      } finally {
+        keep.close();
+      }
+      if (!mounted) return;
       final direct =
           ref.read(groupProvider(m.groupId)).value?.isDirect ?? false;
       openPersonPage(

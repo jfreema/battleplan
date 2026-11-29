@@ -125,6 +125,12 @@ abstract interface class MemberRepository {
   /// live roster would re-read on every member's read marker.
   Future<List<Membership>> fetchRoster(GroupId groupId);
 
+  /// The roster once, as [fetchRoster], but the phone's copy first when it
+  /// has anyone (#54): those at once, then the server's. With nothing
+  /// cached, or a cache read that fails (the web's can be empty), only the
+  /// server's, as [fetchRoster] reads it.
+  Stream<List<Membership>> fetchRosterCacheFirst(GroupId groupId);
+
   /// Makes someone an admin or a member, sets their title (TEAM-4), makes
   /// them a coach or not (TEAM-3), or a play maker or not (BOARD-4, #63).
   /// Only the owner (or a super admin) can take admin away.

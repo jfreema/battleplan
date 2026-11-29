@@ -207,6 +207,17 @@ abstract class Group with _$Group {
 
   bool get isArchived => archivedAt != null;
 
+  /// This team without what each chat message changes (#54): its newest
+  /// message's time, preview, author and text. What a screen that doesn't
+  /// show them watches (`settledGroupProvider`), so a message doesn't draw
+  /// it again.
+  Group withoutNewestMessage() => copyWith(
+    lastMessageAt: null,
+    lastMessagePreview: null,
+    lastMessageAuthorId: null,
+    lastMessageText: null,
+  );
+
   StorageLevel get storageLevel =>
       storageLevelOf(storageBytes, storageQuotaBytes);
 

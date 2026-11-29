@@ -175,7 +175,7 @@ class _TeamShellState extends ConsumerState<TeamShell> {
     // is known, so a team just joined isn't read (and refused) too early.
     final onTeam = memberships.value?.any((m) => m.groupId == groupId) ?? false;
     final group = onTeam || viewing
-        ? ref.watch(groupProvider(groupId))
+        ? ref.watch(settledGroupProvider(groupId))
         : const AsyncLoading<Group?>();
     if (onTeam && !viewing && group.hasValue && group.value == null) {
       // Never a dead end: back to Teams (and Profile beside it: Settings,
