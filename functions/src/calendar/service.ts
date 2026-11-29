@@ -26,9 +26,6 @@ export function newCalendarToken(): string {
   }
 }
 
-/** A token as links carry it. */
-export const CALENDAR_TOKEN = /^[A-Za-z0-9_-]{43}$/;
-
 function msOf(v: unknown): number {
   if (v instanceof Timestamp) return v.toMillis();
   return typeof v === 'number' ? v : 0;

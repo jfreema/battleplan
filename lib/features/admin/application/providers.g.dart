@@ -158,7 +158,7 @@ final class AllThemesProvider
 String _$allThemesHash() => r'7d3bcdaeb2ec91b16c7838b070ea69c2aa36c5ea';
 
 /// The themes the app draws (#82): [allThemes] but any that's hard to read
-/// (#83, `themeReads`), which the editor and the server refuse but one saved
+/// (#83, `themeReads`), which the editor and the server refused but one saved
 /// by hand, or before the checks, could be. What the app root installs in
 /// `ThemeCatalog`, and what decides which saved themes the pickers offer
 /// and a pick may use.
@@ -167,7 +167,7 @@ String _$allThemesHash() => r'7d3bcdaeb2ec91b16c7838b070ea69c2aa36c5ea';
 final themeOverridesProvider = ThemeOverridesProvider._();
 
 /// The themes the app draws (#82): [allThemes] but any that's hard to read
-/// (#83, `themeReads`), which the editor and the server refuse but one saved
+/// (#83, `themeReads`), which the editor and the server refused but one saved
 /// by hand, or before the checks, could be. What the app root installs in
 /// `ThemeCatalog`, and what decides which saved themes the pickers offer
 /// and a pick may use.
@@ -181,7 +181,7 @@ final class ThemeOverridesProvider
         >
     with $Provider<Map<TeamScheme, ThemeOverride>> {
   /// The themes the app draws (#82): [allThemes] but any that's hard to read
-  /// (#83, `themeReads`), which the editor and the server refuse but one saved
+  /// (#83, `themeReads`), which the editor and the server refused but one saved
   /// by hand, or before the checks, could be. What the app root installs in
   /// `ThemeCatalog`, and what decides which saved themes the pickers offer
   /// and a pick may use.

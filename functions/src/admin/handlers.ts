@@ -23,16 +23,7 @@ import { eraseMessage } from '../chat/service.js';
 import { deleteDocumentOf } from '../documents/service.js';
 import { resendApiKey } from '../email/service.js';
 import { alertTeamDeleted } from './alerts.js';
-import {
-  DeleteThemeInput,
-  ResetCampThemeInput,
-  SaveCampThemeInput,
-  SaveThemeInput,
-  deleteTheme,
-  resetCampTheme,
-  saveCampTheme,
-  saveTheme,
-} from './themes.js';
+import { ResetCampThemeInput, SaveCampThemeInput, resetCampTheme, saveCampTheme } from './themes.js';
 import { updatePlayerProfile } from '../players/service.js';
 import { closeReport, openReport, reopenReport } from '../safety/service.js';
 import { auth, db, storage } from '../shared/admin.js';
@@ -582,14 +573,6 @@ async function adminUpdateConfig(actor: string, data: unknown) {
   return { ok: true, teamsUpdated };
 }
 
-/** #82: saves a theme's colors, or a new saved theme; returns its scheme. */
-async function adminSaveTheme(actor: string, data: unknown) {
-  const input = parse(SaveThemeInput, data);
-  const { scheme, before, after } = await saveTheme(input);
-  await audit({ actorId: actor, action: 'saveTheme', targetType: 'theme', targetId: scheme, before: before ?? undefined, after });
-  return { ok: true, scheme };
-}
-
 /** #88: saves the colors a super admin changed in a Boot Camp Mix scheme. */
 async function adminSaveCampTheme(actor: string, data: unknown) {
   const input = parse(SaveCampThemeInput, data);
@@ -611,21 +594,6 @@ async function adminResetCampTheme(actor: string, data: unknown) {
   const { before } = await resetCampTheme(scheme);
   await audit({ actorId: actor, action: 'resetCampTheme', targetType: 'theme', targetId: scheme, before: before ?? undefined });
   return { ok: true };
-}
-
-/** #82: takes a theme's colors away, or deletes a saved theme and its picks. */
-async function adminDeleteTheme(actor: string, data: unknown) {
-  const { scheme } = parse(DeleteThemeInput, data);
-  const { before, cleared } = await deleteTheme(scheme);
-  await audit({
-    actorId: actor,
-    action: 'deleteTheme',
-    targetType: 'theme',
-    targetId: scheme,
-    before: before ?? undefined,
-    after: { picksCleared: cleared },
-  });
-  return { ok: true, cleared };
 }
 
 // ---- The one callable (#54) ----------------------------------------------------
@@ -659,10 +627,8 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   listReports: adminListReports,
   resolveReport: adminResolveReport,
   updateConfig: adminUpdateConfig,
-  saveTheme: adminSaveTheme,
   saveCampTheme: adminSaveCampTheme,
   resetCampTheme: adminResetCampTheme,
-  deleteTheme: adminDeleteTheme,
 };
 
 /**

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   joinNames,
   linkLimitProblem,
-  parsePastedRoster,
   playerLabel,
   playerLabelChanged,
   playerStatusOf,
@@ -13,42 +12,7 @@ import {
 } from '../../src/players/roster.js';
 import { approvedBody, claimBody, pendingPlayerBody } from '../../src/players/handlers.js';
 
-describe('parsePastedRoster (PLAYER-1)', () => {
-  it('merges lines for the same player into one with several guardians', () => {
-    const { players, problems } = parsePastedRoster(
-      'Emma Rodriguez, Maria Rodriguez, maria@example.com\n' +
-        'emma rodriguez, Luis Rodriguez, luis@example.com\n' +
-        '\n' +
-        'Arjun Shah, Priya Shah, priya@example.com\n' +
-        'Noah Bennett\n',
-    );
-    expect(problems).toEqual([]);
-    expect(players.map((p) => p.name)).toEqual(['Emma Rodriguez', 'Arjun Shah', 'Noah Bennett']);
-    expect(players[0].guardians.map((g) => g.email)).toEqual(['maria@example.com', 'luis@example.com']);
-    expect(players[2].guardians).toEqual([]);
-  });
-
-  it('reports bad emails and a fifth guardian', () => {
-    const lines = ['Kid, A, a@x.com', 'Kid, B, b@x.com', 'Kid, C, c@x.com', 'Kid, D, d@x.com', 'Kid, E, e@x.com', 'Other, F, not-an-email'];
-    const { players, problems } = parsePastedRoster(lines.join('\n'));
-    expect(players[0].guardians).toHaveLength(4);
-    expect(problems).toEqual(['Kid, E, e@x.com', 'Other, F, not-an-email']);
-  });
-
-  it("reads 'Name, email' as the player's own email, one per player (like the app)", () => {
-    const { players, problems } = parsePastedRoster(
-      'Jared Freeman, jared@example.com\n' +
-        'Jared Freeman, Pat Freeman, pat@example.com\n' +
-        'jared freeman, other@example.com\n' +
-        'Sam Lee, Coach Kim\n',
-    );
-    expect(players[0]).toMatchObject({ name: 'Jared Freeman', email: 'jared@example.com' });
-    expect(players[0].guardians).toEqual([{ name: 'Pat Freeman', email: 'pat@example.com' }]);
-    expect(players[1]).toMatchObject({ name: 'Sam Lee', guardians: [{ name: 'Coach Kim', email: null }] });
-    expect(players[1].email).toBeUndefined();
-    expect(problems).toEqual(['jared freeman, other@example.com']);
-  });
-
+describe('playerLabel (PLAYER-8)', () => {
   it('labels players by first name and number', () => {
     expect(playerLabel('Emma Rodriguez', '7')).toBe('Emma #7');
     expect(playerLabel('Noah Bennett', null)).toBe('Noah');

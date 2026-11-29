@@ -1452,15 +1452,6 @@
       }
     }
   },
-  "rsvpNameNotAnswered": "{name} hasn't answered",
-  "@rsvpNameNotAnswered": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "rsvpYouNotAnswered": "You haven't answered",
   "scheduleEmptyUpcoming": "No upcoming events.",
   "scheduleEmptyPast": "No past events.",
   "scheduleEmptyCoaches": "No upcoming events. Your coaches will add them here.",

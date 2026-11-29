@@ -49,8 +49,9 @@ describe('the admin callable (#54)', () => {
   const run = (data: unknown, auth?: object) => admin.run({ data, auth, rawRequest: {} } as never);
   const root = { uid: 'root', token: { superAdmin: true } };
 
-  it("has the 27 actions that were each their own callable, named 'admin' and the op", () => {
-    expect(Object.keys(ADMIN_OPS)).toHaveLength(27);
+  it("has the actions that were each their own callable, named 'admin' and the op", () => {
+    // 27 then, less the first theme editor's two, which nothing called (#54).
+    expect(Object.keys(ADMIN_OPS)).toHaveLength(25);
     expect(Object.keys(ADMIN_OPS)).toEqual(expect.arrayContaining(['dashboard', 'listUsers', 'deleteGroup', 'setGroupQuota']));
   });
 
@@ -110,8 +111,9 @@ describe('the functions the deploys delete (tools/delete_retired_functions.sh)',
   );
 
   it('names the 27 admin callables #54 took out', () => {
-    expect(retired).toHaveLength(27);
-    expect(retired).toEqual(Object.keys(ADMIN_OPS).map((op) => `admin${op[0].toUpperCase()}${op.slice(1)}`).sort());
+    const ops = Object.keys(ADMIN_OPS).map((op) => `admin${op[0].toUpperCase()}${op.slice(1)}`);
+    // The first theme editor's two went with the callables (#54).
+    expect(retired).toEqual([...ops, 'adminDeleteTheme', 'adminSaveTheme'].sort());
   });
 
   it('never names a function the code still deploys, or the codebase', () => {

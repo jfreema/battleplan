@@ -56,7 +56,3 @@ double wholeWordSize(
 
 /// The least it shrinks to: a word that doesn't fit even so breaks.
 const _floor = 8.0;
-
-/// [text]'s words, split at spaces.
-List<String> wordsOf(String text) =>
-    text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();

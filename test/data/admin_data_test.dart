@@ -562,70 +562,21 @@ void main() {
     expect(await repo.updateConfig(const AppConfig()), 4);
   });
 
-  test(
-    "reads the theme editor's themes, and saves and deletes them (#82)",
-    () async {
-      await db.doc('config/app').set({
-        'themes': {
-          'army': {'accent': '#1E90FF', 'page': null, 'card': null},
-          'custom1': {'name': 'Night Game', 'base': 'navy', 'card': '#202A44'},
-          'custom2': {'name': 'No base'},
-        },
-      });
-      expect((await repo.watchConfig().first).themes, {
-        TeamScheme.army: const ThemeOverride(accent: 0xFF1E90FF),
-        TeamScheme.custom1: const ThemeOverride(
-          name: 'Night Game',
-          base: TeamScheme.navy,
-          card: 0xFF202A44,
-        ),
-      });
-
-      functions.handlers['admin.saveTheme'] = (_) => {
-        'ok': true,
-        'scheme': 'custom2',
-      };
-      final slot = await repo.saveTheme(
-        name: ' Sunrise ',
-        base: TeamScheme.light,
-        accent: 0xFFFDD023,
-      );
-      expect(slot, TeamScheme.custom2);
-      expect(functions.lastData('admin.saveTheme'), {
-        'name': 'Sunrise',
-        'base': 'light',
-        'accent': '#FDD023',
-        'page': null,
-        'card': null,
-        'text': null,
-        'cardText': null,
-      });
-      functions.handlers['admin.saveTheme'] = (_) => {
-        'ok': true,
-        'scheme': 'army',
-      };
-      await repo.saveTheme(
-        scheme: TeamScheme.army,
-        page: 0xFF111111,
-        text: 0xFFFFFFFF,
-        cardText: 0xFFF4EAD0,
-      );
-      expect(functions.lastData('admin.saveTheme'), {
-        'scheme': 'army',
-        'accent': null,
-        'page': '#111111',
-        'card': null,
-        'text': '#FFFFFF',
-        'cardText': '#F4EAD0',
-      });
-      functions.handlers['admin.saveTheme'] = (_) => {'ok': true};
-      await expectLater(
-        repo.saveTheme(scheme: TeamScheme.army),
-        throwsA(isA<UnknownFailure>()),
-      );
-
-      await repo.deleteTheme(TeamScheme.custom1);
-      expect(functions.lastData('admin.deleteTheme'), {'scheme': 'custom1'});
-    },
-  );
+  test("reads the first theme editor's themes (#82)", () async {
+    await db.doc('config/app').set({
+      'themes': {
+        'army': {'accent': '#1E90FF', 'page': null, 'card': null},
+        'custom1': {'name': 'Night Game', 'base': 'navy', 'card': '#202A44'},
+        'custom2': {'name': 'No base'},
+      },
+    });
+    expect((await repo.watchConfig().first).themes, {
+      TeamScheme.army: const ThemeOverride(accent: 0xFF1E90FF),
+      TeamScheme.custom1: const ThemeOverride(
+        name: 'Night Game',
+        base: TeamScheme.navy,
+        card: 0xFF202A44,
+      ),
+    });
+  });
 }

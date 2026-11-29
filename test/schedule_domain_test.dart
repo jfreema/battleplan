@@ -16,7 +16,6 @@ import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
-import 'package:battleplan/features/schedule/presentation/event_row.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -557,7 +556,7 @@ void main() {
       );
     });
 
-    test("cards say who hasn't answered (6.2)", () {
+    test('cards name whose answer it is (6.2)', () {
       const luke = Participant(
         type: ParticipantType.player,
         id: 'p1',
@@ -569,10 +568,6 @@ void main() {
         name: 'Ann Lee',
         isMe: true,
       );
-      expect(unansweredText(l10n, const []), isNull);
-      expect(unansweredText(l10n, const [luke]), "Luke hasn't answered");
-      expect(unansweredText(l10n, const [mine]), "You haven't answered");
-      expect(unansweredText(l10n, const [luke, mine]), "2 haven't answered");
       expect(cardRsvpLabel(l10n, luke), 'Luke');
       expect(cardRsvpLabel(l10n, mine), 'You');
     });
@@ -601,9 +596,6 @@ void main() {
       // A player by their first name, my own player as You.
       expect(rsvpRowLabel(l10n, emma, 1), 'Emma');
       expect(rsvpRowLabel(l10n, self, 1), 'You');
-      expect(answerLabel(l10n, me, [me]), isNull);
-      expect(answerLabel(l10n, self, [self]), 'You');
-      expect(answerLabel(l10n, emma, [self, emma]), 'Emma');
       // The question over my buttons on the event screen.
       expect(rsvpHeading(l10n, [me]), 'Are you going?');
       expect(rsvpHeading(l10n, [self]), 'Are you going?');

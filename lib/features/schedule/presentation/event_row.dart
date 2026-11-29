@@ -288,18 +288,6 @@ class EventRow extends StatelessWidget {
   }
 }
 
-/// The label on one of my answers in a schedule row (PLAYER-9): "Emma"
-/// for a player I'm here for, "You" for my own player. Null when it's only
-/// me in a group.
-String? answerLabel(
-  AppLocalizations l10n,
-  Participant p,
-  List<Participant> participants,
-) {
-  if (!p.isPlayer) return participants.length > 1 ? l10n.eventYou : null;
-  return p.isMe ? l10n.eventYou : p.firstName;
-}
-
 /// The red "Canceled" badge (SCHED-7): a tag chip in the warning red,
 /// with its white text (design §3.6).
 class CanceledBadge extends StatelessWidget {

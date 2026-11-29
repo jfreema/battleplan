@@ -146,7 +146,6 @@ export const UpdateGroupInput = z
   .refine((g) => Object.entries(g).some(([k, v]) => k !== 'groupId' && v !== undefined), {
     message: 'Nothing to change.',
   });
-export type UpdateGroup = z.infer<typeof UpdateGroupInput>;
 
 
 // ---- Users (ADMIN-4) ---------------------------------------------------------

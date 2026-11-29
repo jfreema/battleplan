@@ -75,17 +75,6 @@ String filterLabel(AppLocalizations l10n, EventFilter f) => switch (f) {
   EventFilter.other => l10n.eventFilterOther,
 };
 
-/// The type filter's candy when it's on (design §3.7): Games tangerine,
-/// Practices grape, Other bubblegum.
-GumdropAccent filterAccent(BuildContext context, EventFilter f) {
-  final g = GumdropColors.of(context);
-  return switch (f) {
-    EventFilter.games => g.tangerine,
-    EventFilter.practices => g.grape,
-    EventFilter.other => g.bubblegum,
-  };
-}
-
 String statusLabel(AppLocalizations l10n, RsvpStatus s) => switch (s) {
   RsvpStatus.going => l10n.rsvpGoing,
   RsvpStatus.maybe => l10n.rsvpMaybe,
@@ -137,17 +126,6 @@ String? eventCountsText(
 int goingOf(Event event, {required bool isTeam}) => isTeam
     ? event.rsvpCounts.going
     : (event.rsvpCounts + event.staffCounts).going;
-
-/// Who I answer for that hasn't answered, on a card (6.2): "Luke hasn't
-/// answered", "You haven't answered", or "2 haven't answered". Null when
-/// all have.
-String? unansweredText(AppLocalizations l10n, List<Participant> waiting) =>
-    switch (waiting) {
-      [] => null,
-      [final p] when p.isMe || !p.isPlayer => l10n.rsvpYouNotAnswered,
-      [final p] => l10n.rsvpNameNotAnswered(p.firstName),
-      _ => l10n.rsvpNotAnswered(waiting.length),
-    };
 
 /// The label over one set of answer buttons (PLAYER-6): the player's first
 /// name ("Luke"), or "You" for the member's own player and for themselves

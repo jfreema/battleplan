@@ -39,7 +39,7 @@ Map<TeamScheme, ThemeOverride> allThemes(Ref ref) =>
     ref.watch(appConfigProvider.select((c) => c.value?.themes ?? const {}));
 
 /// The themes the app draws (#82): [allThemes] but any that's hard to read
-/// (#83, `themeReads`), which the editor and the server refuse but one saved
+/// (#83, `themeReads`), which the editor and the server refused but one saved
 /// by hand, or before the checks, could be. What the app root installs in
 /// `ThemeCatalog`, and what decides which saved themes the pickers offer
 /// and a pick may use.

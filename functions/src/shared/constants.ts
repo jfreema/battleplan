@@ -270,28 +270,6 @@ export type NotificationPref = (typeof notificationPrefValues)[number];
 export const notifyChannelValues = ['messages', 'replies', 'team', 'polls', 'events', 'documents'] as const;
 export type NotifyChannel = (typeof notifyChannelValues)[number];
 
-/** Each built-in scheme's text, and what it sits on, as '#RRGGBB' (#83): the theme editor's server check. */
-export const SCHEME_INK: Readonly<Record<string, SchemeInk>> = {
-  army: { page: '#474C2B', text: '#F4EAD0', tabbar: '#3D4124', field: '#575A3A', card: '#575A3A', cardText: '#F4EAD0', cardField: '#575A3A', popup: '#575A3A', candyInk: '#1A1A18' },
-  darkarmy: { page: '#0F2E1F', text: '#FFFFFF', tabbar: '#081F14', field: '#183E2C', card: '#183E2C', cardText: '#FFFFFF', cardField: '#183E2C', popup: '#183E2C', candyInk: '#050D09' },
-  light: { page: '#F2EBE0', text: '#1A1A18', tabbar: '#FFFFFF', field: '#FFFFFF', card: '#FFFFFF', cardText: '#1A1A18', cardField: '#FFFFFF', popup: '#FFFFFF', candyInk: '#1A1A18' },
-  dark: { page: '#0D0D0C', text: '#F4EAD0', tabbar: '#070707', field: '#252522', card: '#252522', cardText: '#F4EAD0', cardField: '#252522', popup: '#252522', candyInk: '#000000' },
-  navy: { page: '#101D3A', text: '#F2F6FF', tabbar: '#08101F', field: '#2B3850', card: '#2B3850', cardText: '#F2F6FF', cardField: '#2B3850', popup: '#2B3850', candyInk: '#02060F' },
-  sky: { page: '#BCD9F5', text: '#0B1531', tabbar: '#FFFFFF', field: '#FFFFFF', card: '#FFFFFF', cardText: '#0B1531', cardField: '#FFFFFF', popup: '#FFFFFF', candyInk: '#0B1531' },
-  skyblue: { page: '#BCD9F5', text: '#0B1531', tabbar: '#FFFFFF', field: '#FFFFFF', card: '#FFFFFF', cardText: '#0B1531', cardField: '#FFFFFF', popup: '#FFFFFF', candyInk: '#0B1531' },
-  candypop: { page: '#17307F', text: '#FFFFFF', tabbar: '#0E1E54', field: '#22409E', card: '#22409E', cardText: '#FFFFFF', cardField: '#22409E', popup: '#22409E', candyInk: '#050B24' },
-  wildcat: { page: '#5E1224', text: '#FFFFFF', tabbar: '#0B0B0B', field: '#701C30', card: '#701C30', cardText: '#FFFFFF', cardField: '#701C30', popup: '#701C30', candyInk: '#0B0B0B' },
-  purplegold: { page: '#461D7C', text: '#FFFFFF', tabbar: '#2E1157', field: '#55278F', card: '#55278F', cardText: '#FFFFFF', cardField: '#55278F', popup: '#55278F', candyInk: '#170730' },
-  scoreboard: { page: '#0D0D0C', text: '#F4EAD0', tabbar: '#070707', field: '#252522', card: '#252522', cardText: '#F4EAD0', cardField: '#252522', popup: '#252522', candyInk: '#000000' },
-  graphite: { page: '#2B323B', text: '#F1F4F7', tabbar: '#1E242B', field: '#3A434E', card: '#3A434E', cardText: '#F1F4F7', cardField: '#3A434E', popup: '#3A434E', candyInk: '#070A0D' },
-  tealwave: { page: '#2B323B', text: '#F1F4F7', tabbar: '#1E242B', field: '#3A434E', card: '#3A434E', cardText: '#F1F4F7', cardField: '#3A434E', popup: '#3A434E', candyInk: '#070A0D' },
-  tropicblue: { page: '#BCD9F5', text: '#0B1531', tabbar: '#FFFFFF', field: '#FFFFFF', card: '#FFFFFF', cardText: '#0B1531', cardField: '#FFFFFF', popup: '#FFFFFF', candyInk: '#0B1531' },
-  deserttan: { page: '#E4D6B4', text: '#24231B', tabbar: '#F4ECD8', field: '#F4ECD8', card: '#F4ECD8', cardText: '#24231B', cardField: '#F4ECD8', popup: '#F4ECD8', candyInk: '#24231B' },
-  sugarrush: { page: '#FFF4EA', text: '#2B1A4A', tabbar: '#FFFFFF', field: '#FFFFFF', card: '#FFFFFF', cardText: '#2B1A4A', cardField: '#FFFFFF', popup: '#FFFFFF', candyInk: '#2B1A4A' },
-};
-
-export type SchemeInk = { page: string; text: string; tabbar: string; field: string; card: string; cardText: string; cardField: string; popup: string; candyInk: string };
-
 /** Each Boot Camp Mix scheme's colors as they ship, by campColor, as '#RRGGBB' (#88): the theme editor's server check. */
 export const CAMP_PALETTES: Readonly<Record<string, Readonly<Record<CampColor, string>>>> = {
   army: { page: '#474C2B', panel: '#575A3A', tabBar: '#3D4124', ink: '#1A1A18', shadow: '#1A1A18', text: '#F4EAD0', muted: '#D3CCAE', panelText: '#F4EAD0', panelMuted: '#D3CCAE', headerLettering: '#F4EAD0', mustard: '#FF7F66', balloon: '#F2C230', red: '#F2C230', blue: '#5FA3C8', green: '#9AD04A', orange: '#F5A040', purple: '#AD8CD6', unansweredTag: '#7E8160', answerRow: '#4C5130', toolsRow: '#4C5130', disabledIcon: '#8E9173', camoGround: '#3F4722', camoBig: '#2A3016', camoMid: '#7F7A48', camoSmall: '#14170B', ballChain: '#1A1A18' },

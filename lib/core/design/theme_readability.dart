@@ -36,9 +36,9 @@ typedef ThemePair = ({Color fg, Color bg, ThemeProblem problem, String what});
 /// Every place [r]'s text or "you" color sits on a color a theme can
 /// change. A see-through color counts as drawn over what it's on. The
 /// colors that follow these (muted text, colored words, marks) are made to
-/// read by `SchemeRoles.withOverrides`, so they aren't checked here; the
-/// server checks the same pairs (`unreadableParts` in
-/// functions/src/admin/themes.ts).
+/// read by `SchemeRoles.withOverrides`, so they aren't checked here. The
+/// server checked the same pairs before it saved one, until the first
+/// editor's saves went with #54; the app still checks what was saved.
 List<ThemePair> themePairs(SchemeRoles r) => [
   (fg: r.text, bg: r.page, problem: ThemeProblem.textOnPage, what: 'page'),
   for (final (bg, what) in [(r.tabbar, 'tab bar'), (r.field, 'text boxes')])

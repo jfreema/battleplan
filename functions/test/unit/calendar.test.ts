@@ -15,7 +15,6 @@ import {
   type FeedEvent,
 } from '../../src/calendar/ics.js';
 import {
-  CALENDAR_TOKEN,
   calendarChanged,
   calendarEventOf,
   feedToken,
@@ -151,7 +150,7 @@ describe('a whole calendar', () => {
 describe('links and the team copy', () => {
   it('makes 43-character base64url tokens and finds them in the path', () => {
     const token = newCalendarToken();
-    expect(token).toMatch(CALENDAR_TOKEN);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(feedToken(`/cal/${token}.ics`)).toBe(token);
     expect(feedToken(`/cal/${token}`)).toBe(token);
     expect(feedToken(`/${token}.ics`)).toBe(token);

@@ -32,53 +32,6 @@ export function validDateOfBirth(value: string, now: Date, maxYears: number): bo
   return day.getTime() < today && day.getTime() >= earliest;
 }
 
-const EMAIL = /^\S+@\S+\.\S+$/;
-
-/**
- * Parses a pasted roster (PLAYER-1), one line per guardian: "Player name,
- * Guardian name, Guardian email", or for an adult player, "Player name,
- * Player's email". Lines with the same player name become one player with
- * up to 4 guardians and at most one email of their own. Returns the players
- * and any lines that couldn't be read. Mirrors the app's parser.
- */
-export function parsePastedRoster(text: string, maxGuardians = 4): { players: PlayerInput[]; problems: string[] } {
-  const byName = new Map<string, PlayerInput>();
-  const problems: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    const [player, second = '', guardianEmail = ''] = line.split(/[,\t]/).map((p) => p.trim());
-    if (!player) {
-      problems.push(line);
-      continue;
-    }
-    if (guardianEmail && !EMAIL.test(guardianEmail)) {
-      problems.push(line);
-      continue;
-    }
-    const key = player.toLowerCase();
-    const entry = byName.get(key) ?? { name: player, guardians: [] };
-    // "Jared Freeman, jared@example.com": the player's own email (an adult
-    // player), at most one per player. Mirrors the app's parser.
-    if (!guardianEmail && EMAIL.test(second)) {
-      if (entry.email) problems.push(line);
-      else entry.email = second;
-      byName.set(key, entry);
-      continue;
-    }
-    const guardianName = second;
-    if (guardianName || guardianEmail) {
-      if (entry.guardians.length >= maxGuardians) {
-        problems.push(line);
-      } else {
-        entry.guardians.push({ name: guardianName || null, email: guardianEmail || null });
-      }
-    }
-    byName.set(key, entry);
-  }
-  return { players: [...byName.values()], problems };
-}
-
 /** "Emma #7", or "Emma" without a number (PLAYER-8). */
 export function playerLabel(name: string, jerseyNumber?: string | null): string {
   const first = name.trim().split(/\s+/)[0] ?? name;

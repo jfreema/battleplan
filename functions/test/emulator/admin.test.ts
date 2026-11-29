@@ -165,8 +165,6 @@ describe('only super admins (ADMIN-8)', () => {
     ['updateConfig', {}],
     ['updateGroup', { groupId: 'thunder', name: 'Renamed' }],
     ['updatePlayer', { playerId: 'emma', displayName: 'Em' }],
-    ['saveTheme', { scheme: 'army', accent: '#123456' }],
-    ['deleteTheme', { scheme: 'army' }],
     ['saveCampTheme', { scheme: 'dark', colors: { red: '#F45B5B' } }],
     ['resetCampTheme', { scheme: 'dark' }],
     ['setGroupQuota', { groupId: 'thunder', quotaMb: 2048 }],
@@ -1214,124 +1212,6 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
     await config().delete();
     await asRoot(adminOp('resetCampTheme'), { scheme: 'army' });
     expect((await config().get()).exists).toBe(false);
-  });
-});
-
-describe('the theme editor (#82)', () => {
-  const themes = async () => ((await db().collection(Collections.config).doc('app').get()).get('themes') ?? {}) as Record<string, unknown>;
-
-  it('saves a built-in scheme\'s colors over a fresh config, upper-cased, and audits it', async () => {
-    const r = await asRoot<{ scheme: string }>(adminOp('saveTheme'), { scheme: 'army', accent: '#1e90ff', page: null });
-    expect(r.scheme).toBe('army');
-    expect(await themes()).toEqual({ army: { accent: '#1E90FF', page: null, card: null, text: null, cardText: null } });
-    const [entry] = await audits('saveTheme');
-    expect(entry).toMatchObject({ actorId: 'root', targetType: 'theme', targetId: 'army', before: null, after: { accent: '#1E90FF' } });
-  });
-
-  it('keeps the other themes and settings when one is saved', async () => {
-    await db().collection(Collections.config).doc('app').set({ supportEmail: 'help@example.com', themes: { navy: { accent: '#FDD023', page: null, card: null } } });
-    await asRoot(adminOp('saveTheme'), { scheme: 'sky', card: '#FFFFFF' });
-    const saved = (await db().collection(Collections.config).doc('app').get()).data()!;
-    expect(saved.supportEmail).toBe('help@example.com');
-    expect(saved.themes).toEqual({
-      navy: { accent: '#FDD023', page: null, card: null },
-      sky: { accent: null, page: null, card: '#FFFFFF', text: null, cardText: null },
-    });
-  });
-
-  it('puts new themes in the first free slot, keeps a name and base an edit leaves out, and refuses a thirteenth', async () => {
-    const first = await asRoot<{ scheme: string }>(adminOp('saveTheme'), { name: ' Night Game ', base: 'dark', accent: '#FFAA00' });
-    expect(first.scheme).toBe('custom1');
-    const second = await asRoot<{ scheme: string }>(adminOp('saveTheme'), { name: 'Sunrise', base: 'light' });
-    expect(second.scheme).toBe('custom2');
-    // An edit with colors only keeps the name and base.
-    await asRoot(adminOp('saveTheme'), { scheme: 'custom1', page: '#000000' });
-    expect((await themes()).custom1).toEqual({ name: 'Night Game', base: 'dark', accent: null, page: '#000000', card: null, text: null, cardText: null });
-    // A deleted slot is the next one taken.
-    await asRoot(adminOp('deleteTheme'), { scheme: 'custom1' });
-    expect((await asRoot<{ scheme: string }>(adminOp('saveTheme'), { name: 'Again', base: 'navy' })).scheme).toBe('custom1');
-    for (let i = 3; i <= 12; i++) await asRoot(adminOp('saveTheme'), { name: `Theme ${i}`, base: 'army' });
-    await expect(asRoot(adminOp('saveTheme'), { name: 'One more', base: 'army' })).rejects.toMatchObject({
-      code: 'failed-precondition',
-      details: { reason: 'no-room' },
-    });
-  });
-
-  it('refuses a saved theme with no name or base, a saved theme as a base, and colors that aren\'t #RRGGBB', async () => {
-    await expect(asRoot(adminOp('saveTheme'), { base: 'army' })).rejects.toMatchObject({ details: { reason: 'theme-needs-name' } });
-    await expect(asRoot(adminOp('saveTheme'), { scheme: 'custom3', name: 'No base' })).rejects.toMatchObject({
-      details: { reason: 'theme-needs-name' },
-    });
-    for (const bad of [
-      { name: 'Loop', base: 'custom1' },
-      { name: 'x'.repeat(31), base: 'army' },
-      { scheme: 'army', accent: 'red' },
-      { scheme: 'army', page: '#12345' },
-      { scheme: 'plaid', accent: '#123456' },
-    ]) {
-      await expect(asRoot(adminOp('saveTheme'), bad)).rejects.toMatchObject({ code: 'invalid-argument' });
-    }
-    expect(await themes()).toEqual({});
-  });
-
-  it('saves text colors, and refuses colors nearly the same as what they sit on, saving nothing (#83)', async () => {
-    await asRoot(adminOp('saveTheme'), { scheme: 'purplegold', text: '#fdd023' });
-    expect((await themes()).purplegold).toEqual({ accent: null, page: null, card: null, text: '#FDD023', cardText: null });
-    // Maroon buttons on Light take white writing.
-    await asRoot(adminOp('saveTheme'), { name: 'Maroon Day', base: 'light', accent: '#7F1D1D' });
-    // A yellow page goes, whatever the text: only nearly the same is refused.
-    await asRoot(adminOp('saveTheme'), { scheme: 'army', page: '#FDD023' });
-    for (const [bad, part] of [
-      [{ scheme: 'army', page: '#F4EAD0' }, 'text on page'],
-      [{ scheme: 'army', text: '#474C2B' }, 'text on page'],
-      // Sky Blue's white cards (a stored Tropic Blue is drawn as Sky Blue
-      // since #106, and checked as it).
-      [{ scheme: 'sky', cardText: '#FFFFFF' }, 'text on cards'],
-      [{ scheme: 'tropicblue', cardText: '#FFFFFF' }, 'text on cards'],
-      [{ scheme: 'army', page: '#FFFFFF', text: '#3D4124' }, 'text on tab bar'],
-      [{ scheme: 'light', accent: '#FBF5E6' }, 'buttons on page'],
-      // Central Wildcats' maroon page (#86).
-      [{ scheme: 'wildcat', accent: '#661729' }, 'buttons on page'],
-      [{ name: 'Snow', base: 'light', accent: '#FFFFFF' }, 'buttons on cards'],
-    ] as [object, string][]) {
-      await expect(asRoot(adminOp('saveTheme'), bad)).rejects.toMatchObject({
-        code: 'failed-precondition',
-        details: { reason: 'unreadable-theme', parts: expect.arrayContaining([part]) },
-      });
-    }
-    // An edit is checked against the base it keeps.
-    await expect(asRoot(adminOp('saveTheme'), { scheme: 'custom1', text: '#FBF5E6' })).rejects.toMatchObject({
-      details: { reason: 'unreadable-theme' },
-    });
-    expect(Object.keys(await themes()).sort()).toEqual(['army', 'custom1', 'purplegold']);
-    expect((await audits('saveTheme')).length).toBe(3);
-  });
-
-  it('deleting a built-in scheme\'s colors puts it back and leaves picks of it alone', async () => {
-    await asRoot(adminOp('saveTheme'), { scheme: 'army', accent: '#79BBFF' });
-    await groups().doc('thunder').update({ colorScheme: 'army' });
-    await asRoot(adminOp('deleteTheme'), { scheme: 'army' });
-    expect(await themes()).toEqual({});
-    expect((await groups().doc('thunder').get()).get('colorScheme')).toBe('army');
-  });
-
-  it('deleting a saved theme clears every pick of it: members\', teams\' and people\'s own', async () => {
-    await asRoot(adminOp('saveTheme'), { name: 'Night Game', base: 'dark' });
-    await asRoot(adminOp('saveTheme'), { name: 'Sunrise', base: 'light' });
-    const members = db().collection(Collections.groupMembers);
-    await members.doc('thunder_sam').update({ colorScheme: 'custom1' });
-    await members.doc('thunder_lee').update({ colorScheme: 'custom2' });
-    await groups().doc('thunder').update({ colorScheme: 'custom1' });
-    await users().doc('pat').update({ colorScheme: 'custom1' });
-    const r = await asRoot<{ cleared: number }>(adminOp('deleteTheme'), { scheme: 'custom1' });
-    expect(r.cleared).toBe(3);
-    expect(Object.keys(await themes())).toEqual(['custom2']);
-    expect((await members.doc('thunder_sam').get()).get('colorScheme')).toBeUndefined();
-    expect((await members.doc('thunder_lee').get()).get('colorScheme')).toBe('custom2');
-    expect((await groups().doc('thunder').get()).get('colorScheme')).toBeUndefined();
-    expect((await users().doc('pat').get()).get('colorScheme')).toBeUndefined();
-    const [entry] = await audits('deleteTheme');
-    expect(entry).toMatchObject({ targetId: 'custom1', before: { name: 'Night Game', base: 'dark' }, after: { picksCleared: 3 } });
   });
 });
 

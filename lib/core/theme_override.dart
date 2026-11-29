@@ -96,10 +96,6 @@ final class ThemeOverride {
       '${hexOfColor(cardText)})';
 }
 
-/// How long a saved theme's name can be; the server checks it too
-/// (`THEME_NAME_MAX` in functions/src/admin/themes.ts).
-const themeNameMax = 30;
-
 /// The reserved slots saved themes take (#82): stored and checked like any
 /// scheme, so a pick of one needs nothing new from the rules or the models.
 extension SavedThemeSlots on TeamScheme {

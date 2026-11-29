@@ -29,7 +29,7 @@ After an intended UI change, run `--update-goldens` on macOS (`test/goldens/read
 - **48 × 48 targets.**
   - Poll options are at least 48 tall.
   - A one-line chat bubble is 48 tall (vertical padding went from 8 to 12).
-  - Reaction chips get a 48-point target through the new `TapTargetPadding` in `lib/core/widgets/tap_target.dart`, padded the way Material's buttons are, so the chip looks the same.
+  - Reaction chips get a 48-point target through the new `TapTargetPadding` in `lib/core/widgets/tap_target.dart`, padded the way Material's buttons are, so the chip looks the same. (Since 1.1 the chips set their own 48-point minimum, and `TapTargetPadding`, which nothing used then, went with #54.)
   - Reaction picker buttons are at least 48 × 48.
   - The storage banner's dismiss button is no longer compact.
 - **Focus.** The theme adds a 3 px primary-colored ring to focused filled, outlined, text, icon, and segmented buttons. `focusColor` is stronger (primary at 24%) for InkWell rows. Material's default focus overlay was hard to see.

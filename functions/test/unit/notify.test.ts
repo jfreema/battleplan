@@ -12,7 +12,6 @@ import {
   levelAllowsPush,
   memberSettingsOf,
   prefAllowsPush,
-  pushAllowed,
   pushRetry,
   sendWithRetries,
   shouldDeleteToken,
@@ -110,17 +109,6 @@ describe('prefAllowsPush (NOTIF-4)', () => {
     expect(prefAllowsPush('eventCreated', { events: false, eventsNew: true })).toBe(true);
     expect(prefAllowsPush('eventChanged', { events: true, eventsChanged: false })).toBe(false);
     expect(prefAllowsPush('eventChanged', { events: false, eventsNew: true })).toBe(false);
-  });
-});
-
-describe('pushAllowed', () => {
-  it('needs both the team settings and the global switch', () => {
-    expect(pushAllowed('message', unmuted, { messages: true }, now)).toBe(true);
-    expect(pushAllowed('message', unmuted, { messages: false }, now)).toBe(false);
-    expect(pushAllowed('message', { level: 'important', mutedUntilMs: null }, { messages: true }, now)).toBe(false);
-    expect(pushAllowed('reply', { level: 'important', mutedUntilMs: null }, { replies: true }, now)).toBe(true);
-    expect(pushAllowed('reply', { level: 'important', mutedUntilMs: null }, { replies: false }, now)).toBe(false);
-    expect(pushAllowed('reply', { level: 'all', mutedUntilMs: now + 1 }, {}, now)).toBe(false);
   });
 });
 

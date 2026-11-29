@@ -470,35 +470,6 @@ class FunctionsAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<TeamScheme> saveTheme({
-    TeamScheme? scheme,
-    String? name,
-    TeamScheme? base,
-    int? accent,
-    int? page,
-    int? card,
-    int? text,
-    int? cardText,
-  }) async {
-    final result = await _call('saveTheme', {
-      'scheme': ?scheme?.value,
-      'name': ?name?.trim(),
-      'base': ?base?.value,
-      'accent': _hex(accent),
-      'page': _hex(page),
-      'card': _hex(card),
-      'text': _hex(text),
-      'cardText': _hex(cardText),
-    });
-    return TeamScheme.tryParse(result['scheme'] as String?) ??
-        (throw const UnknownFailure('adminSaveTheme: no scheme'));
-  }
-
-  @override
-  Future<void> deleteTheme(TeamScheme scheme) =>
-      _call('deleteTheme', {'scheme': scheme.value});
-
-  @override
   Future<void> saveCampTheme(TeamScheme scheme, CampTheme theme) =>
       _call('saveCampTheme', {
         'scheme': scheme.value,

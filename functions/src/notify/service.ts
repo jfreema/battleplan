@@ -100,16 +100,6 @@ export function prefAllowsPush(kind: NotifyKind, prefs: Record<string, unknown> 
   return true;
 }
 
-/** Both push checks together (ARCH §6.5 step 3). */
-export function pushAllowed(
-  kind: NotifyKind,
-  member: Omit<MemberSettings, 'uid'>,
-  prefs: Record<string, unknown> | undefined,
-  nowMs: number,
-): boolean {
-  return levelAllowsPush(kind, member, nowMs) && prefAllowsPush(kind, prefs);
-}
-
 /** Whether an account can be notified: it exists and isn't disabled (ARCH §6.5 step 1). */
 export function canReceive(profile: Profile | undefined): boolean {
   return profile !== undefined && profile.status !== 'disabled';
