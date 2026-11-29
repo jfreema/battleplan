@@ -30,6 +30,30 @@ out=build/hosting
 app="$out/app"
 well_known_src="hosting/well-known/$flavor"
 
+# 0. The pages' Content-Security-Policy (firebase.json, #5) allows the
+# website no inline scripts, styles or event handlers, and the web app no
+# inline scripts: a page that grows one fails here, not in a browser.
+python3 - website/*.html web/index.html <<'PY'
+import os, re, sys
+bad = []
+for path in sys.argv[1:]:
+    if not os.path.isfile(path):
+        continue
+    text = open(path).read()
+    for m in re.finditer(r'<script\b([^>]*)>', text):
+        if 'src=' not in m.group(1) and 'application/ld+json' not in m.group(1):
+            bad.append(f'{path}: an inline <script>')
+    if path.startswith('website/'):
+        if re.search(r'<style\b', text):
+            bad.append(f'{path}: a <style> element')
+        if re.search(r'\sstyle="', text):
+            bad.append(f'{path}: a style="" attribute')
+        if re.search(r'\son[a-z]+="', text):
+            bad.append(f'{path}: an inline event handler')
+if bad:
+    sys.exit("Not allowed by the pages' Content-Security-Policy (firebase.json):\n" + "\n".join(bad))
+PY
+
 rm -rf "$out"
 mkdir -p "$out"
 

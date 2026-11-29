@@ -1267,3 +1267,6 @@ html[data-scheme="sugarrush"] {
   --page-lip: #f19e52;
 }
 /* ---------- END GENERATED SCHEMES ---------- */
+
+/* The 404 page's help line, below its buttons (#5: no inline styles). */
+.notfound-help { margin-top: 28px; }
