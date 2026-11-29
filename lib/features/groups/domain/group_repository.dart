@@ -48,7 +48,7 @@ abstract interface class GroupRepository {
 
   /// Gives one team its own storage limit in MB, 1 to
   /// [Limits.storageQuotaMaxMb], or with null puts it back on the default,
-  /// through `adminSetGroupQuota` (STORE-6). Super admins only.
+  /// through the admin callable's `setGroupQuota` (STORE-6). Super admins only.
   Future<void> setStorageQuota(GroupId id, int? quotaMb);
 
   /// Hands the team to another member (TEAM-6). Owner only.

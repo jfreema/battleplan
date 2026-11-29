@@ -11,40 +11,12 @@ export {
 } from './accounts/handlers.js';
 export { onUserUpdated } from './accounts/triggers.js';
 export { auditDocumentDeleted, auditEventDeleted } from './audit/triggers.js';
-export {
-  adminArchiveGroup,
-  adminCreateUser,
-  adminDashboard,
-  adminDeleteGroup,
-  adminDeleteTheme,
-  adminDeleteUser,
-  adminGetTeam,
-  adminGetUser,
-  adminListAudit,
-  adminListReports,
-  adminListTeams,
-  adminListUsers,
-  adminOpenGroup,
-  adminResetCampTheme,
-  adminResolveReport,
-  adminRevokeSessions,
-  adminSaveCampTheme,
-  adminSaveTheme,
-  adminSendPasswordReset,
-  adminSetGroupSuspended,
-  adminSetSuperAdmin,
-  adminSetUserDisabled,
-  adminUpdateConfig,
-  adminUpdateGroup,
-  adminUpdatePlayer,
-  adminUpdateUser,
-} from './admin/handlers.js';
+export { admin } from './admin/handlers.js';
 export { importDocuments, importEvents, importMessages } from './imports/handlers.js';
 export { calendarFeed, setCalendarLink } from './calendar/handlers.js';
 export { answerPage, emailRsvpReminder } from './answers/handlers.js';
 export {
   addMemberByEmail,
-  adminSetGroupQuota,
   archiveGroup,
   convertToTeam,
   createGroup,

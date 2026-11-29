@@ -305,8 +305,10 @@ class FirestoreGroupRepository implements GroupRepository {
   );
 
   @override
-  Future<void> setStorageQuota(GroupId id, int? quotaMb) =>
-      _call('adminSetGroupQuota', {'groupId': id.value, 'quotaMb': quotaMb});
+  Future<void> setStorageQuota(GroupId id, int? quotaMb) => _call('admin', {
+    'op': 'setGroupQuota',
+    'data': {'groupId': id.value, 'quotaMb': quotaMb},
+  });
 
   Future<void> _call(
     String name,

@@ -7,7 +7,8 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as admin from '../../src/admin/handlers.js';
+import { admin, ADMIN_OPS } from '../../src/admin/handlers.js';
+import { adminOp } from '../ops.js';
 import type { Email } from '../../src/email/service.js';
 import { auth, db, storage } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
@@ -141,37 +142,43 @@ beforeEach(async () => {
 });
 
 describe('only super admins (ADMIN-8)', () => {
-  // Every callable, with input that would otherwise work.
-  const calls: [string, Callable, object][] = [
-    ['adminDashboard', admin.adminDashboard, {}],
-    ['adminListTeams', admin.adminListTeams, {}],
-    ['adminGetTeam', admin.adminGetTeam, { groupId: 'thunder' }],
-    ['adminOpenGroup', admin.adminOpenGroup, { groupId: 'thunder' }],
-    ['adminSetGroupSuspended', admin.adminSetGroupSuspended, { groupId: 'thunder', suspended: true }],
-    ['adminArchiveGroup', admin.adminArchiveGroup, { groupId: 'thunder', archived: true }],
-    ['adminDeleteGroup', admin.adminDeleteGroup, { groupId: 'thunder', confirmName: 'Thunder' }],
-    ['adminListUsers', admin.adminListUsers, {}],
-    ['adminGetUser', admin.adminGetUser, { uid: 'sam' }],
-    ['adminCreateUser', admin.adminCreateUser, { email: 'new@example.com', displayName: 'New' }],
-    ['adminUpdateUser', admin.adminUpdateUser, { uid: 'sam', displayName: 'Sammy' }],
-    ['adminSetUserDisabled', admin.adminSetUserDisabled, { uid: 'sam', disabled: true }],
-    ['adminRevokeSessions', admin.adminRevokeSessions, { uid: 'sam' }],
-    ['adminSendPasswordReset', admin.adminSendPasswordReset, { uid: 'sam' }],
-    ['adminDeleteUser', admin.adminDeleteUser, { uid: 'sam' }],
-    ['adminSetSuperAdmin', admin.adminSetSuperAdmin, { uid: 'pat', superAdmin: true }],
-    ['adminListReports', admin.adminListReports, {}],
-    ['adminListAudit', admin.adminListAudit, { sort: 'who' }],
-    ['adminResolveReport', admin.adminResolveReport, { reportId: 'r1', action: 'dismiss', note: 'ok' }],
-    ['adminUpdateConfig', admin.adminUpdateConfig, {}],
-    ['adminUpdateGroup', admin.adminUpdateGroup, { groupId: 'thunder', name: 'Renamed' }],
-    ['adminUpdatePlayer', admin.adminUpdatePlayer, { playerId: 'emma', displayName: 'Em' }],
-    ['adminSaveTheme', admin.adminSaveTheme, { scheme: 'army', accent: '#123456' }],
-    ['adminDeleteTheme', admin.adminDeleteTheme, { scheme: 'army' }],
-    ['adminSaveCampTheme', admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#F45B5B' } }],
-    ['adminResetCampTheme', admin.adminResetCampTheme, { scheme: 'dark' }],
+  // Every op, with input that would otherwise work.
+  const calls: [string, object][] = [
+    ['dashboard', {}],
+    ['listTeams', {}],
+    ['getTeam', { groupId: 'thunder' }],
+    ['openGroup', { groupId: 'thunder' }],
+    ['setGroupSuspended', { groupId: 'thunder', suspended: true }],
+    ['archiveGroup', { groupId: 'thunder', archived: true }],
+    ['deleteGroup', { groupId: 'thunder', confirmName: 'Thunder' }],
+    ['listUsers', {}],
+    ['getUser', { uid: 'sam' }],
+    ['createUser', { email: 'new@example.com', displayName: 'New' }],
+    ['updateUser', { uid: 'sam', displayName: 'Sammy' }],
+    ['setUserDisabled', { uid: 'sam', disabled: true }],
+    ['revokeSessions', { uid: 'sam' }],
+    ['sendPasswordReset', { uid: 'sam' }],
+    ['deleteUser', { uid: 'sam' }],
+    ['setSuperAdmin', { uid: 'pat', superAdmin: true }],
+    ['listReports', {}],
+    ['listAudit', { sort: 'who' }],
+    ['resolveReport', { reportId: 'r1', action: 'dismiss', note: 'ok' }],
+    ['updateConfig', {}],
+    ['updateGroup', { groupId: 'thunder', name: 'Renamed' }],
+    ['updatePlayer', { playerId: 'emma', displayName: 'Em' }],
+    ['saveTheme', { scheme: 'army', accent: '#123456' }],
+    ['deleteTheme', { scheme: 'army' }],
+    ['saveCampTheme', { scheme: 'dark', colors: { red: '#F45B5B' } }],
+    ['resetCampTheme', { scheme: 'dark' }],
+    ['setGroupQuota', { groupId: 'thunder', quotaMb: 2048 }],
   ];
 
-  it.each(calls)('%s refuses team owners and anyone without the claim', async (_name, fn, data) => {
+  it('lists every op', () => {
+    expect(calls.map(([op]) => op).sort()).toEqual(Object.keys(ADMIN_OPS).sort());
+  });
+
+  it.each(calls)('%s refuses team owners and anyone without the claim', async (op, data) => {
+    const fn = adminOp(op);
     await expect(run(fn, 'pat', data)).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(run(fn, 'pat', data, { superAdmin: 'true' })).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(
@@ -179,8 +186,18 @@ describe('only super admins (ADMIN-8)', () => {
     ).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
+  it("refuses an op it doesn't know, or none, even from a super admin (#54)", async () => {
+    for (const data of [{ op: 'nope' }, { op: 'toString' }, { op: 'adminDashboard' }]) {
+      await expect(asRoot(admin, data)).rejects.toMatchObject({ code: 'invalid-argument', message: 'unknown-op' });
+    }
+    for (const data of [{}, { op: '' }, { op: 7 }, { data: {} }]) {
+      await expect(asRoot(admin, data)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    expect((await db().collection(Collections.auditLogs).get()).size).toBe(0);
+  });
+
   it('changed nothing and audited nothing for the refused calls', async () => {
-    for (const [, fn, data] of calls) await run(fn, 'pat', data).catch(() => undefined);
+    for (const [op, data] of calls) await run(adminOp(op), 'pat', data).catch(() => undefined);
     expect((await db().collection(Collections.auditLogs).get()).size).toBe(0);
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeNull();
     expect((await auth().getUser('sam')).disabled).toBe(false);
@@ -198,7 +215,7 @@ describe('dashboard (ADMIN-1)', () => {
     const reports = db().collection(Collections.reports);
     await reports.add({ groupId: 'thunder', status: 'open', createdAt: ago(1) });
     await reports.add({ groupId: 'thunder', status: 'dismissed', createdAt: ago(2) });
-    expect(await asRoot(admin.adminDashboard)).toEqual({
+    expect(await asRoot(adminOp('dashboard'))).toEqual({
       users: 4,
       teams: 3,
       newTeams: 1,
@@ -217,7 +234,7 @@ describe('dashboard (ADMIN-1)', () => {
 
 describe('teams (ADMIN-2)', () => {
   type TeamPage = { rows: { id: string; ownerName: string; status: string; createdAt: string }[]; nextCursor: string | null };
-  const list = (data: object) => asRoot<TeamPage>(admin.adminListTeams, data);
+  const list = (data: object) => asRoot<TeamPage>(adminOp('listTeams'), data);
   const ids = (page: TeamPage) => page.rows.map((r) => r.id);
 
   beforeEach(async () => {
@@ -286,13 +303,13 @@ describe('teams (ADMIN-2)', () => {
 
   it("keeps each team's status as it is archived, suspended, restored, and unsuspended", async () => {
     const status = async (id: string) => (await groups().doc(id).get()).get('status');
-    await asRoot(admin.adminSetGroupSuspended, { groupId: 'hawks', suspended: true });
+    await asRoot(adminOp('setGroupSuspended'), { groupId: 'hawks', suspended: true });
     expect(await status('hawks')).toBe('suspended');
-    await asRoot(admin.adminArchiveGroup, { groupId: 'hawks', archived: false });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'hawks', archived: false });
     expect(await status('hawks')).toBe('suspended');
-    await asRoot(admin.adminSetGroupSuspended, { groupId: 'hawks', suspended: false });
+    await asRoot(adminOp('setGroupSuspended'), { groupId: 'hawks', suspended: false });
     expect(await status('hawks')).toBe('active');
-    await asRoot(admin.adminArchiveGroup, { groupId: 'thunder', archived: true });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'thunder', archived: true });
     expect(await status('thunder')).toBe('archived');
     expect(ids(await list({ status: 'archived', sort: 'storage' }))).toEqual(['thunder']);
     expect(ids(await list({ status: 'active', sort: 'members' }))).toEqual(['bears', 'hawks']);
@@ -336,7 +353,7 @@ describe('team detail and actions (ADMIN-3)', () => {
       players: unknown[];
       invites: { code: string; useCount: number }[];
       counts: object;
-    }>(admin.adminGetTeam, { groupId: 'thunder' });
+    }>(adminOp('getTeam'), { groupId: 'thunder' });
     expect(detail.team).toMatchObject({ id: 'thunder', name: 'Thunder', status: 'active', storageBytes: 300 * MB });
     expect(typeof detail.team.createdAt).toBe('string');
     expect(detail.ownerName).toBe('Pat Owner');
@@ -348,14 +365,14 @@ describe('team detail and actions (ADMIN-3)', () => {
     await db().collection(Collections.playerGuardians).doc('p1_sam').set({ groupId: 'thunder', playerId: 'p1', uid: 'sam', relation: 'self', via: 'claim' });
     await db().collection(Collections.playerGuardians).doc('p1_lee').set({ groupId: 'thunder', playerId: 'p1', uid: 'lee', via: 'admin' });
     const withPlayers = await asRoot<{ players: { id: string; status: string }[]; guardians: { uid: string; relation: string }[] }>(
-      admin.adminGetTeam,
+      adminOp('getTeam'),
       { groupId: 'thunder' },
     );
     expect(withPlayers.players.map((p) => `${p.id}:${p.status}`).sort()).toEqual(['p1:active', 'p2:pending']);
     expect(withPlayers.guardians.map((g) => `${g.uid}:${g.relation}`).sort()).toEqual(['lee:guardian', 'sam:self']);
     expect(detail.invites).toEqual([expect.objectContaining({ code: 'CODE1234', useCount: 2 })]);
     expect(detail.counts).toEqual({ events: 1, documents: 2, polls: 0 });
-    await expect(asRoot(admin.adminGetTeam, { groupId: 'nope' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(asRoot(adminOp('getTeam'), { groupId: 'nope' })).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('lists the latest messages to review, newest first, leaving out deleted and system ones', async () => {
@@ -369,7 +386,7 @@ describe('team detail and actions (ADMIN-3)', () => {
     await message('m3', 10, { deletedAt: ago(0), text: '' });
     await message('m4', 5, { type: 'system', authorId: '', text: 'Sam joined' });
     await message('x1', 1, { groupId: 'hawks' });
-    const detail = await asRoot<{ recentMessages: Record<string, unknown>[] }>(admin.adminGetTeam, { groupId: 'thunder' });
+    const detail = await asRoot<{ recentMessages: Record<string, unknown>[] }>(adminOp('getTeam'), { groupId: 'thunder' });
     expect(detail.recentMessages.map((m) => [m.id, m.authorName, m.text, m.photoCount])).toEqual([
       ['m2', 'Sam Rivera', '', 2],
       ['m1', 'Sam Rivera', 'Message m1', 0],
@@ -401,18 +418,18 @@ describe('team detail and actions (ADMIN-3)', () => {
   });
 
   it('records each View team in the audit log', async () => {
-    await asRoot(admin.adminOpenGroup, { groupId: 'thunder' });
-    await asRoot(admin.adminOpenGroup, { groupId: 'thunder' });
+    await asRoot(adminOp('openGroup'), { groupId: 'thunder' });
+    await asRoot(adminOp('openGroup'), { groupId: 'thunder' });
     const entries = await audits('viewGroup');
     expect(entries).toHaveLength(2);
     expect(entries[0]).toMatchObject({ actorId: 'root', groupId: 'thunder', targetType: 'group', targetId: 'thunder' });
-    await expect(asRoot(admin.adminOpenGroup, { groupId: 'nope' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(asRoot(adminOp('openGroup'), { groupId: 'nope' })).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('suspends and unsuspends a team, with the note in the audit log', async () => {
-    await asRoot(admin.adminSetGroupSuspended, { groupId: 'thunder', suspended: true, note: 'Spam team' });
+    await asRoot(adminOp('setGroupSuspended'), { groupId: 'thunder', suspended: true, note: 'Spam team' });
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeInstanceOf(Timestamp);
-    await asRoot(admin.adminSetGroupSuspended, { groupId: 'thunder', suspended: false });
+    await asRoot(adminOp('setGroupSuspended'), { groupId: 'thunder', suspended: false });
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeNull();
     const [on] = await audits('suspendGroup');
     expect(on).toMatchObject({ groupId: 'thunder', before: { suspended: false }, after: { suspended: true, note: 'Spam team' } });
@@ -420,9 +437,9 @@ describe('team detail and actions (ADMIN-3)', () => {
   });
 
   it('archives and restores any team', async () => {
-    await asRoot(admin.adminArchiveGroup, { groupId: 'thunder', archived: true });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'thunder', archived: true });
     expect((await groups().doc('thunder').get()).get('archivedAt')).toBeInstanceOf(Timestamp);
-    await asRoot(admin.adminArchiveGroup, { groupId: 'hawks', archived: false });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'hawks', archived: false });
     expect((await groups().doc('hawks').get()).get('archivedAt')).toBeNull();
     expect(await audits('archiveGroup')).toHaveLength(1);
     expect(await audits('restoreGroup')).toHaveLength(1);
@@ -431,14 +448,14 @@ describe('team detail and actions (ADMIN-3)', () => {
   it('audits archive and restore with the state before and after (ADMIN-6), keeping the first archive date', async () => {
     const hawksArchivedAt = (await groups().doc('hawks').get()).get('archivedAt').toDate().toISOString();
     // hawks is already archived: archiving again changes nothing and says so.
-    await asRoot(admin.adminArchiveGroup, { groupId: 'hawks', archived: true });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'hawks', archived: true });
     expect((await groups().doc('hawks').get()).get('archivedAt').toDate().toISOString()).toBe(hawksArchivedAt);
-    await asRoot(admin.adminArchiveGroup, { groupId: 'thunder', archived: true });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'thunder', archived: true });
     expect((await audits('archiveGroup')).map((a) => [a.groupId, a.before, a.after])).toEqual([
       ['hawks', { archived: true, archivedAt: hawksArchivedAt }, { archived: true }],
       ['thunder', { archived: false, archivedAt: null }, { archived: true }],
     ]);
-    await asRoot(admin.adminArchiveGroup, { groupId: 'hawks', archived: false });
+    await asRoot(adminOp('archiveGroup'), { groupId: 'hawks', archived: false });
     expect((await audits('restoreGroup'))[0]).toMatchObject({
       before: { archived: true, archivedAt: hawksArchivedAt },
       after: { archived: false },
@@ -455,12 +472,12 @@ describe('team detail and actions (ADMIN-3)', () => {
 
   it('deletes a team only when its name is typed', async () => {
     await storage().bucket().file('groups/thunder/avatar/a.jpg').save(Buffer.alloc(4), { contentType: 'image/jpeg' });
-    await expect(asRoot(admin.adminDeleteGroup, { groupId: 'thunder', confirmName: 'Thunderr' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('deleteGroup'), { groupId: 'thunder', confirmName: 'Thunderr' })).rejects.toMatchObject({
       code: 'invalid-argument',
       message: 'name-mismatch',
     });
     expect((await groups().doc('thunder').get()).exists).toBe(true);
-    await asRoot(admin.adminDeleteGroup, { groupId: 'thunder', confirmName: ' Thunder ' });
+    await asRoot(adminOp('deleteGroup'), { groupId: 'thunder', confirmName: ' Thunder ' });
     expect((await groups().doc('thunder').get()).exists).toBe(false);
     expect((await db().collection(Collections.groupMembers).where('groupId', '==', 'thunder').get()).size).toBe(0);
     const [exists] = await storage().bucket().file('groups/thunder/avatar/a.jpg').exists();
@@ -487,7 +504,7 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
   });
 
   it('changes the profile and settings, merging settings, and audits before and after', async () => {
-    await asRoot(admin.adminUpdateGroup, {
+    await asRoot(adminOp('updateGroup'), {
       groupId: 'thunder', name: ' Thunder 12U ', description: 'New', color: '#0F8A5F', sport: 'baseball',
       timeZone: 'America/Denver', settings: { allowMaybe: false, defaultReminderOffsets: [60, 1440] },
     });
@@ -504,13 +521,13 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
   });
 
   it("sets the team's default color scheme (SET-2), audited", async () => {
-    await asRoot(admin.adminUpdateGroup, { groupId: 'thunder', colorScheme: 'navy' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', colorScheme: 'navy' });
     expect((await groups().doc('thunder').get()).get('colorScheme')).toBe('navy');
     expect((await audits('updateGroup'))[0]).toMatchObject({ before: { colorScheme: null }, after: { colorScheme: 'navy' } });
   });
 
   it("sets where new members' notifications start (TEAM-5, NOTIF-3), audited", async () => {
-    await asRoot(admin.adminUpdateGroup, { groupId: 'thunder', newMemberNotificationLevel: 'none' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', newMemberNotificationLevel: 'none' });
     const t = (await groups().doc('thunder').get()).data()!;
     expect(t.newMemberNotificationLevel).toBe('none');
     // Outside settings, which older builds write whole.
@@ -523,19 +540,19 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
 
   it("keeps a basic group without a sport (TEAM-14)", async () => {
     await groups().doc('thunder').update({ kind: 'group', sport: 'other' });
-    await expect(asRoot(admin.adminUpdateGroup, { groupId: 'thunder', sport: 'soccer' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', sport: 'soccer' })).rejects.toMatchObject({
       message: 'no-sport',
     });
-    await asRoot(admin.adminUpdateGroup, { groupId: 'thunder', name: 'Book club', sport: 'other' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', name: 'Book club', sport: 'other' });
     expect((await groups().doc('thunder').get()).get('name')).toBe('Book club');
   });
 
   it('saves an uploaded logo and chat background', async () => {
     await upload('groups/thunder/avatar/1.jpg');
     await upload('groups/thunder/theme/1.jpg');
-    await asRoot(admin.adminUpdateGroup, { groupId: 'thunder', photoPath: 'groups/thunder/avatar/1.jpg' });
-    await asRoot(admin.adminUpdateGroup, { groupId: 'thunder', backgroundPath: 'groups/thunder/theme/1.jpg' });
-    await asRoot(admin.adminUpdateGroup, { groupId: 'thunder', chatTheme: { bubbleColor: '#B91C1C', background: 'photo', backgroundPath: 'groups/thunder/theme/1.jpg' } });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', photoPath: 'groups/thunder/avatar/1.jpg' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', backgroundPath: 'groups/thunder/theme/1.jpg' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', chatTheme: { bubbleColor: '#B91C1C', background: 'photo', backgroundPath: 'groups/thunder/theme/1.jpg' } });
     const t = (await groups().doc('thunder').get()).data()!;
     expect(t.photoPath).toBe('groups/thunder/avatar/1.jpg');
     expect(t.chatTheme).toEqual({ bubbleColor: '#B91C1C', background: 'photo', backgroundPath: 'groups/thunder/theme/1.jpg' });
@@ -556,19 +573,19 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { photoPath: 'groups/thunder/avatar/a/b.jpg' }, { backgroundPath: 'groups/thunder/avatar/1.jpg' }, {},
     ];
     for (const edit of bad) {
-      await expect(asRoot(admin.adminUpdateGroup, { groupId: 'thunder', ...edit })).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', ...edit })).rejects.toMatchObject({ code: 'invalid-argument' });
     }
-    await expect(asRoot(admin.adminUpdateGroup, { groupId: 'thunder', photoPath: 'groups/thunder/avatar/none.jpg' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', photoPath: 'groups/thunder/avatar/none.jpg' })).rejects.toMatchObject({
       message: 'no-such-file',
     });
-    await expect(asRoot(admin.adminUpdateGroup, { groupId: 'hawks', name: 'Hawks' })).rejects.toMatchObject({ message: 'archived' });
-    await expect(asRoot(admin.adminUpdateGroup, { groupId: 'nope', name: 'Nope' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(asRoot(adminOp('updateGroup'), { groupId: 'hawks', name: 'Hawks' })).rejects.toMatchObject({ message: 'archived' });
+    await expect(asRoot(adminOp('updateGroup'), { groupId: 'nope', name: 'Nope' })).rejects.toMatchObject({ code: 'not-found' });
     expect((await groups().doc('thunder').get()).get('name')).toBe('Thunder');
     expect(await audits('updateGroup')).toHaveLength(0);
   });
 
   it('edits a player, a blank number or position clearing it, and audits it', async () => {
-    await asRoot(admin.adminUpdatePlayer, {
+    await asRoot(adminOp('updatePlayer'), {
       playerId: 'emma', displayName: ' Emma R ', jerseyNumber: ' ', position: 'CF', walkUpSong: 'Jump Around',
     });
     expect((await db().collection(Collections.players).doc('emma').get()).data()).toMatchObject({
@@ -583,16 +600,16 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
 
   it("refuses a player edit validPlayer would, and players that don't exist", async () => {
     for (const edit of [{ displayName: '' }, { jerseyNumber: '12345' }, { position: 'x'.repeat(31) }, { groupId: 'hawks' }, {}]) {
-      await expect(asRoot(admin.adminUpdatePlayer, { playerId: 'emma', ...edit })).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(asRoot(adminOp('updatePlayer'), { playerId: 'emma', ...edit })).rejects.toMatchObject({ code: 'invalid-argument' });
     }
-    await expect(asRoot(admin.adminUpdatePlayer, { playerId: 'nope', displayName: 'X' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(asRoot(adminOp('updatePlayer'), { playerId: 'nope', displayName: 'X' })).rejects.toMatchObject({ code: 'not-found' });
     expect(await audits('updatePlayer')).toHaveLength(0);
   });
 });
 
 describe('audit log, sorted (ADMIN-6)', () => {
   type AuditPage = { rows: { id: string; actorName: string; before: unknown; createdAt: string }[]; nextCursor: string | null };
-  const list = (data: object) => asRoot<AuditPage>(admin.adminListAudit, data);
+  const list = (data: object) => asRoot<AuditPage>(adminOp('listAudit'), data);
   const order = async (data: object) => (await list(data)).rows.map((r) => r.id);
 
   beforeEach(async () => {
@@ -641,7 +658,7 @@ describe('audit log, sorted (ADMIN-6)', () => {
 
 describe('users (ADMIN-4)', () => {
   type UserPage = { rows: { uid: string; status: string; superAdmin: boolean; disabled: boolean }[]; nextCursor: string | null };
-  const list = (data: object) => asRoot<UserPage>(admin.adminListUsers, data);
+  const list = (data: object) => asRoot<UserPage>(adminOp('listUsers'), data);
   const uids = (page: UserPage) => page.rows.map((r) => r.uid);
 
   it('lists people newest first, a page at a time', async () => {
@@ -692,7 +709,7 @@ describe('users (ADMIN-4)', () => {
   });
 
   it('shows one person in full', async () => {
-    const user = await asRoot<Record<string, unknown>>(admin.adminGetUser, { uid: 'sam' });
+    const user = await asRoot<Record<string, unknown>>(adminOp('getUser'), { uid: 'sam' });
     expect(user).toMatchObject({
       uid: 'sam',
       displayName: 'Sam Rivera',
@@ -707,11 +724,11 @@ describe('users (ADMIN-4)', () => {
       'thunder:member:active',
     ]);
     expect(Array.isArray(user.signInMethods)).toBe(true);
-    await expect(asRoot(admin.adminGetUser, { uid: 'nobody' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(asRoot(adminOp('getUser'), { uid: 'nobody' })).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('creates an added account and sends the setup email, never a password (AUTH-6)', async () => {
-    const { uid } = await asRoot<{ uid: string }>(admin.adminCreateUser, { email: 'New@Example.com', displayName: 'Nia New' });
+    const { uid } = await asRoot<{ uid: string }>(adminOp('createUser'), { email: 'New@Example.com', displayName: 'Nia New' });
     const user = await auth().getUser(uid);
     expect(user.email).toBe('new@example.com');
     expect(user.passwordHash).toBeUndefined();
@@ -720,12 +737,12 @@ describe('users (ADMIN-4)', () => {
     expect(mail.sent[0]).toMatchObject({ to: 'new@example.com', subject: 'Root Admin set up a BattlePlan account for you' });
     expect((await audits('createUser'))[0]).toMatchObject({ targetId: uid, after: { email: 'new@example.com', groupId: null } });
     await expect(
-      asRoot(admin.adminCreateUser, { email: 'new@example.com', displayName: 'Again' }),
+      asRoot(adminOp('createUser'), { email: 'new@example.com', displayName: 'Again' }),
     ).rejects.toMatchObject({ code: 'already-exists', message: 'user-exists' });
   });
 
   it('creates an account on a team, as an admin', async () => {
-    const { uid } = await asRoot<{ uid: string }>(admin.adminCreateUser, {
+    const { uid } = await asRoot<{ uid: string }>(adminOp('createUser'), {
       email: 'coach@example.com', displayName: 'Cory Coach', groupId: 'thunder', role: 'admin',
     });
     const membership = await db().collection(Collections.groupMembers).doc(`thunder_${uid}`).get();
@@ -736,7 +753,7 @@ describe('users (ADMIN-4)', () => {
   });
 
   it('renames someone everywhere and adds them to a team', async () => {
-    await asRoot(admin.adminUpdateUser, { uid: 'sam', displayName: 'Samantha Rivera' });
+    await asRoot(adminOp('updateUser'), { uid: 'sam', displayName: 'Samantha Rivera' });
     expect((await users().doc('sam').get()).data()).toMatchObject({
       displayName: 'Samantha Rivera',
       displayNameLower: 'samantha rivera',
@@ -747,47 +764,47 @@ describe('users (ADMIN-4)', () => {
       after: { displayName: 'Samantha Rivera' },
     });
 
-    await asRoot(admin.adminUpdateUser, { uid: 'pat', addToGroup: { groupId: 'hawks', role: 'admin' } });
+    await asRoot(adminOp('updateUser'), { uid: 'pat', addToGroup: { groupId: 'hawks', role: 'admin' } });
     expect((await db().collection(Collections.groupMembers).doc('hawks_pat').get()).get('role')).toBe('admin');
     expect(mail.sent.map((m) => m.subject)).toEqual(["You're on Hawks U14 on BattlePlan"]);
     await expect(
-      asRoot(admin.adminUpdateUser, { uid: 'pat', addToGroup: { groupId: 'thunder' } }),
+      asRoot(adminOp('updateUser'), { uid: 'pat', addToGroup: { groupId: 'thunder' } }),
     ).rejects.toMatchObject({ code: 'failed-precondition', message: 'already-member' });
     await expect(
-      asRoot(admin.adminUpdateUser, { uid: 'pat', addToGroup: { groupId: 'nope' } }),
+      asRoot(adminOp('updateUser'), { uid: 'pat', addToGroup: { groupId: 'nope' } }),
     ).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('disables (signing out everywhere) and enables an account, but not your own', async () => {
-    await asRoot(admin.adminSetUserDisabled, { uid: 'sam', disabled: true });
+    await asRoot(adminOp('setUserDisabled'), { uid: 'sam', disabled: true });
     expect((await auth().getUser('sam')).disabled).toBe(true);
     expect((await users().doc('sam').get()).get('status')).toBe('disabled');
     expect((await db().collection(Collections.devices).doc('dev-sam').get()).exists).toBe(false);
     expect((await auth().getUser('sam')).tokensValidAfterTime).toBeTruthy();
-    await asRoot(admin.adminSetUserDisabled, { uid: 'sam', disabled: false });
+    await asRoot(adminOp('setUserDisabled'), { uid: 'sam', disabled: false });
     expect((await auth().getUser('sam')).disabled).toBe(false);
     expect((await users().doc('sam').get()).get('status')).toBe('active');
     expect((await audits('disableUser'))[0]).toMatchObject({ targetId: 'sam', before: { status: 'active' } });
     expect(await audits('enableUser')).toHaveLength(1);
     // An added account that never signed in goes back to Added.
-    await asRoot(admin.adminSetUserDisabled, { uid: 'lee', disabled: true });
+    await asRoot(adminOp('setUserDisabled'), { uid: 'lee', disabled: true });
     await users().doc('lee').update({ signInMethods: [] });
-    await asRoot(admin.adminSetUserDisabled, { uid: 'lee', disabled: false });
+    await asRoot(adminOp('setUserDisabled'), { uid: 'lee', disabled: false });
     expect((await users().doc('lee').get()).get('status')).toBe('provisioned');
-    await expect(asRoot(admin.adminSetUserDisabled, { uid: 'root', disabled: true })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('setUserDisabled'), { uid: 'root', disabled: true })).rejects.toMatchObject({
       message: 'cannot-disable-self',
     });
   });
 
   it('signs someone out everywhere', async () => {
-    await asRoot(admin.adminRevokeSessions, { uid: 'pat' });
+    await asRoot(adminOp('revokeSessions'), { uid: 'pat' });
     expect((await db().collection(Collections.devices).doc('dev-pat').get()).exists).toBe(false);
     expect((await audits('revokeSessions'))[0]).toMatchObject({ targetId: 'pat' });
-    await expect(asRoot(admin.adminRevokeSessions, { uid: 'nobody' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(asRoot(adminOp('revokeSessions'), { uid: 'nobody' })).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('sends a password reset link by email and returns nothing secret', async () => {
-    const result = await asRoot(admin.adminSendPasswordReset, { uid: 'pat' });
+    const result = await asRoot(adminOp('sendPasswordReset'), { uid: 'pat' });
     expect(result).toEqual({ ok: true });
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]).toMatchObject({ to: 'pat@example.com', subject: 'Reset your BattlePlan password' });
@@ -796,8 +813,8 @@ describe('users (ADMIN-4)', () => {
   });
 
   it('deletes an account as account deletion does, never your own', async () => {
-    await expect(asRoot(admin.adminDeleteUser, { uid: 'root' })).rejects.toMatchObject({ message: 'cannot-delete-self' });
-    await asRoot(admin.adminDeleteUser, { uid: 'pat' });
+    await expect(asRoot(adminOp('deleteUser'), { uid: 'root' })).rejects.toMatchObject({ message: 'cannot-delete-self' });
+    await asRoot(adminOp('deleteUser'), { uid: 'pat' });
     await expect(auth().getUser('pat')).rejects.toMatchObject({ code: 'auth/user-not-found' });
     expect((await users().doc('pat').get()).exists).toBe(false);
     // Thunder passes to its longest-serving member (AUTH-10).
@@ -809,7 +826,7 @@ describe('users (ADMIN-4)', () => {
 describe('super admins (ADMIN-4)', () => {
   it('grants the claim, keeping other claims, and lists them', async () => {
     await auth().setCustomUserClaims('pat', { beta: true });
-    await asRoot(admin.adminSetSuperAdmin, { uid: 'pat', superAdmin: true });
+    await asRoot(adminOp('setSuperAdmin'), { uid: 'pat', superAdmin: true });
     expect((await auth().getUser('pat')).customClaims).toEqual({ beta: true, superAdmin: true });
     expect((await users().doc('pat').get()).get('superAdmin')).toBe(true);
     expect((await audits('grantSuperAdmin'))[0]).toMatchObject({
@@ -819,7 +836,7 @@ describe('super admins (ADMIN-4)', () => {
 
   it('revokes the claim and the sessions that carried it', async () => {
     await person('boss', 'Boss', { superAdmin: true, claims: { beta: true } });
-    await asRoot(admin.adminSetSuperAdmin, { uid: 'boss', superAdmin: false });
+    await asRoot(adminOp('setSuperAdmin'), { uid: 'boss', superAdmin: false });
     const boss = await auth().getUser('boss');
     expect(boss.customClaims).toEqual({ beta: true });
     expect(boss.tokensValidAfterTime).toBeTruthy();
@@ -828,28 +845,28 @@ describe('super admins (ADMIN-4)', () => {
   });
 
   it('never removes the last super admin', async () => {
-    await expect(asRoot(admin.adminSetSuperAdmin, { uid: 'root', superAdmin: false })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('setSuperAdmin'), { uid: 'root', superAdmin: false })).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'last-super-admin',
     });
     expect((await auth().getUser('root')).customClaims).toEqual({ superAdmin: true });
     // With another super admin, you may step down.
-    await asRoot(admin.adminSetSuperAdmin, { uid: 'pat', superAdmin: true });
-    await asRoot(admin.adminSetSuperAdmin, { uid: 'root', superAdmin: false });
+    await asRoot(adminOp('setSuperAdmin'), { uid: 'pat', superAdmin: true });
+    await asRoot(adminOp('setSuperAdmin'), { uid: 'root', superAdmin: false });
     expect((await auth().getUser('root')).customClaims ?? {}).toEqual({});
   });
 
   it('counts a super admin made before users.superAdmin existed', async () => {
     // Made with tools/seed/set-super-admin.ts: the claim, no profile flag.
     await person('old', 'Old Admin', { claims: { superAdmin: true } });
-    await run(admin.adminSetSuperAdmin, 'old', { uid: 'pat', superAdmin: true }, ROOT);
+    await run(adminOp('setSuperAdmin'), 'old', { uid: 'pat', superAdmin: true }, ROOT);
     expect((await users().doc('old').get()).get('superAdmin')).toBe(true);
   });
 
   it("doesn't count a disabled super admin as the one who's left", async () => {
     await person('boss', 'Boss', { superAdmin: true });
-    await asRoot(admin.adminSetUserDisabled, { uid: 'boss', disabled: true });
-    await expect(asRoot(admin.adminSetSuperAdmin, { uid: 'root', superAdmin: false })).rejects.toMatchObject({
+    await asRoot(adminOp('setUserDisabled'), { uid: 'boss', disabled: true });
+    await expect(asRoot(adminOp('setSuperAdmin'), { uid: 'root', superAdmin: false })).rejects.toMatchObject({
       message: 'last-super-admin',
     });
     expect((await auth().getUser('root')).customClaims).toEqual({ superAdmin: true });
@@ -857,15 +874,15 @@ describe('super admins (ADMIN-4)', () => {
 
   it("refuses a revoked super admin's old token, which can't mark them a super admin again", async () => {
     await person('boss', 'Boss', { superAdmin: true });
-    await asRoot(admin.adminSetSuperAdmin, { uid: 'boss', superAdmin: false });
+    await asRoot(adminOp('setSuperAdmin'), { uid: 'boss', superAdmin: false });
     // boss's ID token still carries the claim for up to an hour.
-    await expect(run(admin.adminSetSuperAdmin, 'boss', { uid: 'pat', superAdmin: true }, ROOT)).rejects.toMatchObject({
+    await expect(run(adminOp('setSuperAdmin'), 'boss', { uid: 'pat', superAdmin: true }, ROOT)).rejects.toMatchObject({
       code: 'permission-denied',
     });
     expect((await users().doc('boss').get()).get('superAdmin')).toBe(false);
     expect((await auth().getUser('pat')).customClaims ?? {}).toEqual({});
     // So root is still the last one.
-    await expect(asRoot(admin.adminSetSuperAdmin, { uid: 'root', superAdmin: false })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('setSuperAdmin'), { uid: 'root', superAdmin: false })).rejects.toMatchObject({
       message: 'last-super-admin',
     });
   });
@@ -873,7 +890,7 @@ describe('super admins (ADMIN-4)', () => {
   it('ignores a users.superAdmin flag without the claim behind it', async () => {
     await person('ghost', 'Ghost');
     await users().doc('ghost').update({ superAdmin: true });
-    await expect(asRoot(admin.adminSetSuperAdmin, { uid: 'root', superAdmin: false })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('setSuperAdmin'), { uid: 'root', superAdmin: false })).rejects.toMatchObject({
       message: 'last-super-admin',
     });
   });
@@ -881,8 +898,8 @@ describe('super admins (ADMIN-4)', () => {
   it('lets only one of two super admins step down at the same time', async () => {
     await person('boss', 'Boss', { superAdmin: true });
     const results = await Promise.allSettled([
-      asRoot(admin.adminSetSuperAdmin, { uid: 'root', superAdmin: false }),
-      run(admin.adminSetSuperAdmin, 'boss', { uid: 'boss', superAdmin: false }, ROOT),
+      asRoot(adminOp('setSuperAdmin'), { uid: 'root', superAdmin: false }),
+      run(adminOp('setSuperAdmin'), 'boss', { uid: 'boss', superAdmin: false }, ROOT),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { message: 'last-super-admin' } });
@@ -893,7 +910,7 @@ describe('super admins (ADMIN-4)', () => {
 
   it('keeps the last super admin through account deletion too', async () => {
     await person('boss', 'Boss', { superAdmin: true });
-    await asRoot(admin.adminDeleteUser, { uid: 'boss' });
+    await asRoot(adminOp('deleteUser'), { uid: 'boss' });
     await expect(auth().getUser('boss')).rejects.toMatchObject({ code: 'auth/user-not-found' });
     expect((await auth().getUser('root')).customClaims).toEqual({ superAdmin: true });
   });
@@ -924,17 +941,17 @@ describe('reports (ADMIN-5, SAFE-4)', () => {
   });
 
   const resolve = (reportId: string, action: string, note = 'Handled') =>
-    asRoot<{ resolution: string }>(admin.adminResolveReport, { reportId, action, note });
+    asRoot<{ resolution: string }>(adminOp('resolveReport'), { reportId, action, note });
 
   it('lists open reports from every team with the preview, reporter, and team', async () => {
-    const page = await asRoot<ReportPage>(admin.adminListReports, { limit: 2 });
+    const page = await asRoot<ReportPage>(adminOp('listReports'), { limit: 2 });
     expect(page.rows.map((r) => r.id)).toEqual(['r1', 'r2']);
     expect(page.rows[0]).toMatchObject({
       groupName: 'Thunder', reporterName: 'Lee Kim', excerpt: 'Buy now', subjectName: 'sam', reason: 'spam', status: 'open',
     });
-    const next = await asRoot<ReportPage>(admin.adminListReports, { limit: 2, cursor: page.nextCursor });
+    const next = await asRoot<ReportPage>(adminOp('listReports'), { limit: 2, cursor: page.nextCursor });
     expect(next.rows.map((r) => r.id)).toEqual(['r3']);
-    const dismissed = await asRoot<ReportPage>(admin.adminListReports, { status: 'dismissed' });
+    const dismissed = await asRoot<ReportPage>(adminOp('listReports'), { status: 'dismissed' });
     expect(dismissed.rows.map((r) => r.id)).toEqual(['r0']);
   });
 
@@ -978,7 +995,7 @@ describe('reports (ADMIN-5, SAFE-4)', () => {
     await person('boss', 'Boss', { superAdmin: true });
     const results = await Promise.allSettled([
       resolve('r1', 'dismiss', 'Fine'),
-      run(admin.adminResolveReport, 'boss', { reportId: 'r1', action: 'disableUser', note: 'Spammer' }, ROOT),
+      run(adminOp('resolveReport'), 'boss', { reportId: 'r1', action: 'disableUser', note: 'Spammer' }, ROOT),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const r1 = (await db().collection(Collections.reports).doc('r1').get()).data()!;
@@ -993,7 +1010,7 @@ describe('reports (ADMIN-5, SAFE-4)', () => {
   it("won't disable the last super admin who can sign in through a report", async () => {
     await person('boss', 'Boss', { superAdmin: true });
     await report('r8', 'user', 'boss', 'boss');
-    await run(admin.adminSetSuperAdmin, 'boss', { uid: 'root', superAdmin: false }, ROOT);
+    await run(adminOp('setSuperAdmin'), 'boss', { uid: 'root', superAdmin: false }, ROOT);
     // root's token is stale now; boss is the only super admin.
     await expect(resolve('r8', 'disableUser')).rejects.toMatchObject({ code: 'permission-denied' });
     expect((await auth().getUser('boss')).disabled).toBe(false);
@@ -1015,7 +1032,7 @@ describe('reports (ADMIN-5, SAFE-4)', () => {
     expect(await audits('dismissReport')).toHaveLength(1);
     await expect(resolve('r3', 'dismiss')).rejects.toMatchObject({ message: 'already-resolved' });
     await expect(resolve('nope', 'dismiss')).rejects.toMatchObject({ code: 'not-found' });
-    await expect(asRoot(admin.adminResolveReport, { reportId: 'r1', action: 'dismiss', note: '' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('resolveReport'), { reportId: 'r1', action: 'dismiss', note: '' })).rejects.toMatchObject({
       code: 'invalid-argument',
     });
   });
@@ -1037,7 +1054,7 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
 
   it('saves the settings and the banner, keeping other fields, and audits the change', async () => {
     await db().collection(Collections.config).doc('app').set({ maxImageMb: 10, supportEmail: 'old@example.com' });
-    await asRoot(admin.adminUpdateConfig, settings({
+    await asRoot(adminOp('updateConfig'), settings({
       announcementBanner: { text: 'Down for maintenance Sunday', severity: 'warning', expiresAt: '2026-11-01T06:00:00Z' },
     }));
     const saved = await config();
@@ -1051,9 +1068,9 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
       before: { supportEmail: 'old@example.com', announcementBanner: null },
       after: { supportEmail: 'support@getbattleplan.app', announcementBanner: { expiresAt: '2026-11-01T06:00:00.000Z' } },
     });
-    await asRoot(admin.adminUpdateConfig, settings());
+    await asRoot(adminOp('updateConfig'), settings());
     expect((await config()).announcementBanner).toBeNull();
-    await expect(asRoot(admin.adminUpdateConfig, settings({ maxUploadMb: 50 }))).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(asRoot(adminOp('updateConfig'), settings({ maxUploadMb: 50 }))).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   it("makes one kind of team: kind 'team', no teamType, even if an old app sends one (TEAM-1)", async () => {
@@ -1070,21 +1087,21 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
   });
 
   it('turns team creation off for everyone but super admins', async () => {
-    await asRoot(admin.adminUpdateConfig, settings({ allowUserGroupCreation: false }));
+    await asRoot(adminOp('updateConfig'), settings({ allowUserGroupCreation: false }));
     await expect(newTeam('pat')).rejects.toMatchObject({ code: 'permission-denied', message: 'group-creation-off' });
     const { groupId } = await newTeam('root', ROOT);
     expect((await groups().doc(groupId).get()).get('ownerId')).toBe('root');
   });
 
   it('limits teams per person per day', async () => {
-    await asRoot(admin.adminUpdateConfig, settings({ maxGroupsCreatedPerUserPerDay: 1 }));
+    await asRoot(adminOp('updateConfig'), settings({ maxGroupsCreatedPerUserPerDay: 1 }));
     await newTeam('pat');
     await expect(newTeam('pat')).rejects.toMatchObject({ code: 'resource-exhausted' });
     await newTeam('sam');
   });
 
   it('a retry of one attempt gets back the team it made, once (TEAM-1)', async () => {
-    await asRoot(admin.adminUpdateConfig, settings({ maxGroupsCreatedPerUserPerDay: 1 }));
+    await asRoot(adminOp('updateConfig'), settings({ maxGroupsCreatedPerUserPerDay: 1 }));
     const attempt = { name: 'New Team', sport: 'soccer', timeZone: 'America/Chicago', requestId: 'attempt-0001' };
     const first = await run<{ groupId: string }>(createGroup, 'pat', attempt);
     // The phone held the first request and the app retried: the same team,
@@ -1107,7 +1124,7 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
   it("gives new teams the default storage limit, and the built-in one when there's no setting", async () => {
     const first = await newTeam('pat');
     expect((await groups().doc(first.groupId).get()).get('storageQuotaBytes')).toBe(200 * MB);
-    await asRoot(admin.adminUpdateConfig, settings({ defaultStorageQuotaMb: 2048 }));
+    await asRoot(adminOp('updateConfig'), settings({ defaultStorageQuotaMb: 2048 }));
     const second = await newTeam('pat');
     expect((await groups().doc(second.groupId).get()).get('storageQuotaBytes')).toBe(2048 * MB);
     // The default is every team's without its own limit, so the first moved too.
@@ -1120,7 +1137,7 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
   const campThemes = async () => ((await config().get()).get('campThemes') ?? {}) as Record<string, unknown>;
 
   it("saves a scheme's colors over a fresh config, upper-cased, and audits it", async () => {
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#f45b5b', mustard: '#FDD023' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#f45b5b', mustard: '#FDD023' } });
     expect(await campThemes()).toEqual({ dark: { red: '#F45B5B', mustard: '#FDD023' } });
     const [entry] = await audits('saveCampTheme');
     expect(entry).toMatchObject({ actorId: 'root', targetType: 'theme', targetId: 'dark', after: { red: '#F45B5B' } });
@@ -1128,8 +1145,8 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
 
   it("replaces what was saved for the scheme, and keeps the others, the first editor's themes and the settings", async () => {
     await config().set({ supportEmail: 'help@example.com', themes: { navy: { accent: '#FDD023' } }, campThemes: { army: { red: '#F45B5B' } } });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#F45B5B', page: '#101010' } });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#E04A3A' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B', page: '#101010' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#E04A3A' } });
     const saved = (await config().get()).data()!;
     expect(saved.supportEmail).toBe('help@example.com');
     expect(saved.themes).toEqual({ navy: { accent: '#FDD023' } });
@@ -1139,7 +1156,7 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
   });
 
   it('refuses colors nearly the same as what they sit on, and unknown schemes or tokens', async () => {
-    await expect(asRoot(admin.adminSaveCampTheme, { scheme: 'army', colors: { red: '#474C2B' } })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'army', colors: { red: '#474C2B' } })).rejects.toMatchObject({
       details: { reason: 'unreadable-theme' },
     });
     for (const bad of [
@@ -1147,56 +1164,56 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
       { scheme: 'dark', colors: { accent: '#F45B5B' } },
       { scheme: 'dark', colors: { red: 'coral' } },
     ]) {
-      await expect(asRoot(admin.adminSaveCampTheme, bad)).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(asRoot(adminOp('saveCampTheme'), bad)).rejects.toMatchObject({ code: 'invalid-argument' });
     }
     expect(await campThemes()).toEqual({});
     expect(await audits('saveCampTheme')).toEqual([]);
   });
 
   it('saves a header background with the colors, and drops it for the camouflage (#91)', async () => {
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#F45B5B' }, header: 'topo' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' }, header: 'topo' });
     expect(await campThemes()).toEqual({ dark: { red: '#F45B5B', header: 'topo' } });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'light', colors: {}, header: 'stripes' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, header: 'stripes' });
     expect((await campThemes()).light).toEqual({ header: 'stripes' });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#F45B5B' }, header: 'camo' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' }, header: 'camo' });
     expect((await campThemes()).dark).toEqual({ red: '#F45B5B' });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'light', colors: {}, header: 'camo' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, header: 'camo' });
     expect((await campThemes()).light).toBeUndefined();
-    await expect(asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: {}, header: 'plaid' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: {}, header: 'plaid' })).rejects.toMatchObject({
       code: 'invalid-argument',
     });
   });
 
   it('saves sprinkles turned off, alone or with the rest, and drops them turned back on (#98)', async () => {
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'navy', colors: {}, sprinkles: false });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'navy', colors: {}, sprinkles: false });
     expect((await campThemes()).navy).toEqual({ sprinkles: false });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'navy', colors: { red: '#F45B5B' }, header: 'topo', sprinkles: false });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'navy', colors: { red: '#F45B5B' }, header: 'topo', sprinkles: false });
     expect((await campThemes()).navy).toEqual({ red: '#F45B5B', header: 'topo', sprinkles: false });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'navy', colors: { red: '#F45B5B' }, header: 'topo', sprinkles: true });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'navy', colors: { red: '#F45B5B' }, header: 'topo', sprinkles: true });
     expect((await campThemes()).navy).toEqual({ red: '#F45B5B', header: 'topo' });
     // Sprinkles on and nothing else changed is the scheme as it ships.
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'navy', colors: {}, sprinkles: false });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'navy', colors: {}, header: 'camo', sprinkles: true });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'navy', colors: {}, sprinkles: false });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'navy', colors: {}, header: 'camo', sprinkles: true });
     expect((await campThemes()).navy).toBeUndefined();
     const latest = (await audits('saveCampTheme')).at(-2)!;
     expect(latest).toMatchObject({ targetId: 'navy', after: { sprinkles: false } });
-    await expect(asRoot(admin.adminSaveCampTheme, { scheme: 'navy', colors: {}, sprinkles: 'no' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'navy', colors: {}, sprinkles: 'no' })).rejects.toMatchObject({
       code: 'invalid-argument',
     });
   });
 
   it('puts a scheme back as it ships, from a reset or a save of no colors, and audits it', async () => {
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'dark', colors: { red: '#F45B5B' } });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'light', colors: { red: '#F45B5B' } });
-    await asRoot(admin.adminResetCampTheme, { scheme: 'dark' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: { red: '#F45B5B' } });
+    await asRoot(adminOp('resetCampTheme'), { scheme: 'dark' });
     expect(await campThemes()).toEqual({ light: { red: '#F45B5B' } });
-    await asRoot(admin.adminSaveCampTheme, { scheme: 'light', colors: {} });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {} });
     expect(await campThemes()).toEqual({});
     const [reset] = await audits('resetCampTheme');
     expect(reset).toMatchObject({ targetId: 'dark', before: { red: '#F45B5B' } });
     // On a project with no config yet, a reset is a no-op.
     await config().delete();
-    await asRoot(admin.adminResetCampTheme, { scheme: 'army' });
+    await asRoot(adminOp('resetCampTheme'), { scheme: 'army' });
     expect((await config().get()).exists).toBe(false);
   });
 });
@@ -1205,7 +1222,7 @@ describe('the theme editor (#82)', () => {
   const themes = async () => ((await db().collection(Collections.config).doc('app').get()).get('themes') ?? {}) as Record<string, unknown>;
 
   it('saves a built-in scheme\'s colors over a fresh config, upper-cased, and audits it', async () => {
-    const r = await asRoot<{ scheme: string }>(admin.adminSaveTheme, { scheme: 'army', accent: '#1e90ff', page: null });
+    const r = await asRoot<{ scheme: string }>(adminOp('saveTheme'), { scheme: 'army', accent: '#1e90ff', page: null });
     expect(r.scheme).toBe('army');
     expect(await themes()).toEqual({ army: { accent: '#1E90FF', page: null, card: null, text: null, cardText: null } });
     const [entry] = await audits('saveTheme');
@@ -1214,7 +1231,7 @@ describe('the theme editor (#82)', () => {
 
   it('keeps the other themes and settings when one is saved', async () => {
     await db().collection(Collections.config).doc('app').set({ supportEmail: 'help@example.com', themes: { navy: { accent: '#FDD023', page: null, card: null } } });
-    await asRoot(admin.adminSaveTheme, { scheme: 'sky', card: '#FFFFFF' });
+    await asRoot(adminOp('saveTheme'), { scheme: 'sky', card: '#FFFFFF' });
     const saved = (await db().collection(Collections.config).doc('app').get()).data()!;
     expect(saved.supportEmail).toBe('help@example.com');
     expect(saved.themes).toEqual({
@@ -1224,26 +1241,26 @@ describe('the theme editor (#82)', () => {
   });
 
   it('puts new themes in the first free slot, keeps a name and base an edit leaves out, and refuses a thirteenth', async () => {
-    const first = await asRoot<{ scheme: string }>(admin.adminSaveTheme, { name: ' Night Game ', base: 'dark', accent: '#FFAA00' });
+    const first = await asRoot<{ scheme: string }>(adminOp('saveTheme'), { name: ' Night Game ', base: 'dark', accent: '#FFAA00' });
     expect(first.scheme).toBe('custom1');
-    const second = await asRoot<{ scheme: string }>(admin.adminSaveTheme, { name: 'Sunrise', base: 'light' });
+    const second = await asRoot<{ scheme: string }>(adminOp('saveTheme'), { name: 'Sunrise', base: 'light' });
     expect(second.scheme).toBe('custom2');
     // An edit with colors only keeps the name and base.
-    await asRoot(admin.adminSaveTheme, { scheme: 'custom1', page: '#000000' });
+    await asRoot(adminOp('saveTheme'), { scheme: 'custom1', page: '#000000' });
     expect((await themes()).custom1).toEqual({ name: 'Night Game', base: 'dark', accent: null, page: '#000000', card: null, text: null, cardText: null });
     // A deleted slot is the next one taken.
-    await asRoot(admin.adminDeleteTheme, { scheme: 'custom1' });
-    expect((await asRoot<{ scheme: string }>(admin.adminSaveTheme, { name: 'Again', base: 'navy' })).scheme).toBe('custom1');
-    for (let i = 3; i <= 12; i++) await asRoot(admin.adminSaveTheme, { name: `Theme ${i}`, base: 'army' });
-    await expect(asRoot(admin.adminSaveTheme, { name: 'One more', base: 'army' })).rejects.toMatchObject({
+    await asRoot(adminOp('deleteTheme'), { scheme: 'custom1' });
+    expect((await asRoot<{ scheme: string }>(adminOp('saveTheme'), { name: 'Again', base: 'navy' })).scheme).toBe('custom1');
+    for (let i = 3; i <= 12; i++) await asRoot(adminOp('saveTheme'), { name: `Theme ${i}`, base: 'army' });
+    await expect(asRoot(adminOp('saveTheme'), { name: 'One more', base: 'army' })).rejects.toMatchObject({
       code: 'failed-precondition',
       details: { reason: 'no-room' },
     });
   });
 
   it('refuses a saved theme with no name or base, a saved theme as a base, and colors that aren\'t #RRGGBB', async () => {
-    await expect(asRoot(admin.adminSaveTheme, { base: 'army' })).rejects.toMatchObject({ details: { reason: 'theme-needs-name' } });
-    await expect(asRoot(admin.adminSaveTheme, { scheme: 'custom3', name: 'No base' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('saveTheme'), { base: 'army' })).rejects.toMatchObject({ details: { reason: 'theme-needs-name' } });
+    await expect(asRoot(adminOp('saveTheme'), { scheme: 'custom3', name: 'No base' })).rejects.toMatchObject({
       details: { reason: 'theme-needs-name' },
     });
     for (const bad of [
@@ -1253,18 +1270,18 @@ describe('the theme editor (#82)', () => {
       { scheme: 'army', page: '#12345' },
       { scheme: 'plaid', accent: '#123456' },
     ]) {
-      await expect(asRoot(admin.adminSaveTheme, bad)).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(asRoot(adminOp('saveTheme'), bad)).rejects.toMatchObject({ code: 'invalid-argument' });
     }
     expect(await themes()).toEqual({});
   });
 
   it('saves text colors, and refuses colors nearly the same as what they sit on, saving nothing (#83)', async () => {
-    await asRoot(admin.adminSaveTheme, { scheme: 'purplegold', text: '#fdd023' });
+    await asRoot(adminOp('saveTheme'), { scheme: 'purplegold', text: '#fdd023' });
     expect((await themes()).purplegold).toEqual({ accent: null, page: null, card: null, text: '#FDD023', cardText: null });
     // Maroon buttons on Light take white writing.
-    await asRoot(admin.adminSaveTheme, { name: 'Maroon Day', base: 'light', accent: '#7F1D1D' });
+    await asRoot(adminOp('saveTheme'), { name: 'Maroon Day', base: 'light', accent: '#7F1D1D' });
     // A yellow page goes, whatever the text: only nearly the same is refused.
-    await asRoot(admin.adminSaveTheme, { scheme: 'army', page: '#FDD023' });
+    await asRoot(adminOp('saveTheme'), { scheme: 'army', page: '#FDD023' });
     for (const [bad, part] of [
       [{ scheme: 'army', page: '#F4EAD0' }, 'text on page'],
       [{ scheme: 'army', text: '#474C2B' }, 'text on page'],
@@ -1278,13 +1295,13 @@ describe('the theme editor (#82)', () => {
       [{ scheme: 'wildcat', accent: '#661729' }, 'buttons on page'],
       [{ name: 'Snow', base: 'light', accent: '#FFFFFF' }, 'buttons on cards'],
     ] as [object, string][]) {
-      await expect(asRoot(admin.adminSaveTheme, bad)).rejects.toMatchObject({
+      await expect(asRoot(adminOp('saveTheme'), bad)).rejects.toMatchObject({
         code: 'failed-precondition',
         details: { reason: 'unreadable-theme', parts: expect.arrayContaining([part]) },
       });
     }
     // An edit is checked against the base it keeps.
-    await expect(asRoot(admin.adminSaveTheme, { scheme: 'custom1', text: '#FBF5E6' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('saveTheme'), { scheme: 'custom1', text: '#FBF5E6' })).rejects.toMatchObject({
       details: { reason: 'unreadable-theme' },
     });
     expect(Object.keys(await themes()).sort()).toEqual(['army', 'custom1', 'purplegold']);
@@ -1292,22 +1309,22 @@ describe('the theme editor (#82)', () => {
   });
 
   it('deleting a built-in scheme\'s colors puts it back and leaves picks of it alone', async () => {
-    await asRoot(admin.adminSaveTheme, { scheme: 'army', accent: '#79BBFF' });
+    await asRoot(adminOp('saveTheme'), { scheme: 'army', accent: '#79BBFF' });
     await groups().doc('thunder').update({ colorScheme: 'army' });
-    await asRoot(admin.adminDeleteTheme, { scheme: 'army' });
+    await asRoot(adminOp('deleteTheme'), { scheme: 'army' });
     expect(await themes()).toEqual({});
     expect((await groups().doc('thunder').get()).get('colorScheme')).toBe('army');
   });
 
   it('deleting a saved theme clears every pick of it: members\', teams\' and people\'s own', async () => {
-    await asRoot(admin.adminSaveTheme, { name: 'Night Game', base: 'dark' });
-    await asRoot(admin.adminSaveTheme, { name: 'Sunrise', base: 'light' });
+    await asRoot(adminOp('saveTheme'), { name: 'Night Game', base: 'dark' });
+    await asRoot(adminOp('saveTheme'), { name: 'Sunrise', base: 'light' });
     const members = db().collection(Collections.groupMembers);
     await members.doc('thunder_sam').update({ colorScheme: 'custom1' });
     await members.doc('thunder_lee').update({ colorScheme: 'custom2' });
     await groups().doc('thunder').update({ colorScheme: 'custom1' });
     await users().doc('pat').update({ colorScheme: 'custom1' });
-    const r = await asRoot<{ cleared: number }>(admin.adminDeleteTheme, { scheme: 'custom1' });
+    const r = await asRoot<{ cleared: number }>(adminOp('deleteTheme'), { scheme: 'custom1' });
     expect(r.cleared).toBe(3);
     expect(Object.keys(await themes())).toEqual(['custom2']);
     expect((await members.doc('thunder_sam').get()).get('colorScheme')).toBeUndefined();

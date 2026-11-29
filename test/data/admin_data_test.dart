@@ -27,8 +27,24 @@ void main() {
     repo = FunctionsAdminRepository(db, functions);
   });
 
+  test('calls one admin callable with the op and its data (#54)', () async {
+    await repo.totals();
+    await repo.openGroup(_g);
+    expect([for (final (name, _) in functions.sent) name], ['admin', 'admin']);
+    expect(
+      [for (final (_, data) in functions.sent) data],
+      [
+        {'op': 'dashboard', 'data': <String, Object?>{}},
+        {
+          'op': 'openGroup',
+          'data': {'groupId': 'g1'},
+        },
+      ],
+    );
+  });
+
   test('reads the dashboard totals (ADMIN-2)', () async {
-    functions.handlers['adminDashboard'] = (_) => <Object?, Object?>{
+    functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
       'users': 10,
       'teams': 3,
       'openReports': 1,
@@ -43,7 +59,7 @@ void main() {
   });
 
   test('lists and opens teams (ADMIN-3)', () async {
-    functions.handlers['adminListTeams'] = (_) => {
+    functions.handlers['admin.listTeams'] = (_) => {
       'rows': [
         {
           'id': 'g1',
@@ -72,7 +88,7 @@ void main() {
     expect(page.items.last.ownerId, 'x');
     expect(page.items.last.status, TeamStatus.active);
     expect(page.next!.handle, 'g2');
-    expect(functions.lastData('adminListTeams'), {
+    expect(functions.lastData('admin.listTeams'), {
       'query': 'thu',
       'sort': 'created',
       'direction': 'desc',
@@ -82,20 +98,20 @@ void main() {
     await repo.listTeams(
       const AdminTeamQuery(sort: AdminTeamSort.owner, ascending: true),
     );
-    expect(functions.lastData('adminListTeams'), {
+    expect(functions.lastData('admin.listTeams'), {
       'sort': 'owner',
       'direction': 'asc',
       'limit': adminPageSize,
     });
-    functions.handlers['adminListTeams'] = (_) => {
+    functions.handlers['admin.listTeams'] = (_) => {
       'rows': <Object?>[],
       'nextCursor': '',
     };
     final last = await repo.listTeams(const AdminTeamQuery(), after: page.next);
     expect(last.next, isNull);
-    expect((functions.lastData('adminListTeams')! as Map)['cursor'], 'g2');
+    expect((functions.lastData('admin.listTeams')! as Map)['cursor'], 'g2');
 
-    functions.handlers['adminGetTeam'] = (_) => {
+    functions.handlers['admin.getTeam'] = (_) => {
       'team': {
         'ownerName': 'Jordan',
         'status': 'archived',
@@ -154,14 +170,14 @@ void main() {
     () async {
       await repo.openGroup(_g);
       await repo.setGroupSuspended(_g, suspended: true, note: ' spam ');
-      expect(functions.lastData('adminSetGroupSuspended'), {
+      expect(functions.lastData('admin.setGroupSuspended'), {
         'groupId': 'g1',
         'suspended': true,
         'note': 'spam',
       });
       await repo.setGroupSuspended(_g, suspended: false, note: ' ');
       expect(
-        (functions.lastData('adminSetGroupSuspended')! as Map).containsKey(
+        (functions.lastData('admin.setGroupSuspended')! as Map).containsKey(
           'note',
         ),
         isFalse,
@@ -179,7 +195,7 @@ void main() {
         ),
         photoPath: 'groups/g1/avatar/1.jpg',
       );
-      final sent = functions.lastData('adminUpdateGroup')! as Map;
+      final sent = functions.lastData('admin.updateGroup')! as Map;
       expect(sent['name'], 'Thunder');
       expect(sent['sport'], 'soccer');
       expect((sent['settings'] as Map)['allowMaybe'], isFalse);
@@ -194,12 +210,12 @@ void main() {
       // The team's default color scheme (SET-2).
       await repo.updateGroup(_g, colorScheme: TeamScheme.navy);
       expect(
-        (functions.lastData('adminUpdateGroup')! as Map)['colorScheme'],
+        (functions.lastData('admin.updateGroup')! as Map)['colorScheme'],
         'navy',
       );
       // System default (#73): null, as the server and the rules take it.
       await repo.updateGroup(_g, clearColorScheme: true);
-      expect(functions.lastData('adminUpdateGroup'), {
+      expect(functions.lastData('admin.updateGroup'), {
         'groupId': 'g1',
         'colorScheme': null,
       });
@@ -208,13 +224,13 @@ void main() {
         _g,
         newMemberNotificationLevel: NotificationLevel.important,
       );
-      expect(functions.lastData('adminUpdateGroup'), {
+      expect(functions.lastData('admin.updateGroup'), {
         'groupId': 'g1',
         'newMemberNotificationLevel': 'important',
       });
       await repo.updateGroup(_g, chatTheme: const ChatTheme());
       expect(
-        ((functions.lastData('adminUpdateGroup')! as Map)['chatTheme']
+        ((functions.lastData('admin.updateGroup')! as Map)['chatTheme']
             as Map)['bubbleColor'],
         isNull,
       );
@@ -224,7 +240,7 @@ void main() {
         chatTheme: const ChatTheme(bubbleColor: chatBubbleTeamColor),
       );
       expect(
-        ((functions.lastData('adminUpdateGroup')! as Map)['chatTheme']
+        ((functions.lastData('admin.updateGroup')! as Map)['chatTheme']
             as Map)['bubbleColor'],
         'team',
       );
@@ -234,7 +250,7 @@ void main() {
         jerseyNumber: ' 7 ',
         walkUpSong: ' Jump Around ',
       );
-      expect(functions.lastData('adminUpdatePlayer'), {
+      expect(functions.lastData('admin.updatePlayer'), {
         'playerId': 'emma',
         'displayName': 'Emma',
         'jerseyNumber': '7',
@@ -243,16 +259,16 @@ void main() {
       expect(
         functions.calls.map((c) => c.$1),
         containsAll([
-          'adminOpenGroup',
-          'adminArchiveGroup',
-          'adminDeleteGroup',
+          'admin.openGroup',
+          'admin.archiveGroup',
+          'admin.deleteGroup',
         ]),
       );
     },
   );
 
   test('lists, reads, and manages people (ADMIN-4)', () async {
-    functions.handlers['adminListUsers'] = (_) => {
+    functions.handlers['admin.listUsers'] = (_) => {
       'rows': [
         {
           'id': 'alex',
@@ -268,7 +284,7 @@ void main() {
     );
     expect(users.items.single.uid, _u);
     // Newest joined first unless asked.
-    expect(functions.lastData('adminListUsers'), {
+    expect(functions.lastData('admin.listUsers'), {
       'query': 'al',
       'filter': 'disabled',
       'sort': 'joined',
@@ -278,7 +294,7 @@ void main() {
     await repo.listUsers(
       const AdminUserQuery(sort: AdminUserSort.lastActive, ascending: true),
     );
-    expect(functions.lastData('adminListUsers'), {
+    expect(functions.lastData('admin.listUsers'), {
       'sort': 'lastActive',
       'direction': 'asc',
       'limit': adminPageSize,
@@ -287,7 +303,7 @@ void main() {
     expect(users.items.single.superAdmin, isTrue);
     expect(users.next, isNull);
 
-    functions.handlers['adminGetUser'] = (_) => {
+    functions.handlers['admin.getUser'] = (_) => {
       'user': {'displayName': 'Alex', 'email': 'a@example.com'},
       'signInMethods': ['password'],
       'teams': [
@@ -300,10 +316,10 @@ void main() {
     expect(detail.signInMethods, ['password']);
     expect(detail.teams.first.name, 'Thunder');
     expect(detail.teams.last.role, MemberRole.member);
-    functions.handlers['adminGetUser'] = (_) => {'displayName': 'Flat'};
+    functions.handlers['admin.getUser'] = (_) => {'displayName': 'Flat'};
     expect((await repo.user(_u)).user.displayName, 'Flat');
 
-    functions.handlers['adminCreateUser'] = (_) => {'uid': 'new1'};
+    functions.handlers['admin.createUser'] = (_) => {'uid': 'new1'};
     expect(
       await repo.createUser(
         email: ' p@example.com ',
@@ -313,7 +329,7 @@ void main() {
       ),
       const UserId('new1'),
     );
-    expect(functions.lastData('adminCreateUser'), {
+    expect(functions.lastData('admin.createUser'), {
       'email': 'p@example.com',
       'displayName': 'Pat',
       'groupId': 'g1',
@@ -325,13 +341,13 @@ void main() {
       role: MemberRole.admin,
     );
     expect(
-      (functions.lastData('adminCreateUser')! as Map).containsKey('role'),
+      (functions.lastData('admin.createUser')! as Map).containsKey('role'),
       isFalse,
     );
 
     await repo.renameUser(_u, ' Alex K ');
     await repo.addUserToGroup(_u, _g, MemberRole.member);
-    expect(functions.lastData('adminUpdateUser'), {
+    expect(functions.lastData('admin.updateUser'), {
       'uid': 'alex',
       'addToGroup': {'groupId': 'g1', 'role': 'member'},
     });
@@ -343,17 +359,17 @@ void main() {
     expect(
       functions.calls.map((c) => c.$1),
       containsAll([
-        'adminSetUserDisabled',
-        'adminRevokeSessions',
-        'adminSendPasswordReset',
-        'adminDeleteUser',
-        'adminSetSuperAdmin',
+        'admin.setUserDisabled',
+        'admin.revokeSessions',
+        'admin.sendPasswordReset',
+        'admin.deleteUser',
+        'admin.setSuperAdmin',
       ]),
     );
   });
 
   test('lists and resolves reports (ADMIN-5)', () async {
-    functions.handlers['adminListReports'] = (_) => {
+    functions.handlers['admin.listReports'] = (_) => {
       'rows': [
         {
           'id': 'r1',
@@ -375,7 +391,7 @@ void main() {
     expect(reports.items.last.targetType, ReportTargetType.message);
     expect(reports.items.last.reason, ReportReason.other);
     await repo.resolveReport('r1', AdminReportAction.dismiss, ' ok ');
-    expect(functions.lastData('adminResolveReport'), {
+    expect(functions.lastData('admin.resolveReport'), {
       'reportId': 'r1',
       'action': 'dismiss',
       'note': 'ok',
@@ -395,7 +411,7 @@ void main() {
       ('unavailable', 'offline', isA<Offline>()),
       ('internal', 'boom', isA<UnknownFailure>()),
     ]) {
-      functions.fail('adminDeleteUser', code, message);
+      functions.fail('admin.deleteUser', code, message);
       await expectLater(repo.deleteUser(_u), throwsA(type));
     }
   });
@@ -442,11 +458,11 @@ void main() {
     final byTeam = await repo.auditLog(const AuditFilter(groupId: _g));
     expect(byTeam.items.map((e) => e.id), ['a2']);
     // Read straight from auditLogs so far; any other sort asks the server.
-    expect(functions.calls.where((c) => c.$1 == 'adminListAudit'), isEmpty);
+    expect(functions.calls.where((c) => c.$1 == 'admin.listAudit'), isEmpty);
   });
 
   test('gets the audit log sorted another way from adminListAudit', () async {
-    functions.handlers['adminListAudit'] = (_) => {
+    functions.handlers['admin.listAudit'] = (_) => {
       'rows': [
         {
           'id': 'a5',
@@ -473,7 +489,7 @@ void main() {
         ascending: true,
       ),
     );
-    expect(functions.lastData('adminListAudit'), {
+    expect(functions.lastData('admin.listAudit'), {
       'actorId': 'admin',
       'groupId': _g.value,
       'from': '2026-10-01T00:00:00.000Z',
@@ -491,7 +507,7 @@ void main() {
     expect(e.createdAt?.toUtc(), DateTime.utc(2026, 10, 1, 12));
     expect(page.next!.handle, '50');
     await repo.auditLog(const AuditFilter(ascending: true), after: page.next);
-    expect(functions.lastData('adminListAudit'), {
+    expect(functions.lastData('admin.listAudit'), {
       'sort': 'when',
       'direction': 'asc',
       'limit': adminPageSize,
@@ -526,7 +542,7 @@ void main() {
     );
 
     await repo.updateConfig(config.copyWith(supportEmail: ' s@example.com '));
-    final sent = functions.lastData('adminUpdateConfig')! as Map;
+    final sent = functions.lastData('admin.updateConfig')! as Map;
     expect(sent['supportEmail'], 's@example.com');
     expect(sent['emailAdminAlerts'], isFalse);
     expect(
@@ -535,11 +551,11 @@ void main() {
     );
     await repo.updateConfig(const AppConfig());
     expect(
-      (functions.lastData('adminUpdateConfig')! as Map)['announcementBanner'],
+      (functions.lastData('admin.updateConfig')! as Map)['announcementBanner'],
       isNull,
     );
     // How many teams moved to the storage limit (STORE-1).
-    functions.handlers['adminUpdateConfig'] = (_) => {
+    functions.handlers['admin.updateConfig'] = (_) => {
       'ok': true,
       'teamsUpdated': 4,
     };
@@ -565,7 +581,7 @@ void main() {
         ),
       });
 
-      functions.handlers['adminSaveTheme'] = (_) => {
+      functions.handlers['admin.saveTheme'] = (_) => {
         'ok': true,
         'scheme': 'custom2',
       };
@@ -575,7 +591,7 @@ void main() {
         accent: 0xFFFDD023,
       );
       expect(slot, TeamScheme.custom2);
-      expect(functions.lastData('adminSaveTheme'), {
+      expect(functions.lastData('admin.saveTheme'), {
         'name': 'Sunrise',
         'base': 'light',
         'accent': '#FDD023',
@@ -584,7 +600,7 @@ void main() {
         'text': null,
         'cardText': null,
       });
-      functions.handlers['adminSaveTheme'] = (_) => {
+      functions.handlers['admin.saveTheme'] = (_) => {
         'ok': true,
         'scheme': 'army',
       };
@@ -594,7 +610,7 @@ void main() {
         text: 0xFFFFFFFF,
         cardText: 0xFFF4EAD0,
       );
-      expect(functions.lastData('adminSaveTheme'), {
+      expect(functions.lastData('admin.saveTheme'), {
         'scheme': 'army',
         'accent': null,
         'page': '#111111',
@@ -602,14 +618,14 @@ void main() {
         'text': '#FFFFFF',
         'cardText': '#F4EAD0',
       });
-      functions.handlers['adminSaveTheme'] = (_) => {'ok': true};
+      functions.handlers['admin.saveTheme'] = (_) => {'ok': true};
       await expectLater(
         repo.saveTheme(scheme: TeamScheme.army),
         throwsA(isA<UnknownFailure>()),
       );
 
       await repo.deleteTheme(TeamScheme.custom1);
-      expect(functions.lastData('adminDeleteTheme'), {'scheme': 'custom1'});
+      expect(functions.lastData('admin.deleteTheme'), {'scheme': 'custom1'});
     },
   );
 }

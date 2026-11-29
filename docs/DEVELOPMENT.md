@@ -99,6 +99,8 @@ npm --prefix functions run build
 firebase deploy --only functions,storage --project battleplan-dev-ecce4
 ```
 
+A deploy from a Mac asks before deleting a function the code no longer has; CI and the releases can't ask, so they first delete the names listed in `tools/delete_retired_functions.sh` (#54). When you take a function out of `functions/src/index.ts`, add its name there in the same commit, and only take out what no app in use still calls.
+
 CI can't see a deploy made from a Mac, and a later push sends only what that push changed. So after one, start **CI** from the Actions tab (**Run workflow**, on `main`): it deploys everything, and dev matches `main` again.
 
 ## Releasing to prod
@@ -270,4 +272,5 @@ The App job runs its checks first and then the tests, a test file on each of the
 - Repository providers are declared in each feature's `application/providers.dart` and wired to Firebase implementations in one place, `lib/app/providers.dart`. Tests override them with fakes (`test/helpers/fakes.dart`).
 - Widgets import `package:material_ui/material_ui.dart`, Flutter's standalone Material library, not `package:flutter/material.dart`.
 - **A new value in `shared/constants.json`** (a sport, an event type, an RSVP answer, a color scheme): run `dart run tools/gen_constants.dart`, and add it to the rules too wherever they list that enum by hand. `functions/test/unit/rules_lists.test.ts` names every list in `firestore.rules` and `storage.rules` and the list each must match, so `npm --prefix functions test` says which rules lines must change with it, and fails until they do. The same goes for the three app lists the rules repeat: the chat backgrounds (`ChatBackground`), the play board variants (`BoardVariant`), and the document types (`documentContentTypes`). A list newly written into the rules needs a line in that test's table.
+- **Super-admin actions** are ops of one callable, `admin` (`functions/src/admin/handlers.ts`, #54): a new one is a plain function there and a line in `ADMIN_OPS`, called from the app as `_call('<op>', data)` in `FunctionsAdminRepository`, and from a server test as `adminOp('<op>').run(request)` (`functions/test/ops.ts`). Every deployed function slows every deploy, so add a callable of its own only for something new in kind.
 - Icons come from `AppIcons` (Material Symbols Rounded), spacing and sizes from `core/design/tokens.dart`, and colors from the theme: `GumdropColors.of(context)` for the scheme's roles and candies (or the older `AppColors`), never a hard-coded hex (ARCH §5.5).

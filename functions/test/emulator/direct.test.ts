@@ -7,7 +7,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteAccount } from '../../src/accounts/service.js';
-import { adminGetTeam, adminListTeams, adminResolveReport } from '../../src/admin/handlers.js';
+import { adminOp } from '../ops.js';
 import { dashboard, getUser, listReports } from '../../src/admin/service.js';
 import { deleteMessage, openDirectChat, pinMessage } from '../../src/chat/handlers.js';
 import { onMessageCreated } from '../../src/chat/triggers.js';
@@ -175,12 +175,12 @@ describe("a conversation is nobody's team (CHAT-19)", () => {
   it("isn't in the admin panel's teams, totals, or a person's teams", async () => {
     const totals = await dashboard();
     expect(totals.teams).toBe(2);
-    const rows = (await adminListTeams.run(call('root', { sort: 'created', limit: 50 }, { superAdmin: true }))) as {
+    const rows = (await adminOp('listTeams').run(call('root', { sort: 'created', limit: 50 }, { superAdmin: true }))) as {
       rows: { id: string }[];
     };
     expect(rows.rows.map((r) => r.id).sort()).toEqual([T, OTHER]);
     expect((await getUser('mom')).teams.map((t) => t.groupId)).toEqual([T]);
-    await expect(adminGetTeam.run(call('root', { groupId: dm }, { superAdmin: true }))).rejects.toThrow('No such team');
+    await expect(adminOp('getTeam').run(call('root', { groupId: dm }, { superAdmin: true }))).rejects.toThrow('No such team');
   });
 
   it('takes no team actions: pins are for teams', async () => {
@@ -320,10 +320,10 @@ describe('reports from a conversation (CHAT-19, SAFE-1)', () => {
     expect(rows.rows.map((r) => [r.id, r.direct, r.groupName])).toEqual([[reportId, true, '']]);
     for (const action of ['removeMember', 'suspendTeam']) {
       await expect(
-        adminResolveReport.run(call('root', { reportId, action, note: 'Looked at it' }, { superAdmin: true })),
+        adminOp('resolveReport').run(call('root', { reportId, action, note: 'Looked at it' }, { superAdmin: true })),
       ).rejects.toThrow('direct-message');
     }
-    await adminResolveReport.run(call('root', { reportId, action: 'deleteContent', note: 'Removed' }, { superAdmin: true }));
+    await adminOp('resolveReport').run(call('root', { reportId, action: 'deleteContent', note: 'Removed' }, { superAdmin: true }));
     expect((await db().collection(Collections.messages).doc('d1').get()).get('deletedReason')).toBe('admin');
   });
 

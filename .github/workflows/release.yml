@@ -185,6 +185,11 @@ jobs:
 
       - name: Deploy Functions
         run: |
+          # Functions taken out of the code are deleted first, by name: a
+          # deploy that can't ask won't delete them, and stops (#54). An
+          # older app still calling one gets an error from here on, so only
+          # what no app in use calls is taken out (the script says more).
+          tools/delete_retired_functions.sh "$PROJECT"
           # Deploying many functions at once can hit Google's quota for a
           # minute; then it tries again, and unchanged functions are skipped.
           # Any other failure stops at once.

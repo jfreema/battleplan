@@ -13,10 +13,11 @@ import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
-/// The admin callables (`functions/src/admin`), plus the two collections
-/// the app reads directly: `auditLogs` (super admins, ADMIN-6) and
-/// `config/app` (everyone signed in, ADMIN-7). Callables send dates as ISO
-/// 8601 and page with the last row's ID (`nextCursor`).
+/// The Super Admin Panel's actions, each an op of the server's one `admin`
+/// callable (`functions/src/admin`, #54), plus the two collections the app
+/// reads directly: `auditLogs` (super admins, ADMIN-6) and `config/app`
+/// (everyone signed in, ADMIN-7). The ops send dates as ISO 8601 and page
+/// with the last row's ID (`nextCursor`).
 class FunctionsAdminRepository implements AdminRepository {
   new(this._db, this._functions);
 
@@ -26,20 +27,21 @@ class FunctionsAdminRepository implements AdminRepository {
   DocumentReference<Map<String, dynamic>> get _config =>
       _db.collection(Collections.config).doc('app');
 
+  /// Runs [op] of the `admin` callable with [data] (#54).
   Future<Map<String, dynamic>> _call(
-    String name, [
+    String op, [
     Map<String, Object?> data = const {},
     Duration? timeout,
   ]) async {
     try {
       final r = await _functions
           .httpsCallable(
-            name,
+            'admin',
             options: timeout == null
                 ? null
                 : HttpsCallableOptions(timeout: timeout),
           )
-          .call<Object?>(data);
+          .call<Object?>({'op': op, 'data': data});
       return _map(r.data);
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);
@@ -62,14 +64,14 @@ class FunctionsAdminRepository implements AdminRepository {
     }
   }
 
-  /// A list callable's rows and the cursor for the next page.
+  /// A list op's rows and the cursor for the next page.
   Future<AdminPage<T>> _page<T>(
-    String name,
+    String op,
     Map<String, Object?> data,
     T Function(Map<String, dynamic>) read, {
     PageCursor? after,
   }) async {
-    final r = await _call(name, {
+    final r = await _call(op, {
       ...data,
       if (after != null) 'cursor': after.handle,
     });
@@ -82,7 +84,7 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<AdminTotals> totals() async {
-    final r = await _call('adminDashboard');
+    final r = await _call('dashboard');
     return AdminTotals(
       users: _int(r['users']),
       teams: _int(r['teams']),
@@ -103,7 +105,7 @@ class FunctionsAdminRepository implements AdminRepository {
     PageCursor? after,
     int limit = adminPageSize,
   }) => _page(
-    'adminListTeams',
+    'listTeams',
     {
       if (query.query.trim().isNotEmpty) 'query': query.query.trim(),
       'sort': query.sort.name,
@@ -117,7 +119,7 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<AdminTeamDetail> team(GroupId id) async {
-    final r = await _call('adminGetTeam', {'groupId': id.value});
+    final r = await _call('getTeam', {'groupId': id.value});
     final team = _map(r['team']);
     final counts = _map(r['counts']);
     return AdminTeamDetail(
@@ -179,14 +181,14 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<void> openGroup(GroupId id) =>
-      _call('adminOpenGroup', {'groupId': id.value});
+      _call('openGroup', {'groupId': id.value});
 
   @override
   Future<void> setGroupSuspended(
     GroupId id, {
     required bool suspended,
     String? note,
-  }) => _call('adminSetGroupSuspended', {
+  }) => _call('setGroupSuspended', {
     'groupId': id.value,
     'suspended': suspended,
     if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
@@ -194,11 +196,11 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<void> setGroupArchived(GroupId id, {required bool archived}) =>
-      _call('adminArchiveGroup', {'groupId': id.value, 'archived': archived});
+      _call('archiveGroup', {'groupId': id.value, 'archived': archived});
 
   @override
   Future<void> deleteGroup(GroupId id, String confirmName) => _call(
-    'adminDeleteGroup',
+    'deleteGroup',
     {'groupId': id.value, 'confirmName': confirmName},
     // A big team can take minutes; the server allows nine (TEAM-9).
     const Duration(minutes: 9),
@@ -218,7 +220,7 @@ class FunctionsAdminRepository implements AdminRepository {
     bool clearColorScheme = false,
     NotificationLevel? newMemberNotificationLevel,
     String? photoPath,
-  }) => _call('adminUpdateGroup', {
+  }) => _call('updateGroup', {
     'groupId': id.value,
     'name': ?name?.trim(),
     'description': ?description?.trim(),
@@ -258,7 +260,7 @@ class FunctionsAdminRepository implements AdminRepository {
     required String name,
     String? jerseyNumber,
     String? walkUpSong,
-  }) => _call('adminUpdatePlayer', {
+  }) => _call('updatePlayer', {
     'playerId': id.value,
     'displayName': name.trim(),
     'jerseyNumber': jerseyNumber?.trim() ?? '',
@@ -271,7 +273,7 @@ class FunctionsAdminRepository implements AdminRepository {
     PageCursor? after,
     int limit = adminPageSize,
   }) => _page(
-    'adminListUsers',
+    'listUsers',
     {
       if (query.query.trim().isNotEmpty) 'query': query.query.trim(),
       'filter': ?query.filter?.name,
@@ -285,7 +287,7 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<AdminUserDetail> user(UserId uid) async {
-    final r = await _call('adminGetUser', {'uid': uid.value});
+    final r = await _call('getUser', {'uid': uid.value});
     final user = r['user'] is Map ? _map(r['user']) : r;
     return AdminUserDetail(
       user: _userRow({'uid': uid.value, ...user}),
@@ -310,7 +312,7 @@ class FunctionsAdminRepository implements AdminRepository {
     GroupId? groupId,
     MemberRole? role,
   }) async {
-    final r = await _call('adminCreateUser', {
+    final r = await _call('createUser', {
       'email': email.trim(),
       'displayName': displayName.trim(),
       'groupId': ?groupId?.value,
@@ -321,36 +323,36 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<void> renameUser(UserId uid, String displayName) => _call(
-    'adminUpdateUser',
+    'updateUser',
     {'uid': uid.value, 'displayName': displayName.trim()},
   );
 
   @override
   Future<void> addUserToGroup(UserId uid, GroupId groupId, MemberRole role) =>
-      _call('adminUpdateUser', {
+      _call('updateUser', {
         'uid': uid.value,
         'addToGroup': {'groupId': groupId.value, 'role': role.value},
       });
 
   @override
   Future<void> setUserDisabled(UserId uid, {required bool disabled}) =>
-      _call('adminSetUserDisabled', {'uid': uid.value, 'disabled': disabled});
+      _call('setUserDisabled', {'uid': uid.value, 'disabled': disabled});
 
   @override
   Future<void> revokeSessions(UserId uid) =>
-      _call('adminRevokeSessions', {'uid': uid.value});
+      _call('revokeSessions', {'uid': uid.value});
 
   @override
   Future<void> sendPasswordReset(UserId uid) =>
-      _call('adminSendPasswordReset', {'uid': uid.value});
+      _call('sendPasswordReset', {'uid': uid.value});
 
   @override
   Future<void> deleteUser(UserId uid) =>
-      _call('adminDeleteUser', {'uid': uid.value});
+      _call('deleteUser', {'uid': uid.value});
 
   @override
   Future<void> setSuperAdmin(UserId uid, {required bool superAdmin}) =>
-      _call('adminSetSuperAdmin', {'uid': uid.value, 'superAdmin': superAdmin});
+      _call('setSuperAdmin', {'uid': uid.value, 'superAdmin': superAdmin});
 
   @override
   Future<AdminPage<AdminReport>> listReports(
@@ -358,7 +360,7 @@ class FunctionsAdminRepository implements AdminRepository {
     PageCursor? after,
     int limit = adminPageSize,
   }) => _page(
-    'adminListReports',
+    'listReports',
     {'status': status.value, 'limit': limit},
     _report,
     after: after,
@@ -369,7 +371,7 @@ class FunctionsAdminRepository implements AdminRepository {
     String reportId,
     AdminReportAction action,
     String note,
-  ) => _call('adminResolveReport', {
+  ) => _call('resolveReport', {
     'reportId': reportId,
     'action': action.name,
     'note': note.trim(),
@@ -385,7 +387,7 @@ class FunctionsAdminRepository implements AdminRepository {
     // filters' newest entries and sorts them (ADMIN-6).
     if (!filter.newestFirst) {
       return await _page(
-        'adminListAudit',
+        'listAudit',
         {
           'actorId': ?filter.actorId,
           'action': ?filter.action,
@@ -448,7 +450,7 @@ class FunctionsAdminRepository implements AdminRepository {
   @override
   Future<int> updateConfig(AppConfig config) async {
     final banner = config.announcementBanner;
-    final result = await _call('adminUpdateConfig', {
+    final result = await _call('updateConfig', {
       'allowUserGroupCreation': config.allowUserGroupCreation,
       'maxGroupsCreatedPerUserPerDay': config.maxGroupsCreatedPerUserPerDay,
       'defaultStorageQuotaMb': config.defaultStorageQuotaMb,
@@ -478,7 +480,7 @@ class FunctionsAdminRepository implements AdminRepository {
     int? text,
     int? cardText,
   }) async {
-    final result = await _call('adminSaveTheme', {
+    final result = await _call('saveTheme', {
       'scheme': ?scheme?.value,
       'name': ?name?.trim(),
       'base': ?base?.value,
@@ -494,11 +496,11 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<void> deleteTheme(TeamScheme scheme) =>
-      _call('adminDeleteTheme', {'scheme': scheme.value});
+      _call('deleteTheme', {'scheme': scheme.value});
 
   @override
   Future<void> saveCampTheme(TeamScheme scheme, CampTheme theme) =>
-      _call('adminSaveCampTheme', {
+      _call('saveCampTheme', {
         'scheme': scheme.value,
         'colors': campColorsToConfig(theme.colors),
         'header': theme.header.value,
@@ -507,7 +509,7 @@ class FunctionsAdminRepository implements AdminRepository {
 
   @override
   Future<void> resetCampTheme(TeamScheme scheme) =>
-      _call('adminResetCampTheme', {'scheme': scheme.value});
+      _call('resetCampTheme', {'scheme': scheme.value});
 }
 
 /// A palette color as the team docs store it, `#RRGGBB`, or null.

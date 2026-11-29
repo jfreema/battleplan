@@ -6,8 +6,16 @@ typedef CallableHandler = Object? Function(Object? data);
 
 /// A [FirebaseFunctions] for data-layer tests (SPEC §8.1): records every
 /// call and answers from [handlers].
+///
+/// The server's callables that run one of several ops, `{op, data}`
+/// (#54: the Super Admin Panel's `admin`), are recorded and answered as
+/// the op, `admin.dashboard`, with the op's own data, so a test reads like
+/// a call to that op. [sent] keeps what was really sent.
 class FakeFunctions implements FirebaseFunctions {
   new([Map<String, CallableHandler>? handlers]) : handlers = handlers ?? {};
+
+  /// The callables that take `{op, data}`.
+  static const opCallables = {'admin'};
 
   final Map<String, CallableHandler> handlers;
 
@@ -15,8 +23,12 @@ class FakeFunctions implements FirebaseFunctions {
   /// server's message ("too-many-pins [400]").
   bool web = false;
 
-  /// Every call, in order: the callable's name and the data sent.
+  /// Every call, in order: the callable's name (or `callable.op`) and the
+  /// data sent (the op's own).
   final calls = <(String, Object?)>[];
+
+  /// Every call as it was sent: the callable's name and its data.
+  final sent = <(String, Object?)>[];
 
   /// The data of the last call to [name].
   Object? lastData(String name) => calls.lastWhere((c) => c.$1 == name).$2;
@@ -42,13 +54,22 @@ class _FakeCallable implements HttpsCallable {
 
   @override
   Future<HttpsCallableResult<T>> call<T>([dynamic parameters]) async {
-    _functions.calls.add((_name, parameters));
-    final handler = _functions.handlers[_name];
+    _functions.sent.add((_name, parameters));
+    var name = _name;
+    Object? data = parameters;
+    if (FakeFunctions.opCallables.contains(_name) &&
+        parameters is Map &&
+        parameters['op'] is String) {
+      name = '$_name.${parameters['op']}';
+      data = parameters['data'];
+    }
+    _functions.calls.add((name, data));
+    final handler = _functions.handlers[name];
     // Unanswered: null, or an empty map where the caller needs one.
-    final Object? data;
+    final Object? result;
     try {
-      data = handler != null
-          ? handler(parameters)
+      result = handler != null
+          ? handler(data)
           : (null is T ? null : <String, dynamic>{});
     } on FirebaseFunctionsException catch (e) {
       if (!_functions.web) rethrow;
@@ -58,7 +79,7 @@ class _FakeCallable implements HttpsCallable {
         details: e.details,
       );
     }
-    return _FakeResult<T>(data as T);
+    return _FakeResult<T>(result as T);
   }
 
   @override

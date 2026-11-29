@@ -1,7 +1,8 @@
-// Thin entry points for the God admin panel (SPEC §6.11, ARCH §6.4). Every
-// callable checks the superAdmin claim first, and every action (not the
-// reads) writes an audit entry (ADMIN-8). Nobody's password is ever set or
-// returned: admins send setup and reset emails only (AUTH-6).
+// Thin entry points for the God admin panel (SPEC §6.11, ARCH §6.4): one
+// callable, `admin`, whose ops are the panel's actions (#54). It checks the
+// superAdmin claim first, and every action (not the reads) writes an audit
+// entry (ADMIN-8). Nobody's password is ever set or returned: admins send
+// setup and reset emails only (AUTH-6).
 import { HttpsError } from 'firebase-functions/v2/https';
 import { audit } from '../audit/service.js';
 import {
@@ -36,9 +37,11 @@ import { updatePlayerProfile } from '../players/service.js';
 import { closeReport, openReport, reopenReport } from '../safety/service.js';
 import { auth, db, storage } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
+import { runOp } from '../shared/ops.js';
 import { Collections } from '../shared/constants.js';
 import { requireSuperAdmin } from '../shared/guards.js';
 import { roleOf } from '../shared/roles.js';
+import { adminSetGroupQuota } from '../teams/handlers.js';
 import { parse } from '../shared/validate.js';
 import {
   addMembersByEmail,
@@ -139,43 +142,38 @@ async function requireFiles(...paths: (string | null | undefined)[]): Promise<vo
 // ---- Dashboard and teams (ADMIN-1 to ADMIN-3) --------------------------------
 
 /** The platform's totals (ADMIN-1). A read, so not audited. */
-export const adminDashboard = onCall(async (request) => {
-  requireSuperAdmin(request);
+async function adminDashboard() {
   return dashboard();
-});
+}
 
 /**
  * A page of teams (ADMIN-2): { rows, nextCursor }. Pass nextCursor back as
  * `cursor` for the next page; null means the end.
  */
-export const adminListTeams = onCall(async (request) => {
-  requireSuperAdmin(request);
-  return listTeams(parse(ListTeamsInput, request.data ?? {}));
-});
+async function adminListTeams(actor: string, data: unknown) {
+  return listTeams(parse(ListTeamsInput, data ?? {}));
+}
 
 /** One team's detail page (ADMIN-3): the team, people, players, invites, and counts. */
-export const adminGetTeam = onCall(async (request) => {
-  requireSuperAdmin(request);
-  return getTeam(parse(GroupInput, request.data).groupId);
-});
+async function adminGetTeam(actor: string, data: unknown) {
+  return getTeam(parse(GroupInput, data).groupId);
+}
 
 /**
  * Records a super admin opening a team's tabs with "View team" (ADMIN-3):
  * one audit entry each time. The rules let super admins read the team
  * without joining it.
  */
-export const adminOpenGroup = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { groupId } = parse(GroupInput, request.data);
+async function adminOpenGroup(actor: string, data: unknown) {
+  const { groupId } = parse(GroupInput, data);
   await requireTeam(groupId);
   await audit({ actorId: actor, action: 'viewGroup', groupId, targetType: 'group', targetId: groupId });
   return { ok: true };
-});
+}
 
 /** Suspends or unsuspends a team (ADMIN-3, SAFE-4), with an optional note for the audit log. */
-export const adminSetGroupSuspended = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(SetSuspendedInput, request.data);
+async function adminSetGroupSuspended(actor: string, data: unknown) {
+  const input = parse(SetSuspendedInput, data);
   await requireTeam(input.groupId);
   const before = await setGroupSuspended(input.groupId, input.suspended);
   await audit({
@@ -188,12 +186,11 @@ export const adminSetGroupSuspended = onCall(async (request) => {
     after: { suspended: input.suspended, note: input.note || null },
   });
   return { ok: true };
-});
+}
 
 /** Archives (read-only) or restores any team (ADMIN-3, TEAM-9). */
-export const adminArchiveGroup = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(ArchiveInput, request.data);
+async function adminArchiveGroup(actor: string, data: unknown) {
+  const input = parse(ArchiveInput, data);
   await requireTeam(input.groupId);
   const before = await setGroupArchived(input.groupId, input.archived);
   await audit({
@@ -206,7 +203,7 @@ export const adminArchiveGroup = onCall(async (request) => {
     after: { archived: input.archived },
   });
   return { ok: true };
-});
+}
 
 /**
  * Changes the profile and settings of a team the super admin isn't on
@@ -217,9 +214,8 @@ export const adminArchiveGroup = onCall(async (request) => {
  * (`no-such-file`). An archived team is `archived`. Audited with each
  * changed field before and after.
  */
-export const adminUpdateGroup = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { groupId, ...edit } = parse(UpdateGroupInput, request.data);
+async function adminUpdateGroup(actor: string, data: unknown) {
+  const { groupId, ...edit } = parse(UpdateGroupInput, data);
   await requireTeam(groupId);
   await requireFiles(edit.photoPath, edit.backgroundPath, edit.chatTheme?.backgroundPath);
   const { before, after } = await updateGroupProfile(groupId, edit);
@@ -233,16 +229,15 @@ export const adminUpdateGroup = onCall(async (request) => {
     after: plain(after) as Record<string, unknown>,
   });
   return { ok: true };
-});
+}
 
 /**
  * Changes a player's name, number, or position on a team the super admin
  * isn't on (ADMIN-3, PLAYER-10). A blank number or position clears it.
  * Audited with each changed field before and after.
  */
-export const adminUpdatePlayer = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { playerId, ...edit } = parse(UpdatePlayerInput, request.data);
+async function adminUpdatePlayer(actor: string, data: unknown) {
+  const { playerId, ...edit } = parse(UpdatePlayerInput, data);
   const { groupId, before, after } = await updatePlayerProfile(playerId, edit);
   await audit({
     actorId: actor,
@@ -254,12 +249,11 @@ export const adminUpdatePlayer = onCall(async (request) => {
     after,
   });
   return { ok: true };
-});
+}
 
 /** Permanently deletes any team once its name is typed (ADMIN-3, TEAM-9): `name-mismatch` otherwise. */
-export const adminDeleteGroup = onCall({ secrets: [resendApiKey], timeoutSeconds: 540 }, async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(DeleteGroupInput, request.data);
+async function adminDeleteGroup(actor: string, data: unknown) {
+  const input = parse(DeleteGroupInput, data);
   await requireTeam(input.groupId);
   const deleted: { before?: { name: string; memberCount: number } } = {};
   await deleteGroupNamed(input.groupId, input.confirmName, actor, (before) => {
@@ -278,7 +272,7 @@ export const adminDeleteGroup = onCall({ secrets: [resendApiKey], timeoutSeconds
     await alertTeamDeleted({ groupId: input.groupId, ...deleted.before, actorUid: actor, bySuperAdmin: true });
   }
   return { ok: true };
-});
+}
 
 // ---- Audit log (ADMIN-6) -----------------------------------------------------
 
@@ -286,24 +280,21 @@ export const adminDeleteGroup = onCall({ secrets: [resendApiKey], timeoutSeconds
  * The audit log sorted by any column either way (ADMIN-6): { rows,
  * nextCursor }. Newest first, the app reads auditLogs itself.
  */
-export const adminListAudit = onCall(async (request) => {
-  requireSuperAdmin(request);
-  return listAudit(parse(ListAuditInput, request.data ?? {}));
-});
+async function adminListAudit(actor: string, data: unknown) {
+  return listAudit(parse(ListAuditInput, data ?? {}));
+}
 
 // ---- Users (ADMIN-4) ---------------------------------------------------------
 
 /** A page of people (ADMIN-4): { rows, nextCursor }; a search returns one page of matches. */
-export const adminListUsers = onCall(async (request) => {
-  requireSuperAdmin(request);
-  return listUsers(parse(ListUsersInput, request.data ?? {}));
-});
+async function adminListUsers(actor: string, data: unknown) {
+  return listUsers(parse(ListUsersInput, data ?? {}));
+}
 
 /** One person's details (ADMIN-4): profile, status, sign-in methods, teams and roles, dates. */
-export const adminGetUser = onCall(async (request) => {
-  requireSuperAdmin(request);
-  return getUser(parse(UidInput, request.data).uid);
-});
+async function adminGetUser(actor: string, data: unknown) {
+  return getUser(parse(UidInput, data).uid);
+}
 
 /**
  * Creates an added account (ADMIN-4, AUTH-6): a name and an email, no
@@ -312,9 +303,8 @@ export const adminGetUser = onCall(async (request) => {
  * already has an account is `already-exists` (add them to a team with
  * adminUpdateUser instead).
  */
-export const adminCreateUser = onCall({ secrets: [resendApiKey] }, async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(CreateUserInput, request.data);
+async function adminCreateUser(actor: string, data: unknown) {
+  const input = parse(CreateUserInput, data);
   if (await uidForEmail(input.email)) throw new HttpsError('already-exists', 'user-exists');
   let uid: string;
   if (input.groupId) {
@@ -345,12 +335,11 @@ export const adminCreateUser = onCall({ secrets: [resendApiKey] }, async (reques
     },
   });
   return { uid };
-});
+}
 
 /** Renames someone and/or adds them to a team (ADMIN-4); `already-member` if they're on it. */
-export const adminUpdateUser = onCall({ secrets: [resendApiKey] }, async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(UpdateUserInput, request.data);
+async function adminUpdateUser(actor: string, data: unknown) {
+  const input = parse(UpdateUserInput, data);
   const before: Record<string, unknown> = {};
   const after: Record<string, unknown> = {};
   if (input.addToGroup) {
@@ -373,16 +362,15 @@ export const adminUpdateUser = onCall({ secrets: [resendApiKey] }, async (reques
     after,
   });
   return { ok: true };
-});
+}
 
 /**
  * Disables (signing them out everywhere) or re-enables an account
  * (ADMIN-4). You can't disable yourself (`cannot-disable-self`), nor the
  * last super admin who can sign in (`last-super-admin`).
  */
-export const adminSetUserDisabled = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(SetDisabledInput, request.data);
+async function adminSetUserDisabled(actor: string, data: unknown) {
+  const input = parse(SetDisabledInput, data);
   if (input.disabled && input.uid === actor) throw new HttpsError('failed-precondition', 'cannot-disable-self');
   const before = input.disabled
     ? await disableAccount(actor, input.uid)
@@ -396,35 +384,32 @@ export const adminSetUserDisabled = onCall(async (request) => {
     after: { disabled: input.disabled },
   });
   return { ok: true };
-});
+}
 
 /** Signs someone out on every device (ADMIN-4, AUTH-9). */
-export const adminRevokeSessions = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { uid } = parse(UidInput, request.data);
+async function adminRevokeSessions(actor: string, data: unknown) {
+  const { uid } = parse(UidInput, data);
   await requireAccount(uid);
   await signOutEverywhere(uid);
   await audit({ actorId: actor, action: 'revokeSessions', targetType: 'user', targetId: uid });
   return { ok: true };
-});
+}
 
 /** Emails someone a link to choose a new password (ADMIN-4, AUTH-6). The link is never returned. */
-export const adminSendPasswordReset = onCall({ secrets: [resendApiKey] }, async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { uid } = parse(UidInput, request.data);
+async function adminSendPasswordReset(actor: string, data: unknown) {
+  const { uid } = parse(UidInput, data);
   await sendPasswordReset(uid);
   await audit({ actorId: actor, action: 'sendPasswordReset', targetType: 'user', targetId: uid });
   return { ok: true };
-});
+}
 
 /**
  * Deletes an account and its data as AUTH-10 does (ADMIN-4). Not your own
  * (`cannot-delete-self`; use Settings), and never the last super admin
  * (`last-super-admin`).
  */
-export const adminDeleteUser = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { uid } = parse(UidInput, request.data);
+async function adminDeleteUser(actor: string, data: unknown) {
+  const { uid } = parse(UidInput, data);
   if (uid === actor) throw new HttpsError('failed-precondition', 'cannot-delete-self');
   // Their super admin goes first, under the lock, so the check and the
   // change happen together; the slow data deletion runs after.
@@ -447,7 +432,7 @@ export const adminDeleteUser = onCall(async (request) => {
   });
   await deleteAccount(uid);
   return { ok: true };
-});
+}
 
 /**
  * Grants or revokes super admin (ADMIN-4). The caller's claim is checked
@@ -457,9 +442,8 @@ export const adminDeleteUser = onCall(async (request) => {
  * super admins stepping down together can't both go. The app
  * force-refreshes the person's token when it's the caller's own.
  */
-export const adminSetSuperAdmin = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(SetSuperAdminInput, request.data);
+async function adminSetSuperAdmin(actor: string, data: unknown) {
+  const input = parse(SetSuperAdminInput, data);
   const before = await withSuperAdminLock(actor, async () => {
     await requireCurrentSuperAdmin(actor);
     if (!input.superAdmin && (await wouldLeaveNoSuperAdmin(input.uid))) {
@@ -476,15 +460,14 @@ export const adminSetSuperAdmin = onCall(async (request) => {
     after: { superAdmin: input.superAdmin },
   });
   return { ok: true };
-});
+}
 
 // ---- Reports (ADMIN-5) -------------------------------------------------------
 
 /** A page of reports from every team with one status, newest first (ADMIN-5): { rows, nextCursor }. */
-export const adminListReports = onCall(async (request) => {
-  requireSuperAdmin(request);
-  return listReports(parse(ListReportsInput, request.data ?? {}));
-});
+async function adminListReports(actor: string, data: unknown) {
+  return listReports(parse(ListReportsInput, data ?? {}));
+}
 
 /**
  * Acts on a report from any team and closes it with a note (ADMIN-5,
@@ -496,9 +479,8 @@ export const adminListReports = onCall(async (request) => {
  * report records it. A refused or failed attempt is audited too
  * (resolveReportRefused, with why).
  */
-export const adminResolveReport = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(ResolveReportInput, request.data);
+async function adminResolveReport(actor: string, data: unknown) {
+  const input = parse(ResolveReportInput, data);
   try {
     return await resolveReport(actor, input);
   } catch (e) {
@@ -511,7 +493,7 @@ export const adminResolveReport = onCall(async (request) => {
     });
     throw e;
   }
-});
+}
 
 async function resolveReport(
   actor: string,
@@ -593,27 +575,24 @@ async function resolveReport(
  * teams and how many a day, the default storage limit, the largest upload,
  * the support email, and the announcement banner (null removes it).
  */
-export const adminUpdateConfig = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(UpdateConfigInput, request.data);
+async function adminUpdateConfig(actor: string, data: unknown) {
+  const input = parse(UpdateConfigInput, data);
   const { before, after, teamsUpdated } = await updateConfig(input);
   await audit({ actorId: actor, action: 'updateConfig', targetType: 'config', targetId: 'app', before, after });
   return { ok: true, teamsUpdated };
-});
+}
 
 /** #82: saves a theme's colors, or a new saved theme; returns its scheme. */
-export const adminSaveTheme = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(SaveThemeInput, request.data);
+async function adminSaveTheme(actor: string, data: unknown) {
+  const input = parse(SaveThemeInput, data);
   const { scheme, before, after } = await saveTheme(input);
   await audit({ actorId: actor, action: 'saveTheme', targetType: 'theme', targetId: scheme, before: before ?? undefined, after });
   return { ok: true, scheme };
-});
+}
 
 /** #88: saves the colors a super admin changed in a Boot Camp Mix scheme. */
-export const adminSaveCampTheme = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(SaveCampThemeInput, request.data);
+async function adminSaveCampTheme(actor: string, data: unknown) {
+  const input = parse(SaveCampThemeInput, data);
   const { before, after } = await saveCampTheme(input);
   await audit({
     actorId: actor,
@@ -624,21 +603,19 @@ export const adminSaveCampTheme = onCall(async (request) => {
     after: after ?? undefined,
   });
   return { ok: true };
-});
+}
 
 /** #88: puts a Boot Camp Mix scheme back as it ships. */
-export const adminResetCampTheme = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { scheme } = parse(ResetCampThemeInput, request.data);
+async function adminResetCampTheme(actor: string, data: unknown) {
+  const { scheme } = parse(ResetCampThemeInput, data);
   const { before } = await resetCampTheme(scheme);
   await audit({ actorId: actor, action: 'resetCampTheme', targetType: 'theme', targetId: scheme, before: before ?? undefined });
   return { ok: true };
-});
+}
 
 /** #82: takes a theme's colors away, or deletes a saved theme and its picks. */
-export const adminDeleteTheme = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const { scheme } = parse(DeleteThemeInput, request.data);
+async function adminDeleteTheme(actor: string, data: unknown) {
+  const { scheme } = parse(DeleteThemeInput, data);
   const { before, cleared } = await deleteTheme(scheme);
   await audit({
     actorId: actor,
@@ -649,4 +626,52 @@ export const adminDeleteTheme = onCall(async (request) => {
     after: { picksCleared: cleared },
   });
   return { ok: true, cleared };
+}
+
+// ---- The one callable (#54) ----------------------------------------------------
+
+/**
+ * The panel's actions, by the name the app sends as `op`: each was its own
+ * callable, named `admin` and the op, until #54. Each takes the caller (a
+ * super admin) and the data that callable took, which it validates itself.
+ */
+export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise<unknown>> = {
+  dashboard: adminDashboard,
+  listTeams: adminListTeams,
+  getTeam: adminGetTeam,
+  openGroup: adminOpenGroup,
+  setGroupSuspended: adminSetGroupSuspended,
+  archiveGroup: adminArchiveGroup,
+  updateGroup: adminUpdateGroup,
+  updatePlayer: adminUpdatePlayer,
+  deleteGroup: adminDeleteGroup,
+  setGroupQuota: adminSetGroupQuota,
+  listAudit: adminListAudit,
+  listUsers: adminListUsers,
+  getUser: adminGetUser,
+  createUser: adminCreateUser,
+  updateUser: adminUpdateUser,
+  setUserDisabled: adminSetUserDisabled,
+  revokeSessions: adminRevokeSessions,
+  sendPasswordReset: adminSendPasswordReset,
+  deleteUser: adminDeleteUser,
+  setSuperAdmin: adminSetSuperAdmin,
+  listReports: adminListReports,
+  resolveReport: adminResolveReport,
+  updateConfig: adminUpdateConfig,
+  saveTheme: adminSaveTheme,
+  saveCampTheme: adminSaveCampTheme,
+  resetCampTheme: adminResetCampTheme,
+  deleteTheme: adminDeleteTheme,
+};
+
+/**
+ * The Super Admin Panel's one callable (#54): `{ op, data }`, op one of
+ * ADMIN_OPS. Super admins only, checked before the op is looked at. Its
+ * options are the widest any op needs: the email key (adding people,
+ * password resets) and 9 minutes for deleteGroup.
+ */
+export const admin = onCall({ secrets: [resendApiKey], timeoutSeconds: 540 }, async (request) => {
+  const actor = requireSuperAdmin(request);
+  return runOp('admin', ADMIN_OPS, request.data, (op, data) => op(actor, data));
 });

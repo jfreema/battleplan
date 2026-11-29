@@ -332,6 +332,9 @@ jobs:
       - name: Deploy Functions
         if: needs.changes.outputs.fdeploy != 'false'
         run: |
+          # Functions taken out of the code are deleted first, by name: a
+          # deploy that can't ask won't delete them, and stops (#54).
+          tools/delete_retired_functions.sh battleplan-dev-ecce4
           # As in release.yml: Google's quota can stop a big deploy for a
           # minute; then try again (unchanged functions are skipped). Any
           # other failure stops at once.

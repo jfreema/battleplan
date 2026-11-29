@@ -7,8 +7,8 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminUpdateConfig } from '../../src/admin/handlers.js';
-import { adminSetGroupQuota, deleteTeamMedia, listTeamMedia } from '../../src/teams/handlers.js';
+import { adminOp } from '../ops.js';
+import { deleteTeamMedia, listTeamMedia } from '../../src/teams/handlers.js';
 import { createGroup } from '../../src/teams/service.js';
 import { reconcileAllStorage, updateStorageAlert } from '../../src/teams/storage.js';
 import { dailyCleanup, onGroupFileAdded, onGroupFileRemoved } from '../../src/teams/triggers.js';
@@ -499,7 +499,7 @@ describe('Media (STORE-5)', () => {
 
 describe('the super-admin limit (STORE-6)', () => {
   it('is for super admins only, team owners included', async () => {
-    await expect(adminSetGroupQuota.run(call('pat', { groupId: G, quotaMb: 2048 }))).rejects.toMatchObject({
+    await expect(adminOp('setGroupQuota').run(call('pat', { groupId: G, quotaMb: 2048 }))).rejects.toMatchObject({
       code: 'permission-denied',
     });
     expect((await group()).storageQuotaBytes).toBe(100 * MB);
@@ -507,7 +507,7 @@ describe('the super-admin limit (STORE-6)', () => {
 
   it('sets one team to a whole number of MB within the maximum, audited', async () => {
     await db().collection(Collections.groups).doc('teamB').set({ name: 'Other', storageBytes: 0, storageQuotaBytes: 500 * MB });
-    await expect(adminSetGroupQuota.run(root({ groupId: G, quotaMb: 2048 }))).resolves.toEqual({ storageQuotaBytes: 2048 * MB });
+    await expect(adminOp('setGroupQuota').run(root({ groupId: G, quotaMb: 2048 }))).resolves.toEqual({ storageQuotaBytes: 2048 * MB });
     expect((await group()).storageQuotaBytes).toBe(2048 * MB);
     expect((await db().collection(Collections.groups).doc('teamB').get()).get('storageQuotaBytes')).toBe(500 * MB);
     expect((await group()).storageQuotaCustom).toBe(true);
@@ -520,18 +520,18 @@ describe('the super-admin limit (STORE-6)', () => {
     });
 
     for (const quotaMb of [0, 1.5, 51_201]) {
-      await expect(adminSetGroupQuota.run(root({ groupId: G, quotaMb }))).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(adminOp('setGroupQuota').run(root({ groupId: G, quotaMb }))).rejects.toMatchObject({ code: 'invalid-argument' });
     }
-    await expect(adminSetGroupQuota.run(root({ groupId: 'nope', quotaMb: 10 }))).rejects.toMatchObject({ code: 'not-found' });
+    await expect(adminOp('setGroupQuota').run(root({ groupId: 'nope', quotaMb: 10 }))).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('moves the warning with the new limit', async () => {
     await useBytes(100 * MB);
     fcm.batches.length = 0;
-    await adminSetGroupQuota.run(root({ groupId: G, quotaMb: 2048 }));
+    await adminOp('setGroupQuota').run(root({ groupId: G, quotaMb: 2048 }));
     expect((await group()).storageAlert).toBe('none');
     expect(pushed()).toHaveLength(0);
-    await adminSetGroupQuota.run(root({ groupId: G, quotaMb: 50 }));
+    await adminOp('setGroupQuota').run(root({ groupId: G, quotaMb: 50 }));
     expect((await group()).storageAlert).toBe('full');
     expect(pushed().map((m) => m.token).sort()).toEqual(['tok-alex', 'tok-pat']);
   });
@@ -542,7 +542,7 @@ describe('the default limit for every team (STORE-1, ADMIN-7)', () => {
     db().collection(Collections.groups).doc(id).set({ name: id, storageBytes: 0, storageAlert: 'none', ...fields });
   const quota = async (id: string) => (await db().collection(Collections.groups).doc(id).get()).data();
   const save = (defaultStorageQuotaMb: number) =>
-    adminUpdateConfig.run(
+    adminOp('updateConfig').run(
       root({
         allowUserGroupCreation: true,
         maxGroupsCreatedPerUserPerDay: 5,
@@ -581,8 +581,8 @@ describe('the default limit for every team (STORE-1, ADMIN-7)', () => {
 
   it("a super admin puts a team back on the default", async () => {
     await db().collection(Collections.config).doc('app').set({ defaultStorageQuotaMb: 150 });
-    await adminSetGroupQuota.run(root({ groupId: G, quotaMb: 2048 }));
-    await expect(adminSetGroupQuota.run(root({ groupId: G, quotaMb: null }))).resolves.toEqual({
+    await adminOp('setGroupQuota').run(root({ groupId: G, quotaMb: 2048 }));
+    await expect(adminOp('setGroupQuota').run(root({ groupId: G, quotaMb: null }))).resolves.toEqual({
       storageQuotaBytes: 150 * MB,
     });
     expect(await group()).toMatchObject({ storageQuotaBytes: 150 * MB, storageQuotaCustom: false });

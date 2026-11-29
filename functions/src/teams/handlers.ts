@@ -7,7 +7,7 @@ import { auth, db } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
 import { Collections, Limits, sportValues } from '../shared/constants.js';
 import { teamColor } from '../shared/team_color.js';
-import { requireAuth, requireSuperAdmin } from '../shared/guards.js';
+import { requireAuth } from '../shared/guards.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { parse } from '../shared/validate.js';
 import { audit } from '../audit/service.js';
@@ -586,9 +586,8 @@ const SetQuotaInput = z.object({
  * to anyone else. Audited, and the team's warning follows the new limit
  * right away.
  */
-export const adminSetGroupQuota = onCall(async (request) => {
-  const actor = requireSuperAdmin(request);
-  const input = parse(SetQuotaInput, request.data);
+export async function adminSetGroupQuota(actor: string, data: unknown) {
+  const input = parse(SetQuotaInput, data);
   // Teams only: a direct conversation keeps its own limit (CHAT-19).
   await requireOpenTeam(input.groupId, true, { allowArchived: true });
   const { before, after, custom } = await setGroupQuota(input.groupId, input.quotaMb);
@@ -603,7 +602,7 @@ export const adminSetGroupQuota = onCall(async (request) => {
   });
   await updateStorageAlert(input.groupId);
   return { storageQuotaBytes: after };
-});
+}
 
 /** Every file the team stores, largest first, with what uses it (STORE-5). Team admins. */
 export const listTeamMedia = onCall(async (request) => {

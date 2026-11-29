@@ -41,6 +41,9 @@ fi
 
 echo "Releasing ${sha:0:7} to $PROJECT."
 tools/build_hosting.sh prod ${APP_CHECK_WEB_KEY:+--dart-define=APP_CHECK_WEB_KEY=$APP_CHECK_WEB_KEY}
+# Functions taken out of the code first, by name (#54): the deploy below
+# can't ask, so it won't delete them, and stops.
+FIREBASE=firebase tools/delete_retired_functions.sh "$PROJECT"
 firebase deploy --project "$PROJECT" --non-interactive \
   --only firestore:rules,firestore:indexes,storage,functions,hosting \
   --message "Release ${sha:0:7}"

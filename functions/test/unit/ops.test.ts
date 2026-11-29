@@ -1,0 +1,96 @@
+// One callable for several actions (#54, shared/ops.ts): the Super Admin
+// Panel's `admin` and the invites' `invites` take `{ op, data }`.
+import { HttpsError } from 'firebase-functions/v2/https';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { admin, ADMIN_OPS } from '../../src/admin/handlers.js';
+import { runOp } from '../../src/shared/ops.js';
+
+type Op = (data: unknown) => Promise<unknown>;
+const ops: Record<string, Op> = {
+  echo: async (data) => data,
+  refuse: async () => {
+    throw new HttpsError('failed-precondition', 'nope');
+  },
+  crash: async () => {
+    throw new Error('broken');
+  },
+};
+const call = (c: unknown) => runOp('test', ops, c, (op, data) => op(data));
+
+describe('runOp', () => {
+  it('runs the op the call names, with its data', async () => {
+    await expect(call({ op: 'echo', data: { groupId: 'g1' } })).resolves.toEqual({ groupId: 'g1' });
+    // No data is passed on as none, for the op to read as its callable did.
+    await expect(call({ op: 'echo' })).resolves.toBeUndefined();
+  });
+
+  it("refuses an op it doesn't have, the names every object has too", async () => {
+    for (const op of ['nope', 'toString', 'constructor', 'hasOwnProperty', '__proto__', 'Echo']) {
+      await expect(call({ op, data: {} })).rejects.toMatchObject({ code: 'invalid-argument', message: 'unknown-op' });
+    }
+  });
+
+  it('refuses a call that isn\'t { op, data }', async () => {
+    for (const c of [undefined, null, 'echo', {}, { op: '' }, { op: 7 }, { op: 'x'.repeat(65) }, { data: {} }]) {
+      await expect(call(c)).rejects.toMatchObject({ code: 'invalid-argument', message: 'Invalid request.' });
+    }
+  });
+
+  it("throws an op's failure on as it was", async () => {
+    await expect(call({ op: 'refuse' })).rejects.toMatchObject({ code: 'failed-precondition', message: 'nope' });
+    await expect(call({ op: 'crash' })).rejects.toThrow('broken');
+  });
+});
+
+describe('the admin callable (#54)', () => {
+  const run = (data: unknown, auth?: object) => admin.run({ data, auth, rawRequest: {} } as never);
+  const root = { uid: 'root', token: { superAdmin: true } };
+
+  it("has the 27 actions that were each their own callable, named 'admin' and the op", () => {
+    expect(Object.keys(ADMIN_OPS)).toHaveLength(27);
+    expect(Object.keys(ADMIN_OPS)).toEqual(expect.arrayContaining(['dashboard', 'listUsers', 'deleteGroup', 'setGroupQuota']));
+  });
+
+  it('refuses anyone but a super admin before it looks at the op', async () => {
+    await expect(run({ op: 'dashboard' })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(run({ op: 'dashboard' }, { uid: 'pat', token: {} })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(run({ op: 'nope' }, { uid: 'pat', token: { superAdmin: 'true' } })).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  });
+
+  it("refuses a super admin's op it doesn't know, or none", async () => {
+    await expect(run({ op: 'nope' }, root)).rejects.toMatchObject({ code: 'invalid-argument', message: 'unknown-op' });
+    await expect(run({ op: 'adminDashboard' }, root)).rejects.toMatchObject({ code: 'invalid-argument', message: 'unknown-op' });
+    await expect(run({}, root)).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it("checks an op's data as its own callable did", async () => {
+    await expect(run({ op: 'getTeam', data: {} }, root)).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(run({ op: 'setGroupQuota', data: { groupId: 'g1', quotaMb: -5 } }, root)).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+  });
+});
+
+describe('the functions the deploys delete (tools/delete_retired_functions.sh)', () => {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+  const script = read('../tools/delete_retired_functions.sh');
+  const retired = [...script.slice(script.indexOf('RETIRED=('), script.indexOf('\n)\n', script.indexOf('RETIRED=('))).matchAll(/^\s+([a-zA-Z][\w ]*)$/gm)]
+    .flatMap((m) => m[1].trim().split(/\s+/));
+  const exported = [...read('src/index.ts').matchAll(/export \{([^}]*)\}/g)].flatMap((m) =>
+    m[1].split(',').map((n) => n.trim()).filter(Boolean),
+  );
+
+  it('names the 27 admin callables #54 took out', () => {
+    expect(retired).toHaveLength(27);
+    expect(retired).toEqual(Object.keys(ADMIN_OPS).map((op) => `admin${op[0].toUpperCase()}${op.slice(1)}`).sort());
+  });
+
+  it('never names a function the code still deploys, or the codebase', () => {
+    expect(exported).toContain('admin');
+    expect(retired.filter((name) => exported.includes(name) || name === 'default')).toEqual([]);
+  });
+});

@@ -4,7 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findOrProvisionUser } from '../../src/accounts/service.js';
 import { ensureUserProfile } from '../../src/accounts/handlers.js';
-import { adminDeleteGroup } from '../../src/admin/handlers.js';
+import { adminOp } from '../ops.js';
 import type { Email } from '../../src/email/service.js';
 import { auth, db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
@@ -120,7 +120,7 @@ describe('teams (ADMIN-9)', () => {
   it('says when a super admin deleted it', async () => {
     const groupId = await create();
     mail.sent.length = 0;
-    await run(adminDeleteGroup, 'root', { groupId, confirmName: 'Thunder' }, { superAdmin: true });
+    await run(adminOp('deleteGroup'), 'root', { groupId, confirmName: 'Thunder' }, { superAdmin: true });
     expect(alerts()[0].text).toContain('Root, a super admin, deleted Thunder');
   });
 

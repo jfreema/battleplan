@@ -359,15 +359,15 @@ void main() {
         'leaveGroup',
         'archiveGroup',
         'deleteGroup',
-        'adminSetGroupQuota',
+        'admin.setGroupQuota',
       ]);
-      expect(functions.lastData('adminSetGroupQuota'), {
+      expect(functions.lastData('admin.setGroupQuota'), {
         'groupId': 'g1',
         'quotaMb': 750,
       });
       // Back on the default (STORE-6).
       await repo.setStorageQuota(_g, null);
-      expect(functions.lastData('adminSetGroupQuota'), {
+      expect(functions.lastData('admin.setGroupQuota'), {
         'groupId': 'g1',
         'quotaMb': null,
       });

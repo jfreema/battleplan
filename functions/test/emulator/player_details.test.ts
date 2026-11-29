@@ -10,7 +10,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteAccount } from '../../src/accounts/service.js';
-import * as admin from '../../src/admin/handlers.js';
+import { adminOp } from '../ops.js';
 import type { Email } from '../../src/email/service.js';
 import * as players from '../../src/players/handlers.js';
 import { auth, db } from '../../src/shared/admin.js';
@@ -149,7 +149,7 @@ describe('player details go with the player (PLAYER-12)', () => {
   });
 
   it('on deleting the team from the admin panel (ADMIN-3)', async () => {
-    await run(admin.adminDeleteGroup, 'root', { groupId: 'open', confirmName: 'open' }, ROOT);
+    await run(adminOp('deleteGroup'), 'root', { groupId: 'open', confirmName: 'open' }, ROOT);
     expect(await detailsOf('open')).toEqual([]);
     expect(await detailsOf('other')).toEqual(['other-p1', 'other-p2', 'other-p3']);
   });
