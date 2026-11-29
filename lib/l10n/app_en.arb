@@ -400,6 +400,15 @@
       }
     }
   },
+  "playersCount": "{count, plural, =1{1 player} other{{count} players}}",
+  "@playersCount": {
+    "description": "On a team's card, before its members (#8): '2 players · 1 member'.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "loadError": "Couldn't load this. Check your connection and try again.",
   "retry": "Retry",
   "tryAgain": "Try again",

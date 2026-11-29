@@ -46,6 +46,11 @@ class TeamCard extends StatelessWidget {
                           sportName(l10n, group.sport)
                         else
                           l10n.kindGroup,
+                        // A team's players and its accounts (#8): a new
+                        // team with two players and its coach reads "2
+                        // players · 1 member", where it read "1 member".
+                        if (group.hasPlayers && group.playerCount > 0)
+                          l10n.playersCount(group.playerCount),
                         l10n.membersCount(group.memberCount),
                       ].join(' · '),
                       style: text.bodyMedium?.copyWith(color: c.card.textMuted),

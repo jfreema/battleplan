@@ -32,7 +32,7 @@ export 'presentation/invite_banner.dart'
     show InviteBanner, InviteBannerOn, inviteCodeFromReturn;
 export 'presentation/results_screen.dart'
     show AddResultsScreen, ResultSection, describeAddProblem;
-export 'presentation/roster_screen.dart' show roleBadge;
+export 'presentation/roster_screen.dart' show MemberCard, roleBadge, whoLabel;
 export 'presentation/storage_widgets.dart'
     show StorageMeter, changeStorageQuota, formatBytes, showStorageFull;
 export 'presentation/team_setup_card.dart'

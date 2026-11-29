@@ -11,6 +11,7 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/groups/application/providers.dart'
     show inviteRepositoryProvider;
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/invite.dart';
 import 'package:battleplan/features/groups/presentation/create_team_screen.dart';
 import 'package:battleplan/features/groups/presentation/join_screen.dart';
@@ -583,8 +584,8 @@ void main() {
       expect(find.text('Parent of Emma #7'), findsNWidgets(2));
     });
 
-    testWidgets('a member who is a player shows their number, and players '
-        'show who is the player (PLAYER-8)', (tester) async {
+    testWidgets('a member who is a player shows once, on their player row, '
+        'with their role (PLAYER-8, #8)', (tester) async {
       final repo =
           FakePlayerRepository([
               emma,
@@ -623,10 +624,131 @@ void main() {
         playerRepo: repo,
       );
       await go(tester, '/g/y/team');
+      // Jordan, the owner, is the player Jared #12: he's on Jared's row,
+      // with his Owner tag, and not again under Admins, and the row
+      // doesn't name him again.
+      final jared = find.widgetWithText(ListTile, 'Jared Freeman');
+      expect(jared, findsOneWidget);
+      expect(
+        find.descendant(of: jared, matching: find.text('Owner')),
+        findsOneWidget,
+      );
+      expect(find.text('Jordan (player)'), findsNothing);
+      expect(find.text('Player #12 · Parent of Emma #7'), findsNothing);
+      expect(find.text('Admins'), findsNothing);
+      // He's still Emma's guardian, on her row.
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Emma Rodriguez'),
+          matching: find.text('Jordan'),
+        ),
+        findsOneWidget,
+      );
+      // Maria is the player Lee, who has no number: his initials on the
+      // disc, and she isn't listed again under Members.
+      final lee = find.widgetWithText(ListTile, 'Lee Park');
+      expect(find.descendant(of: lee, matching: find.text('LP')), findsOne);
+      expect(find.text('Members'), findsNothing);
+      // Searching for her account's name finds her row, once.
+      await tester.enterText(find.byType(TextField).first, 'maria');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Lee Park'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Maria Rodriguez'), findsNothing);
+      // Her row opens Lee's page, where her own row opens her card.
+      await tester.enterText(find.byType(TextField).first, '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jared Freeman'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jordan').last);
+      await tester.pumpAndSettle();
       expect(find.text('Player #12 · Parent of Emma #7'), findsOneWidget);
-      // Maria is the player Lee, who has no number.
-      expect(find.text('Player'), findsOneWidget);
-      expect(find.text('Jordan (player)'), findsOneWidget);
+    });
+
+    testWidgets(
+      'with members kept from the roster, a member sees what they did: '
+      'the players, the coaches, and themselves (#8)',
+      (tester) async {
+        final repo =
+            FakePlayerRepository([
+                emma,
+                const Player(
+                  id: PlayerId('jared'),
+                  groupId: GroupId('y'),
+                  displayName: 'Jared Freeman',
+                  jerseyNumber: '12',
+                ),
+              ])
+              ..links.add(
+                const GuardianLink(
+                  playerId: PlayerId('jared'),
+                  groupId: GroupId('y'),
+                  uid: UserId('coach'),
+                  relation: PlayerRelation.self,
+                ),
+              );
+        await pumpApp(
+          tester,
+          auth: FakeAuthRepository(
+            user: const AuthUser(uid: 'maria', emailVerified: true),
+          ),
+          groups: {
+            'y': testGroup('y', 'Lightning U10').copyWith(
+              settings: const GroupSettings(membersCanSeePeople: false),
+            ),
+          },
+          memberships: [
+            testMembership('y', 'boss', role: MemberRole.owner, name: 'Pat'),
+            // An admin who isn't a coach: an owner is one by default, and
+            // members see the coaches.
+            testMembership(
+              'y',
+              'coach',
+              role: MemberRole.admin,
+              name: 'Jordan',
+            ),
+            testMembership('y', 'maria', name: 'Maria Rodriguez'),
+            testMembership('y', 'sam', name: 'Sam Lee'),
+          ],
+          playerRepo: repo,
+        );
+        await go(tester, '/g/y/team');
+        // Jared's row as every player's, and no Admin tag: the admins are
+        // kept from members here.
+        final jared = find.widgetWithText(ListTile, 'Jared Freeman');
+        expect(jared, findsOneWidget);
+        expect(
+          find.descendant(of: jared, matching: find.text('Admin')),
+          findsNothing,
+        );
+        // Herself, and not Sam.
+        expect(find.text('Maria Rodriguez'), findsOneWidget);
+        expect(find.text('Sam Lee'), findsNothing);
+        // And Jordan's card isn't opened from Jared's page either.
+        await tester.tap(find.text('Jared Freeman'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jordan').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Player #12'), findsNothing);
+      },
+    );
+
+    testWidgets("the team's card counts its players and its members (#8)", (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: {
+          'y': testGroup(
+            'y',
+            'Lightning U10',
+          ).copyWith(playerCount: 2, memberCount: 1),
+        },
+        memberships: [testMembership('y', 'coach', role: MemberRole.owner)],
+        playerRepo: FakePlayerRepository([emma]),
+      );
+      await go(tester, '/g/y/team');
+      expect(find.textContaining('2 players · 1 member'), findsOneWidget);
     });
 
     testWidgets('the player card lists upcoming RSVPs', (tester) async {

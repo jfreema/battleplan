@@ -143,11 +143,26 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
         ),
         data: (members) {
           final q = _query.trim().toLowerCase();
-          final shown = q.isEmpty
-              ? members
-              : members
-                    .where((m) => m.displayName.toLowerCase().contains(q))
-                    .toList();
+          Membership? memberOf(String? uid) =>
+              members.where((m) => m.uid.value == uid).firstOrNull;
+          String? nameOf(String? uid) => memberOf(uid)?.displayName;
+          // An adult player with their own account, linked to an active
+          // player as the player (`self`), shows once (#8): on the player's
+          // row, not again with the coaches, admins or members. One whose
+          // player is pending or gone shows as a member, as before.
+          final activePlayers = {for (final p in players) p.id};
+          final selfOf = <PlayerId, Membership>{
+            for (final l in links)
+              if (l.isSelf && activePlayers.contains(l.playerId))
+                l.playerId: ?memberOf(l.uid.value),
+          };
+          final onPlayerRows = {for (final m in selfOf.values) m.uid};
+          final shown = members
+              .where((m) => !onPlayerRows.contains(m.uid))
+              .where(
+                (m) => q.isEmpty || m.displayName.toLowerCase().contains(q),
+              )
+              .toList();
           // By name (the roster comes that way), the owner first. Coaches
           // have their own section (TEAM-3), their role on its chip.
           // A group has no coaches (TEAM-14).
@@ -171,7 +186,9 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
             others.removeWhere((m) => m.uid != me?.uid);
           }
           bool matches(Player p) =>
-              q.isEmpty || p.displayName.toLowerCase().contains(q);
+              q.isEmpty ||
+              p.displayName.toLowerCase().contains(q) ||
+              (selfOf[p.id]?.displayName.toLowerCase().contains(q) ?? false);
           // Players come by number (sortPlayers); by name on request.
           final shownPlayers = players.where(matches).toList();
           if (order == RosterOrder.name) {
@@ -181,9 +198,6 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
               ),
             );
           }
-          Membership? memberOf(String? uid) =>
-              members.where((m) => m.uid.value == uid).firstOrNull;
-          String? nameOf(String? uid) => memberOf(uid)?.displayName;
           // A claim from someone no longer on the team isn't shown (TEAM-8):
           // the server drops it when they leave.
           final claims = requests
@@ -388,7 +402,10 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                   // My own players waiting for an admin (PLAYER-4).
                   for (final p in mine)
                     ListTile(
-                      leading: _JerseyDisc(number: p.jerseyNumber),
+                      leading: _JerseyDisc(
+                        number: p.jerseyNumber,
+                        name: p.displayName,
+                      ),
                       title: Text(p.displayName),
                       subtitle: Text(l10n.playerPending),
                     ),
@@ -396,16 +413,25 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                     _PlayerRow(
                       player: p,
                       age: details[p.id]?.ageAt(today),
-                      // TEAM-3: number, name, and who's linked.
+                      // TEAM-3: number, name, and who's linked: their
+                      // guardians, as the player is the row itself (#8).
                       linked: [
                         for (final l in links)
-                          if (l.playerId == p.id)
-                            if (nameOf(l.uid.value) case final name?)
-                              if (l.isSelf)
-                                l10n.playerLinkSelfName(name)
-                              else
-                                name,
+                          if (l.playerId == p.id && !l.isSelf)
+                            ?nameOf(l.uid.value),
                       ],
+                      // Their account's role (#8), as their member row had
+                      // it. With "Everyone can see who's on the team" off,
+                      // members see the players anyway, and the coaches
+                      // with their roles, so a player who's only an admin
+                      // shows here without the tag: nothing about the
+                      // admins shows that Players didn't already.
+                      tag: switch (selfOf[p.id]) {
+                        final m? when seePeople || coach(m) =>
+                          roleBadge(l10n, m.role) ??
+                              (coach(m) ? l10n.memberCoach : null),
+                        _ => null,
+                      },
                     ),
                 ]),
               for (final (title, people) in memberRows)
@@ -469,15 +495,20 @@ String? whoLabel(
 }
 
 /// A player: number, name, age for admins (PLAYER-12), and who's linked
-/// (TEAM-3).
+/// (TEAM-3); for a player with their own account, that account's role
+/// (#8).
 class _PlayerRow extends StatelessWidget {
-  const new({required this.player, required this.linked, this.age});
+  const new({required this.player, required this.linked, this.age, this.tag});
 
   final Player player;
   final List<String> linked;
 
   /// Null without a date of birth, and for everyone but admins.
   final int? age;
+
+  /// Owner, Admin or Coach, for a player on the team with their own
+  /// account; null for everyone else.
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -487,9 +518,13 @@ class _PlayerRow extends StatelessWidget {
       if (linked.isNotEmpty) linked.join(', '),
     ];
     return ListTile(
-      leading: _JerseyDisc(number: player.jerseyNumber),
+      leading: _JerseyDisc(
+        number: player.jerseyNumber,
+        name: player.displayName,
+      ),
       title: Text(player.displayName),
       subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+      trailing: tag == null ? null : InfoTag(text: tag!),
       onTap: () => context.push(
         '/g/${player.groupId.value}/team/players/${player.id.value}',
         extra: BackLabel(AppLocalizations.of(context).tabTeam),
@@ -549,15 +584,19 @@ class _Section extends StatelessWidget {
 
 /// A player's jersey number on a 40 px plain disc (design §3.9): the
 /// field's fill and an outline, not coral, which is "you", or the team's
-/// color, which stays on its badge (SPEC §7.1, §7.2).
+/// color, which stays on its badge (SPEC §7.1, §7.2). Without a number,
+/// their initials, a size smaller so they don't read as one (#8).
 class _JerseyDisc extends StatelessWidget {
-  const new({required this.number});
+  const new({required this.number, required this.name});
 
   final String? number;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final hasNumber = number?.trim().isNotEmpty ?? false;
     return Container(
       width: 40,
       height: 40,
@@ -568,9 +607,10 @@ class _JerseyDisc extends StatelessWidget {
         border: Border.all(color: c.outline, width: 1.5),
       ),
       child: Text(
-        number ?? '',
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: c.textOnPage),
+        hasNumber ? number!.trim() : Avatar.initialsOf(name),
+        style: (hasNumber ? text.labelLarge : text.labelMedium)?.copyWith(
+          color: c.textOnPage,
+        ),
       ),
     );
   }

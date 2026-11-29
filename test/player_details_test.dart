@@ -467,10 +467,8 @@ void main() {
         playerRepo: repo,
       );
       await go(tester, '/g/y/team');
-      expect(
-        find.text('Age 12 · Maria Rodriguez, Emma R (player)'),
-        findsOneWidget,
-      );
+      // Her guardian; Emma herself is the row (#8).
+      expect(find.text('Age 12 · Maria Rodriguez'), findsOneWidget);
       expect(repo.detailsReads, ['team y']);
     });
 
@@ -484,7 +482,7 @@ void main() {
         playerRepo: repo,
       );
       await go(tester, '/g/y/team');
-      expect(find.text('Maria Rodriguez, Emma R (player)'), findsOneWidget);
+      expect(find.text('Maria Rodriguez'), findsWidgets);
       expect(find.textContaining('Age 12'), findsNothing);
       expect(repo.detailsReads, isEmpty);
     });

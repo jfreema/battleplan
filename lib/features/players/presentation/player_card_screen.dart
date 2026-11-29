@@ -8,6 +8,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
@@ -117,6 +118,29 @@ class PlayerCardScreen extends ConsumerWidget {
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final detailsEditable =
         group != null && !group.isArchived && group.suspendedAt == null;
+    // A linked person's row opens their card (#8), as their row on the
+    // roster does: a player with their own account is listed only as the
+    // player there now, so this is where their card is, with their role,
+    // what they share, and Leave team on their own. Not for someone the
+    // roster keeps from members ("Everyone can see who's on the team"
+    // off): only coaches and themselves, as there.
+    final seePeople = isAdmin || (group?.settings.membersCanSeePeople ?? true);
+    void openCard(Membership m) => unawaited(
+      showAdaptiveSheet<void>(
+        context,
+        useRootNavigator: true,
+        builder: (_) => MemberCard(
+          member: m,
+          me: membership,
+          who: whoLabel(
+            l10n,
+            m.uid,
+            links,
+            ref.read(playersProvider(groupId)).value ?? const [],
+          ),
+        ),
+      ),
+    );
 
     return GumdropScaffold(
       title: player.displayName,
@@ -185,6 +209,9 @@ class PlayerCardScreen extends ConsumerWidget {
                 member: m,
                 isSelf: l.isSelf,
                 title: l.title,
+                onOpen: seePeople || m.isCoach || m.uid.value == me
+                    ? () => openCard(m)
+                    : null,
                 // A guardian changes how they're listed themselves (#95),
                 // unless the team is read-only.
                 onTitle: !l.isSelf && m.uid.value == me && detailsEditable
@@ -686,9 +713,13 @@ class _LinkRow extends StatelessWidget {
     this.title = GuardianTitle.guardian,
     this.onTitle,
     this.onUnlink,
+    this.onOpen,
   });
 
   final Membership member;
+
+  /// Opens their card (#8); null where the viewer may not see it.
+  final VoidCallback? onOpen;
 
   /// Linked as the player, not as a guardian.
   final bool isSelf;
@@ -759,6 +790,7 @@ class _LinkRow extends StatelessWidget {
     };
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: onOpen,
       leading: Avatar(
         name: member.displayName,
         colorKey: member.uid.value,
