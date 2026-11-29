@@ -17,7 +17,7 @@ import {
   type EmailKind,
 } from '../../src/email/budget.js';
 import { sendEmail, type Email } from '../../src/email/service.js';
-import { resendEmailInvite, sendEmailInvites } from '../../src/invites/handlers.js';
+import { inviteOp } from '../ops.js';
 import { addMembersByEmail } from '../../src/teams/service.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
@@ -38,7 +38,7 @@ const setBudget = (emailsPerDay: number) =>
 const used = (count: number) =>
   db().collection(Collections.rateLimits).doc(emailBudgetDocId()).set({ count });
 
-type CallRequest = Parameters<typeof sendEmailInvites.run>[0];
+type CallRequest = { data?: unknown };
 const call = <T>(fn: { run: (r: CallRequest) => unknown }, uid: string, data: object) =>
   fn.run({ data, auth: { uid, token: { email_verified: true } }, rawRequest: {} } as unknown as CallRequest) as Promise<T>;
 
@@ -156,7 +156,7 @@ describe('where people send email', () => {
   it('email invites send what fits and give back the rest, uncounted', async () => {
     await used(5); // bulk room: 7 - 5 = 2
     const emails = ['a@example.com', 'b@example.com', 'c@example.com', 'd@example.com'];
-    const result = await call<{ invited: number; sent: number; notSent: string[] }>(sendEmailInvites, 'coach', {
+    const result = await call<{ invited: number; sent: number; notSent: string[] }>(inviteOp('sendEmailInvites'), 'coach', {
       groupId: G,
       emails,
     });
@@ -169,7 +169,7 @@ describe('where people send email', () => {
 
   it('with no room, sends nothing and makes nothing', async () => {
     await used(7);
-    const result = await call<{ invited: number; sent: number; notSent: string[] }>(sendEmailInvites, 'coach', {
+    const result = await call<{ invited: number; sent: number; notSent: string[] }>(inviteOp('sendEmailInvites'), 'coach', {
       groupId: G,
       emails: ['a@example.com'],
     });
@@ -179,10 +179,10 @@ describe('where people send email', () => {
   });
 
   it('a resent invite past the limit says so', async () => {
-    await call(sendEmailInvites, 'coach', { groupId: G, emails: ['a@example.com'] });
+    await call(inviteOp('sendEmailInvites'), 'coach', { groupId: G, emails: ['a@example.com'] });
     const code = (await db().collection(Collections.invites).get()).docs[0].id;
     await used(7);
-    await expect(call(resendEmailInvite, 'coach', { code })).rejects.toThrow('email-limit');
+    await expect(call(inviteOp('resendEmailInvite'), 'coach', { code })).rejects.toThrow('email-limit');
   });
 
   it('Add people by email adds everyone, and lists the setup emails the day had no room for', async () => {

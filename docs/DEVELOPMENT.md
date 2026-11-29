@@ -176,7 +176,7 @@ App Check proves requests come from the real apps (ARCH §6.9). It runs in **mon
 
 The web SDK remembers the last provider in the browser's local storage and reuses it on the next load, so after switching keys clear the site data.
 
-**Functions** (`functions/src/shared/callable.ts`): every callable imports `onCall` from there, which sets `enforceAppCheck` from one switch (a unit test fails if a handler imports firebase-functions' `onCall` directly). `getInvitePreview` and `logClientError` still need no sign-in; once enforced, they need an App Check token like every other callable. In monitor mode a request without a valid token still runs, and each call logs `Callable request verification` with `verifications.app` = `VALID`, `MISSING`, or `INVALID`.
+**Functions** (`functions/src/shared/callable.ts`): every callable imports `onCall` from there, which sets `enforceAppCheck` from one switch (a unit test fails if a handler imports firebase-functions' `onCall` directly). `getInvitePreview` and `logClientError` still need no sign-in (and `invites`, for its `getInvitePreview` op, #54); once enforced, they need an App Check token like every other callable. In monitor mode a request without a valid token still runs, and each call logs `Callable request verification` with `verifications.app` = `VALID`, `MISSING`, or `INVALID`.
 
 **The one-line switch:** in `functions/src/shared/callable.ts`, change
 

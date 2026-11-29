@@ -15,6 +15,7 @@ import { onUserUpdated } from '../../src/accounts/triggers.js';
 import { deleteMessage } from '../../src/chat/handlers.js';
 import type { Email } from '../../src/email/service.js';
 import * as invites from '../../src/invites/handlers.js';
+import { inviteOp } from '../ops.js';
 import { createEmailInvite, previewInvite } from '../../src/invites/service.js';
 import * as players from '../../src/players/handlers.js';
 import * as service from '../../src/players/service.js';
@@ -113,8 +114,8 @@ describe('a suspended team takes no changes from anyone on it (§3)', () => {
     ['transferOwnership', teams.transferOwnership, (g) => ({ groupId: g, uid: 'ada' })],
     ['archiveGroup', teams.archiveGroup, (g) => ({ groupId: g, archived: true })],
     ['deleteGroup', teams.deleteGroup, (g) => ({ groupId: g, confirmName: g })],
-    ['getTeamInvite', invites.getTeamInvite, (g) => ({ groupId: g })],
-    ['resetGroupInvite', invites.resetGroupInvite, (g) => ({ groupId: g })],
+    ['getTeamInvite', inviteOp('getTeamInvite'), (g) => ({ groupId: g })],
+    ['resetGroupInvite', inviteOp('resetGroupInvite'), (g) => ({ groupId: g })],
     ['addPlayers', players.addPlayers, (g) => ({ groupId: g, players: [{ name: 'Leo', guardians: [] }] })],
     ['inviteGuardian', players.inviteGuardian, (g) => ({ groupId: g, playerId: `${g}-p1`, email: 'x@example.com' })],
     ['claimPlayer', players.claimPlayer, (g) => ({ playerId: `${g}-p1`, relation: 'self' })],
@@ -206,7 +207,7 @@ describe('a basic group has no players or guardians (TEAM-14)', () => {
   });
 
   it("an invite's preview says it's a group", async () => {
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'pat', { groupId: 'club' });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'pat', { groupId: 'club' });
     expect(await previewInvite(link.code)).toMatchObject({ name: 'club', kind: 'group' });
   });
 });
@@ -217,7 +218,7 @@ describe('an archived team is read-only (TEAM-9)', () => {
       [teams.updateGroupMember, { groupId: 'archived', uid: 'sam', title: 'Coach' }],
       [teams.removeMember, { groupId: 'archived', uid: 'sam' }],
       [teams.transferOwnership, { groupId: 'archived', uid: 'ada' }],
-      [invites.getTeamInvite, { groupId: 'archived' }],
+      [inviteOp('getTeamInvite'), { groupId: 'archived' }],
       [players.inviteGuardian, { groupId: 'archived', playerId: 'archived-p1', email: 'x@example.com' }],
       [players.setGuardianTitle, { playerId: 'archived-p1', title: 'parent' }],
     ] as [Callable, object][]) {
@@ -1153,42 +1154,84 @@ describe('reports about someone promoted (SAFE-1)', () => {
   });
 });
 
+describe('the invites callable and the old invite names (#54)', () => {
+  it("runs each invite under its old name too, for apps from before it", async () => {
+    const old = <T = Record<string, unknown>>(name: string, uid: string | null, data: object, token: object = VERIFIED) =>
+      (invites as unknown as Record<string, Callable>)[name].run({
+        data,
+        ...(uid ? { auth: { uid, token } } : {}),
+        rawRequest: { ip: '5.6.7.8' },
+      } as never) as Promise<T>;
+    const link = await old<{ code: string }>('getTeamInvite', 'ada', { groupId: 'open' });
+    expect((await old<{ maxUses: number }>('updateGroupInvite', 'ada', { groupId: 'open', maxUses: 9 })).maxUses).toBe(9);
+    expect((await old<{ name: string }>('getInvitePreview', null, { code: link.code })).name).toBeTruthy();
+    expect((await old<{ groupId: string }>('redeemInvite', 'lee', { code: link.code })).groupId).toBe('open');
+    expect(await isMember('open', 'lee')).toBe(true);
+    expect((await old<{ invited: number }>('sendEmailInvites', 'ada', { groupId: 'open', emails: ['kai@example.com'] })).invited).toBe(1);
+    const { invites: sent } = await old<{ invites: { code: string }[] }>('listEmailInvites', 'ada', { groupId: 'open' });
+    expect(sent).toHaveLength(1);
+    await old('resendEmailInvite', 'ada', { code: sent[0].code });
+    await old('revokeInvite', 'ada', { code: sent[0].code });
+    await old('revokeGroupInvite', 'ada', { groupId: 'open' });
+    expect((await old<{ code: string }>('resetGroupInvite', 'ada', { groupId: 'open' })).code).not.toBe(link.code);
+  });
+
+  it('shows an invite signed out, a limited number of times an hour from one address', async () => {
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    const preview = (ip: string) =>
+      inviteOp('getInvitePreview').run({ data: { code: link.code }, rawRequest: { ip } } as never) as Promise<{ name: string }>;
+    for (let i = 0; i < Limits.invitePreviewsPerIpPerHour; i++) await preview('9.9.9.9');
+    await expect(preview('9.9.9.9')).rejects.toMatchObject({ code: 'resource-exhausted' });
+    // Another address isn't held up.
+    expect((await preview('8.8.8.8')).name).toBeTruthy();
+  });
+
+  it("refuses an op it doesn't know, and the others signed out, as their callables did", async () => {
+    const signedOut = (data: object) => invites.invites.run({ data, rawRequest: { ip: '1.2.3.4' } } as never);
+    await expect(signedOut({ op: 'nope', data: {} })).rejects.toMatchObject({ code: 'invalid-argument', message: 'unknown-op' });
+    await expect(signedOut({ op: 'createGroup', data: {} })).rejects.toMatchObject({ message: 'unknown-op' });
+    await expect(signedOut({ data: {} })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(signedOut({ op: 'getTeamInvite', data: { groupId: 'open' } })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(signedOut({ op: 'redeemInvite', data: { code: 'ABCD1234' } })).rejects.toMatchObject({ code: 'unauthenticated' });
+  });
+});
+
 describe("the team's link (INV-2, §3)", () => {
   it('sets an expiry and use limit keeping the code', async () => {
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
-    const updated = await run<{ code: string; maxUses: number; expiresAt: string }>(invites.updateGroupInvite, 'ada', {
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    const updated = await run<{ code: string; maxUses: number; expiresAt: string }>(inviteOp('updateGroupInvite'), 'ada', {
       groupId: 'open', expiresInDays: 7, maxUses: 20,
     });
     expect(updated.code).toBe(link.code);
     expect(updated.maxUses).toBe(20);
     expect(Date.parse(updated.expiresAt) - Date.now()).toBeGreaterThan(6 * 86_400_000);
-    const cleared = await run<{ maxUses: number | null; expiresAt: string | null }>(invites.updateGroupInvite, 'ada', { groupId: 'open' });
+    const cleared = await run<{ maxUses: number | null; expiresAt: string | null }>(inviteOp('updateGroupInvite'), 'ada', { groupId: 'open' });
     expect(cleared).toMatchObject({ maxUses: null, expiresAt: null });
   });
 
   it('turns it off until an admin turns a new one on', async () => {
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
-    await expect(run(invites.revokeGroupInvite, 'sam', { groupId: 'open' })).rejects.toMatchObject({ code: 'permission-denied' });
-    await run(invites.revokeGroupInvite, 'ada', { groupId: 'open' });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    await expect(run(inviteOp('revokeGroupInvite'), 'sam', { groupId: 'open' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await run(inviteOp('revokeGroupInvite'), 'ada', { groupId: 'open' });
     expect(await previewInvite(link.code)).toBe('revoked');
-    await expect(run(invites.getTeamInvite, 'sam', { groupId: 'open' })).rejects.toMatchObject({ message: 'link-off' });
-    await expect(run(invites.updateGroupInvite, 'ada', { groupId: 'open', maxUses: 5 })).rejects.toMatchObject({ message: 'link-off' });
-    const fresh = await run<{ code: string }>(invites.resetGroupInvite, 'ada', { groupId: 'open' });
+    await expect(run(inviteOp('getTeamInvite'), 'sam', { groupId: 'open' })).rejects.toMatchObject({ message: 'link-off' });
+    await expect(run(inviteOp('updateGroupInvite'), 'ada', { groupId: 'open', maxUses: 5 })).rejects.toMatchObject({ message: 'link-off' });
+    const fresh = await run<{ code: string }>(inviteOp('resetGroupInvite'), 'ada', { groupId: 'open' });
     expect(fresh.code).not.toBe(link.code);
-    expect((await run<{ code: string }>(invites.getTeamInvite, 'sam', { groupId: 'open' })).code).toBe(fresh.code);
+    expect((await run<{ code: string }>(inviteOp('getTeamInvite'), 'sam', { groupId: 'open' })).code).toBe(fresh.code);
   });
 
   it('stays off when revoked by code from the admin panel (ADMIN-3), and only admins can', async () => {
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'sam', { groupId: 'open' });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'sam', { groupId: 'open' });
     // Sam opened the link first, but it is the team's: only admins turn it off.
-    await expect(run(invites.revokeInvite, 'sam', { code: link.code })).rejects.toMatchObject({ code: 'permission-denied' });
-    await run(invites.revokeInvite, 'root', { code: link.code }, ROOT);
+    await expect(run(inviteOp('revokeInvite'), 'sam', { code: link.code })).rejects.toMatchObject({ code: 'permission-denied' });
+    await run(inviteOp('revokeInvite'), 'root', { code: link.code }, ROOT);
     expect(await previewInvite(link.code)).toBe('revoked');
-    await expect(run(invites.getTeamInvite, 'sam', { groupId: 'open' })).rejects.toMatchObject({ message: 'link-off' });
-    await expect(run(invites.getTeamInvite, 'ada', { groupId: 'open' })).rejects.toMatchObject({ message: 'link-off' });
-    const fresh = await run<{ code: string }>(invites.resetGroupInvite, 'ada', { groupId: 'open' });
+    await expect(run(inviteOp('getTeamInvite'), 'sam', { groupId: 'open' })).rejects.toMatchObject({ message: 'link-off' });
+    await expect(run(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' })).rejects.toMatchObject({ message: 'link-off' });
+    const fresh = await run<{ code: string }>(inviteOp('resetGroupInvite'), 'ada', { groupId: 'open' });
     expect(fresh.code).not.toBe(link.code);
-    expect((await run<{ code: string }>(invites.getTeamInvite, 'sam', { groupId: 'open' })).code).toBe(fresh.code);
+    expect((await run<{ code: string }>(inviteOp('getTeamInvite'), 'sam', { groupId: 'open' })).code).toBe(fresh.code);
   });
 
   it("shows the team's logo in the preview (INV-5)", async () => {
@@ -1198,7 +1241,7 @@ describe("the team's link (INV-2, §3)", () => {
       metadata: { metadata: { firebaseStorageDownloadTokens: 'tok' } },
     });
     await groups().doc('open').update({ photoPath: path });
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
     const preview = (await previewInvite(link.code)) as { logoUrl: string | null };
     expect(preview.logoUrl).toContain('tok');
     await groups().doc('open').update({ photoPath: null });
@@ -1212,7 +1255,7 @@ describe("the team's link (INV-2, §3)", () => {
       metadata: { metadata: { firebaseStorageDownloadTokens: 'tok' } },
     });
     await groups().doc('open').update({ photoPath: path, name: 'Thunder U14' });
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
     const open = async (url: string, agent: string, method = 'GET') => {
       const out = { status: 0, headers: {} as Record<string, string>, body: '', location: '' };
       const res = {
@@ -1262,7 +1305,7 @@ describe("the team's link (INV-2, §3)", () => {
     expect(preview.body).toMatch(/<a href="https:\/\/apps\.apple\.com\/app\/id6823884728"><img src="https:\/\/[^"]+\/images\/app-store-badge\.svg"/);
     expect((await open(`/join/${link.code}`, 'WhatsApp/2', 'HEAD')).body).toBe('');
     // A link that doesn't work, or no code: BattlePlan's own preview.
-    await run(invites.revokeGroupInvite, 'ada', { groupId: 'open' });
+    await run(inviteOp('revokeGroupInvite'), 'ada', { groupId: 'open' });
     const revoked = await open(`/join/${link.code}`, 'Twitterbot/1.0');
     expect(revoked.body).toContain('Join your team on BattlePlan');
     expect(revoked.body).not.toContain('Thunder');
@@ -1307,8 +1350,8 @@ describe('the icon color on memberships (SET-8)', () => {
   });
 
   it('joining with the team link copies it', async () => {
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
-    await run(invites.redeemInvite, 'lee', { code: link.code });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    await run(inviteOp('redeemInvite'), 'lee', { code: link.code });
     expect(await colorOf('open', 'lee')).toBe('grape');
   });
 
@@ -1363,8 +1406,8 @@ describe('the chat says who joined (CHAT-10, #101)', () => {
 
   it('joining with the link names them, by their Google or Apple name while their profile has none', async () => {
     await db().collection(Collections.users).doc('lee').update({ displayName: '' });
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
-    await run(invites.redeemInvite, 'lee', { code: link.code }, { ...VERIFIED, name: 'Lee K.' });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    await run(inviteOp('redeemInvite'), 'lee', { code: link.code }, { ...VERIFIED, name: 'Lee K.' });
     expect(await joinLines('lee')).toEqual(['Lee K. joined']);
   });
 
@@ -1381,8 +1424,8 @@ describe('the chat says who joined (CHAT-10, #101)', () => {
       groupId: 'open', type: 'system', text: 'Someone is now an admin', createdAt: older,
       systemEvent: { kind: 'madeAdmin', actorId: 'lee', targetId: null },
     });
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
-    await run(invites.redeemInvite, 'lee', { code: link.code });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    await run(inviteOp('redeemInvite'), 'lee', { code: link.code });
     expect(await joinLines('lee')).toEqual(['Someone joined']);
     await db().collection(Collections.users).doc('lee').update({ displayName: 'Lee Kim' });
     await userUpdated({ displayName: '', photoPath: null }, { displayName: 'Lee Kim', photoPath: null });
@@ -1404,8 +1447,8 @@ describe("where team notifications start for people who join (TEAM-5, NOTIF-3)",
   /** The level the team's admins picked for new members, as Team admin saves it. */
   const pick = (level: unknown) => groups().doc('open').update({ newMemberNotificationLevel: level });
   const joinWithLink = async (uid: string) => {
-    const link = await run<{ code: string }>(invites.getTeamInvite, 'ada', { groupId: 'open' });
-    await run(invites.redeemInvite, uid, { code: link.code });
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    await run(inviteOp('redeemInvite'), uid, { code: link.code });
   };
 
   it('starts at All activity on a team that picked nothing, or a level it does not know', async () => {
@@ -1422,7 +1465,7 @@ describe("where team notifications start for people who join (TEAM-5, NOTIF-3)",
     expect(await levelOf('open', 'lee')).toBe('none');
     await person('kai', 'Kai Lane');
     const code = await createEmailInvite('open', 'kai@example.com', 'ada');
-    await run(invites.redeemInvite, 'kai', { code }, { ...VERIFIED, email: 'kai@example.com' });
+    await run(inviteOp('redeemInvite'), 'kai', { code }, { ...VERIFIED, email: 'kai@example.com' });
     expect(await levelOf('open', 'kai')).toBe('none');
     // Nobody already on the team changes, and joining again changes nothing.
     expect(await levelOf('open', 'sam')).toBeUndefined();

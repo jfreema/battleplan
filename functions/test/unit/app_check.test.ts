@@ -73,6 +73,9 @@ describe('callables', () => {
     for (const [name, callable] of all) expect(callable.declaredWith.enforceAppCheck, name).toBe(false);
     expect(all.has('getInvitePreview')).toBe(true);
     expect(all.has('logClientError')).toBe(true);
+    // The callables of several ops (#54), invites' working signed out too.
+    expect(all.has('admin')).toBe(true);
+    expect(all.has('invites')).toBe(true);
   });
 
   it('all enforce when the switch is on, keeping their own options', async () => {
@@ -80,5 +83,7 @@ describe('callables', () => {
     const all = await callables();
     for (const [name, callable] of all) expect(callable.declaredWith.enforceAppCheck, name).toBe(true);
     expect(all.get('sendEmailInvites')?.declaredWith.secrets?.length).toBe(1);
+    expect(all.get('admin')?.declaredWith.secrets?.length).toBe(1);
+    expect(all.get('invites')?.declaredWith.secrets?.length).toBe(1);
   });
 });

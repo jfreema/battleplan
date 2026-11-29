@@ -1,11 +1,14 @@
-// Thin entry points for the invites domain (ARCH §6.4).
+// Thin entry points for the invites domain (ARCH §6.4): one callable,
+// `invites`, whose ops are the invite actions (#54), and the old callable
+// names, kept for the apps from before it.
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { HttpsError, onRequest } from 'firebase-functions/v2/https';
+import { HttpsError, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { audit } from '../audit/service.js';
 import { db } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
+import { runOp } from '../shared/ops.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { consumeRateLimit, consumeRateLimits } from '../shared/rate_limit.js';
@@ -41,7 +44,7 @@ const LinkOptions = z.object({
  * The team's invite link, creating one if needed (INV-1, INV-2). Members
  * see it only when the team lets members invite.
  */
-export const getTeamInvite = onCall(async (request) => {
+async function getTeamInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { groupId } = parse(z.object({ groupId: z.string().min(1) }), request.data);
   const superAdmin = request.auth?.token.superAdmin === true;
@@ -53,13 +56,13 @@ export const getTeamInvite = onCall(async (request) => {
   // An admin turned the link off (§3): no new one until they turn it on.
   if (await teamLinkIsOff(groupId)) throw new HttpsError('failed-precondition', 'link-off');
   return createTeamLink(groupId, uid);
-});
+}
 
 /**
  * Sets an expiry and use limit on the team's current link, keeping its code
  * so the link and QR already shared still work (INV-2). Admins only.
  */
-export const updateGroupInvite = onCall(async (request) => {
+async function updateGroupInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const input = parse(LinkOptions.extend({ groupId: z.string().min(1) }), request.data);
   await requireTeamAdmin(input.groupId, uid, request.auth?.token.superAdmin === true);
@@ -77,14 +80,14 @@ export const updateGroupInvite = onCall(async (request) => {
     after: { expiresInDays: input.expiresInDays ?? null, maxUses: input.maxUses ?? null },
   });
   return link;
-});
+}
 
 /**
  * Turns the team's link off without a new one (§3 "Reset or revoke invite
  * links"). Admins turn it back on with resetGroupInvite. Email invites
  * aren't affected. Admins only.
  */
-export const revokeGroupInvite = onCall(async (request) => {
+async function revokeGroupInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { groupId } = parse(z.object({ groupId: z.string().min(1) }), request.data);
   await requireTeamAdmin(groupId, uid, request.auth?.token.superAdmin === true, { allowArchived: true });
@@ -97,13 +100,13 @@ export const revokeGroupInvite = onCall(async (request) => {
     targetId: groupId,
   });
   return { ok: true };
-});
+}
 
 /**
  * Replaces the team's link, turning the old one off at once, with an
  * optional expiry and use limit (INV-2). Admins only.
  */
-export const resetGroupInvite = onCall(async (request) => {
+async function resetGroupInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const input = parse(LinkOptions.extend({ groupId: z.string().min(1) }), request.data);
   await requireTeamAdmin(input.groupId, uid, request.auth?.token.superAdmin === true);
@@ -118,7 +121,7 @@ export const resetGroupInvite = onCall(async (request) => {
     after: { expiresInDays: input.expiresInDays ?? null, maxUses: input.maxUses ?? null },
   });
   return link;
-});
+}
 
 const CodeInput = z.object({ code: z.string().min(4).max(20) });
 
@@ -126,14 +129,14 @@ const CodeInput = z.object({ code: z.string().min(4).max(20) });
  * The team behind an invite code, shown before sign-in (INV-5, INV-7).
  * Works signed out; limited to 60 lookups an hour per IP address.
  */
-export const getInvitePreview = onCall(async (request) => {
+async function getInvitePreviewOp(request: CallableRequest) {
   const { code } = parse(CodeInput, request.data);
   const ip = request.rawRequest.ip ?? 'unknown';
   await consumeRateLimit(`ip-${ip.replace(/[^0-9a-fA-F.:]/g, '')}`, 'invitePreview', Limits.invitePreviewsPerIpPerHour, 'hour');
   const result = await previewInvite(normalizeCode(code));
   if (typeof result === 'string') throw new HttpsError('not-found', result);
   return result;
-});
+}
 
 /**
  * `/join/<CODE>` (Hosting rewrites it here; ARCH §6.6). Link-preview
@@ -178,7 +181,7 @@ export const joinPage = onRequest({ invoker: 'public' }, async (req, res) => {
 });
 
 /** Joins the team behind an invite code (INV-5). 20 tries an hour per person. */
-export const redeemInvite = onCall(async (request) => {
+async function redeemInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { code } = parse(CodeInput, request.data);
   await consumeRateLimit(uid, 'redeemInvite', Limits.inviteRedeemsPerUserPerHour, 'hour');
@@ -206,7 +209,7 @@ export const redeemInvite = onCall(async (request) => {
     await postSystemMessage(result.groupId, 'joined', joinedLine(name), uid);
   }
   return result;
-});
+}
 
 /**
  * Throws unless the caller may invite: admins, or members when the team
@@ -236,7 +239,7 @@ const SendInvitesInput = z.object({
  * (#47): only as many as fit in today's room are made and sent, and the rest
  * come back in `notSent`, for the app to keep for tomorrow, uncounted.
  */
-export const sendEmailInvites = onCall({ secrets: [resendApiKey] }, async (request) => {
+async function sendEmailInvitesOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const input = parse(SendInvitesInput, request.data);
   await requireInviter(input.groupId, uid, request.auth?.token.superAdmin === true);
@@ -265,16 +268,16 @@ export const sendEmailInvites = onCall({ secrets: [resendApiKey] }, async (reque
     if (await sendEmail(message, 'invite')) sent++;
   }
   return { invited: emails.length, sent, notSent };
-});
+}
 
 /** The team's email invites with their state (INV-4). */
-export const listEmailInvites = onCall(async (request) => {
+async function listEmailInvitesOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { groupId } = parse(z.object({ groupId: z.string().min(1) }), request.data);
   await requireInviter(groupId, uid, request.auth?.token.superAdmin === true);
   await requireOpenTeam(groupId, request.auth?.token.superAdmin === true, { allowArchived: true });
   return { invites: await listInvites(groupId) };
-});
+}
 
 /**
  * Turns an invite off at once (INV-4 Revoke, ADMIN-3 Content). An email
@@ -284,7 +287,7 @@ export const listEmailInvites = onCall(async (request) => {
  * turns one on with resetGroupInvite. Each revoke goes in the audit log
  * (ADMIN-6), as resetting the team link does.
  */
-export const revokeInvite = onCall(async (request) => {
+async function revokeInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { code } = parse(z.object({ code: z.string().min(4) }), request.data);
   const ref = db().collection(Collections.invites).doc(normalizeCode(code));
@@ -319,10 +322,10 @@ export const revokeInvite = onCall(async (request) => {
     after: { revoked: true },
   });
   return { ok: true };
-});
+}
 
 /** Sends an email invite again with a fresh 14 days (INV-4 Resend). */
-export const resendEmailInvite = onCall({ secrets: [resendApiKey] }, async (request) => {
+async function resendEmailInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { code } = parse(z.object({ code: z.string().min(4) }), request.data);
   const ref = db().collection(Collections.invites).doc(normalizeCode(code));
@@ -353,4 +356,46 @@ export const resendEmailInvite = onCall({ secrets: [resendApiKey] }, async (requ
     'invite',
   );
   return { ok: true };
-});
+}
+
+// ---- The one callable, and the old names (#54) -------------------------------
+
+/**
+ * The invite actions, by the name the app sends as `op`: each was its own
+ * callable until #54, and still is below, for older apps. Each takes the
+ * request as its callable did, with the op's data as `data`, and checks the
+ * caller itself: getInvitePreview works signed out, and keeps its limit of
+ * lookups an hour per IP address.
+ */
+const INVITE_OPS: Record<string, (request: CallableRequest) => Promise<unknown>> = {
+  getTeamInvite: getTeamInviteOp,
+  updateGroupInvite: updateGroupInviteOp,
+  revokeGroupInvite: revokeGroupInviteOp,
+  resetGroupInvite: resetGroupInviteOp,
+  getInvitePreview: getInvitePreviewOp,
+  redeemInvite: redeemInviteOp,
+  sendEmailInvites: sendEmailInvitesOp,
+  listEmailInvites: listEmailInvitesOp,
+  revokeInvite: revokeInviteOp,
+  resendEmailInvite: resendEmailInviteOp,
+};
+
+/** The invites' one callable (#54): `{ op, data }`, op one of the names below. */
+export const invites = onCall({ secrets: [resendApiKey] }, (request) =>
+  runOp('invites', INVITE_OPS, request.data, (op, data) => op({ ...request, data })),
+);
+
+// The old names, which apps from before #54 call, around the same code.
+// Remove them once Remote Config's min_supported_version is at or past the
+// first app version that calls `invites` (TODO.md), and add their names to
+// tools/delete_retired_functions.sh in the same commit.
+export const getTeamInvite = onCall(getTeamInviteOp);
+export const updateGroupInvite = onCall(updateGroupInviteOp);
+export const revokeGroupInvite = onCall(revokeGroupInviteOp);
+export const resetGroupInvite = onCall(resetGroupInviteOp);
+export const getInvitePreview = onCall(getInvitePreviewOp);
+export const redeemInvite = onCall(redeemInviteOp);
+export const sendEmailInvites = onCall({ secrets: [resendApiKey] }, sendEmailInvitesOp);
+export const listEmailInvites = onCall(listEmailInvitesOp);
+export const revokeInvite = onCall(revokeInviteOp);
+export const resendEmailInvite = onCall({ secrets: [resendApiKey] }, resendEmailInviteOp);

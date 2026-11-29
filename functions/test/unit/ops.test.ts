@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { admin, ADMIN_OPS } from '../../src/admin/handlers.js';
+import * as inviteHandlers from '../../src/invites/handlers.js';
 import { runOp } from '../../src/shared/ops.js';
 
 type Op = (data: unknown) => Promise<unknown>;
@@ -72,6 +73,30 @@ describe('the admin callable (#54)', () => {
     await expect(run({ op: 'setGroupQuota', data: { groupId: 'g1', quotaMb: -5 } }, root)).rejects.toMatchObject({
       code: 'invalid-argument',
     });
+  });
+});
+
+describe('the invites callable (#54)', () => {
+  const run = (data: unknown, auth?: object) =>
+    inviteHandlers.invites.run({ data, auth, rawRequest: { ip: '1.2.3.4' } } as never);
+
+  it("refuses an op it doesn't know before anything else, signed out too", async () => {
+    await expect(run({ op: 'nope' })).rejects.toMatchObject({ code: 'invalid-argument', message: 'unknown-op' });
+    await expect(run({ op: 'admin' }, { uid: 'pat', token: {} })).rejects.toMatchObject({ message: 'unknown-op' });
+    await expect(run('getTeamInvite')).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('leaves signing in to each op, as its own callable did', async () => {
+    await expect(run({ op: 'getTeamInvite', data: { groupId: 'g1' } })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(run({ op: 'sendEmailInvites', data: {} })).rejects.toMatchObject({ code: 'unauthenticated' });
+    // A preview works signed out: its data is checked, not who's asking.
+    await expect(run({ op: 'getInvitePreview', data: { code: 'x' } })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('keeps the ten old names, for apps from before it', () => {
+    const names = ['getTeamInvite', 'updateGroupInvite', 'revokeGroupInvite', 'resetGroupInvite', 'getInvitePreview',
+      'redeemInvite', 'sendEmailInvites', 'listEmailInvites', 'revokeInvite', 'resendEmailInvite'];
+    for (const name of names) expect(typeof (inviteHandlers as Record<string, unknown>)[name], name).toBe('function');
   });
 });
 

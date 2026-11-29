@@ -6,8 +6,9 @@ import 'package:battleplan/features/groups/domain/invite_repository.dart';
 import 'package:battleplan/features/groups/domain/team_palette.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
-/// Invites through the invite callables (`getTeamInvite`, `redeemInvite`,
-/// `sendEmailInvites`, and the rest).
+/// Invites through the ops of the server's one `invites` callable
+/// (`getTeamInvite`, `redeemInvite`, `sendEmailInvites`, and the rest, #54),
+/// each named as the callable it was until then.
 class FunctionsInviteRepository implements InviteRepository {
   new(this._functions);
 
@@ -109,17 +110,18 @@ class FunctionsInviteRepository implements InviteRepository {
   Future<void> revokeInvite(String code) =>
       _raw('revokeInvite', {'code': code});
 
-  Future<TeamInvite> _call(String name, Map<String, Object?> data) async =>
-      _invite(await _raw(name, data));
+  Future<TeamInvite> _call(String op, Map<String, Object?> data) async =>
+      _invite(await _raw(op, data));
 
+  /// Runs [op] of the `invites` callable with [data] (#54).
   Future<Map<String, dynamic>> _raw(
-    String name,
+    String op,
     Map<String, Object?> data,
   ) async {
     try {
       final result = await _functions
-          .httpsCallable(name)
-          .call<Map<String, dynamic>>(data);
+          .httpsCallable('invites')
+          .call<Map<String, dynamic>>({'op': op, 'data': data});
       return result.data;
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);

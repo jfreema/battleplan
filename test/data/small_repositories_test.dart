@@ -332,9 +332,22 @@ void main() {
       'maxUses': 10,
     };
 
+    test(
+      'calls the one invites callable with the op and its data (#54)',
+      () async {
+        functions.handlers['invites.redeemInvite'] = (_) => {'groupId': 'g1'};
+        await FunctionsInviteRepository(functions).redeem('K7XPM2QR');
+        expect([for (final (name, _) in functions.sent) name], ['invites']);
+        expect(functions.sent.single.$2, {
+          'op': 'redeemInvite',
+          'data': {'code': 'K7XPM2QR'},
+        });
+      },
+    );
+
     test('gets and resets the team invite', () async {
-      functions.handlers['getTeamInvite'] = (_) => inviteData;
-      functions.handlers['resetGroupInvite'] = (_) => {
+      functions.handlers['invites.getTeamInvite'] = (_) => inviteData;
+      functions.handlers['invites.resetGroupInvite'] = (_) => {
         ...inviteData,
         'expiresAt': null,
         'maxUses': null,
@@ -351,7 +364,7 @@ void main() {
         maxUses: 5,
       );
       expect(reset.expiresAt, isNull);
-      expect(functions.lastData('resetGroupInvite'), {
+      expect(functions.lastData('invites.resetGroupInvite'), {
         'groupId': 'g1',
         'expiresInDays': 7,
         'maxUses': 5,
@@ -359,7 +372,7 @@ void main() {
     });
 
     test('previews and redeems a code', () async {
-      functions.handlers['getInvitePreview'] = (_) => {
+      functions.handlers['invites.getInvitePreview'] = (_) => {
         'groupId': 'g1',
         'name': 'Thunder',
         'sport': 'softball',
@@ -367,7 +380,7 @@ void main() {
         'color': '#2F5BEA',
         'invitedBy': 'Jordan',
       };
-      functions.handlers['redeemInvite'] = (_) => {
+      functions.handlers['invites.redeemInvite'] = (_) => {
         'groupId': 'g1',
         'alreadyMember': true,
       };
@@ -376,7 +389,7 @@ void main() {
       expect(preview.name, 'Thunder');
       expect(preview.sport, Sport.softball);
       expect(preview.color, 0xFF2F5BEA);
-      functions.handlers['getInvitePreview'] = (_) => {
+      functions.handlers['invites.getInvitePreview'] = (_) => {
         'groupId': 'g1',
         'name': 'X',
         'color': 'blue',
@@ -384,7 +397,7 @@ void main() {
       final sparse = await repo.preview('K7XPM2QR');
       expect(sparse.color, isNull);
       // A team on a retired color (Violet) previews in its replacement.
-      functions.handlers['getInvitePreview'] = (_) => {
+      functions.handlers['invites.getInvitePreview'] = (_) => {
         'groupId': 'g1',
         'name': 'X',
         'color': '#9333EA',
@@ -397,13 +410,13 @@ void main() {
     });
 
     test('sends, lists, resends, and revokes email invites', () async {
-      functions.handlers['sendEmailInvites'] = (_) => {
+      functions.handlers['invites.sendEmailInvites'] = (_) => {
         'invited': 2,
         'sent': 2,
         // Today's email limit had no room for this one (#47).
         'notSent': ['c@example.com'],
       };
-      functions.handlers['listEmailInvites'] = (_) => {
+      functions.handlers['invites.listEmailInvites'] = (_) => {
         'invites': [
           {
             'code': 'A',
@@ -419,8 +432,9 @@ void main() {
           },
         ],
       };
-      functions.handlers['resendEmailInvite'] = (_) => <String, dynamic>{};
-      functions.handlers['revokeInvite'] = (_) => <String, dynamic>{};
+      functions.handlers['invites.resendEmailInvite'] = (_) =>
+          <String, dynamic>{};
+      functions.handlers['invites.revokeInvite'] = (_) => <String, dynamic>{};
       final repo = FunctionsInviteRepository(functions);
       final sent = await repo.sendEmailInvites(_g, [
         'a@example.com',
@@ -429,10 +443,15 @@ void main() {
       ], note: 'Hi');
       expect(sent.sent, 2);
       expect(sent.notSent, ['c@example.com']);
-      expect((functions.lastData('sendEmailInvites')! as Map)['note'], 'Hi');
+      expect(
+        (functions.lastData('invites.sendEmailInvites')! as Map)['note'],
+        'Hi',
+      );
       await repo.sendEmailInvites(_g, ['a@example.com'], note: '');
       expect(
-        (functions.lastData('sendEmailInvites')! as Map).containsKey('note'),
+        (functions.lastData('invites.sendEmailInvites')! as Map).containsKey(
+          'note',
+        ),
         isFalse,
       );
       final list = await repo.emailInvites(_g);
@@ -445,7 +464,7 @@ void main() {
       await repo.revokeInvite('B');
       expect(
         functions.calls.map((c) => c.$1),
-        containsAll(['resendEmailInvite', 'revokeInvite']),
+        containsAll(['invites.resendEmailInvite', 'invites.revokeInvite']),
       );
     });
 
@@ -456,7 +475,7 @@ void main() {
         String message,
         Matcher type,
       ) async {
-        functions.fail('redeemInvite', code, message);
+        functions.fail('invites.redeemInvite', code, message);
         await expectLater(repo.redeem('X'), throwsA(type));
       }
 

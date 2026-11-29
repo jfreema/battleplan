@@ -47,6 +47,7 @@ export { onMessageCreated, onMessageUpdated } from './chat/triggers.js';
 export {
   getInvitePreview,
   getTeamInvite,
+  invites,
   joinPage,
   listEmailInvites,
   redeemInvite,

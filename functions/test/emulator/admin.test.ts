@@ -8,11 +8,10 @@ import { Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { admin, ADMIN_OPS } from '../../src/admin/handlers.js';
-import { adminOp } from '../ops.js';
+import { adminOp, inviteOp } from '../ops.js';
 import type { Email } from '../../src/email/service.js';
 import { auth, db, storage } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
-import { revokeInvite } from '../../src/invites/handlers.js';
 import { addPlayers, inviteGuardian } from '../../src/players/handlers.js';
 import { archiveGroup, createGroup } from '../../src/teams/handlers.js';
 import { teamStatus } from '../../src/teams/status.js';
@@ -398,8 +397,8 @@ describe('team detail and actions (ADMIN-3)', () => {
     await db().collection(Collections.invites).doc('CODE1234').set({
       groupId: 'thunder', type: 'email', email: 'kim@example.com', createdBy: 'pat', revokedAt: null, createdAt: ago(1),
     });
-    await asRoot(revokeInvite, { code: 'CODE1234' });
-    await asRoot(revokeInvite, { code: 'CODE1234' });
+    await asRoot(inviteOp('revokeInvite'), { code: 'CODE1234' });
+    await asRoot(inviteOp('revokeInvite'), { code: 'CODE1234' });
     expect((await db().collection(Collections.invites).doc('CODE1234').get()).get('revokedAt')).toBeInstanceOf(Timestamp);
     const entries = await audits('revokeInvite');
     expect(entries).toHaveLength(1);
@@ -413,7 +412,7 @@ describe('team detail and actions (ADMIN-3)', () => {
     });
     // Someone else's invite on another team: refused, nothing audited.
     await db().collection(Collections.invites).doc('HAWK1234').set({ groupId: 'hawks', type: 'link', createdBy: 'sam', revokedAt: null });
-    await expect(run(revokeInvite, 'pat', { code: 'HAWK1234' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(run(inviteOp('revokeInvite'), 'pat', { code: 'HAWK1234' })).rejects.toMatchObject({ code: 'permission-denied' });
     expect(await audits('revokeInvite')).toHaveLength(1);
   });
 
