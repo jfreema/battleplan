@@ -426,8 +426,10 @@ class _StarPainter extends CustomPainter {
 /// [SegmentedButton] so it keeps its selection semantics and keyboard
 /// behavior: candy push buttons (#85, #98), 50 tall on an 8 px lip on the
 /// event's page, and on the schedule and chat cards ([compact], SPEC §7.3)
-/// 36 tall on a 6 px lip in a 48 px tap height, the picked one in its
-/// answer's color sunk onto its lip.
+/// 36 tall in a 48 px tap height, the picked one in its answer's color sunk
+/// onto its lip. On the cards an answer nobody picked is a flat outlined
+/// pill (#133), so a list of events shows one candy per person, not a shine
+/// on every button.
 ///
 /// Locked ([onChanged] null: past the deadline, once the event starts, an
 /// archived team, a super admin viewing), it's one flat tag with the answer
@@ -632,6 +634,12 @@ class _LockedAnswer extends StatelessWidget {
 /// the event's page ([page]) 50 tall, corners of 20, a 3 px outline on an
 /// 8 px lip, sinking 4; on the cards 36 tall, corners of 14, 2.5 on 6,
 /// sinking 3, in a 48 px tap height. Picked, the lip under it is 4 deep.
+///
+/// On the cards, an unpicked one is flat (#133, owner's go 2026-11-30: "do
+/// #133"): a pill in the page's outline color, no fill, lip, raise, or
+/// shine, its label in the panel's lettering, level with a picked one's
+/// face. Every card has three per person, so the shine on each was the
+/// list's loudest thing; now only the answer picked is a candy.
 class _RsvpPush extends StatelessWidget {
   const new({
     required this.status,
@@ -682,6 +690,38 @@ class _RsvpPush extends StatelessWidget {
       RsvpStatus.maybe => AppIcons.maybe,
       RsvpStatus.notGoing => AppIcons.notGoing,
     };
+    final labelStyle = GumdropStyle.of(context)
+        .label(TextStyle(fontSize: page ? 18 : 13.5, height: 1, color: text));
+    if (!page && !selected) {
+      return SizedBox(
+        width: double.infinity,
+        height: height,
+        child: Padding(
+          // Level with a picked one's face, sunk 3 onto its lip.
+          padding: EdgeInsets.only(top: 3 + sink, bottom: 9 - sink),
+          child: Align(
+            child: ButtonFocusRing(
+              radius: BorderRadius.circular(face / 2),
+              child: Container(
+                height: face,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: ShapeDecoration(
+                  shape: StadiumBorder(
+                    side: BorderSide(color: c.outline, width: 1.5),
+                  ),
+                ),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, maxLines: 1, style: labelStyle),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final button = ButtonFocusRing(
       radius: radius,
       child: CandyBox(
@@ -711,13 +751,7 @@ class _RsvpPush extends StatelessWidget {
                   maxLines: 1,
                   // The plain face's Black (Team Shirt, #104), as the
                   // answer is written: "Going", "Can't go".
-                  style: GumdropStyle.of(context).label(
-                    TextStyle(
-                      fontSize: page ? 18 : 13.5,
-                      height: 1,
-                      color: text,
-                    ),
-                  ),
+                  style: labelStyle,
                 ),
               ],
             ),

@@ -10,6 +10,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
+import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/dog_tag.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
@@ -441,6 +442,27 @@ void main() {
       await tester.tap(find.text('Practice'));
       await tester.pumpAndSettle();
       expect(find.text('100 River Rd'), findsOneWidget);
+    });
+
+    testWidgets('on the cards only the picked answer is a candy; the rest '
+        'are flat outlined pills (#133)', (tester) async {
+      await openSchedule(tester, basicGroup: true, events: [event('e1')]);
+
+      /// The candies on the answer row.
+      Finder candies() => find.descendant(
+        of: find.byType(RsvpChoice),
+        matching: find.byType(CandyBox),
+      );
+      // Nothing picked: three flat pills, no candy, no shine.
+      expect(candies(), findsNothing);
+      await tester.tap(answer('Going'));
+      await tester.pumpAndSettle();
+      // Picked: Going alone is a candy, the other two stay flat.
+      expect(candies(), findsOneWidget);
+      expect(
+        find.descendant(of: candies(), matching: find.text('Going')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Maybe only where the team allows it', (tester) async {
