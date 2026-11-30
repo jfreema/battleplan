@@ -4030,6 +4030,24 @@ class FakeAdminRepository implements AdminRepository {
       campThemes: {..._config.campThemes}..remove(scheme),
     );
   }
+
+  /// Every save of a scheme's custom colors, in order (#128).
+  final List<(TeamScheme, CampCustomColors)> savedCustomColors = [];
+
+  @override
+  Future<void> saveCampCustomColors(
+    TeamScheme scheme,
+    CampCustomColors colors,
+  ) async {
+    await _act('saveCampCustomColors');
+    savedCustomColors.add((scheme, List.of(colors)));
+    config = _config.copyWith(
+      campCustomColors: {
+        ..._config.campCustomColors,
+        scheme: List.unmodifiable(colors),
+      }..removeWhere((_, slots) => slots.every((c) => c == null)),
+    );
+  }
 }
 
 /// Google sign-in that fails offline the first time, then works (AUTH

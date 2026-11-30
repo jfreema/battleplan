@@ -45,6 +45,7 @@ abstract final class Collections {
 
 /// Limits shared with the server and security rules.
 abstract final class Limits {
+  static const int campCustomColorSlots = 12;
   static const int messageTextMax = 4000;
   static const int messageAttachmentsMax = 10;
   static const int messagePageSize = 50;

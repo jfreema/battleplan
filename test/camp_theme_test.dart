@@ -82,6 +82,45 @@ void main() {
     });
   });
 
+  group('config/app.campCustomColors (#128)', () {
+    test('reads twelve slots for each scheme: padded, cut, malformed colors '
+        'empty, and a scheme with none left out', () {
+      final custom = campCustomColorsFromConfig({
+        'dark': ['#4f93b9', null, 'red', '#F4EAD0'],
+        'navy': [for (var i = 0; i < 14; i++) '#FF7F66'],
+        'army': [null, null],
+        'teal': ['#123456'],
+        'light': 'not a list',
+      });
+      expect(custom.keys, unorderedEquals([TeamScheme.dark, TeamScheme.navy]));
+      expect(custom[TeamScheme.dark], [
+        0xFF4F93B9,
+        null,
+        null,
+        0xFFF4EAD0,
+        ...List<int?>.filled(8, null),
+      ]);
+      expect(custom[TeamScheme.navy], List<int?>.filled(12, 0xFFFF7F66));
+      expect(campCustomColorsFromConfig(null), isEmpty);
+      expect(emptyCampCustomColors(), List<int?>.filled(12, null));
+    });
+
+    test('writes them back slot by slot, and the app reads them with the '
+        'rest of config/app', () {
+      final slots = emptyCampCustomColors()
+        ..[0] = 0xFF4F93B9
+        ..[11] = 0xFFB08AE0;
+      final written = campCustomColorsToConfig(slots);
+      expect(written.first, '#4F93B9');
+      expect(written.last, '#B08AE0');
+      expect(written.where((c) => c == null), hasLength(10));
+      final config = appConfigFromFirestore({
+        'campCustomColors': {'dark': written},
+      });
+      expect(config.campCustomColors, {TeamScheme.dark: slots});
+    });
+  });
+
   group("a palette with the editor's colors", () {
     test('changes only what they set, the see-through dots and halftone '
         'kept', () {

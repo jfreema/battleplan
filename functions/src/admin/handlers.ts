@@ -23,7 +23,14 @@ import { eraseMessage } from '../chat/service.js';
 import { deleteDocumentOf } from '../documents/service.js';
 import { resendApiKey } from '../email/service.js';
 import { alertTeamDeleted } from './alerts.js';
-import { ResetCampThemeInput, SaveCampThemeInput, resetCampTheme, saveCampTheme } from './themes.js';
+import {
+  ResetCampThemeInput,
+  SaveCampCustomColorsInput,
+  SaveCampThemeInput,
+  resetCampTheme,
+  saveCampCustomColors,
+  saveCampTheme,
+} from './themes.js';
 import { updatePlayerProfile } from '../players/service.js';
 import { closeReport, openReport, reopenReport } from '../safety/service.js';
 import { auth, db, storage } from '../shared/admin.js';
@@ -596,6 +603,21 @@ async function adminResetCampTheme(actor: string, data: unknown) {
   return { ok: true };
 }
 
+/** #128: saves a Boot Camp Mix scheme's twelve custom colors. */
+async function adminSaveCampCustomColors(actor: string, data: unknown) {
+  const input = parse(SaveCampCustomColorsInput, data);
+  const { before, after } = await saveCampCustomColors(input);
+  await audit({
+    actorId: actor,
+    action: 'saveCampCustomColors',
+    targetType: 'theme',
+    targetId: input.scheme,
+    before: before === null ? undefined : { colors: before },
+    after: after === null ? undefined : { colors: after },
+  });
+  return { ok: true };
+}
+
 // ---- The one callable (#54) ----------------------------------------------------
 
 /**
@@ -629,6 +651,7 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   updateConfig: adminUpdateConfig,
   saveCampTheme: adminSaveCampTheme,
   resetCampTheme: adminResetCampTheme,
+  saveCampCustomColors: adminSaveCampCustomColors,
 };
 
 /**

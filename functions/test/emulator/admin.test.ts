@@ -167,6 +167,7 @@ describe('only super admins (ADMIN-8)', () => {
     ['updatePlayer', { playerId: 'emma', displayName: 'Em' }],
     ['saveCampTheme', { scheme: 'dark', colors: { red: '#F45B5B' } }],
     ['resetCampTheme', { scheme: 'dark' }],
+    ['saveCampCustomColors', { scheme: 'dark', colors: ['#F45B5B', null, null, null, null, null, null, null, null, null, null, null] }],
     ['setGroupQuota', { groupId: 'thunder', quotaMb: 2048 }],
   ];
 
@@ -1212,6 +1213,60 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
     await config().delete();
     await asRoot(adminOp('resetCampTheme'), { scheme: 'army' });
     expect((await config().get()).exists).toBe(false);
+  });
+});
+
+describe("a scheme's twelve custom colors (#128)", () => {
+  const config = () => db().collection(Collections.config).doc('app');
+  const custom = async () => ((await config().get()).get('campCustomColors') ?? {}) as Record<string, unknown>;
+  const slots = (...set: [number, string][]) => {
+    const out: (string | null)[] = Array(12).fill(null);
+    for (const [i, hex] of set) out[i] = hex;
+    return out;
+  };
+
+  it("saves a scheme's slots over a fresh config, upper-cased, apart from its look, and audits it", async () => {
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' } });
+    await asRoot(adminOp('saveCampCustomColors'), { scheme: 'dark', colors: slots([0, '#4f93b9'], [11, '#F4EAD0']) });
+    expect(await custom()).toEqual({ dark: slots([0, '#4F93B9'], [11, '#F4EAD0']) });
+    const saved = (await config().get()).data()!;
+    // The look stays as it was, and putting it back keeps the slots.
+    expect(saved.campThemes).toEqual({ dark: { red: '#F45B5B' } });
+    await asRoot(adminOp('resetCampTheme'), { scheme: 'dark' });
+    expect(await custom()).toEqual({ dark: slots([0, '#4F93B9'], [11, '#F4EAD0']) });
+    const [entry] = await audits('saveCampCustomColors');
+    expect(entry).toMatchObject({ actorId: 'root', targetType: 'theme', targetId: 'dark', after: { colors: slots([0, '#4F93B9'], [11, '#F4EAD0']) } });
+  });
+
+  it("replaces a scheme's slots whole, leaves the other schemes, and takes them away when all are empty", async () => {
+    await asRoot(adminOp('saveCampCustomColors'), { scheme: 'dark', colors: slots([0, '#4F93B9']) });
+    await asRoot(adminOp('saveCampCustomColors'), { scheme: 'navy', colors: slots([3, '#FF7F66']) });
+    await asRoot(adminOp('saveCampCustomColors'), { scheme: 'dark', colors: slots([5, '#B08AE0']) });
+    expect(await custom()).toEqual({ dark: slots([5, '#B08AE0']), navy: slots([3, '#FF7F66']) });
+    await asRoot(adminOp('saveCampCustomColors'), { scheme: 'dark', colors: slots() });
+    expect(await custom()).toEqual({ navy: slots([3, '#FF7F66']) });
+    const latest = (await audits('saveCampCustomColors')).at(-1)!;
+    expect(latest).toMatchObject({ targetId: 'dark', before: { colors: slots([5, '#B08AE0']) } });
+    expect(latest.after ?? null).toBeNull();
+    // Emptying a scheme on a project with no config yet is a no-op.
+    await config().delete();
+    await asRoot(adminOp('saveCampCustomColors'), { scheme: 'army', colors: slots() });
+    expect((await config().get()).exists).toBe(false);
+  });
+
+  it('refuses anything but twelve slots of #RRGGBB or empty, and an unknown scheme', async () => {
+    for (const bad of [
+      { scheme: 'dark', colors: slots().slice(0, 11) },
+      { scheme: 'dark', colors: [...slots(), null] },
+      { scheme: 'dark', colors: slots([0, 'red']) },
+      { scheme: 'dark', colors: slots([0, '#12345']) },
+      { scheme: 'teal', colors: slots([0, '#4F93B9']) },
+      { scheme: 'dark' },
+    ]) {
+      await expect(asRoot(adminOp('saveCampCustomColors'), bad)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    expect(await custom()).toEqual({});
+    expect(await audits('saveCampCustomColors')).toEqual([]);
   });
 });
 

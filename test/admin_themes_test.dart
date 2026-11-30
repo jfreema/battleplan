@@ -13,6 +13,7 @@ import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/domain/color_groups.dart';
 import 'package:battleplan/features/admin/presentation/theme_editor_screen.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +143,125 @@ void main() {
     expect(find.text('Topo map header · No sprinkles'), findsOneWidget);
     expect(find.text('1 color changed'), findsOneWidget);
     expect(find.text('As it ships'), findsNWidgets(bootCampSchemes.length - 2));
+  });
+
+  testWidgets('each scheme has twelve custom colors, each set by its code '
+      'and saved at once, apart from the look (#128)', (tester) async {
+    final admin = await open(tester, path: '/admin/themes/dark');
+    expect(find.text('Custom colors'), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      expect(find.byKey(ValueKey('custom-$i')), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Custom color 3, empty'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('custom-2')));
+    await tester.tap(find.byKey(const ValueKey('custom-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a color: Custom color 3'), findsNothing);
+    expect(find.text('Custom color 3'), findsOneWidget);
+    // A slot has no original to go back to, and an empty one nothing to
+    // empty.
+    expect(find.text('Use the original'), findsNothing);
+    expect(find.byKey(const ValueKey('emptySlot')), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('colorCode')), '#4f93b9');
+    await tester.tap(find.widgetWithText(FilledButton, 'Use'));
+    await tester.pumpAndSettle();
+    final (scheme, slots) = admin.savedCustomColors.single;
+    expect(scheme, TeamScheme.dark);
+    expect(slots, emptyCampCustomColors()..[2] = 0xFF4F93B9);
+    expect(find.text('Custom colors saved.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Custom color 3, #4F93B9'), findsOneWidget);
+    // The look is untouched: nothing to save, nothing saved.
+    expect(admin.savedCampThemes, isEmpty);
+    expect(save(tester).onPressed, isNull);
+  });
+
+  testWidgets('a custom color can be emptied, and picking the same color '
+      'again saves nothing (#128)', (tester) async {
+    final admin = await open(
+      tester,
+      path: '/admin/themes/navy',
+      config: AppConfig(
+        campCustomColors: {
+          TeamScheme.navy: emptyCampCustomColors()
+            ..[0] = 0xFFFF7F66
+            ..[1] = 0xFFB08AE0,
+        },
+      ),
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('custom-0')));
+    await tester.tap(find.byKey(const ValueKey('custom-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Use'));
+    await tester.pumpAndSettle();
+    expect(admin.savedCustomColors, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('custom-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emptySlot')));
+    await tester.pumpAndSettle();
+    expect(
+      admin.savedCustomColors.single.$2,
+      emptyCampCustomColors()..[0] = 0xFFFF7F66,
+    );
+    expect(find.bySemanticsLabel('Custom color 2, empty'), findsOneWidget);
+  });
+
+  testWidgets("Choose a color offers the scheme's custom colors first, and "
+      "ColorChute's groups behind drop-downs (#128)", (tester) async {
+    final admin = await open(
+      tester,
+      path: '/admin/themes/dark',
+      config: AppConfig(
+        campCustomColors: {
+          TeamScheme.dark: emptyCampCustomColors()..[4] = 0xFF2B5EF0,
+          // Another scheme's aren't offered here.
+          TeamScheme.navy: emptyCampCustomColors()..[0] = 0xFF123456,
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('color-red')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Custom color 1, #2B5EF0'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('#123456')), findsNothing);
+    // ColorChute's eight groups, each closed until opened.
+    expect(find.text("ColorChute's colors"), findsOneWidget);
+    for (final group in colorChuteGroups) {
+      expect(find.byKey(ValueKey('group-${group.id}')), findsOneWidget);
+    }
+    expect(find.text('The 40 colors Epic prints · 40 colors'), findsOneWidget);
+    expect(find.bySemanticsLabel('Royal Blue, #0047BB'), findsNothing);
+    await tester.tap(find.text('Epic Sports'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Royal Blue, #0047BB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(admin.savedCampThemes.single.$2.colors, {CampColor.red: 0xFF0047BB});
+  });
+
+  test("ColorChute's groups are its eight print color groups, every color "
+      'named and opaque (#128)', () {
+    expect(
+      [for (final g in colorChuteGroups) g.id],
+      [
+        'epic',
+        'common',
+        'ninja',
+        'custom',
+        'pastels',
+        '1980s',
+        '1970s',
+        'beastprime',
+      ],
+    );
+    expect(colorChuteGroups.fold<int>(0, (n, g) => n + g.colors.length), 197);
+    for (final group in colorChuteGroups) {
+      expect(group.name, isNotEmpty);
+      expect(group.about, isNotEmpty);
+      for (final (:name, :argb) in group.colors) {
+        expect(name, isNotEmpty);
+        expect(argb >>> 24, 0xFF, reason: '${group.name}: $name');
+      }
+    }
   });
 
   testWidgets('only super admins get there; any other address goes to the '

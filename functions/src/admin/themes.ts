@@ -16,6 +16,7 @@ import {
   PLAIN_HEADER_SCHEMES,
   type CampColor,
   Collections,
+  Limits,
   campColorValues,
   headerStyleValues,
 } from '../shared/constants.js';
@@ -143,6 +144,64 @@ export async function resetCampTheme(scheme: string): Promise<{ before: CampThem
     await ref.update({ [`campThemes.${scheme}`]: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
   }
   return { before };
+}
+
+// ---- Custom colors (#128) -----------------------------------------------
+
+// Each scheme's twelve custom colors (owner's request 2026-11-29: "in the
+// themes editor - add a custom colors panel for each theme with 12 color
+// slots that can each be customized"), in config/app.campCustomColors
+// under the scheme's value: a list of Limits.campCustomColorSlots, each
+// '#RRGGBB' or null for an empty slot. They're colors to pick from in the
+// editor, never drawn by themselves, so they're kept apart from the
+// scheme's look in campThemes: putting a scheme back as it ships keeps
+// them, and apps from before never see them.
+
+export const SaveCampCustomColorsInput = z.object({
+  scheme: z.enum(campSchemeValues),
+  colors: z
+    .array(
+      z
+        .string()
+        .regex(/^#[0-9A-Fa-f]{6}$/)
+        .transform((s) => s.toUpperCase())
+        .nullable(),
+    )
+    .length(Limits.campCustomColorSlots),
+});
+export type SaveCampCustomColorsInput = z.infer<typeof SaveCampCustomColorsInput>;
+
+/** A scheme's custom colors as saved: '#RRGGBB' or null, slot by slot. */
+export type CampCustomColors = (string | null)[];
+
+/**
+ * Saves a Boot Camp Mix scheme's custom colors in place of what was saved;
+ * all twelve empty takes its entry away. Returns the entry before and
+ * after, for the audit.
+ */
+export async function saveCampCustomColors(input: SaveCampCustomColorsInput): Promise<{
+  before: CampCustomColors | null;
+  after: CampCustomColors | null;
+}> {
+  const { scheme, colors } = input;
+  const after = colors.some((c) => c !== null) ? colors : null;
+  const ref = db().collection(Collections.config).doc('app');
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const before = (((snap.get('campCustomColors') ?? {}) as Record<string, CampCustomColors | undefined>)[scheme] ?? null);
+    if (after !== null) {
+      // The scheme's slots replaced whole; the other schemes and settings
+      // stay, and a fresh project's config/app is made.
+      tx.set(
+        ref,
+        { campCustomColors: { [scheme]: after }, updatedAt: FieldValue.serverTimestamp() },
+        { mergeFields: [`campCustomColors.${scheme}`, 'updatedAt'] },
+      );
+    } else if (snap.exists) {
+      tx.update(ref, { [`campCustomColors.${scheme}`]: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
+    }
+    return { before, after };
+  });
 }
 
 /**

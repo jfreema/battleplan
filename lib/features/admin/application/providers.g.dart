@@ -281,6 +281,63 @@ final class AllCampThemesProvider
 
 String _$allCampThemesHash() => r'715cdb9cbd273f8117b855ac0a63719e5a404c73';
 
+/// Every scheme's custom colors in the theme editor (#128),
+/// `config/app.campCustomColors`, slot by slot. None signed out.
+
+@ProviderFor(campCustomColors)
+final campCustomColorsProvider = CampCustomColorsProvider._();
+
+/// Every scheme's custom colors in the theme editor (#128),
+/// `config/app.campCustomColors`, slot by slot. None signed out.
+
+final class CampCustomColorsProvider
+    extends
+        $FunctionalProvider<
+          Map<TeamScheme, CampCustomColors>,
+          Map<TeamScheme, CampCustomColors>,
+          Map<TeamScheme, CampCustomColors>
+        >
+    with $Provider<Map<TeamScheme, CampCustomColors>> {
+  /// Every scheme's custom colors in the theme editor (#128),
+  /// `config/app.campCustomColors`, slot by slot. None signed out.
+  CampCustomColorsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'campCustomColorsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$campCustomColorsHash();
+
+  @$internal
+  @override
+  $ProviderElement<Map<TeamScheme, CampCustomColors>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  Map<TeamScheme, CampCustomColors> create(Ref ref) {
+    return campCustomColors(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<TeamScheme, CampCustomColors> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<TeamScheme, CampCustomColors>>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$campCustomColorsHash() => r'73b44152490e2e2dc28fbd6508b405a93b2b685c';
+
 /// The theme editor's colors the app draws (#88): [allCampThemes] but any
 /// that's hard to read (`campThemeReads`), which the editor and the server
 /// refuse but colors saved by hand could be. What the app root installs in

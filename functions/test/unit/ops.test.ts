@@ -45,13 +45,19 @@ describe('runOp', () => {
   });
 });
 
+// The admin ops added since #54, which were never callables of their own.
+const ADMIN_OPS_SINCE = ['saveCampCustomColors'];
+const ADMIN_OPS_THEN = () => Object.keys(ADMIN_OPS).filter((op) => !ADMIN_OPS_SINCE.includes(op));
+
 describe('the admin callable (#54)', () => {
   const run = (data: unknown, auth?: object) => admin.run({ data, auth, rawRequest: {} } as never);
   const root = { uid: 'root', token: { superAdmin: true } };
 
   it("has the actions that were each their own callable, named 'admin' and the op", () => {
-    // 27 then, less the first theme editor's two, which nothing called (#54).
-    expect(Object.keys(ADMIN_OPS)).toHaveLength(25);
+    // 27 then, less the first theme editor's two, which nothing called (#54),
+    // and the ops added since.
+    expect(ADMIN_OPS_THEN()).toHaveLength(25);
+    expect(Object.keys(ADMIN_OPS)).toEqual(expect.arrayContaining(ADMIN_OPS_SINCE));
     expect(Object.keys(ADMIN_OPS)).toEqual(expect.arrayContaining(['dashboard', 'listUsers', 'deleteGroup', 'setGroupQuota']));
   });
 
@@ -111,7 +117,7 @@ describe('the functions the deploys delete (tools/delete_retired_functions.sh)',
   );
 
   it('names the 27 admin callables #54 took out', () => {
-    const ops = Object.keys(ADMIN_OPS).map((op) => `admin${op[0].toUpperCase()}${op.slice(1)}`);
+    const ops = ADMIN_OPS_THEN().map((op) => `admin${op[0].toUpperCase()}${op.slice(1)}`);
     // The first theme editor's two went with the callables (#54).
     expect(retired).toEqual([...ops, 'adminDeleteTheme', 'adminSaveTheme'].sort());
   });

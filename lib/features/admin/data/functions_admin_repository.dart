@@ -481,6 +481,15 @@ class FunctionsAdminRepository implements AdminRepository {
   @override
   Future<void> resetCampTheme(TeamScheme scheme) =>
       _call('resetCampTheme', {'scheme': scheme.value});
+
+  @override
+  Future<void> saveCampCustomColors(
+    TeamScheme scheme,
+    CampCustomColors colors,
+  ) => _call('saveCampCustomColors', {
+    'scheme': scheme.value,
+    'colors': campCustomColorsToConfig(colors),
+  });
 }
 
 /// A palette color as the team docs store it, `#RRGGBB`, or null.
@@ -518,6 +527,7 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
         : null,
     themes: themesFromConfig(d['themes']),
     campThemes: campThemesFromConfig(d['campThemes']),
+    campCustomColors: campCustomColorsFromConfig(d['campCustomColors']),
   );
 }
 

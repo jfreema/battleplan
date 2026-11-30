@@ -42,6 +42,7 @@ export const Collections = {
 } as const;
 
 export const Limits = {
+  campCustomColorSlots: 12,
   messageTextMax: 4000,
   messageAttachmentsMax: 10,
   messagePageSize: 50,

@@ -152,4 +152,9 @@ abstract interface class AdminRepository {
 
   /// Puts a Boot Camp Mix [scheme] back as it ships (#88).
   Future<void> resetCampTheme(TeamScheme scheme);
+
+  /// Saves a Boot Camp Mix [scheme]'s twelve custom colors (#128) in place
+  /// of what was saved, in `config/app.campCustomColors`; every slot empty
+  /// takes them away. Its look is untouched.
+  Future<void> saveCampCustomColors(TeamScheme scheme, CampCustomColors colors);
 }

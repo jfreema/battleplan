@@ -296,6 +296,7 @@
     ]
   },
   "limits": {
+    "campCustomColorSlots": 12,
     "messageTextMax": 4000,
     "messageAttachmentsMax": 10,
     "messagePageSize": 50,

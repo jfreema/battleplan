@@ -54,6 +54,13 @@ Map<TeamScheme, ThemeOverride> themeOverrides(Ref ref) =>
 Map<TeamScheme, CampTheme> allCampThemes(Ref ref) =>
     ref.watch(appConfigProvider.select((c) => c.value?.campThemes ?? const {}));
 
+/// Every scheme's custom colors in the theme editor (#128),
+/// `config/app.campCustomColors`, slot by slot. None signed out.
+@Riverpod(keepAlive: true)
+Map<TeamScheme, CampCustomColors> campCustomColors(Ref ref) => ref.watch(
+  appConfigProvider.select((c) => c.value?.campCustomColors ?? const {}),
+);
+
 /// The theme editor's colors the app draws (#88): [allCampThemes] but any
 /// that's hard to read (`campThemeReads`), which the editor and the server
 /// refuse but colors saved by hand could be. What the app root installs in

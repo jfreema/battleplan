@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:battleplan/core/camp_theme.dart';
 import 'package:battleplan/core/constants.g.dart';
@@ -16,6 +17,7 @@ import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
+import 'package:battleplan/features/admin/domain/color_groups.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -326,8 +328,43 @@ class _AdminThemeEditorScreenState
       title: l10n.adminThemeChooseFor(campColorLabel(l10n, color)),
       current: palette.colorOf(color),
       original: _base.colorOf(color),
+      custom: [
+        for (final argb in _custom)
+          if (argb != null) Color(argb),
+      ],
     );
     if (picked != null && mounted) _set(color, picked);
+  }
+
+  /// The scheme's twelve custom colors (#128), as saved.
+  CampCustomColors get _custom =>
+      ref.watch(campCustomColorsProvider)[widget.scheme] ??
+      emptyCampCustomColors();
+
+  /// Sets or empties custom color [slot] (#128), saved at once: they're
+  /// colors to pick from, apart from the scheme's look and its Save.
+  Future<void> _chooseCustom(int slot, CampPalette palette) async {
+    final l10n = AppLocalizations.of(context);
+    final slots = List.of(_custom);
+    final now = slots[slot];
+    final picked = await showCampColorChooser(
+      context,
+      title: l10n.adminThemeCustomSlot(slot + 1),
+      current: now == null ? palette.page : Color(now),
+      emptiable: now != null,
+    );
+    if (picked == null || !mounted) return;
+    slots[slot] = identical(picked, _emptied)
+        ? null
+        : picked.toARGB32() | 0xFF000000;
+    if (slots[slot] == now) return;
+    await runAdminAction(
+      context,
+      () => ref
+          .read(adminRepositoryProvider)
+          .saveCampCustomColors(widget.scheme, slots),
+      done: l10n.adminThemeCustomSaved,
+    );
   }
 
   Future<void> _chooseHeader(CampPalette palette) async {
@@ -484,6 +521,46 @@ class _AdminThemeEditorScreenState
                 ),
               ],
             ),
+            // Twelve colors of the super admin's own to pick from (#128).
+            AdminSectionCard(
+              title: l10n.adminThemeCustomColors,
+              children: [
+                Text(
+                  l10n.adminThemeCustomColorsHelp(widget.scheme.label(l10n)),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: Space.md),
+                // In full rows: six across where six fit at a finger's
+                // width each, as the team colors are (#51), else four.
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 6 * 48 ? 6 : 4;
+                    final cell = math.min<double>(
+                      constraints.maxWidth / columns,
+                      64,
+                    );
+                    return Wrap(
+                      runSpacing: Space.sm,
+                      children: [
+                        for (final (i, argb) in _custom.indexed)
+                          SizedBox(
+                            width: cell,
+                            child: Center(
+                              child: _CustomSlot(
+                                key: ValueKey('custom-$i'),
+                                number: i + 1,
+                                color: argb == null ? null : Color(argb),
+                                onTap: () =>
+                                    unawaited(_chooseCustom(i, palette)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
             for (final (title, colors) in _groups)
               AdminSectionCard(
                 title: title(l10n),
@@ -587,6 +664,65 @@ class _ColorRow extends StatelessWidget {
   }
 }
 
+/// One of a scheme's custom colors (#128): its swatch, or an empty ring
+/// with a plus; a tap sets it.
+class _CustomSlot extends StatelessWidget {
+  const new({
+    required this.number,
+    required this.color,
+    required this.onTap,
+    super.key,
+  });
+
+  final int number;
+  final Color? color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // The panel's quiet lettering, which reads on it, where the outline
+    // all but vanishes on a dark scheme's panel.
+    final ring = Theme.of(context).colorScheme.onSurfaceVariant;
+    final color = this.color;
+    final label = color == null
+        ? l10n.adminThemeCustomSlotEmpty(number)
+        : l10n.adminThemeSwatch(
+            l10n.adminThemeCustomSlot(number),
+            ColorMath.hex(color),
+          );
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 26,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: color == null
+                  ? Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: ring, width: 2),
+                      ),
+                      child: Icon(AppIcons.add, size: 20, color: ring),
+                    )
+                  : ColorDot(color: color, size: 40),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A round swatch of [color] in an outline, so a color like the page's
 /// still shows.
 class ColorDot extends StatelessWidget {
@@ -610,13 +746,22 @@ class ColorDot extends StatelessWidget {
   );
 }
 
-/// Chooses a color (#88): by its code, or from every scheme's own
-/// colors and the team colors, each named. Returns the one picked, or null.
+/// What the chooser gives back when a custom color's slot is emptied
+/// (#128): no color anyone can pick, as every pick is opaque.
+const _emptied = Color(0x00000000);
+
+/// Chooses a color (#88): by its code, or from the scheme's [custom] colors
+/// (#128), ColorChute's color groups, each behind a drop-down (#128),
+/// every scheme's own colors and the team colors, each named. [original]
+/// offers Use the original, and [emptiable] a way to empty a custom
+/// color's slot ([_emptied]). Returns the one picked, or null.
 Future<Color?> showCampColorChooser(
   BuildContext context, {
   required String title,
   required Color current,
-  required Color original,
+  Color? original,
+  List<Color> custom = const [],
+  bool emptiable = false,
 }) => showModalBottomSheet<Color>(
   context: context,
   isScrollControlled: true,
@@ -626,7 +771,13 @@ Future<Color?> showCampColorChooser(
   builder: (_) => GumdropSurface(
     child: FractionallySizedBox(
       heightFactor: 0.85,
-      child: _ColorChooser(title: title, current: current, original: original),
+      child: _ColorChooser(
+        title: title,
+        current: current,
+        original: original,
+        custom: custom,
+        emptiable: emptiable,
+      ),
     ),
   ),
 );
@@ -636,11 +787,15 @@ class _ColorChooser extends StatefulWidget {
     required this.title,
     required this.current,
     required this.original,
+    required this.custom,
+    required this.emptiable,
   });
 
   final String title;
   final Color current;
-  final Color original;
+  final Color? original;
+  final List<Color> custom;
+  final bool emptiable;
 
   @override
   State<_ColorChooser> createState() => _ColorChooserState();
@@ -688,9 +843,12 @@ class _ColorChooserState extends State<_ColorChooser> {
                 maxLength: 7,
                 decoration: InputDecoration(
                   labelText: l10n.adminThemeColorCode,
-                  helperText: l10n.adminThemeOriginal(
-                    ColorMath.hex(widget.original),
-                  ),
+                  helperText: switch (widget.original) {
+                    final original? => l10n.adminThemeOriginal(
+                      ColorMath.hex(original),
+                    ),
+                    null => null,
+                  },
                   errorText: _bad ? l10n.adminThemeHexError : null,
                   errorMaxLines: 3,
                   counterText: '',
@@ -711,14 +869,54 @@ class _ColorChooserState extends State<_ColorChooser> {
             ),
           ],
         ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            icon: const Icon(AppIcons.reset),
-            label: Text(l10n.adminThemeUseOriginal),
-            onPressed: () => Navigator.of(context).pop(widget.original),
+        if (widget.original case final original?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              icon: const Icon(AppIcons.reset),
+              label: Text(l10n.adminThemeUseOriginal),
+              onPressed: () => Navigator.of(context).pop(original),
+            ),
           ),
-        ),
+        if (widget.emptiable)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('emptySlot'),
+              icon: const Icon(AppIcons.delete),
+              label: Text(l10n.adminThemeCustomEmpty),
+              onPressed: () => Navigator.of(context).pop(_emptied),
+            ),
+          ),
+        if (widget.custom.isNotEmpty) ...[
+          heading(l10n.adminThemeCustomColors),
+          _Swatches([
+            for (final (i, color) in widget.custom.indexed)
+              (name: l10n.adminThemeCustomSlot(i + 1), color: color),
+          ], current: widget.current),
+        ],
+        // ColorChute's groups (#128), each behind a drop-down so the
+        // sheet stays short.
+        heading(l10n.adminThemeColorChuteColors),
+        for (final group in colorChuteGroups)
+          ExpansionTile(
+            key: ValueKey('group-${group.id}'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: Space.md),
+            expandedAlignment: AlignmentDirectional.centerStart,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: Text(group.name),
+            subtitle: Text(
+              l10n.adminThemeColorGroupAbout(group.about, group.colors.length),
+            ),
+            children: [
+              _Swatches([
+                for (final (:name, :argb) in group.colors)
+                  (name: name, color: Color(argb)),
+              ], current: widget.current),
+            ],
+          ),
         for (final scheme in bootCampSchemes) ...[
           heading(l10n.adminThemeSchemeColors(scheme.label(l10n))),
           _Swatches([

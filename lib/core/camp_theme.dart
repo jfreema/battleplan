@@ -120,3 +120,40 @@ bool campThemesEqual(
 /// Whether [a] and [b] set the same tokens to the same colors.
 bool campColorsEqual(CampColors a, CampColors b) =>
     a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+/// A Boot Camp Mix scheme's custom colors (#128, owner's request
+/// 2026-11-29: "in the themes editor - add a custom colors panel for each
+/// theme with 12 color slots that can each be customized"): exactly
+/// [Limits.campCustomColorSlots] slots, each an opaque ARGB color or null
+/// when empty. Colors to pick from in the theme editor, never drawn.
+typedef CampCustomColors = List<int?>;
+
+/// Twelve empty slots.
+CampCustomColors emptyCampCustomColors() =>
+    List<int?>.filled(Limits.campCustomColorSlots, null);
+
+/// `config/app.campCustomColors` as the app reads it: under each scheme's
+/// value, a list of `#RRGGBB` or null, slot by slot. A short list is
+/// padded with empty slots and a long one cut; unknown schemes and
+/// malformed colors are skipped, and a scheme with every slot empty is
+/// left out.
+Map<TeamScheme, CampCustomColors> campCustomColorsFromConfig(Object? raw) {
+  if (raw is! Map) return const {};
+  final out = <TeamScheme, CampCustomColors>{};
+  for (final MapEntry(:key, :value) in raw.entries) {
+    final scheme = key is String ? TeamScheme.tryParse(key) : null;
+    if (scheme == null || value is! List) continue;
+    final slots = emptyCampCustomColors();
+    for (var i = 0; i < slots.length && i < value.length; i++) {
+      slots[i] = colorFromHex(value[i]);
+    }
+    if (slots.any((c) => c != null)) out[scheme] = List.unmodifiable(slots);
+  }
+  return Map.unmodifiable(out);
+}
+
+/// [slots] as `config/app.campCustomColors` keeps a scheme's: `#RRGGBB` or
+/// null, slot by slot.
+List<String?> campCustomColorsToConfig(CampCustomColors slots) => [
+  for (final argb in slots) hexOfColor(argb),
+];

@@ -404,6 +404,12 @@ abstract class AppConfig with _$AppConfig {
     /// a super admin changed and the header background (#91),
     /// `config/app.campThemes`.
     @Default(<TeamScheme, CampTheme>{}) Map<TeamScheme, CampTheme> campThemes,
+
+    /// Each Boot Camp Mix scheme's twelve custom colors in the theme editor
+    /// (#128), `config/app.campCustomColors`: colors to pick from, never
+    /// drawn.
+    @Default(<TeamScheme, CampCustomColors>{})
+    Map<TeamScheme, CampCustomColors> campCustomColors,
   }) = _AppConfig;
 
   const new _();
