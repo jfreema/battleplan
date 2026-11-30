@@ -45,7 +45,8 @@ void main() {
     String path = '/admin/themes',
     AuthUser user = _boss,
     AppConfig config = const AppConfig(),
-    Size size = const Size(800, 4000),
+    // Tall enough for the whole editor, its see-through sliders (#135) too.
+    Size size = const Size(800, 6000),
   }) async {
     final admin = FakeAdminRepository(config: config);
     await pumpApp(
@@ -107,6 +108,95 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('theme-dark')));
     await tester.pumpAndSettle();
     expect(location(tester), '/admin/themes/dark');
+  });
+
+  testWidgets('cards, rows, the camouflage and the accents have a '
+      'See-through slider; words, icons and the page never (#135)', (
+    tester,
+  ) async {
+    final admin = await open(tester, path: '/admin/themes/dark');
+    for (final color in CampColor.values) {
+      expect(
+        find.byKey(ValueKey('seeThrough-${color.value}')),
+        canSeeThrough(color) ? findsOneWidget : findsNothing,
+        reason: color.value,
+      );
+    }
+    for (final color in [
+      CampColor.panel,
+      CampColor.mustard,
+      CampColor.balloon,
+      CampColor.answerRow,
+      CampColor.camoBig,
+    ]) {
+      expect(canSeeThrough(color), isTrue, reason: color.value);
+    }
+    for (final color in [
+      CampColor.page,
+      CampColor.text,
+      CampColor.panelText,
+      CampColor.ink,
+      CampColor.headerLettering,
+    ]) {
+      expect(canSeeThrough(color), isFalse, reason: color.value);
+    }
+    expect(find.text('See-through 0%'), findsWidgets);
+    // A fifth see-through panel: the preview's panel is mixed with the
+    // page, and it saves as 80% solid.
+    final slider = find.byKey(const ValueKey('seeThrough-panel'));
+    await tester.ensureVisible(slider);
+    tester.widget<Slider>(slider).onChanged!(20);
+    await tester.pumpAndSettle();
+    expect(find.text('See-through 20%'), findsOneWidget);
+    expect(
+      tester
+          .widget<CampThemePreview>(find.byType(CampThemePreview))
+          .palette
+          .panel,
+      CampPalette.black.seeThrough(const {CampColor.panel: 80}).panel,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(
+      admin.savedCampThemes.single.$2,
+      const CampTheme(opacity: {CampColor.panel: 80}),
+    );
+  });
+
+  testWidgets('a see-through color that makes something nearly the color '
+      'under it is marked and blocks Save (#135)', (tester) async {
+    await open(tester, path: '/admin/themes/dark');
+    await setColor(tester, CampColor.balloon, '#484848');
+    expect(save(tester).onPressed, isNotNull);
+    final slider = find.byKey(const ValueKey('seeThrough-balloon'));
+    await tester.ensureVisible(slider);
+    tester.widget<Slider>(slider).onChanged!(50);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Fix the colors marked above, then save.'),
+      findsOneWidget,
+    );
+    expect(save(tester).onPressed, isNull);
+    tester.widget<Slider>(slider).onChanged!(25);
+    await tester.pumpAndSettle();
+    expect(save(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('the Themes list counts the see-through colors (#135)', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      size: const Size(1280, 3000),
+      config: const AppConfig(
+        campThemes: {
+          TeamScheme.sky: CampTheme(
+            opacity: {CampColor.panel: 80, CampColor.mustard: 60},
+          ),
+        },
+      ),
+    );
+    expect(find.text('2 colors see-through'), findsOneWidget);
   });
 
   testWidgets("a saved color the scheme now ships with isn't counted as "

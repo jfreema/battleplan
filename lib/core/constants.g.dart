@@ -46,6 +46,7 @@ abstract final class Collections {
 /// Limits shared with the server and security rules.
 abstract final class Limits {
   static const int campCustomColorSlots = 12;
+  static const int campOpacityMinPercent = 50;
   static const int messageTextMax = 4000;
   static const int messageAttachmentsMax = 10;
   static const int messagePageSize = 50;
@@ -977,6 +978,25 @@ const Map<NotifyKind, NotifyKindInfo> notifyKindInfo = {
     center: false,
     channel: NotifyChannel.messages,
   ),
+};
+
+/// The theme editor's see-through colors (#135), each with what shows through it, in the order they are worked out.
+const Map<String, String> campSeeThroughOver = {
+  'panel': 'page',
+  'answerRow': 'panel',
+  'toolsRow': 'page',
+  'camoBig': 'camoGround',
+  'camoMid': 'camoGround',
+  'camoSmall': 'camoGround',
+  'mustard': 'page',
+  'balloon': 'page',
+  'red': 'page',
+  'blue': 'page',
+  'green': 'page',
+  'orange': 'page',
+  'purple': 'page',
+  'unansweredTag': 'panel',
+  'ballChain': 'page',
 };
 
 /// The words a team's language filter masks (SAFE-7), from shared/strong_language.json.

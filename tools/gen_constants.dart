@@ -171,6 +171,7 @@ String _dart(Map<String, dynamic> json) {
       ..writeln('}');
   });
   _dartNotifyKinds(b, json);
+  _dartCampSeeThrough(b, json);
   b
     ..writeln()
     ..writeln(
@@ -205,6 +206,24 @@ String _dart(Map<String, dynamic> json) {
   }
   b.writeln('};');
   return b.toString();
+}
+
+/// The theme editor's see-through colors (#135), each with what shows
+/// through it, in the order they're worked out.
+void _dartCampSeeThrough(StringBuffer b, Map<String, dynamic> json) {
+  final over =
+      (json['campSeeThrough'] as Map<String, dynamic>?)?['over']
+          as Map<String, dynamic>?;
+  if (over == null) return;
+  b
+    ..writeln()
+    ..writeln(
+      "/// The theme editor's see-through colors (#135), each with what "
+      'shows through it, in the order they are worked out.',
+    )
+    ..writeln('const Map<String, String> campSeeThroughOver = {');
+  over.forEach((color, under) => b.writeln("  '$color': '$under',"));
+  b.writeln('};');
 }
 
 /// The notification kind table (NOTIF-2) as a Dart map.
@@ -359,6 +378,21 @@ String _ts(Map<String, dynamic> json) {
   });
   _tsCampPalettes(b, json);
   _tsCampPlainHeaders(b, json);
+  final over =
+      (json['campSeeThrough'] as Map<String, dynamic>?)?['over']
+          as Map<String, dynamic>?;
+  if (over != null) {
+    b
+      ..writeln()
+      ..writeln(
+        "/** The theme editor's see-through colors (#135), each with what shows through it, in the order they're worked out. */",
+      )
+      ..writeln(
+        'export const CAMP_SEE_THROUGH_OVER: Readonly<Record<string, CampColor>> = {',
+      );
+    over.forEach((color, under) => b.writeln("  $color: '$under',"));
+    b.writeln('};');
+  }
   final kinds = json['notifyKinds'] as Map<String, dynamic>?;
   if (kinds != null) {
     b

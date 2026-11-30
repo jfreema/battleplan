@@ -95,12 +95,16 @@ class SchemeRoles {
     this._youLip,
     this._youInk,
     this.palette = CampPalette.army,
+    this._solid,
   });
 
   /// A Boot Camp Mix scheme's roles from its tokens (#85): ink outlines and
   /// lips, panels for cards, fields and pop-ups, and the colored words made
   /// to read where they sit.
-  factory camp(CampPalette p) {
+  factory camp(CampPalette p, {CampPalette? solid}) {
+    // A word in an accent color (a game's type, Going in green) is drawn
+    // from the accent solid (#135): see-through is for fills alone.
+    final s = solid ?? p;
     Color on(Color c, Color bg, {double minimum = 4.5}) =>
         ColorMath.readable(c, [bg], minimum: minimum);
     // Candy Pop's panels are white under navy lettering while its page is
@@ -123,6 +127,7 @@ class SchemeRoles {
         : muted;
     return SchemeRoles(
       palette: p,
+      solid: solid,
       page: p.page,
       text: p.text,
       pageMuted: muted,
@@ -141,7 +146,7 @@ class SchemeRoles {
       cardOutline: p.ink,
       cardText: p.panelText,
       cardField: p.panel,
-      cardMaybeText: on(p.orange, p.panel),
+      cardMaybeText: on(s.orange, p.panel),
       popup: field,
       candyInk: p.ink,
       // The candy finish (#98): every candy face sits on a lip of a darker
@@ -154,21 +159,21 @@ class SchemeRoles {
       // Sugar Rush's bubblegum (#98), elsewhere the shadow.
       titleDrop: p.touches.titleDrop ?? p.shadow,
       avatarRing: p.ink,
-      accentText: on(p.red, p.page),
+      accentText: on(s.red, p.page),
       accentMark: p.mustard,
-      notGoingIcon: on(p.red, p.page, minimum: 3),
-      goingText: on(p.green, p.page),
-      maybeText: on(p.orange, p.page),
-      cardGoingText: on(p.green, p.panel),
-      cardAccentText: on(p.red, p.panel),
-      gameText: on(p.red, p.page),
-      typeGame: on(p.red, p.panel),
-      typePractice: on(p.blue, p.panel),
-      typeOther: on(p.purple, p.panel),
-      grapePageText: on(p.blue, p.page),
-      bubblegumPageText: on(p.purple, p.page),
-      blueRaspberryPageText: on(p.blue, p.page),
-      blueRaspberryCardText: on(p.blue, p.panel),
+      notGoingIcon: on(s.red, p.page, minimum: 3),
+      goingText: on(s.green, p.page),
+      maybeText: on(s.orange, p.page),
+      cardGoingText: on(s.green, p.panel),
+      cardAccentText: on(s.red, p.panel),
+      gameText: on(s.red, p.page),
+      typeGame: on(s.red, p.panel),
+      typePractice: on(s.blue, p.panel),
+      typeOther: on(s.purple, p.panel),
+      grapePageText: on(s.blue, p.page),
+      bubblegumPageText: on(s.purple, p.page),
+      blueRaspberryPageText: on(s.blue, p.page),
+      blueRaspberryCardText: on(s.blue, p.panel),
       grapeLip: Candy.lipOf(p.blue),
       bubblegumLip: Candy.lipOf(p.purple),
       blueRaspberryLip: Candy.lipOf(p.blue),
@@ -178,17 +183,33 @@ class SchemeRoles {
     );
   }
 
-  /// [scheme]'s Boot Camp Mix roles with the theme editor's [colors] (#88):
-  /// what the app draws once they're saved, and the editor's preview.
-  factory edited(TeamScheme scheme, CampColors colors) => SchemeRoles.camp(
-    builtIn(scheme).palette.withColors({
+  /// [scheme]'s Boot Camp Mix roles with the theme editor's [colors] (#88)
+  /// and see-through colors ([opacity], #135): what the app draws once
+  /// they're saved, and the editor's preview.
+  factory edited(
+    TeamScheme scheme,
+    CampColors colors, [
+    CampOpacity opacity = const {},
+  ]) {
+    final solid = builtIn(scheme).palette.withColors({
       for (final MapEntry(:key, :value) in colors.entries) key: Color(value),
-    }),
-  );
+    });
+    return SchemeRoles.camp(
+      solid.seeThrough(opacity),
+      solid: opacity.isEmpty ? null : solid,
+    );
+  }
 
   /// The Boot Camp Mix tokens these roles come from (#85): the candy faces,
-  /// the camouflage, and the rest the roles don't name.
+  /// the camouflage, and the rest the roles don't name, as they look, any
+  /// the theme editor made see-through mixed with what's under them (#135).
   final CampPalette palette;
+
+  final CampPalette? _solid;
+
+  /// [palette] with nothing see-through (#135): what a word in an accent
+  /// color is drawn from, so words never go see-through.
+  CampPalette get solidPalette => _solid ?? palette;
 
   /// Page fill; ring around the unread dot and the badge; the game screen's bottom fade.
   final Color page;
@@ -476,6 +497,7 @@ class SchemeRoles {
           : ColorMath.fromLch(math.max(youLch.l - 28, 0), youLch.c, youLch.h),
       youInk: newYou == null ? _youInk : _inkOn(newYou),
       palette: palette,
+      solid: _solid,
     );
   }
 
@@ -653,9 +675,14 @@ abstract final class ThemeCatalog {
   /// or null when its Boot Camp Mix scheme has none.
   static SchemeRoles? editedRoles(TeamScheme scheme) {
     final look = scheme.look;
-    final colors = _camp[look]?.colors;
-    if (colors == null || colors.isEmpty) return null;
-    return _edited.putIfAbsent(look, () => SchemeRoles.edited(look, colors));
+    final theme = _camp[look];
+    if (theme == null || (theme.colors.isEmpty && theme.opacity.isEmpty)) {
+      return null;
+    }
+    return _edited.putIfAbsent(
+      look,
+      () => SchemeRoles.edited(look, theme.colors, theme.opacity),
+    );
   }
 
   /// [scheme]'s header background (#91): the theme editor's, or the

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { db } from '../shared/admin.js';
 import {
   CAMP_PALETTES,
+  CAMP_SEE_THROUGH_OVER,
   PLAIN_HEADER_SCHEMES,
   type CampColor,
   Collections,
@@ -62,12 +63,19 @@ export const campSchemeValues = Object.keys(CAMP_PALETTES) as [string, ...string
 /** A scheme's changed colors, by token, as '#RRGGBB'. */
 export type CampColors = Partial<Record<CampColor, string>>;
 
+/** A scheme's see-through colors (#135): percent opaque, 50 to 99, by token. */
+export type CampOpacity = Partial<Record<CampColor, number>>;
+
 /**
  * A scheme's entry in config/app.campThemes: its colors, its header
- * background (#91) unless camouflage, and `sprinkles: false` when its
- * headers have no candy sprinkles (#98's; on unless turned off).
+ * background (#91) unless camouflage, `sprinkles: false` when its headers
+ * have no candy sprinkles (#98's; on unless turned off), and the colors
+ * made see-through (#135) under `opacity`, solid unless there.
  */
-export type CampThemeEntry = CampColors & { header?: string; sprinkles?: false };
+export type CampThemeEntry = CampColors & { header?: string; sprinkles?: false; opacity?: CampOpacity };
+
+/** The colors the theme editor can make see-through (#135). */
+export const campSeeThroughValues = Object.keys(CAMP_SEE_THROUGH_OVER) as [string, ...string[]];
 
 export const SaveCampThemeInput = z.object({
   scheme: z.enum(campSchemeValues),
@@ -82,6 +90,12 @@ export const SaveCampThemeInput = z.object({
   header: z.enum(headerStyleValues).optional(),
   // Whether the headers have the candy sprinkles (#98); on, as every scheme ships, when absent.
   sprinkles: z.boolean().optional(),
+  // How solid each see-through color is (#135), in percent: 100, solid as
+  // every scheme ships, when absent. Only the colors with nothing written
+  // on them in the same color: never text, icons or the page.
+  opacity: z
+    .partialRecord(z.enum(campSeeThroughValues), z.number().int().min(Limits.campOpacityMinPercent).max(100))
+    .optional(),
 });
 export type SaveCampThemeInput = z.infer<typeof SaveCampThemeInput>;
 
@@ -104,14 +118,19 @@ export async function saveCampTheme(input: SaveCampThemeInput): Promise<{
   const header = input.header !== undefined && input.header !== 'camo' ? input.header : undefined;
   // Only turned off is kept: on is how every scheme ships.
   const noSprinkles = input.sprinkles === false;
-  const unreadable = unreadableCampParts(scheme, colors);
+  // Only see-through is kept: solid is how every scheme ships.
+  const opacity = Object.fromEntries(
+    Object.entries(input.opacity ?? {}).filter(([, percent]) => percent !== undefined && percent < 100),
+  ) as CampOpacity;
+  const seeThrough = Object.keys(opacity).length > 0;
+  const unreadable = unreadableCampParts(scheme, colors, opacity);
   if (unreadable.length > 0) {
     throw new HttpsError('failed-precondition', 'Some of those colors are nearly the same as what they sit on.', {
       reason: 'unreadable-theme',
       parts: unreadable,
     });
   }
-  if (Object.keys(colors).length === 0 && header === undefined && !noSprinkles) {
+  if (Object.keys(colors).length === 0 && header === undefined && !noSprinkles && !seeThrough) {
     const { before } = await resetCampTheme(scheme);
     return { before, after: null };
   }
@@ -119,6 +138,7 @@ export async function saveCampTheme(input: SaveCampThemeInput): Promise<{
     ...colors,
     ...(header === undefined ? {} : { header }),
     ...(noSprinkles ? { sprinkles: false as const } : {}),
+    ...(seeThrough ? { opacity } : {}),
   };
   const ref = db().collection(Collections.config).doc('app');
   return db().runTransaction(async (tx) => {
@@ -205,6 +225,25 @@ export async function saveCampCustomColors(input: SaveCampCustomColorsInput): Pr
 }
 
 /**
+ * [palette] as it looks with [opacity] (#135): each see-through color drawn
+ * as that much of it over what shows through it (CAMP_SEE_THROUGH_OVER, in
+ * order, so a row over a see-through panel is over the panel as it looks),
+ * as the app's CampPalette.seeThrough does, channel by channel in sRGB.
+ */
+export function seeThrough(palette: Record<CampColor, string>, opacity: CampOpacity): Record<CampColor, string> {
+  const out = { ...palette };
+  for (const [color, under] of Object.entries(CAMP_SEE_THROUGH_OVER) as [CampColor, CampColor][]) {
+    const percent = opacity[color];
+    if (percent === undefined || percent >= 100) continue;
+    const a = percent / 100;
+    const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+    const mixed = [1, 3, 5].map((i) => Math.round(channel(out[color], i) * a + channel(out[under], i) * (1 - a)));
+    out[color] = `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  }
+  return out;
+}
+
+/**
  * Where [colors] over the Boot Camp Mix scheme [scheme] would put a color
  * on one nearly the same as it, as "fg on bg"; none when there's nowhere.
  * The pairs are the app's campPairs: the text on the page, the tab bar and
@@ -216,10 +255,10 @@ export async function saveCampCustomColors(input: SaveCampCustomColorsInput): Pr
  * Royal, #117), the header's lettering on the page, which is what it sits
  * on there. Never refused for what the scheme ships with.
  */
-export function unreadableCampParts(scheme: string, colors: CampColors): string[] {
+export function unreadableCampParts(scheme: string, colors: CampColors, opacity: CampOpacity = {}): string[] {
   const base = CAMP_PALETTES[scheme];
   if (base === undefined) return ['scheme'];
-  const themed: Record<CampColor, string> = { ...base, ...colors };
+  const themed = seeThrough({ ...base, ...colors }, opacity);
   const pairs = (p: Record<CampColor, string>): [CampColor, CampColor][] => [
     ['text', 'page'],
     ['text', 'tabBar'],

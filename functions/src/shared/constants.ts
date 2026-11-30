@@ -43,6 +43,7 @@ export const Collections = {
 
 export const Limits = {
   campCustomColorSlots: 12,
+  campOpacityMinPercent: 50,
   messageTextMax: 4000,
   messageAttachmentsMax: 10,
   messagePageSize: 50,
@@ -292,6 +293,25 @@ export const CAMP_PALETTES: Readonly<Record<string, Readonly<Record<CampColor, s
 
 /** The Boot Camp Mix schemes whose own header has no camouflage, the page's color under its dots (#117): their header lettering is checked against the page too. */
 export const PLAIN_HEADER_SCHEMES: readonly string[] = ['candypop'];
+
+/** The theme editor's see-through colors (#135), each with what shows through it, in the order they're worked out. */
+export const CAMP_SEE_THROUGH_OVER: Readonly<Record<string, CampColor>> = {
+  panel: 'page',
+  answerRow: 'panel',
+  toolsRow: 'page',
+  camoBig: 'camoGround',
+  camoMid: 'camoGround',
+  camoSmall: 'camoGround',
+  mustard: 'page',
+  balloon: 'page',
+  red: 'page',
+  blue: 'page',
+  green: 'page',
+  orange: 'page',
+  purple: 'page',
+  unansweredTag: 'panel',
+  ballChain: 'page',
+};
 
 /** How each notification kind behaves (NOTIF-2): pushes at "Important only", its global switch, center, channel. */
 export const NOTIFY_KINDS = {

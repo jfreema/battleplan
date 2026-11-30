@@ -1832,8 +1832,9 @@ class _CardRsvpRow extends StatelessWidget {
       TextStyle(
         fontSize: 14,
         height: 1.2,
+        // The trim's solid color: words never go see-through (#135).
         color: c.brightness == Brightness.dark
-            ? c.roles.palette.mustard
+            ? c.roles.solidPalette.mustard
             : c.textPrimary,
       ),
     );

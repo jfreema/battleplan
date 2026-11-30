@@ -158,7 +158,7 @@ String campColorHelp(AppLocalizations l10n, CampColor color) => switch (color) {
 /// [scheme]'s palette with the colors saved for it.
 CampPalette _paletteOf(TeamScheme scheme, CampTheme? theme) => theme == null
     ? SchemeRoles.builtIn(scheme).palette
-    : editedPalette(scheme, theme.colors);
+    : editedPalette(scheme, theme.colors, theme.opacity);
 
 /// What the editor calls a header background (#91). [plain] is whether the
 /// scheme's own header has no camouflage (True Royal's, #117): its first
@@ -191,6 +191,8 @@ String _changes(AppLocalizations l10n, TeamScheme scheme, CampTheme theme) {
       l10n.adminThemeHeaderNamed(headerStyleLabel(l10n, theme.header)),
     if (!theme.sprinkles) l10n.adminThemeNoSprinkles,
     if (colors > 0) l10n.adminThemeChangedCount(colors),
+    if (theme.opacity.isNotEmpty)
+      l10n.adminThemeSeeThroughCount(theme.opacity.length),
   ];
   return parts.isEmpty ? l10n.adminThemeAsShipped : parts.join(' · ');
 }
@@ -296,6 +298,7 @@ class _AdminThemeEditorScreenState
   late CampColors _colors = Map.of(_start.colors);
   late HeaderStyle _header = _start.header;
   late bool _sprinkles = _start.sprinkles;
+  late CampOpacity _opacity = Map.of(_start.opacity);
   bool _saving = false;
 
   CampTheme get _start =>
@@ -306,10 +309,23 @@ class _AdminThemeEditorScreenState
   CampTheme get _saved =>
       ref.watch(allCampThemesProvider)[widget.scheme] ?? const CampTheme();
 
-  CampTheme get _edits =>
-      CampTheme(colors: _colors, header: _header, sprinkles: _sprinkles);
+  CampTheme get _edits => CampTheme(
+    colors: _colors,
+    header: _header,
+    sprinkles: _sprinkles,
+    opacity: _opacity,
+  );
 
   bool get _dirty => _edits != _saved;
+
+  /// How see-through [color] is (#135): [percent] see-through, 0 solid.
+  void _setSeeThrough(CampColor color, int percent) => setState(() {
+    if (percent <= 0) {
+      _opacity.remove(color);
+    } else {
+      _opacity[color] = 100 - percent;
+    }
+  });
 
   /// [color] set to [value], or back to the original when it's that.
   void _set(CampColor color, Color value) => setState(() {
@@ -384,6 +400,7 @@ class _AdminThemeEditorScreenState
       colors: Map.of(_colors),
       header: _header,
       sprinkles: _sprinkles,
+      opacity: Map.of(_opacity),
     );
     setState(() => _saving = true);
     await runAdminAction(
@@ -421,6 +438,7 @@ class _AdminThemeEditorScreenState
         _colors = {};
         _header = HeaderStyle.camo;
         _sprinkles = true;
+        _opacity = {};
       }
     });
   }
@@ -441,6 +459,7 @@ class _AdminThemeEditorScreenState
         _colors = Map.of(_saved.colors);
         _header = _saved.header;
         _sprinkles = _saved.sprinkles;
+        _opacity = Map.of(_saved.opacity);
       });
       context.go('/admin/themes');
     }
@@ -450,9 +469,12 @@ class _AdminThemeEditorScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final palette = _base.withColors({
-      for (final MapEntry(:key, :value) in _colors.entries) key: Color(value),
-    });
+    final palette = _base
+        .withColors({
+          for (final MapEntry(:key, :value) in _colors.entries)
+            key: Color(value),
+        })
+        .seeThrough(_opacity);
     // Each color in a pair that's nearly the same, with what it's against.
     final against = <CampColor, CampColor>{};
     for (final pair in campThemeProblems(_base, palette)) {
@@ -570,6 +592,12 @@ class _AdminThemeEditorScreenState
                       color: color,
                       value: palette.colorOf(color),
                       changed: _colors.containsKey(color),
+                      // Cards, rows and the camouflage's blotches can be
+                      // see-through (#135); text, icons and the page can't.
+                      seeThrough: canSeeThrough(color)
+                          ? 100 - (_opacity[color] ?? 100)
+                          : null,
+                      onSeeThrough: (percent) => _setSeeThrough(color, percent),
                       problem: switch (against[color]) {
                         final other? => l10n.adminThemeNearlySame(
                           campColorLabel(l10n, other),
@@ -627,21 +655,31 @@ class _ColorRow extends StatelessWidget {
     required this.problem,
     required this.onTap,
     required this.onReset,
+    this.seeThrough,
+    this.onSeeThrough,
   });
 
   final CampColor color;
+
+  /// The color as it looks, see-through or not.
   final Color value;
   final bool changed;
   final String? problem;
   final VoidCallback onTap;
   final VoidCallback onReset;
 
+  /// How see-through it is, in percent (#135), or null for a color that
+  /// can't be: text, icons, and the page.
+  final int? seeThrough;
+  final ValueChanged<int>? onSeeThrough;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final problem = this.problem;
-    return ListTile(
+    final seeThrough = this.seeThrough;
+    final row = ListTile(
       key: ValueKey('color-${color.value}'),
       contentPadding: EdgeInsets.zero,
       leading: ColorDot(color: value, size: 40),
@@ -660,6 +698,34 @@ class _ColorRow extends StatelessWidget {
             )
           : const Icon(AppIcons.chevronRight),
       onTap: onTap,
+    );
+    if (seeThrough == null) return row;
+    // See-through (#135): 0% (solid, as it ships) to 50%, in fives.
+    const max = 100 - Limits.campOpacityMinPercent;
+    final label = l10n.adminThemeSeeThrough(seeThrough);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Row(
+          children: [
+            Text(label, style: theme.textTheme.bodySmall),
+            Expanded(
+              child: Slider(
+                key: ValueKey('seeThrough-${color.value}'),
+                value: seeThrough.clamp(0, max).toDouble(),
+                max: max.toDouble(),
+                divisions: max ~/ 5,
+                label: label,
+                semanticFormatterCallback: (_) => label,
+                onChanged: onSeeThrough == null
+                    ? null
+                    : (v) => onSeeThrough!(v.round()),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

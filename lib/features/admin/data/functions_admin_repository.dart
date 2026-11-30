@@ -476,6 +476,11 @@ class FunctionsAdminRepository implements AdminRepository {
         'colors': campColorsToConfig(theme.colors),
         'header': theme.header.value,
         'sprinkles': theme.sprinkles,
+        // See-through colors (#135), percent solid; solid ones left out.
+        'opacity': {
+          for (final MapEntry(:key, :value) in theme.opacity.entries)
+            key.value: value,
+        },
       });
 
   @override

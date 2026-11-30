@@ -156,11 +156,17 @@ List<CampPair> campThemeProblems(CampPalette base, CampPalette themed) {
   ];
 }
 
-/// [scheme]'s palette with the theme editor's [colors] (#88).
-CampPalette editedPalette(TeamScheme scheme, CampColors colors) =>
-    SchemeRoles.builtIn(scheme).palette.withColors({
+/// [scheme]'s palette with the theme editor's [colors] (#88), and its
+/// see-through colors as they look ([opacity], #135).
+CampPalette editedPalette(
+  TeamScheme scheme,
+  CampColors colors, [
+  CampOpacity opacity = const {},
+]) => SchemeRoles.builtIn(scheme).palette
+    .withColors({
       for (final MapEntry(:key, :value) in colors.entries) key: Color(value),
-    });
+    })
+    .seeThrough(opacity);
 
 /// Whether [theme]'s colors over [scheme] can be drawn (#88): what the app
 /// shows, so colors saved by hand with text the color of its page never
@@ -168,7 +174,7 @@ CampPalette editedPalette(TeamScheme scheme, CampColors colors) =>
 /// no check of its own.
 bool campThemeReads(TeamScheme scheme, CampTheme theme) => campThemeProblems(
   SchemeRoles.builtIn(scheme).palette,
-  editedPalette(scheme, theme.colors),
+  editedPalette(scheme, theme.colors, theme.opacity),
 ).isEmpty;
 
 /// [themes] without any that fail [campThemeReads].

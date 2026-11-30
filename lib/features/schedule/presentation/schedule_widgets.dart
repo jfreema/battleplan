@@ -342,7 +342,8 @@ class MonthLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final mustard = c.roles.palette.mustard;
+    // The month in the trim's solid color, see-through or not (#135).
+    final mustard = c.roles.solidPalette.mustard;
     return Semantics(
       header: true,
       child: Align(

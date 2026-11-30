@@ -209,6 +209,38 @@ final class CampPalette {
     );
   }
 
+  /// This palette with the theme editor's see-through colors (#135):
+  /// [opacity] in percent by token, each drawn as that much of it over what
+  /// shows through it (`campSeeThroughOver`: a card over the page, the
+  /// answer row over its card, the camouflage's blotches over its ground),
+  /// worked out in that order so a row sits on its card as the card looks.
+  /// The result is solid, the color the eye sees: what's under a card is
+  /// the page's flat color, so nothing else would show, and a card's hard
+  /// shadow and a candy's lip never show through. Text, icons and the page
+  /// are never see-through.
+  CampPalette seeThrough(Map<CampColor, int> opacity) {
+    if (opacity.isEmpty) return this;
+    final mixed = <CampColor, Color>{};
+    Color now(CampColor c) => mixed[c] ?? colorOf(c);
+    for (final MapEntry(key: name, value: underName)
+        in campSeeThroughOver.entries) {
+      final color = CampColor.tryParse(name);
+      final under = CampColor.tryParse(underName);
+      final percent = color == null ? null : opacity[color];
+      if (color == null || under == null || percent == null || percent >= 100) {
+        continue;
+      }
+      final a = percent / 100;
+      final top = now(color).toARGB32();
+      final bottom = now(under).toARGB32();
+      int channel(int shift) =>
+          (((top >> shift) & 0xFF) * a + ((bottom >> shift) & 0xFF) * (1 - a))
+              .round();
+      mixed[color] = Color.fromARGB(0xFF, channel(16), channel(8), channel(0));
+    }
+    return withColors(mixed);
+  }
+
   /// Army green: an olive page, panels a shade lighter, cream lettering,
   /// woodland camouflage; coral trim, and your balloons, games, send and
   /// alerts yellow (#121).

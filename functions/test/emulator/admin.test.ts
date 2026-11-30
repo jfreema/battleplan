@@ -1216,6 +1216,35 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
   });
 });
 
+describe('see-through colors in the theme editor (#135)', () => {
+  const config = () => db().collection(Collections.config).doc('app');
+  const campThemes = async () => ((await config().get()).get('campThemes') ?? {}) as Record<string, unknown>;
+
+  it('saves them beside the colors, leaving out the solid ones, alone or with nothing else', async () => {
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' }, opacity: { panel: 80, mustard: 100 } });
+    expect((await campThemes()).dark).toEqual({ red: '#F45B5B', opacity: { panel: 80 } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, opacity: { answerRow: 50 } });
+    expect((await campThemes()).light).toEqual({ opacity: { answerRow: 50 } });
+    // All solid again, and nothing else: back as it ships.
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, opacity: { answerRow: 100 } });
+    expect((await campThemes()).light).toBeUndefined();
+    const [entry] = await audits('saveCampTheme');
+    expect(entry).toMatchObject({ targetId: 'dark', after: { opacity: { panel: 80 } } });
+  });
+
+  it('refuses words, the page, and anything past 50% see-through, and checks the colors as they look', async () => {
+    for (const opacity of [{ text: 80 }, { page: 80 }, { panel: 45 }, { panel: 80.5 }]) {
+      await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: {}, opacity })).rejects.toMatchObject({
+        code: 'invalid-argument',
+      });
+    }
+    await expect(
+      asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { balloon: '#484848' }, opacity: { balloon: 50 } }),
+    ).rejects.toMatchObject({ details: { reason: 'unreadable-theme', parts: ['balloon on page'] } });
+    expect(await campThemes()).toEqual({});
+  });
+});
+
 describe("a scheme's twelve custom colors (#128)", () => {
   const config = () => db().collection(Collections.config).doc('app');
   const custom = async () => ((await config().get()).get('campCustomColors') ?? {}) as Record<string, unknown>;

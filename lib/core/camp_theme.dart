@@ -10,6 +10,17 @@ import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
 /// it.
 typedef CampColors = Map<CampColor, int>;
 
+/// How solid each of a scheme's see-through colors is (#135): percent, from
+/// [Limits.campOpacityMinPercent] to 99, by token, only those in
+/// `campSeeThroughOver`; a token not here is solid, as every scheme ships.
+typedef CampOpacity = Map<CampColor, int>;
+
+/// Whether [color] can be made see-through in the theme editor (#135):
+/// cards, rows and the camouflage's blotches, never text, icons or the
+/// page.
+bool canSeeThrough(CampColor color) =>
+    campSeeThroughOver.containsKey(color.value);
+
 /// A Boot Camp Mix scheme as the theme editor changed it: its [colors]
 /// (#88), its [header] background (#91, owner's request 2026-11-23:
 /// "Add a few alternate backgrounds for the headers [in] the theme editor
@@ -17,13 +28,15 @@ typedef CampColors = Map<CampColor, int>;
 /// set, and whether its headers have the candy [sprinkles] (#98's, on
 /// unless turned off; owner's question 2026-11-24: "WHy are there
 /// sprinkles on the navy steel theme? how do i get rid of that? or add it
-/// if i want it back?").
+/// if i want it back?"), and the colors it made see-through ([opacity],
+/// #135, owner's go 2026-11-30: "Do #135").
 @immutable
 final class CampTheme {
   const new({
     this.colors = const {},
     this.header = HeaderStyle.camo,
     this.sprinkles = true,
+    this.opacity = const {},
   });
 
   final CampColors colors;
@@ -33,17 +46,27 @@ final class CampTheme {
   /// ships.
   final bool sprinkles;
 
+  /// The see-through colors (#135); empty, every color solid, as every
+  /// scheme ships.
+  final CampOpacity opacity;
+
   /// Whether it changes nothing: the scheme as it ships.
-  bool get isEmpty => colors.isEmpty && header == HeaderStyle.camo && sprinkles;
+  bool get isEmpty =>
+      colors.isEmpty &&
+      header == HeaderStyle.camo &&
+      sprinkles &&
+      opacity.isEmpty;
 
   CampTheme copyWith({
     CampColors? colors,
     HeaderStyle? header,
     bool? sprinkles,
+    CampOpacity? opacity,
   }) => CampTheme(
     colors: colors ?? this.colors,
     header: header ?? this.header,
     sprinkles: sprinkles ?? this.sprinkles,
+    opacity: opacity ?? this.opacity,
   );
 
   @override
@@ -51,7 +74,8 @@ final class CampTheme {
       other is CampTheme &&
       other.header == header &&
       other.sprinkles == sprinkles &&
-      campColorsEqual(other.colors, colors);
+      campColorsEqual(other.colors, colors) &&
+      campColorsEqual(other.opacity, opacity);
 
   @override
   int get hashCode => Object.hash(
@@ -59,6 +83,10 @@ final class CampTheme {
     sprinkles,
     Object.hashAllUnordered([
       for (final MapEntry(:key, :value) in colors.entries)
+        Object.hash(key, value),
+    ]),
+    Object.hashAllUnordered([
+      for (final MapEntry(:key, :value) in opacity.entries)
         Object.hash(key, value),
     ]),
   );
@@ -69,7 +97,10 @@ final class CampTheme {
       for (final MapEntry(:key, :value) in colors.entries)
         key.value: hexOfColor(value),
     };
-    return 'CampTheme(${header.value}, ${sprinkles ? 'sprinkles' : 'no sprinkles'}, $hex)';
+    final seeThrough = {
+      for (final MapEntry(:key, :value) in opacity.entries) key.value: value,
+    };
+    return 'CampTheme(${header.value}, ${sprinkles ? 'sprinkles' : 'no sprinkles'}, $hex, $seeThrough)';
   }
 }
 
@@ -98,10 +129,30 @@ Map<TeamScheme, CampTheme> campThemesFromConfig(Object? raw) {
           (header is String ? HeaderStyle.tryParse(header) : null) ??
           HeaderStyle.camo,
       sprinkles: value['sprinkles'] != false,
+      opacity: campOpacityFromConfig(value['opacity']),
     );
     if (!theme.isEmpty) out[scheme] = theme;
   }
   return Map.unmodifiable(out);
+}
+
+/// A scheme's `opacity` in `config/app.campThemes` (#135): only colors that
+/// can be see-through, as whole percents from
+/// [Limits.campOpacityMinPercent] to 99; anything else, and 100 (solid),
+/// is left out. Apps from before #135 skip the field and draw every color
+/// solid.
+CampOpacity campOpacityFromConfig(Object? raw) {
+  if (raw is! Map) return const {};
+  return Map.unmodifiable({
+    for (final MapEntry(:key, :value) in raw.entries)
+      if (key is String ? CampColor.tryParse(key) : null case final color?
+          when canSeeThrough(color) &&
+              value is num &&
+              value == value.roundToDouble() &&
+              value >= Limits.campOpacityMinPercent &&
+              value < 100)
+        color: value.toInt(),
+  });
 }
 
 /// [colors] as `config/app.campThemes` keeps a scheme's: token to

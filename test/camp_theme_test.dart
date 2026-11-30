@@ -82,6 +82,139 @@ void main() {
     });
   });
 
+  group('see-through colors (#135)', () {
+    test('reads only colors that can be see-through, as whole percents from '
+        '50 to 99', () {
+      expect(
+        campOpacityFromConfig({
+          'panel': 80,
+          'mustard': 50,
+          'camoBig': 95.0,
+          // Words, icons and the page are never see-through.
+          'text': 60,
+          'page': 70,
+          'ink': 60,
+          // Solid, too see-through, a fraction, not a number, not a color.
+          'answerRow': 100,
+          'toolsRow': 49,
+          'camoMid': 72.5,
+          'red': '60',
+          'teal': 60,
+        }),
+        {CampColor.panel: 80, CampColor.mustard: 50, CampColor.camoBig: 95},
+      );
+      expect(campOpacityFromConfig(null), isEmpty);
+      expect(canSeeThrough(CampColor.balloon), isTrue);
+      expect(canSeeThrough(CampColor.panelText), isFalse);
+    });
+
+    test(
+      "a scheme's entry keeps them, and they're part of what it changes",
+      () {
+        final themes = campThemesFromConfig({
+          'dark': {
+            'opacity': {'panel': 80},
+          },
+        });
+        expect(themes, {
+          TeamScheme.dark: const CampTheme(opacity: {CampColor.panel: 80}),
+        });
+        expect(themes[TeamScheme.dark]!.isEmpty, isFalse);
+        expect(
+          const CampTheme(opacity: {CampColor.panel: 80}),
+          isNot(const CampTheme(opacity: {CampColor.panel: 70})),
+        );
+      },
+    );
+
+    test('a see-through color is drawn as that much of it over what shows '
+        'through it, worked out in order; words and the page stay as they '
+        'are', () {
+      const p = CampPalette.black;
+      final seen = p.seeThrough(const {
+        CampColor.panel: 50,
+        CampColor.answerRow: 50,
+        CampColor.red: 50,
+        CampColor.camoBig: 80,
+      });
+      Color mix(Color top, Color under, double a) => Color.fromARGB(
+        0xFF,
+        ((top.toARGB32() >> 16 & 0xFF) * a +
+                (under.toARGB32() >> 16 & 0xFF) * (1 - a))
+            .round(),
+        ((top.toARGB32() >> 8 & 0xFF) * a +
+                (under.toARGB32() >> 8 & 0xFF) * (1 - a))
+            .round(),
+        ((top.toARGB32() & 0xFF) * a + (under.toARGB32() & 0xFF) * (1 - a))
+            .round(),
+      );
+      // Black's charcoal panel half over its page.
+      expect(seen.panel, const Color(0xFF191917));
+      expect(seen.panel, mix(p.panel, p.page, 0.5));
+      // The answer row over the panel as it now looks.
+      expect(seen.answerRow, mix(p.answerRow, seen.panel, 0.5));
+      expect(seen.red, mix(p.red, p.page, 0.5));
+      expect(seen.camoBig, mix(p.camoBig, p.camoGround, 0.8));
+      for (final solid in [
+        CampColor.page,
+        CampColor.text,
+        CampColor.panelText,
+        CampColor.ink,
+        CampColor.mustard,
+      ]) {
+        expect(seen.colorOf(solid), p.colorOf(solid), reason: solid.value);
+      }
+      expect(p.seeThrough(const {}), same(p));
+    });
+
+    test("the accents' fills go see-through, but words in an accent color "
+        'stay solid', () {
+      final roles = SchemeRoles.edited(TeamScheme.dark, const {}, const {
+        CampColor.red: 50,
+        CampColor.green: 60,
+      });
+      final shipped = SchemeRoles.builtIn(TeamScheme.dark);
+      expect(roles.palette.red, isNot(shipped.palette.red));
+      expect(roles.solidPalette.red, shipped.palette.red);
+      // Games' and Going's words, as shipped.
+      expect(roles.gameText, shipped.gameText);
+      expect(roles.typeGame, shipped.typeGame);
+      expect(roles.goingText, shipped.goingText);
+      expect(roles.cardGoingText, shipped.cardGoingText);
+      // Their candies, see-through.
+      expect(roles.candyLipCoral, isNot(shipped.candyLipCoral));
+      // With nothing see-through, the solid palette is the palette.
+      final plain = SchemeRoles.edited(TeamScheme.dark, const {
+        CampColor.red: 0xFF404040,
+      });
+      expect(plain.solidPalette, same(plain.palette));
+    });
+
+    test('the readability check sees the colors as they look', () {
+      // A gray balloon reads on Black's page, but half see-through it's
+      // nearly the page's color: refused; a quarter see-through, fine.
+      const gray = {CampColor.balloon: 0xFF484848};
+      expect(
+        campThemeReads(TeamScheme.dark, const CampTheme(colors: gray)),
+        isTrue,
+      );
+      expect(
+        campThemeReads(
+          TeamScheme.dark,
+          const CampTheme(colors: gray, opacity: {CampColor.balloon: 50}),
+        ),
+        isFalse,
+      );
+      expect(
+        campThemeReads(
+          TeamScheme.dark,
+          const CampTheme(colors: gray, opacity: {CampColor.balloon: 75}),
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('config/app.campCustomColors (#128)', () {
     test('reads twelve slots for each scheme: padded, cut, malformed colors '
         'empty, and a scheme with none left out', () {
