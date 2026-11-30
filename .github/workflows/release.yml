@@ -191,8 +191,12 @@ jobs:
           # what no app in use calls is taken out (the script says more).
           tools/delete_retired_functions.sh "$PROJECT"
           # Deploying many functions at once can hit Google's quota for a
-          # minute; then it tries again, and unchanged functions are skipped.
-          # Any other failure stops at once.
+          # minute, and Google can hand back an updated function before its
+          # service is ready, so setting who may call it fails ("This
+          # deployment is in an unexpected state - please re-deploy",
+          # Release to prod run 88 and CI run 283, 2026-11-30); then it tries
+          # again, and unchanged functions are skipped. Any other failure
+          # stops at once.
           set -o pipefail
           log=$(mktemp)
           for attempt in 1 2 3; do
@@ -200,11 +204,11 @@ jobs:
               --message "Release ${GITHUB_SHA:0:7}" 2>&1 | tee "$log"; then
               exit 0
             fi
-            if ! grep -qiE 'quota|429|RESOURCE_EXHAUSTED|rate limit' "$log"; then
+            if ! grep -qiE 'quota|429|RESOURCE_EXHAUSTED|rate limit|unexpected state|Failed to get the IAM Policy|Unable to set the invoker' "$log"; then
               exit 1
             fi
             if [ "$attempt" -lt 3 ]; then
-              echo "Google's quota stopped the deploy (try $attempt of 3); trying again in 90 seconds."
+              echo "Google stopped the deploy for a moment (try $attempt of 3); trying again in 90 seconds."
               sleep 90
             fi
           done
