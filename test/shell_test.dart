@@ -1649,12 +1649,20 @@ void main() {
           'Lilita One',
           'Battleplan Sans',
           'Battleplan Sans Black',
+          // The icons, the app's own copy (#129).
+          'MaterialSymbolsRounded',
         ]),
+      );
+      // The icon package's fonts are gone with it, Outlined and Sharp too.
+      expect(
+        families.where((f) => '$f'.contains('material_symbols_icons')),
+        isEmpty,
       );
       expect(fontLicenseAssets.keys, [
         'Battleplan Stencil (Big Shoulders Stencil)',
         'Lilita One',
         'Battleplan Sans (Lato)',
+        'Material Symbols Rounded',
       ]);
       registerFontLicenses();
       final entries = await LicenseRegistry.licenses.toList();
@@ -1663,7 +1671,9 @@ void main() {
         expect(entry, hasLength(1), reason: family);
         expect(
           entry.single.paragraphs.map((p) => p.text).join(' '),
-          contains('SIL Open Font License'),
+          family == 'Material Symbols Rounded'
+              ? contains('Apache License')
+              : contains('SIL Open Font License'),
           reason: family,
         );
       }

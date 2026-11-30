@@ -68,7 +68,7 @@ These numbers come from `flutter build web` with Flutter 3.47.6, built from `lib
 | `main.dart.js` (JS fallback) | 6.32 MB raw, 1.61 MB gzipped, plus a 156 KB deferred part (the admin panel, D42) |
 | `main.dart.mjs` | 59 KB |
 | Engine, from gstatic: `skwasm.wasm` / `canvaskit.wasm` | 3.6 MB / 7.3 MB raw |
-| Icon fonts after tree-shaking | Material Symbols Rounded 306 KB (from 15 MB), MaterialIcons 8 KB |
+| Icon fonts after tree-shaking | Material Symbols Rounded 404 KB (from 15 MB; 2026-11-30), MaterialIcons 3 KB. Until #129 the build also shipped the icon package's Outlined (10.6 MB) and Sharp (8.8 MB) whole, unused, and the web app fetched both before drawing |
 | Whole build folder | 54 MB, mostly engine variants and `.symbols` files that aren't downloaded |
 
 On localhost with a warm cache, the sign-in screen finished drawing in about 0.9 s:

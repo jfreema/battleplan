@@ -84,11 +84,15 @@ const Map<String, String> fontLicenseAssets = {
       'assets/fonts/battleplan_stencil/OFL.txt',
   AppFonts.bubbly: 'assets/fonts/lilita_one/OFL.txt',
   'Battleplan Sans (Lato)': 'assets/fonts/battleplan_sans/OFL.txt',
+  // Apache 2.0, the license it came with in the material_symbols_icons
+  // package (#129).
+  'Material Symbols Rounded': 'assets/fonts/material_symbols/LICENSE.txt',
 };
 
-/// Lists each bundled font's SIL Open Font License under Settings › About ›
-/// Licenses, as the license asks of anyone bundling the font (SPEC §7.3;
-/// ARCH §5.5: fonts are bundled as assets).
+/// Lists each bundled font's license under Settings › About › Licenses: the
+/// SIL Open Font License, and Material Symbols' Apache 2.0, as each asks of
+/// anyone bundling the font (SPEC §7.3; ARCH §5.5: fonts are bundled as
+/// assets).
 void registerFontLicenses() {
   LicenseRegistry.addLicense(() async* {
     for (final MapEntry(key: family, value: asset)

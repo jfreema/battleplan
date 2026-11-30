@@ -40,7 +40,6 @@ dependencies:
   image_picker: ^1.2.4
   intl: ^0.20.3
   json_annotation: ^4.12.0
-  material_symbols_icons: ^4.2960.0
   material_ui: ^1.6.0
   mobile_scanner: ^7.4.2
   open_filex: ^4.7.0
@@ -86,6 +85,8 @@ flutter:
     - assets/fonts/battleplan_stencil/OFL.txt
     - assets/fonts/lilita_one/OFL.txt
     - assets/fonts/battleplan_sans/OFL.txt
+    # Material Symbols Rounded's Apache 2.0 license (#129).
+    - assets/fonts/material_symbols/LICENSE.txt
     # Jared's Venmo card, for Buy Jared a coffee (TEAM-5, About).
     - assets/about/venmo.png
     # Apple's App Store and Google's Google Play badges, for the web app's
@@ -105,6 +106,14 @@ flutter:
       fonts:
         - asset: assets/fonts/battleplan_stencil/BattleplanStencil-Black.ttf
           weight: 900
+    # Every icon (#129): Material Symbols Rounded, the font the
+    # material_symbols_icons package 4.2960.0 shipped, byte for byte, without
+    # the package's Outlined and Sharp, which the app never used and every
+    # build shipped whole. Release builds keep only the glyphs the app names
+    # (lib/core/design/material_symbols.g.dart, tools/make_app_icons.py).
+    - family: MaterialSymbolsRounded
+      fonts:
+        - asset: assets/fonts/material_symbols/MaterialSymbolsRounded.ttf
     - family: Lilita One
       fonts:
         - asset: assets/fonts/lilita_one/LilitaOne-Regular.ttf

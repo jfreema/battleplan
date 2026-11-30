@@ -1,9 +1,11 @@
 import 'package:battleplan/core/constants.g.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:battleplan/core/design/material_symbols.g.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Every icon the app uses, from Material Symbols Rounded (SPEC §7.3), so the
-/// set stays the same on every platform.
+/// set stays the same on every platform. [Symbols] is the app's own, with
+/// only the glyphs it names, from its own copy of the font (#129): name a
+/// new one as `Symbols.<name>_rounded`, then run tools/make_app_icons.py.
 abstract final class AppIcons {
   static const IconData chat = Symbols.chat_bubble_rounded;
   static const IconData schedule = Symbols.calendar_month_rounded;

@@ -10,9 +10,9 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/app_theme.dart';
+import 'package:battleplan/core/design/material_symbols.g.dart';
 import 'package:battleplan/core/widgets/team_switcher_button.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Fits [name] in [width] in the app's theme, at [scale] text size.
