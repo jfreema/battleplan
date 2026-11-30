@@ -226,7 +226,7 @@ void main() {
     );
   });
 
-  testWidgets("Royal & Yellow's own header is named Plain, where the others' "
+  testWidgets("True Royal's own header is named Plain, where the others' "
       'is Camouflage (#117)', (tester) async {
     await open(tester, path: '/admin/themes/candypop');
     // The row's own words: the Camouflage section of colors is still there.

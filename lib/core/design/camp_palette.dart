@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 /// One Boot Camp Mix color scheme's tokens (#85, owner's pick 2026-11-22:
 /// "let's replace the existing themes with these 3 themes"; SPEC §7.4):
 /// Army green, Black, and Light, since #86 Sky Blue, Candy Pop (Royal &
-/// Gold since #90), Central Wildcat, and Geaux Tigahs, since #89 Graphite,
+/// Gold since #90, Royal & Yellow since #117, and True Royal since #125),
+/// Central Wildcat, and Geaux Tigahs, since #89 Graphite,
 /// Navy Steel, and Forest, since #90 Desert Tan, and since #98 Sugar Rush
 /// (Teal Wave, #89, left in #105, and Tropic Blue, #90, in #106). Every
 /// color the look draws comes from here; `SchemeRoles` and `GumdropColors`
@@ -355,17 +356,19 @@ final class CampPalette {
     ballChain: Color(0xFF0B1531),
   );
 
-  /// Royal & Yellow (Royal & Gold from #90, owner's request 2026-11-23:
+  /// True Royal (Royal & Gold from #90, owner's request 2026-11-23:
   /// "replace the candy pop theme with the Royal and Gold theme", the
-  /// mockups' style 45; renamed in #117, 2026-11-27: "change the royal and
-  /// gold theme to royal and yellow - make the gold a little bit more of a
-  /// candy/lemon yellow color."), in Candy Pop's place and its stored value:
+  /// mockups' style 45; Royal & Yellow from #117, 2026-11-27: "change the
+  /// royal and gold theme to royal and yellow - make the gold a little bit
+  /// more of a candy/lemon yellow color."; renamed in #125, 2026-11-29:
+  /// 'rename the Royal and Yellow theme to "True Royal"'), in Candy Pop's
+  /// place and its stored value:
   /// a royal-blue page, panels a shade lighter, white lettering, candy lemon
   /// yellow trim and balloons, practices in sky blue so they show on the
   /// royal, coral where it had red, and headers with no camouflage: the
   /// page's royal under its dots ([CandyTouches.plainHeader]). The four
   /// camouflage colors stay for the theme editor's other header patterns.
-  static const royalYellow = CampPalette(
+  static const trueRoyal = CampPalette(
     ink: Color(0xFF050B24),
     shadow: Color(0xFF050B24),
     page: Color(0xFF17307F),
@@ -395,7 +398,7 @@ final class CampPalette {
     headerHalftone: Color(0x24FFFFFF),
     headerLettering: Color(0xFFFFFFFF),
     ballChain: Color(0xFFFFE240),
-    touches: CandyTouches.royalYellow,
+    touches: CandyTouches.trueRoyal,
   );
 
   /// Central Wildcats (#86, owner's request: "Central Wildcats
@@ -670,8 +673,8 @@ final class CandyTouches {
   /// None: the other schemes'.
   static const none = CandyTouches();
 
-  /// Royal & Yellow's (#117): plain headers.
-  static const royalYellow = CandyTouches(plainHeader: true);
+  /// True Royal's (#117, as Royal & Yellow): plain headers.
+  static const trueRoyal = CandyTouches(plainHeader: true);
 
   /// Sugar Rush's (mockup 53): a bubblegum drop under outlined titles,
   /// lemon starbursts, panels with corners of 20 on a lavender lip, pill
@@ -734,8 +737,8 @@ final class CandyTouches {
 
   /// Whether the headers have no camouflage: the page's color under the
   /// page's dots, as the rest of the screen is (#117, owner's request for
-  /// Royal & Yellow: "instead of having a camo background on the headers,
-  /// just use the lighter royal blue with the texture"). Another header
-  /// pattern the theme editor picks is still drawn.
+  /// Royal & Yellow, now True Royal: "instead of having a camo background
+  /// on the headers, just use the lighter royal blue with the texture").
+  /// Another header pattern the theme editor picks is still drawn.
   final bool plainHeader;
 }

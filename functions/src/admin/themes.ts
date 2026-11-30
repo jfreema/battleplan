@@ -153,8 +153,8 @@ export async function resetCampTheme(scheme: string): Promise<{ before: CampThem
  * white reads), the panels' text on them, the header's lettering on the
  * camouflage, the tags' ink lettering on the trim, the current tab's trim
  * on the tab bar, games, send and alerts on the page and on panels, your
- * messages on the page, and, in a scheme whose own header is plain (Royal &
- * Yellow, #117), the header's lettering on the page, which is what it sits
+ * messages on the page, and, in a scheme whose own header is plain (True
+ * Royal, #117), the header's lettering on the page, which is what it sits
  * on there. Never refused for what the scheme ships with.
  */
 export function unreadableCampParts(scheme: string, colors: CampColors): string[] {

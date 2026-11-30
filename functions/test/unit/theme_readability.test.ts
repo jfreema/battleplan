@@ -58,9 +58,9 @@ describe('unreadableCampParts', () => {
     expect(unreadableCampParts('sky', { camoGround: '#0B1531' })).toEqual([]);
   });
 
-  it("checks the header's lettering against the page where the scheme's own header is plain (Royal & Yellow, #117)", () => {
+  it("checks the header's lettering against the page where the scheme's own header is plain (True Royal, #117)", () => {
     expect(PLAIN_HEADER_SCHEMES).toEqual(['candypop']);
-    // Royal & Yellow's header is its page under its dots, so a page turned
+    // True Royal's header is its page under its dots, so a page turned
     // white would leave its white header lettering on white.
     expect(unreadableCampParts('candypop', { page: '#FFFFFF', text: '#101010' })).toContain('headerLettering on page');
     expect(unreadableCampParts('candypop', { page: '#FFFFFF', text: '#101010', headerLettering: '#101010' })).not.toContain(

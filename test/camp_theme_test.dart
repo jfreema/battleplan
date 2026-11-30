@@ -132,8 +132,8 @@ void main() {
     });
 
     test("the header's lettering on the page, where the scheme's own header "
-        'is plain (Royal & Yellow, #117)', () {
-      const royal = CampPalette.royalYellow;
+        'is plain (True Royal, #117)', () {
+      const royal = CampPalette.trueRoyal;
       expect(
         campPairs(royal).map((p) => (p.fg, p.bg)),
         contains((CampColor.headerLettering, CampColor.page)),
@@ -358,7 +358,7 @@ void main() {
       expect(SchemeRoles.of(TeamScheme.dark), same(SchemeRoles.dark));
     });
 
-    test("a scheme with plain headers (Royal & Yellow, #117) has the page's "
+    test("a scheme with plain headers (True Royal, #117) has the page's "
         'color under its dots there, with no camouflage; another pattern the '
         'editor picks is still drawn', () async {
       Future<Map<int, int>> colors(CampPalette p, HeaderStyle style) async {
@@ -382,7 +382,7 @@ void main() {
         return counts;
       }
 
-      const royal = CampPalette.royalYellow;
+      const royal = CampPalette.trueRoyal;
       final plain = await colors(royal, HeaderStyle.camo);
       // Mostly the page's royal, and none of the camouflage's blotches.
       expect(plain[royal.page.toARGB32()]! / (400 * 140), greaterThan(0.8));
@@ -396,7 +396,7 @@ void main() {
       final camo = await colors(army, HeaderStyle.camo);
       expect(camo[army.camoBig.toARGB32()], isNotNull);
       expect(camo[army.page.toARGB32()], isNull);
-      // Royal & Yellow with another pattern: its camouflage colors.
+      // True Royal with another pattern: its camouflage colors.
       final stripes = await colors(royal, HeaderStyle.stripes);
       expect(stripes[royal.page.toARGB32()], isNull);
       expect(stripes[royal.camoGround.toARGB32()], isNotNull);

@@ -888,7 +888,7 @@
     }
   },
   "campPlainHeaders": {
-    "$comment": "The Boot Camp Mix schemes whose own header has no camouflage, the page's color under its dots (#117: Royal & Yellow), so the server checks their header lettering against the page too. test/scheme_ink_test.dart checks they match CandyTouches.plainHeader.",
+    "$comment": "The Boot Camp Mix schemes whose own header has no camouflage, the page's color under its dots (#117: True Royal), so the server checks their header lettering against the page too. test/scheme_ink_test.dart checks they match CandyTouches.plainHeader.",
     "schemes": ["candypop"]
   }
 }

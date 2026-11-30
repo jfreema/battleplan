@@ -129,7 +129,7 @@ class CamoPainter extends CustomPainter {
       canvas.restore();
       return;
     }
-    // A scheme with plain headers (Royal & Yellow, #117): the page's color
+    // A scheme with plain headers (True Royal, #117): the page's color
     // under the page's dots, with no blotches and no halftone.
     if (palette.touches.plainHeader) {
       canvas.drawRect(Offset.zero & size, Paint()..color = palette.page);

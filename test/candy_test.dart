@@ -265,14 +265,14 @@ void main() {
       expect(t.sprinkles, hasLength(6));
       for (final scheme in bootCampSchemes) {
         if (scheme == TeamScheme.sugarrush) continue;
-        // Royal & Yellow's one touch is its plain headers (#117); the rest
+        // True Royal's one touch is its plain headers (#117); the rest
         // have none.
         final touches = SchemeRoles.builtIn(scheme).palette.touches;
         expect(
           identical(
             touches,
             scheme == TeamScheme.candypop
-                ? CandyTouches.royalYellow
+                ? CandyTouches.trueRoyal
                 : CandyTouches.none,
           ),
           isTrue,

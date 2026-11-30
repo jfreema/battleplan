@@ -159,7 +159,7 @@ CampPalette _paletteOf(TeamScheme scheme, CampTheme? theme) => theme == null
     : editedPalette(scheme, theme.colors);
 
 /// What the editor calls a header background (#91). [plain] is whether the
-/// scheme's own header has no camouflage (Royal & Yellow's, #117): its first
+/// scheme's own header has no camouflage (True Royal's, #117): its first
 /// choice is then "Plain", which is what [CamoPainter] draws for it.
 String headerStyleLabel(
   AppLocalizations l10n,

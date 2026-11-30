@@ -23,7 +23,7 @@ Keep it true to the app: change this page when a feature it names changes. Don't
 Team chat, schedule, RSVPs, and a play whiteboard for every sports team.
 ```
 
-**Full description** (4,000 characters at most; this one is about 2,200; the scheme list says Royal & Yellow since #117, 2026-11-27, and the app's name is written BattlePlan since #120. The Play Console still had its text of 2026-11-07, from before Boot Camp Mix ("Five color schemes: Army green, Light, Dark, Navy, and Light blue"); this text replaced it on 2026-11-27, when Google approved the listing sent that evening with the name, the icon and the feature graphic (TODO.md). The phone screenshots take #117's coral with their next upload):
+**Full description** (4,000 characters at most; this one is about 2,200; the scheme list says True Royal since #125, 2026-11-29 (Royal & Yellow from #117, 2026-11-27, which the Play Console's copy still says until it's pasted again, TODO.md), and the app's name is written BattlePlan since #120. The Play Console still had its text of 2026-11-07, from before Boot Camp Mix ("Five color schemes: Army green, Light, Dark, Navy, and Light blue"); this text replaced it on 2026-11-27, when Google approved the listing sent that evening with the name, the icon and the feature graphic (TODO.md). The phone screenshots take #117's coral with their next upload):
 
 ```
 BattlePlan is team chat and scheduling for sports teams, free for every team and with no ads. Coaches, players, and parents get the whole team in one app: the chat, the schedule, who's coming, and the team's files.
@@ -55,7 +55,7 @@ MORE FOR COACHES
 • Bring your team's messages, photos, files, and schedule over from the app or calendar you use now
 
 MAKE IT YOURS
-• Twelve color schemes, from Black and Army green to Sky Blue, Navy Steel, Royal & Yellow, and Sugar Rush
+• Twelve color schemes, from Black and Army green to Sky Blue, Navy Steel, True Royal, and Sugar Rush
 • Pick the scheme you see for each team, and a default
 • Pick your icon: a photo, or your initials on a color
 • Coaches pick the chat's message color and background
@@ -166,7 +166,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.4.8** (ROADMAP task 507; 487 characters). Android's production track had 1.4.6 (below), and no 1.4.7 was built for Android, so these carry 1.4.7's icon and colors too ([STORE-LISTING.md](STORE-LISTING.md) has both versions' App Store notes).
+**1.4.9** (ROADMAP task 508; 93 characters so far; add whatever else lands before the build):
+
+```
+Royal & Yellow is now called True Royal. If you picked it, you keep it, with the same colors.
+```
+
+**1.4.8** (ROADMAP task 507; 487 characters; release `612 (1.4.8)`, Release Android run 27, rolled out to everyone on 2026-11-29 with these notes). Android's production track had 1.4.6 (below), and no 1.4.7 was built for Android, so these carry 1.4.7's icon and colors too ([STORE-LISTING.md](STORE-LISTING.md) has both versions' App Store notes).
 
 ```
 A new app icon: the B as a tank rolling on a basketball, a soccer ball, and a baseball. New colors: Black, Army green, and Graphite have coral tags and tabs and a yellow send button, and Royal & Gold is now Royal & Yellow.

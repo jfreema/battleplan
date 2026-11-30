@@ -13,7 +13,7 @@ hand):
   * website/images/camo-<value>.svg, the heroes' camouflage in the scheme's
     four camouflage colors: camo-black.svg with its four colors swapped. A
     scheme whose headers are plain in the app (CandyTouches.plainHeader:
-    Royal & Yellow, #117) gets none: its heroes are the page's color under
+    True Royal, #117) gets none: its heroes are the page's color under
     the page's dots, with no halftone.
 
 It also checks the hand-written :root against the app's Black palette, and
@@ -58,7 +58,7 @@ SCHEMES = [
     ("army", "army", "Army green"),
     ("light", "light", "Light"),
     ("skyblue", "sky", "Sky Blue"),
-    ("candypop", "royalYellow", "Royal & Yellow"),
+    ("candypop", "trueRoyal", "True Royal"),
     ("graphite", "graphite", "Graphite"),
     ("navy", "navySteel", "Navy Steel"),
     ("darkarmy", "forest", "Forest"),

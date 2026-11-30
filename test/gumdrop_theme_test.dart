@@ -19,7 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'helpers/two_letterings.dart';
 
 /// The design's tokens (#85, #86, #89), by name, in [bootCampSchemes]'
-/// order: Army green, Black, Light, Sky Blue, Royal & Yellow (Royal & Gold
+/// order: Army green, Black, Light, Sky Blue, True Royal (Royal & Gold
 /// until #117, in Candy Pop's place since #90), Central Wildcats, Geaux Tigahs, Graphite, Navy Steel,
 /// Forest, Desert Tan, and Sugar Rush (Teal Wave left in #105, Tropic Blue
 /// in #106).
@@ -629,7 +629,7 @@ void main() {
         'Yellow (#117); Black, Army green and Graphite have coral trim and '
         'yellow for red (#121); the other schemes keep their red', () {
       const coral = Color(0xFFF26A50);
-      for (final p in [CampPalette.sky, CampPalette.royalYellow]) {
+      for (final p in [CampPalette.sky, CampPalette.trueRoyal]) {
         expect(p.red, coral);
       }
       // The owner, 2026-11-27: "the app's color scheme with the yellow-coral
@@ -657,9 +657,9 @@ void main() {
       }
     });
 
-    test('Royal & Yellow has a candy lemon yellow where it had gold, and is '
+    test('True Royal has a candy lemon yellow where it had gold, and is '
         'the one scheme with plain headers (#117)', () {
-      const p = CampPalette.royalYellow;
+      const p = CampPalette.trueRoyal;
       const lemon = Color(0xFFFFE240);
       expect(p.mustard, lemon);
       expect(p.balloon, lemon);
