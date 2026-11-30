@@ -88,8 +88,10 @@ flutter:
     - assets/fonts/battleplan_sans/OFL.txt
     # Jared's Venmo card, for Buy Jared a coffee (TEAM-5, About).
     - assets/about/venmo.png
-    # Apple's App Store badge, for the web app's invite page (INV-7).
+    # Apple's App Store and Google's Google Play badges, for the web app's
+    # invite page (INV-7).
     - assets/store/app-store-badge.png
+    - assets/store/google-play-badge.png
   fonts:
     # Team Shirt (#104; tools/make_fonts.sh builds all three): the stencil
     # only where something is stamped on (tags, stamps, dog tags, the weekday

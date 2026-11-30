@@ -2225,6 +2225,14 @@
   "@appleCredit": {
     "description": "Apple's credit line, required under its App Store badge (Apple's marketing guidelines)."
   },
+  "googlePlayBadgeLabel": "Get it on Google Play",
+  "@googlePlayBadgeLabel": {
+    "description": "What screen readers say for Google's Google Play badge, the badge's own words (#126, Google's badge guidelines). Don't translate Google Play."
+  },
+  "googleCredit": "Google Play and the Google Play logo are trademarks of Google LLC.",
+  "@googleCredit": {
+    "description": "Google's credit line, under its Google Play badge (#126, Google's badge guidelines)."
+  },
   "teamLogoLabel": "Logo or photo (optional)",
   "addLogo": "Add logo",
   "removeLogo": "Remove",

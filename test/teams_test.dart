@@ -6,6 +6,7 @@ import 'package:battleplan/core/links.dart';
 import 'package:battleplan/core/live_pages.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/app_store_badge.dart';
+import 'package:battleplan/core/widgets/google_play_badge.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
@@ -1205,6 +1206,7 @@ void main() {
       expect(find.text('Open in app'), findsNothing);
       expect(find.textContaining('Installing the app first'), findsNothing);
       expect(find.byType(AppStoreBadge), findsNothing);
+      expect(find.byType(GooglePlayBadge), findsNothing);
       expect(find.text('Join a Team or Group'), findsOneWidget);
 
       // Back: the box, with the code still in it.
@@ -1394,7 +1396,9 @@ void main() {
       expect(find.text('Open in app'), findsNothing);
       expect(find.text('K7XP-M2QR'), findsOneWidget);
       expect(find.textContaining('Installing the app first'), findsOneWidget);
-      // Android (the tests' platform) waits for Google Play: no App Store.
+      // Android (the tests' platform): Google Play's badge, not Apple's
+      // (#126).
+      expect(find.byType(GooglePlayBadge), findsOneWidget);
       expect(find.byType(AppStoreBadge), findsNothing);
 
       // A phone's browser: Open in app too, a quiet outlined button.
@@ -1428,6 +1432,7 @@ void main() {
       expect(find.text('K7XP-M2QR'), findsNothing);
       expect(find.textContaining('Installing the app first'), findsNothing);
       expect(find.byType(AppStoreBadge), findsNothing);
+      expect(find.byType(GooglePlayBadge), findsNothing);
       // Not from the code box: no "Not this team?".
       expect(find.textContaining('Not this team?'), findsNothing);
 
@@ -1443,35 +1448,43 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Open in app'), findsOne);
       expect(find.text('K7XP-M2QR'), findsNothing);
       expect(find.byType(AppStoreBadge), findsNothing);
+      expect(find.byType(GooglePlayBadge), findsNothing);
     });
 
-    testWidgets(
-      "other browsers get Apple's App Store badge and its credit line",
-      (tester) async {
-        final opener = FakeLinkOpener();
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-              inviteRepositoryProvider.overrideWithValue(
-                FakeInviteRepository()
-                  ..previewed = const InvitePreview(
-                    groupId: 'a',
-                    name: 'Thunder',
-                    sport: Sport.softball,
-                    memberCount: 12,
-                  ),
-              ),
-              linkOpenerProvider.overrideWithValue(opener),
-            ],
-            child: const MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: JoinScreen(code: 'K7XPM2QR', inBrowser: true),
+    // A signed-out browser's join page, with the link opener to look at.
+    Future<FakeLinkOpener> pumpSignedOutBrowser(WidgetTester tester) async {
+      final opener = FakeLinkOpener();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            inviteRepositoryProvider.overrideWithValue(
+              FakeInviteRepository()
+                ..previewed = const InvitePreview(
+                  groupId: 'a',
+                  name: 'Thunder',
+                  sport: Sport.softball,
+                  memberCount: 12,
+                ),
             ),
+            linkOpenerProvider.overrideWithValue(opener),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: JoinScreen(code: 'K7XPM2QR', inBrowser: true),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
+      return opener;
+    }
+
+    testWidgets(
+      "an iPhone or iPad browser gets Apple's App Store badge and its credit "
+      "line, and not Google Play's",
+      (tester) async {
+        final opener = await pumpSignedOutBrowser(tester);
         expect(
           find.bySemanticsLabel('Download on the App Store'),
           findsOneWidget,
@@ -1480,6 +1493,7 @@ void main() {
           find.textContaining('App Store is a service mark of Apple Inc.'),
           findsOneWidget,
         );
+        expect(find.byType(GooglePlayBadge), findsNothing);
         final art = find.descendant(
           of: find.byType(AppStoreBadge),
           matching: find.byType(Image),
@@ -1503,6 +1517,63 @@ void main() {
         expect(opener.opened.single, LinkService.appStoreListing);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      "an Android browser gets Google Play's badge and its credit line, and "
+      "not Apple's (#126)",
+      (tester) async {
+        final opener = await pumpSignedOutBrowser(tester);
+        expect(find.bySemanticsLabel('Get it on Google Play'), findsOneWidget);
+        expect(
+          find.text(
+            'Google Play and the Google Play logo are trademarks of Google '
+            'LLC.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(AppStoreBadge), findsNothing);
+        final art = find.descendant(
+          of: find.byType(GooglePlayBadge),
+          matching: find.byType(Image),
+        );
+        // No smaller than Apple's beside it, which is over its 40 points.
+        expect(tester.widget<Image>(art).height, AppStoreBadge.height);
+        final link = find.descendant(
+          of: find.byType(GooglePlayBadge),
+          matching: find.byType(InkWell),
+        );
+        // The artwork's full size before the image loads (564 by 168).
+        expect(
+          tester.getSize(link).width,
+          greaterThan(GooglePlayBadge.height * 3.3),
+        );
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pump();
+        expect(opener.opened.single, LinkService.googlePlayListing);
+        expect(
+          opener.opened.single.toString(),
+          'https://play.google.com/store/apps/details?id=app.getbattleplan',
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      "a computer's browser gets both badges, the App Store's first (#126)",
+      (tester) async {
+        await pumpSignedOutBrowser(tester);
+        final apple = find.byType(AppStoreBadge);
+        final google = find.byType(GooglePlayBadge);
+        expect(apple, findsOneWidget);
+        expect(google, findsOneWidget);
+        expect(
+          tester.getTopLeft(apple).dy,
+          lessThan(tester.getTopLeft(google).dy),
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
 
     test('Open in app uses the app link, or an intent on Android', () {

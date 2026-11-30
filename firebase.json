@@ -65,6 +65,11 @@
         "type": 302
       },
       {
+        "source": "/android-testers{,.html}",
+        "destination": "https://play.google.com/store/apps/details?id=app.getbattleplan",
+        "type": 301
+      },
+      {
         "source": "/images/og.png",
         "destination": "/images/og.jpg",
         "type": 301

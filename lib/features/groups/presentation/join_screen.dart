@@ -10,6 +10,7 @@ import 'package:battleplan/core/links.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/app_store_badge.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
+import 'package:battleplan/core/widgets/google_play_badge.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -514,7 +515,9 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall,
             ),
-            // Android waits for Google Play (task 214).
+            // The stores (INV-7, #126): Apple's badge in an iPhone or iPad
+            // browser, Google's in an Android one, and both on a computer,
+            // the App Store's first.
             if (defaultTargetPlatform != TargetPlatform.android) ...[
               const SizedBox(height: Space.lg),
               AppStoreBadge(
@@ -522,6 +525,16 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                   ref
                       .read(linkOpenerProvider)
                       .open(LinkService.appStoreListing),
+                ),
+              ),
+            ],
+            if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+              const SizedBox(height: Space.lg),
+              GooglePlayBadge(
+                onPressed: () => unawaited(
+                  ref
+                      .read(linkOpenerProvider)
+                      .open(LinkService.googlePlayListing),
                 ),
               ),
             ],

@@ -20,7 +20,7 @@ How the website gets found: what people search for, which page answers each sear
 
 **Waiting on Jared.** Q8 (verify the site in Google Search Console and Bing Webmaster Tools, submit `sitemap.xml`, and request indexing of `/`, `/switch`, and the seven new pages) and Q10 (free listings on AlternativeTo, Capterra and GetApp, G2, and Product Hunt). Q8 comes first: nothing else can be measured without it.
 
-**Still to do.** S1's looping play animation (an animated WebP or muted video from Save as GIF), a 1200 × 630 share image for each new page, S7 (the animated baseball play library), S8 (App Store keywords at the next version), S9 (outreach), S10 (real quotes and ratings, once there are some), S11 (Google Play, when it's live), S12 (Search Console every month), S13 (later pages), and `sameAs` for the Facebook page.
+**Still to do.** S1's looping play animation (an animated WebP or muted video from Save as GIF), a 1200 × 630 share image for each new page, S7 (the animated baseball play library), S8 (App Store keywords at the next version), S9 (outreach), S10 (real quotes and ratings, once there are some), S12 (Search Console every month), S13 (later pages), and `sameAs` for the Facebook page.
 
 ---
 
@@ -197,7 +197,7 @@ Competitors checked: **BenchApp** (15 feature pages, 14 sport pages, 6 "alternat
 | Page speed | Pass (estimated) | Brotli HTML 8 KB, TTFB ~140 ms, no framework JS (one tiny inline script), hero images 242 KB WebP, CSS 29 KB. PageSpeed Insights wasn't available (quota) |
 | Core Web Vitals signals | Pass (estimated) | LCP image has `fetchpriority="high"`; every `<img>` has width and height (no layout shift); 3 preloaded fonts (~74 KB). Optional: drop the Black Ops One preload (eyebrows only) so it doesn't compete with the LCP image. No field data yet (new site) |
 | Caching | Warning (Low) | HTML `no-cache` (right for edits); `/images/` and `/fonts/` get Firebase's default `max-age=3600`. Fine for first visits; longer caching would need versioned filenames |
-| Broken links | Pass | Every internal link and asset returns 200; App Store returns 301 (normal). The Google Play badge and URL return 404 but sit inside an inert `<template>` (not rendered or followed) |
+| Broken links | Pass | Every internal link and asset returns 200; App Store returns 301 (normal). The Google Play badge and URL returned 404 then, inside an inert `<template>`; since #126 (2026-11-29) the listing is live and the badge shows |
 | Mixed content / third parties | Pass | No third-party requests, cookies, or analytics on the website |
 | 404 handling | Pass | Real 404 status with a custom `noindex` page |
 | llms.txt | Pass | Complete and current (already has the team-default color scheme). Add "softball" to the whiteboard line and the new pages to Links as they ship |
@@ -301,7 +301,7 @@ Every new page should follow `website/README.md`. Plain HTML in `website/<slug>.
   5. H2 **Chat, schedule, and plays together:** game cards, polls, and plays posted to chat (links to `/team-schedule` and `/baseball-whiteboard`)
   6. H2 **Made for teams:** invite by link, QR code, or code; report and block; accounts for adults 18+; guardians answer for players
   7. H2 **Bring your GroupMe chat:** imports history with names and dates (links to `/switch#groupme` and `/groupme-alternative`)
-  8. H2 **On every phone and computer:** iPhone, iPad, any browser; Android on the way
+  8. H2 **On every phone and computer:** iPhone, iPad, Android, any browser
   9. H2 **Questions:** Is it free? Are there ads? Can a group that isn't a team use it? Can we import our GroupMe chat? Do players need accounts?
   10. Closing call to action
 
@@ -422,7 +422,7 @@ One short page per play at `/plays/baseball/<play>` (relay-home, cutoff-to-third
 | S8 | App Store keywords: App Store listings rank on Google for whiteboard searches. Consider "plays", "whiteboard", "dues", "group" in the keyword field (today: `coach,sports,roster,attendance,practice,league,parents,baseball,softball,soccer,basketball,football`) or the subtitle | Medium | 1 hr | Next app version; STORE-LISTING rules |
 | S9 | Outreach: ask to be added to "best free team apps" roundups (sportplan.net, psu.com, DialMyCalls, TeamLinkt's list); share plays with youth baseball communities (r/BaseballCoaching, Facebook coaching groups, following their rules); links from Battle Baseball's site and social channels; local league pages | High (authority) | Ongoing, 2 hrs/week | S1, S7 give something to share |
 | S10 | Social proof: collect real coach quotes and show the App Store rating; mark up ratings only when real and visible | Medium | 2 hrs once quotes exist | Users |
-| S11 | Google Play: when it's live, add the badge (the `<template>` is ready), `operatingSystem` "iOS, iPadOS, Android, Web", and `sameAs` | Medium | 30 min | Play production release |
+| S11 | ✅ Google Play (done 2026-11-29, #126): the badge on the landing page, the feature pages and the support page, `operatingSystem` "iOS, iPadOS, Android, Web", and `sameAs` | Medium | 30 min | Play production release |
 | S12 | Measure monthly in Search Console: impressions and clicks per page and query; refresh titles where impressions are high and clicks low | Medium | 30 min/month | Q8 |
 | S13 | Later: `/plays` hub with basketball, soccer, and football pages; `/baseball-team-app`; `/youth-teams` (owner's wording decision) | Medium | 1–2 days | S1 results |
 

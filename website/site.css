@@ -279,17 +279,12 @@ h1 .eyebrow { text-wrap: wrap; }
 .btn-lg { min-height: 56px; padding: 0 28px; font-size: 1.15rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 
-/* Store badges (ROADMAP tasks 179, 214, 353), as Apple's guidelines ask:
-   the official artwork unchanged, at least 40 px tall, a quarter of its
-   height clear all round (12 px at 48), and the App Store badge first.
-   Google Play's waits in a <template> for its listing. */
+/* Store badges (ROADMAP tasks 179, 214, 353, 509), as Apple's and Google's
+   guidelines ask: the official artwork unchanged, at least 40 px tall, the
+   same height, a quarter of it clear all round (12 px at 48), and the App
+   Store badge first. */
 .store-badges { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 12px; }
 .store-badges img { height: 48px; width: auto; }
-/* The Android tester badge: Apple's badge's black, rim, and size, our own words. */
-.tester-badge { display: inline-flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 14px 0 10px; border: 1px solid #a6a6a6; border-radius: 8px; background: #000; color: #fff; text-decoration: none; font-weight: 700; font-size: 17px; line-height: 1.05; }
-.tester-badge span { display: flex; flex-direction: column; }
-.tester-badge small { font-size: 11px; letter-spacing: 0.01em; }
-.tester-badge:hover, .tester-badge:focus-visible { background: #1a1a1a; color: #fff; }
 
 /* ---------- Phones: the real screenshot in an ink rim on a hard shadow ---------- */
 .phone {

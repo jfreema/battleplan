@@ -62,10 +62,10 @@
         "description": "Team chat and scheduling for groups and sports teams: group messaging, schedule and RSVPs, polls, dues tracking, documents, and a coach's whiteboard for baseball, softball, basketball, soccer, football, and volleyball plays. Guardians answer RSVPs for their players. Free, with no ads.",
         "url": "https://getbattleplan.app/",
         "applicationCategory": "SportsApplication",
-        "operatingSystem": "iOS, iPadOS, Web",
+        "operatingSystem": "iOS, iPadOS, Android, Web",
         "browserRequirements": "Requires a modern browser: Chrome, Edge, Firefox, or Safari.",
         "downloadUrl": "https://apps.apple.com/app/id6823884728",
-        "sameAs": ["https://apps.apple.com/app/id6823884728"],
+        "sameAs": ["https://apps.apple.com/app/id6823884728", "https://play.google.com/store/apps/details?id=app.getbattleplan"],
         "image": "https://getbattleplan.app/images/og.jpg",
         "screenshot": [
           "https://getbattleplan.app/images/team-chat-skyblue.webp",
@@ -131,7 +131,7 @@
           {
             "@type": "Question",
             "name": "Does it work on iPhone, Android, and computers?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The iPhone and iPad app is on the App Store, and BattlePlan works in any modern browser on a phone or a computer. You sign in with Google or Apple. The Android app is in testing: help test it." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The iPhone and iPad app is on the App Store, the Android app is on Google Play, and BattlePlan works in any modern browser on a phone or a computer. You sign in with Google or Apple." }
           }
         ]
       }
@@ -170,25 +170,19 @@
             <a class="btn btn-secondary btn-lg" href="/app/">Login</a>
           </div>
           <!--
-            Store badges (WEB-1, ROADMAP tasks 179, 214, and 353). Apple's
-            official black badge, unmodified: Apple prefers it, and its gray
-            rim keeps it clear on the camouflage. At least 40 px tall, with a
-            quarter of its height clear around it, and the only one on this
-            page. Its credit line is in the footer.
-            Google Play's waits in the <template> for its listing: then add
-            the artwork to images/, move its <a> after Apple's (the App Store
-            badge comes first), set the JSON-LD operatingSystem to "iOS,
-            iPadOS, Android, Web", and do the same on the support page.
+            Store badges (WEB-1, ROADMAP tasks 179, 214, 353, and 509):
+            Apple's and Google's official badges, unmodified, the App Store's
+            first. Apple's is its black badge, which it prefers and asks for
+            beside another store's, and whose gray rim keeps it clear on the
+            camouflage; Google's is its own artwork, trimmed to the badge.
+            Both 48 px tall, with a quarter of their height clear around
+            them, and the only ones on this page. Their credit lines are in
+            the footer.
           -->
           <div class="store-badges">
             <a href="https://apps.apple.com/app/id6823884728"><img src="/images/app-store-badge.svg" alt="Download on the App Store" width="144" height="48"></a>
-            <!-- Until the Play listing opens: a badge of our own in Apple's
-                 black, never Google's artwork, to the tester page. -->
-            <a class="tester-badge" href="/android-testers"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><small>Android testers needed</small>Join the beta</span></a>
+            <a href="https://play.google.com/store/apps/details?id=app.getbattleplan"><img src="/images/google-play-badge.png" alt="Get it on Google Play" width="161" height="48"></a>
           </div>
-          <template data-store-badges>
-            <a href="https://play.google.com/store/apps/details?id=app.getbattleplan"><img src="/images/google-play-badge.png" alt="Get it on Google Play" width="162" height="48"></a>
-          </template>
         </div>
 
         <div class="hero-media">
@@ -372,7 +366,7 @@
           </details>
           <details>
             <summary>Does it work on iPhone, Android, and computers?</summary>
-            <p>Yes. The iPhone and iPad app is <a href="https://apps.apple.com/app/id6823884728">on the App Store</a>, and BattlePlan works in any modern browser on a phone or a computer. You sign in with Google or Apple. The Android app is in testing: <a href="/android-testers">help test it</a>.</p>
+            <p>Yes. The iPhone and iPad app is <a href="https://apps.apple.com/app/id6823884728">on the App Store</a>, the Android app is <a href="https://play.google.com/store/apps/details?id=app.getbattleplan">on Google Play</a>, and BattlePlan works in any modern browser on a phone or a computer. You sign in with Google or Apple.</p>
           </details>
         </div>
       </div>
@@ -432,7 +426,7 @@
         <li><a href="/delete-account">Delete your account</a></li>
       </ul>
       <p>© 2026 BattlePlan</p>
-      <p class="credit">Apple, the Apple logo, iPhone, and iPad are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.</p>
+      <p class="credit">Apple, the Apple logo, iPhone, and iPad are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.</p>
     </div>
   </footer>
 </body>

@@ -94,6 +94,13 @@ class LinkService {
     'https://apps.apple.com/app/id6823884728',
   );
 
+  /// The Android app's Google Play listing, the same for every flavor: only
+  /// prod ships there (#126). Hosting's `/android-testers`, the closed
+  /// test's old page, redirects there too (firebase.json).
+  static final Uri googlePlayListing = Uri.parse(
+    'https://play.google.com/store/apps/details?id=app.getbattleplan',
+  );
+
   /// Whether [host] is a custom domain. Firebase accepts only a custom
   /// Hosting domain as an email link's `linkDomain` (M0 spike 2).
   bool get isCustomDomain =>

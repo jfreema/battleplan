@@ -166,16 +166,18 @@ The website and the web app at `getbattleplan.app/app`, in desktop and phone bro
 
 ---
 
-## Phase 5 · Android on Google Play (start 3–4 weeks before)
+## Phase 5 · Android on Google Play (done)
 
-- [ ] **Check your legal name and address** on your Google payments profile at pay.google.com → *Settings*. Google Play's personal account takes your name and address from it and checks them against your ID.
-- [ ] **Google Play Console** ($25, one time): play.google.com/console/signup.
+*Done: BattlePlan has been on Google Play since 2026-11-28 (1.4.6, then 1.4.8 on 2026-11-29), and the website and the web app's invite page link to the listing since #126 (ROADMAP task 509).*
+
+- [x] **Check your legal name and address** on your Google payments profile at pay.google.com → *Settings*. Google Play's personal account takes your name and address from it and checks them against your ID.
+- [x] **Google Play Console** ($25, one time): play.google.com/console/signup.
   - Create a **personal** account with your Gmail. Google verifies your legal name and address, which takes a few days, and you confirm you have a real Android phone (Android 10 or later) with the Play Console app. Borrow one if you need to.
   - Google Play shows your legal name, your country, and a developer email on the app's page. Use `support@getbattleplan.app` for that email, not your Gmail.
   - Personal accounts then need a **closed test with 12+ testers who stay opted in for 14 days in a row**, and Google takes up to a week to review the request for production access. Start **3–4 weeks before** you want to be on Google Play.
-- [ ] **Android upload key.** I'll generate it at the first Play upload. Store the keystore file and its passwords in the password manager, plus an offline backup.
-- [ ] **EU trader status** in the Play Console, as for Apple in Phase 4.
-- [ ] **The rest of the Phase 5 checklist** in [docs/SPEC.md](docs/SPEC.md) §10: the listing, the Data safety form, and the content rating.
+- [x] **Android upload key.** I'll generate it at the first Play upload. Store the keystore file and its passwords in the password manager, plus an offline backup.
+- [x] **EU trader status** in the Play Console, as for Apple in Phase 4.
+- [x] **The rest of the Phase 5 checklist** in [docs/SPEC.md](docs/SPEC.md) §10: the listing, the Data safety form, and the content rating.
 
 ---
 
