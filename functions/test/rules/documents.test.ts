@@ -207,6 +207,16 @@ describe('adding documents (DOC-2, DOC-3, TEAM-5)', () => {
     }
   });
 
+  it('takes the six photo types as files, and no other image type, SVG above all (#131)', async () => {
+    const photos = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'];
+    for (const [i, contentType] of photos.entries()) {
+      await assertSucceeds(create('bob', file('bob', 'Bob', { contentType }, `p${i}`), `p${i}`));
+    }
+    for (const [i, contentType] of ['image/svg+xml', 'image/bmp', 'image/avif'].entries()) {
+      await assertFails(create('bob', file('bob', 'Bob', { contentType }, `s${i}`), `s${i}`));
+    }
+  });
+
   it('takes http(s) links up to 2,000 characters, with no file fields', async () => {
     await assertSucceeds(create('bob', link('bob', 'Bob', { url: 'http://example.com' }), 'l1'));
     await assertSucceeds(create('bob', link('bob', 'Bob', { url: 'HTTPS://EXAMPLE.COM/' + 'a'.repeat(1970) }), 'l2'));
@@ -253,6 +263,14 @@ describe('managing documents (DOC-5)', () => {
     await assertSucceeds(edit('alice', 'dBob', { description: 'Checked' }));
     await assertFails(edit('cara', 'dBob', { description: 'Mine now' }));
     await assertFails(edit('bob', 'dAlice', { name: 'Mine', nameLower: 'mine' }));
+  });
+
+  it('still renames a file of a type taken before #131, without changing its type', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groupDocuments/dBob').update({ contentType: 'image/svg+xml' }),
+    );
+    await assertSucceeds(edit('bob', 'dBob', { name: 'Logo.svg', nameLower: 'logo.svg' }));
+    await assertFails(edit('bob', 'dBob', { contentType: 'image/png' }));
   });
 
   it('lets only admins pin and unpin', async () => {

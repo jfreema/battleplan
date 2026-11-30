@@ -135,6 +135,15 @@ String _dart(Map<String, dynamic> json) {
     ..writeln(
       'const List<int> reminderOffsetsMinutes = '
       '[${(json['reminderOffsetsMinutes'] as List).join(', ')}];',
+    )
+    ..writeln()
+    ..writeln(
+      '/// The photo types the app uploads and the rules take (#131): no SVG, '
+      'which can carry its own script.',
+    )
+    ..writeln(
+      'const List<String> photoContentTypes = '
+      "[${(json['photoContentTypes'] as List).map((t) => "'$t'").join(', ')}];",
     );
 
   (json['enums'] as Map<String, dynamic>).forEach((name, values) {
@@ -328,6 +337,14 @@ String _ts(Map<String, dynamic> json) {
     ..writeln(
       'export const REMINDER_OFFSETS_MINUTES = '
       '[${(json['reminderOffsetsMinutes'] as List).join(', ')}] as const;',
+    )
+    ..writeln()
+    ..writeln(
+      '/** The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script. */',
+    )
+    ..writeln(
+      'export const PHOTO_CONTENT_TYPES = '
+      "[${(json['photoContentTypes'] as List).map((t) => "'$t'").join(', ')}] as const;",
     );
   (json['enums'] as Map<String, dynamic>).forEach((name, values) {
     final list = (values as List).cast<String>();

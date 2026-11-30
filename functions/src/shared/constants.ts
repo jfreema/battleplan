@@ -181,6 +181,9 @@ export const RETIRED_TEAM_COLORS = {
 
 export const REMINDER_OFFSETS_MINUTES = [15, 60, 120, 1440, 2880, 10080] as const;
 
+/** The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script. */
+export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'] as const;
+
 export const dueStatusValues = ['owed', 'paid', 'waived'] as const;
 export type DueStatus = (typeof dueStatusValues)[number];
 

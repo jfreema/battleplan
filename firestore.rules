@@ -1288,7 +1288,7 @@ service cloud.firestore {
         && (incoming().pinned == false || isAdmin(incoming().groupId))
         && incoming().notifyTeam is bool
         && incoming().createdAt == request.time
-        && validDocument(incoming(), docId)
+        && validDocument(incoming(), docId, true)
         && (incoming().kind != 'file' || incoming().size <= maxUploadBytes());
       // DOC-5: the uploader or an admin renames and edits the description;
       // admins also pin and unpin. Everything else is fixed.
@@ -1296,7 +1296,7 @@ service cloud.firestore {
         && onlyChanges(docPinnerOk(resource.data.groupId)
              ? ['name', 'nameLower', 'description', 'pinned', 'updatedAt']
              : ['name', 'nameLower', 'description', 'updatedAt'])
-        && validDocument(incoming(), docId);
+        && validDocument(incoming(), docId, false);
       // DOC-5, SAFE-4: the uploader, an admin, or a super admin (resolving a
       // report). The file follows through onDocumentDeleted; clients never
       // delete Storage files.
@@ -1331,11 +1331,20 @@ service cloud.firestore {
         && (superAdmin() || isAdmin(d.groupId) || (isMember(d.groupId) && d.uploadedBy == uid()));
     }
 
+    // The photo types the app uploads (#131), shared/constants.json's
+    // photoContentTypes, as storage.rules' isPhoto: not every image/*,
+    // since an SVG can carry its own script.
+    function isPhoto(photoType) {
+      return photoType in ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'];
+    }
+
     // A document's own fields (ARCH §6.2). A file names its Storage path in
     // this document's folder of this team, an allowed type (storage.rules'
-    // isDocument), and its size up to 10 MB (STORE-1); a link names an
-    // http(s) URL. Neither carries the other's fields.
-    function validDocument(d, docId) {
+    // isDocument), checked when it's [added] (an edit can't change the type,
+    // so a file of a type taken before #131 can still be renamed), and its
+    // size up to 10 MB (STORE-1); a link names an http(s) URL. Neither
+    // carries the other's fields.
+    function validDocument(d, docId, added) {
       return d.keys().hasOnly(['groupId', 'kind', 'name', 'nameLower', 'description', 'pinned',
             'path', 'contentType', 'size', 'url', 'uploadedBy', 'uploaderName', 'notifyTeam',
             'createdAt', 'updatedAt'])
@@ -1348,7 +1357,7 @@ service cloud.firestore {
             ? d.path is string
               && d.path.matches('groups/' + d.groupId + '/documents/' + docId + '/[^/]+')
               && d.contentType is string
-              && (d.contentType.matches('image/.*') || d.contentType in [
+              && (!added || isPhoto(d.contentType) || d.contentType in [
                   'application/pdf', 'text/plain', 'text/csv', 'application/msword',
                   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                   'application/vnd.ms-excel',

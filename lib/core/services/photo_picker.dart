@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:battleplan/core/photo_location.dart';
+import 'package:battleplan/core/photo_type.dart';
 
 /// A photo picked for chat, already resized for upload.
 typedef PickedPhoto = ({Uint8List bytes, String contentType});
@@ -51,6 +52,9 @@ class LocationStrippingPhotoPicker implements PhotoPicker {
   @override
   bool get canUseCamera => _inner.canUseCamera;
 
-  static PickedPhoto _strip(PickedPhoto p) =>
-      (bytes: stripPhotoLocation(p.bytes), contentType: p.contentType);
+  /// [p] without its location, labeled by what it is (#131).
+  static PickedPhoto _strip(PickedPhoto p) {
+    final bytes = stripPhotoLocation(p.bytes);
+    return (bytes: bytes, contentType: uploadPhotoType(bytes, p.contentType));
+  }
 }

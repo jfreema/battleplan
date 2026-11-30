@@ -39,13 +39,19 @@ service firebase.storage {
       return group.storageBytes < group.storageQuotaBytes
         && group.get('archivedAt', null) == null;
     }
+    // The photo types the app uploads (#131), shared/constants.json's
+    // photoContentTypes: not every image/*, since an SVG can carry its own
+    // script and open in a browser from a Storage address.
+    function isPhoto(photoType) {
+      return photoType in ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'];
+    }
     function isImage(maxMb) {
-      return request.resource.contentType.matches('image/.*')
+      return isPhoto(request.resource.contentType)
         && request.resource.size <= maxMb * 1024 * 1024;
     }
     function isDocument(maxMb) {
       return request.resource.size <= maxMb * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
+        && (isPhoto(request.resource.contentType)
             || request.resource.contentType in [
               'application/pdf', 'text/plain', 'text/csv',
               'application/msword',

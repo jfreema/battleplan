@@ -182,6 +182,30 @@ describe('uploads with room (STORE-1)', () => {
   });
 });
 
+describe('only real photo types (#131)', () => {
+  it("takes the six photo types everywhere a photo goes, and documents' other types", async () => {
+    const types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'];
+    for (const [i, type] of types.entries()) {
+      await assertSucceeds(put('bob', `groups/roomy/messages/p${i}/0.jpg`, jpeg, type));
+      await assertSucceeds(put('alice', `groups/roomy/avatar/p${i}.jpg`, jpeg, type));
+      await assertSucceeds(put('alice', `users/alice/avatar/p${i}.jpg`, jpeg, type));
+      await assertSucceeds(put('bob', `groups/roomy/documents/p${i}/photo`, jpeg, type));
+    }
+    await assertSucceeds(put('bob', 'groups/roomy/documents/w1/plan.docx', jpeg,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
+  });
+
+  it('refuses an SVG, and any other image type, as a photo or a document', async () => {
+    for (const type of ['image/svg+xml', 'image/bmp', 'image/avif', 'image/tiff', 'image/x-icon']) {
+      await assertFails(put('bob', 'groups/roomy/messages/s1/0.jpg', jpeg, type));
+      await assertFails(put('alice', 'groups/roomy/avatar/s1.svg', jpeg, type));
+      await assertFails(put('alice', 'groups/roomy/theme/s1.svg', jpeg, type));
+      await assertFails(put('alice', 'users/alice/avatar/s1.svg', jpeg, type));
+      await assertFails(put('bob', 'groups/roomy/documents/s1/logo.svg', jpeg, type));
+    }
+  });
+});
+
 describe('profile photos (SET-1, SET-8)', () => {
   const del = (uid: string, path: string) => env.authenticatedContext(uid).storage().ref(path).delete().then(() => undefined);
 

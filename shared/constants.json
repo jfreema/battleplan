@@ -409,6 +409,7 @@
     "answerLinkTriesPerHour": 20
   },
   "reminderOffsetsMinutes": [15, 60, 120, 1440, 2880, 10080],
+  "photoContentTypes": ["image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif"],
   "inviteCodeAlphabet": "23456789ABCDEFGHJKMNPQRSTUVWXYZ",
   "teamColors": [
     "#2F5BEA",

@@ -187,6 +187,16 @@ const Map<int, int> retiredTeamColorValues = {
 /// The reminder times an event can have, in minutes before (SCHED-3).
 const List<int> reminderOffsetsMinutes = [15, 60, 120, 1440, 2880, 10080];
 
+/// The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script.
+const List<String> photoContentTypes = [
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+];
+
 enum DueStatus {
   owed('owed'),
   paid('paid'),

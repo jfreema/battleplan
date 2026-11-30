@@ -47,6 +47,7 @@ const DOCUMENT_DART = '../lib/features/documents/domain/document.dart';
 const constants = JSON.parse(read('../shared/constants.json')) as {
   enums: Record<string, string[]>;
   reminderOffsetsMinutes: number[];
+  photoContentTypes: string[];
   limits: Record<string, number>;
 };
 const enums = constants.enums;
@@ -76,7 +77,7 @@ function dartPlainEnum(path: string, name: string): string[] {
 }
 
 /** The document types people may upload that aren't images (DOC-2): the
- *  rules take any image/* by pattern and list the rest. */
+ *  rules take the photo types by isPhoto (#131) and list the rest. */
 function documentTypes(): string[] {
   const src = read(DOCUMENT_DART);
   const start = src.indexOf('const Map<String, String> documentContentTypes = {');
@@ -165,6 +166,10 @@ const TABLE: Entry[] = [
     values: documentTypes },
   { file: S, subject: 'request.resource.contentType', from: 'documentContentTypes in lib/features/documents/domain/document.dart',
     values: documentTypes },
+  // The photo types uploads take (#131): never every image/*, since an SVG
+  // can carry its own script.
+  { file: F, subject: 'photoType', from: 'photoContentTypes', values: () => constants.photoContentTypes },
+  { file: S, subject: 'photoType', from: 'photoContentTypes', values: () => constants.photoContentTypes },
 ];
 
 // ---- Finding the lists ----
