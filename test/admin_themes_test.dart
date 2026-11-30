@@ -108,6 +108,42 @@ void main() {
     expect(location(tester), '/admin/themes/dark');
   });
 
+  testWidgets("a saved color the scheme now ships with isn't counted as "
+      'changed (#127)', (tester) async {
+    await open(
+      tester,
+      size: const Size(1280, 3000),
+      config: AppConfig(
+        campThemes: {
+          // Prod's Black: two colors the scheme ships with since #127, a
+          // header and no sprinkles.
+          TeamScheme.dark: CampTheme(
+            colors: {
+              CampColor.balloon: CampPalette.black.balloon.toARGB32(),
+              CampColor.ink: CampPalette.black.ink.toARGB32(),
+            },
+            header: HeaderStyle.topo,
+            sprinkles: false,
+          ),
+          // Only colors it ships with: as it ships.
+          TeamScheme.navy: CampTheme(
+            colors: {CampColor.red: CampPalette.navySteel.red.toARGB32()},
+          ),
+          // One color of its own among them.
+          TeamScheme.candypop: CampTheme(
+            colors: {
+              CampColor.balloon: CampPalette.trueRoyal.balloon.toARGB32(),
+              CampColor.red: _coral,
+            },
+          ),
+        },
+      ),
+    );
+    expect(find.text('Topo map header · No sprinkles'), findsOneWidget);
+    expect(find.text('1 color changed'), findsOneWidget);
+    expect(find.text('As it ships'), findsNWidgets(bootCampSchemes.length - 2));
+  });
+
   testWidgets('only super admins get there; any other address goes to the '
       'list', (tester) async {
     await open(tester, user: _coach);

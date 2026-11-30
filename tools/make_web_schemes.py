@@ -242,6 +242,7 @@ def check_root(black):
     want = {
         "--page": hex6(black["page"]), "--band": hex6(black["tabBar"]), "--text": hex6(black["text"]),
         "--card": hex6(black["panel"]), "--trim": hex6(trim), "--drop": hex6(black["shadow"]),
+        "--rim": hex6(black["ink"]), "--ink": hex6(black["ink"]),
         "--trim-text": hex6(readable(trim, [black["page"], black["tabBar"], black["panel"]])),
         "--red": hex6(red), "--green": hex6(black["green"]), "--orange": hex6(black["orange"]),
         "--blue": hex6(black["blue"]), "--purple": hex6(black["purple"]),

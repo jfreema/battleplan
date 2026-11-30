@@ -174,14 +174,24 @@ String headerStyleLabel(
   HeaderStyle.halftone => l10n.headerHalftone,
 };
 
-/// What's changed in [theme], in a line: its header background, its
-/// sprinkles turned off, and how many colors.
-String _changes(AppLocalizations l10n, CampTheme theme) => [
-  if (theme.header != HeaderStyle.camo)
-    l10n.adminThemeHeaderNamed(headerStyleLabel(l10n, theme.header)),
-  if (!theme.sprinkles) l10n.adminThemeNoSprinkles,
-  if (theme.colors.isNotEmpty) l10n.adminThemeChangedCount(theme.colors.length),
-].join(' · ');
+/// What's changed in [scheme]'s saved [theme], in a line: its header
+/// background, its sprinkles turned off, and how many colors differ from
+/// what the scheme ships with. A saved color the scheme has since been
+/// given is no change (#127: prod's saved colors became the schemes' own,
+/// and stay saved for the apps from before).
+String _changes(AppLocalizations l10n, TeamScheme scheme, CampTheme theme) {
+  final base = SchemeRoles.builtIn(scheme).palette;
+  final colors = theme.colors.entries
+      .where((e) => e.value != base.colorOf(e.key).toARGB32())
+      .length;
+  final parts = [
+    if (theme.header != HeaderStyle.camo)
+      l10n.adminThemeHeaderNamed(headerStyleLabel(l10n, theme.header)),
+    if (!theme.sprinkles) l10n.adminThemeNoSprinkles,
+    if (colors > 0) l10n.adminThemeChangedCount(colors),
+  ];
+  return parts.isEmpty ? l10n.adminThemeAsShipped : parts.join(' · ');
+}
 
 /// Themes (#88): every Boot Camp Mix scheme, each with a strip of its colors as
 /// they're drawn, and how many are changed. A scheme whose saved colors
@@ -215,7 +225,7 @@ class AdminThemesScreen extends ConsumerWidget {
                     null => l10n.adminThemeAsShipped,
                     final theme when !campThemeReads(scheme, theme) =>
                       l10n.adminThemeTurnedOff,
-                    final theme => _changes(l10n, theme),
+                    final theme => _changes(l10n, scheme, theme),
                   }),
                   trailing: const Icon(AppIcons.chevronRight),
                   onTap: () => context.go('/admin/themes/${scheme.value}'),

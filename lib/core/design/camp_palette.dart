@@ -249,10 +249,15 @@ final class CampPalette {
   );
 
   /// Black: a black page, charcoal panels, cream lettering, night
-  /// camouflage; olive drab shadows, your own balloons light blue, coral
-  /// trim, and games, send and alerts yellow (#121).
+  /// camouflage; olive drab shadows, your own balloons blue, coral trim,
+  /// and games, send and alerts yellow (#121). Its ink (outlines and the
+  /// tags' lettering) is the camouflage's charcoal and its balloons the
+  /// scheme's blue since #127 (the owner's theme editor colors in prod,
+  /// made the scheme's own on 2026-11-29: "make the current state of
+  /// production theme colors the default/factory colors"; ink was black
+  /// and balloons light blue, #93CFF5).
   static const black = CampPalette(
-    ink: Color(0xFF000000),
+    ink: Color(0xFF23241F),
     shadow: Color(0xFF363A28),
     page: Color(0xFF0D0D0C),
     pageDots: Color(0x0EF4EAD0),
@@ -265,7 +270,7 @@ final class CampPalette {
     // Coral in the mustard's place, and the mustard in red's (#121): as
     // Army green.
     mustard: Color(0xFFFF7F66),
-    balloon: Color(0xFF93CFF5),
+    balloon: Color(0xFF4F93B9),
     red: Color(0xFFF2C230),
     blue: Color(0xFF4F93B9),
     green: Color(0xFF8DC63F),
@@ -363,8 +368,10 @@ final class CampPalette {
   /// more of a candy/lemon yellow color."; renamed in #125, 2026-11-29:
   /// 'rename the Royal and Yellow theme to "True Royal"'), in Candy Pop's
   /// place and its stored value:
-  /// a royal-blue page, panels a shade lighter, white lettering, candy lemon
-  /// yellow trim and balloons, practices in sky blue so they show on the
+  /// a royal-blue page, panels a shade lighter, white lettering, cream
+  /// trim and blue balloons (candy lemon yellow both until #127, the
+  /// owner's theme editor colors in prod made the scheme's own; the ball
+  /// chain stays lemon yellow), practices in sky blue so they show on the
   /// royal, coral where it had red, and headers with no camouflage: the
   /// page's royal under its dots ([CandyTouches.plainHeader]). The four
   /// camouflage colors stay for the theme editor's other header patterns.
@@ -379,8 +386,8 @@ final class CampPalette {
     muted: Color(0xFFC9D3F2),
     panelText: Color(0xFFFFFFFF),
     panelMuted: Color(0xFFC9D3F2),
-    mustard: Color(0xFFFFE240),
-    balloon: Color(0xFFFFE240),
+    mustard: Color(0xFFF4EAD0),
+    balloon: Color(0xFF4F93B9),
     // Graphite's coral, in place of red (#117).
     red: Color(0xFFF26A50),
     blue: Color(0xFF6FC0FF),
@@ -439,7 +446,9 @@ final class CampPalette {
   /// Geaux Tigahs (#86, owner's request: "Geaux Tigahs (purple)"): a purple
   /// page, panels a shade lighter, white lettering, and gold where the
   /// others have mustard; social events in lavender so they show on the
-  /// purple. Colors only: no school's name, logo, or mark.
+  /// purple, and games, send and alerts lavender too since #127 (red until
+  /// then; the owner's theme editor color in prod, made the scheme's own).
+  /// Colors only: no school's name, logo, or mark.
   static const purpleGold = CampPalette(
     ink: Color(0xFF170730),
     shadow: Color(0xFF170730),
@@ -453,7 +462,7 @@ final class CampPalette {
     panelMuted: Color(0xFFD5C6F0),
     mustard: Color(0xFFFDD023),
     balloon: Color(0xFFFDD023),
-    red: Color(0xFFE8473A),
+    red: Color(0xFFB08AE0),
     blue: Color(0xFF5AA5EE),
     green: Color(0xFF7FCB52),
     orange: Color(0xFFF79A3C),
@@ -511,7 +520,9 @@ final class CampPalette {
 
   /// Navy Steel (#89, "Add Navy Steel theme to the app, as well"; style 39):
   /// a deep navy page, steel-gray panels, white lettering, trim and
-  /// balloons, steel camouflage.
+  /// balloons, steel camouflage, and games, send and alerts in the site's
+  /// coral since #127 (red until then; the owner's theme editor color in
+  /// prod, made the scheme's own).
   static const navySteel = CampPalette(
     ink: Color(0xFF02060F),
     shadow: Color(0xFF02060F),
@@ -525,7 +536,7 @@ final class CampPalette {
     panelMuted: Color(0xFFAFBACB),
     mustard: Color(0xFFF2F5FA),
     balloon: Color(0xFFF2F5FA),
-    red: Color(0xFFE2463A),
+    red: Color(0xFFFF7F66),
     blue: Color(0xFF5AA0E0),
     green: Color(0xFF7CC84E),
     orange: Color(0xFFF5943A),

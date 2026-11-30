@@ -25,7 +25,7 @@ import 'helpers/two_letterings.dart';
 /// in #106).
 const _tokens = <String, List<int>>{
   'ink': [
-    0xFF1A1A18, 0xFF000000, 0xFF1A1A18, //
+    0xFF1A1A18, 0xFF23241F, 0xFF1A1A18, //
     0xFF0B1531, 0xFF050B24, 0xFF0B0B0B, 0xFF170730,
     0xFF070A0D, 0xFF02060F, 0xFF050D09,
     0xFF24231B, 0xFF2B1A4A,
@@ -86,20 +86,20 @@ const _tokens = <String, List<int>>{
   ],
   'mustard': [
     0xFFFF7F66, 0xFFFF7F66, 0xFFEFBE2B, //
-    0xFFF5C731, 0xFFFFE240, 0xFFC9CED6, 0xFFFDD023,
+    0xFFF5C731, 0xFFF4EAD0, 0xFFC9CED6, 0xFFFDD023,
     0xFFFF7F66, 0xFFF2F5FA, 0xFFFFFFFF,
     0xFFA3A95A, 0xFFFF8CC6,
   ],
   'balloon': [
-    0xFFF2C230, 0xFF93CFF5, 0xFFEFBE2B, //
-    0xFFF5C731, 0xFFFFE240, 0xFFC9CED6, 0xFFFDD023,
+    0xFFF2C230, 0xFF4F93B9, 0xFFEFBE2B, //
+    0xFFF5C731, 0xFF4F93B9, 0xFFC9CED6, 0xFFFDD023,
     0xFF93CFF5, 0xFFF2F5FA, 0xFFFFFFFF,
     0xFFA3A95A, 0xFFFF8CC6,
   ],
   'red': [
     0xFFF2C230, 0xFFF2C230, 0xFFD4432C, //
-    0xFFF26A50, 0xFFF26A50, 0xFFEE4B37, 0xFFE8473A,
-    0xFFF2C230, 0xFFE2463A, 0xFFE5483A,
+    0xFFF26A50, 0xFFF26A50, 0xFFEE4B37, 0xFFB08AE0,
+    0xFFF2C230, 0xFFFF7F66, 0xFFE5483A,
     0xFFC9452E, 0xFFF2473D,
   ],
   'blue': [
@@ -545,8 +545,8 @@ void main() {
         expect(c.blueRaspberry.face, p.blue);
         expect(c.bubblegum.face, p.purple);
       }
-      // Your balloon: yellow in Army green, light blue in Black and
-      // Graphite (#121).
+      // Your balloon: yellow in Army green (#121), light blue in Graphite
+      // (#121), and Black's blue in Black (#127, the owner's prod color).
       expect(
         GumdropColors.forScheme(TeamScheme.army).you.face,
         const Color(0xFFF2C230),
@@ -557,7 +557,7 @@ void main() {
       );
       expect(
         GumdropColors.forScheme(TeamScheme.dark).you.face,
-        const Color(0xFF93CFF5),
+        const Color(0xFF4F93B9),
       );
     });
 
@@ -657,13 +657,13 @@ void main() {
       }
     });
 
-    test('True Royal has a candy lemon yellow where it had gold, and is '
-        'the one scheme with plain headers (#117)', () {
+    test('True Royal has cream trim and blue balloons (#127), its ball chain '
+        'the candy lemon yellow that was its gold (#117), and is the one '
+        'scheme with plain headers', () {
       const p = CampPalette.trueRoyal;
-      const lemon = Color(0xFFFFE240);
-      expect(p.mustard, lemon);
-      expect(p.balloon, lemon);
-      expect(p.ballChain, lemon);
+      expect(p.mustard, const Color(0xFFF4EAD0));
+      expect(p.balloon, const Color(0xFF4F93B9));
+      expect(p.ballChain, const Color(0xFFFFE240));
       expect(SchemeRoles.of(TeamScheme.candypop).palette, same(p));
       expect(
         [
