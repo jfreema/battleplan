@@ -141,6 +141,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   bool _saving = false;
   bool _tried = false;
 
+  /// A team event's title, picked from the list (#138); null on a group,
+  /// whose titles are typed.
+  TitleChoice? _choice;
+
   Event? get _editing => widget.editing;
   bool get _isNew => _editing == null;
   bool get _seriesEdit => _editing?.inSeries ?? false;
@@ -185,7 +189,12 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       );
     }
     _initial = _draft;
-    _title.text = _draft.title;
+    // On a team the title is picked from a list, and only Other's is
+    // typed (#138).
+    if (group.hasPlayers) _choice = TitleChoice.of(_draft);
+    _title.text = _choice == null || _choice == TitleChoice.other
+        ? _draft.title
+        : '';
     _notes.text = _draft.description;
     _place.text = _draft.locationName;
     _address.text = _draft.locationAddress;
@@ -221,7 +230,13 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 
   /// The draft with what's typed in the text fields.
   EventDraft get _current => _draft.copyWith(
-    title: _title.text,
+    title:
+        _choice?.titleWith(
+          _opponent.text,
+          _draft.homeAway,
+          typed: _title.text,
+        ) ??
+        _title.text,
     description: _notes.text,
     locationName: _place.text,
     locationAddress: _address.text,
@@ -230,6 +245,32 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 
   void _set(EventDraft Function(EventDraft d) change) =>
       setState(() => _draft = change(_draft));
+
+  /// A type chip was picked. On a team the Title list follows it (a Social
+  /// goes to Other), unless the list is on Other, where the title is the
+  /// person's own, and a scrimmage stays one under Game (#138).
+  void _pickType(EventType type) => setState(() {
+    _draft = _draft.copyWith(type: type);
+    final choice = _choice;
+    if (choice == null || choice == TitleChoice.other) return;
+    if (choice.type != type) _choice = TitleChoice.forType(type);
+  });
+
+  /// A title was picked from the list (#138): it sets the type too
+  /// (Scrimmage is a Game). Other leaves a Social a Social, which has no
+  /// place of its own on the list.
+  void _pickTitle(TitleChoice choice) => setState(() {
+    _choice = choice;
+    if (choice == TitleChoice.other && _draft.type == EventType.social) return;
+    _draft = _draft.copyWith(type: choice.type);
+  });
+
+  /// [choice] as the Title list writes it.
+  static String _titleLabel(AppLocalizations l10n, TitleChoice choice) =>
+      switch (choice) {
+        TitleChoice.scrimmage => l10n.eventTitleScrimmage,
+        _ => typeLabel(l10n, choice.type),
+      };
 
   void _setRepeat(RepeatRule Function(RepeatRule r) change) =>
       _set((d) => d.copyWith(repeat: change(d.repeat ?? const RepeatRule())));
@@ -572,7 +613,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                           avatar: Icon(typeIcon(t), size: 18),
                           label: Text(typeLabel(l10n, t)),
                           selected: d.type == t,
-                          onSelected: (_) => _set((d) => d.copyWith(type: t)),
+                          onSelected: (_) => _pickType(t),
                         ),
                     ],
                   ),
@@ -610,29 +651,69 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     ),
                     const SizedBox(height: Space.md),
                   ],
-                  TextField(
-                    controller: _title,
-                    focusNode: _titleFocus,
-                    maxLength: Limits.eventTitleMax,
-                    buildCounter: _nearLimit,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventTitle,
-                      border: const OutlineInputBorder(),
-                      // What a blank title saves as, shown in the field so
-                      // it's seen before Save, and following the type: "vs.
-                      // Eagles", "Practice" (SCHED-3, #17). The label sits
-                      // above it.
-                      hintText: d.autoTitle.isEmpty ? null : d.autoTitle,
-                      floatingLabelBehavior: d.autoTitle.isEmpty
-                          ? null
-                          : FloatingLabelBehavior.always,
-                      errorText: _tried && d.effectiveTitle.isEmpty
-                          ? l10n.eventProblemTitle
-                          : null,
+                  if (_choice case final choice?) ...[
+                    // On a team the title is picked (#138); what it shows
+                    // as, when that isn't the word picked: "vs. Eagles".
+                    DropdownButtonFormField<TitleChoice>(
+                      key: ValueKey(choice),
+                      initialValue: choice,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.eventTitle,
+                        border: const OutlineInputBorder(),
+                        helperText:
+                            choice == TitleChoice.other ||
+                                d.effectiveTitle == _titleLabel(l10n, choice)
+                            ? null
+                            : l10n.eventTitleShowsAs(d.effectiveTitle),
+                      ),
+                      items: [
+                        for (final c in TitleChoice.values)
+                          DropdownMenuItem(
+                            value: c,
+                            child: Text(_titleLabel(l10n, c)),
+                          ),
+                      ],
+                      onChanged: (c) {
+                        if (c == null) return;
+                        _pickTitle(c);
+                        // Other's box is next, ready to type in.
+                        if (c == TitleChoice.other) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) _titleFocus.requestFocus();
+                          });
+                        }
+                      },
                     ),
-                    onChanged: (_) => setState(() {}),
-                  ),
+                    if (choice == TitleChoice.other)
+                      const SizedBox(height: Space.md),
+                  ],
+                  if (_choice == null || _choice == TitleChoice.other)
+                    TextField(
+                      controller: _title,
+                      focusNode: _titleFocus,
+                      maxLength: Limits.eventTitleMax,
+                      buildCounter: _nearLimit,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: _choice == null
+                            ? l10n.eventTitle
+                            : l10n.eventTitleTyped,
+                        border: const OutlineInputBorder(),
+                        // What a blank title saves as, shown in the field
+                        // so it's seen before Save, and following the type:
+                        // "vs. Eagles", "Practice" (SCHED-3, #17). The
+                        // label sits above it.
+                        hintText: d.autoTitle.isEmpty ? null : d.autoTitle,
+                        floatingLabelBehavior: d.autoTitle.isEmpty
+                            ? null
+                            : FloatingLabelBehavior.always,
+                        errorText: _tried && d.effectiveTitle.isEmpty
+                            ? l10n.eventProblemTitle
+                            : null,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
                   section(l10n.eventWhen),
                   Focus(
                     focusNode: _dateFocus,

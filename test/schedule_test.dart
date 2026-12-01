@@ -20,6 +20,7 @@ import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -47,6 +48,28 @@ void main() {
   DateTime today() {
     final w = ZonedTime.wallClock(zone, DateTime.now());
     return DateTime.utc(w.year, w.month, w.day);
+  }
+
+  /// The Title list on a team's event form (#138), and what it's on.
+  final titleList = find.byType(DropdownButtonFormField<TitleChoice>);
+  TitleChoice titlePicked(WidgetTester tester) => tester
+      .widget<DropdownButtonFormField<TitleChoice>>(titleList)
+      .initialValue!;
+
+  /// Picks [label] from the Title list.
+  Future<void> pickTitle(WidgetTester tester, String label) async {
+    await tester.ensureVisible(titleList);
+    await tester.tap(titleList);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  /// On a team a title is typed under Other, in its own box (#138).
+  final titleBox = find.widgetWithText(TextField, 'What is it?');
+  Future<void> typeTitle(WidgetTester tester, String text) async {
+    await pickTitle(tester, 'Other');
+    await tester.enterText(titleBox, text);
   }
 
   /// An event [days] from today at [hour] in Chicago, 90 minutes long.
@@ -675,7 +698,7 @@ void main() {
       final rsvps = await openSchedule(tester, role: MemberRole.admin);
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Dinner');
+      await typeTitle(tester, 'Dinner');
       // An event goes in the chat only when its creator checks Post to
       // chat (owner's request 2026-11-10).
       for (final (label, on) in [
@@ -704,10 +727,7 @@ void main() {
       final rsvps = await openSchedule(tester, role: MemberRole.admin);
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Title'),
-        'Tournament',
-      );
+      await typeTitle(tester, 'Tournament');
       Finder chip(String label) => find.widgetWithText(FilterChip, label);
       // A timed event: every choice, and No reminders on (the default).
       await tester.ensureVisible(chip('15 min'));
@@ -777,10 +797,8 @@ void main() {
       final rsvps = await openSchedule(tester, role: MemberRole.admin);
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Title'),
-        'Practice',
-      );
+      // A team's new event is a Practice until another is picked (#138).
+      expect(titlePicked(tester), TitleChoice.practice);
       Finder chip(String label) => find.widgetWithText(FilterChip, label);
       bool on(String label) => tester.widget<FilterChip>(chip(label)).selected;
       await tester.ensureVisible(chip('No reminders'));
@@ -846,10 +864,8 @@ void main() {
       );
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Title'),
-        'Practice',
-      );
+      // A team's new event is a Practice until another is picked (#138).
+      expect(titlePicked(tester), TitleChoice.practice);
       await tester.tap(find.text("Doesn't repeat"));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Weekly').last);
@@ -884,7 +900,7 @@ void main() {
       await openSchedule(tester, role: MemberRole.admin);
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Half');
+      await typeTitle(tester, 'Half');
       await tester.tap(find.byTooltip('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this event?'), findsOneWidget);
@@ -904,13 +920,18 @@ void main() {
       return rect.top >= 0 && rect.bottom <= size.height;
     }
 
-    testWidgets('a Practice, Meeting or Social left untitled saves as its '
-        'type, which the Title field shows, following the type (#17)', (
-      tester,
-    ) async {
-      final rsvps = await openSchedule(tester, role: MemberRole.admin);
+    testWidgets('on a group, a Practice, Meeting or Social left untitled '
+        'saves as its type, which the Title field shows, following the type '
+        '(#17)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        basicGroup: true,
+      );
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
+      // A group's title is typed, as it always was (#138).
+      expect(titleList, findsNothing);
       expect(field(tester, 'Title').decoration?.hintText, 'Practice');
       await tester.tap(find.text('Meeting'));
       await tester.pumpAndSettle();
@@ -924,6 +945,201 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(rsvps.events.events.values.single.title, 'Social');
+    });
+
+    group("a team's title is picked from a list (#138)", () {
+      Finder typeChip(String label) => find.widgetWithText(ChoiceChip, label);
+      bool chipOn(WidgetTester tester, String label) =>
+          tester.widget<ChoiceChip>(typeChip(label)).selected;
+
+      Future<FakeRsvpRepository> newEvent(WidgetTester tester) async {
+        final rsvps = await openSchedule(tester, role: MemberRole.admin);
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        return rsvps;
+      }
+
+      Future<Event> save(WidgetTester tester, FakeRsvpRepository rsvps) async {
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        return rsvps.events.events.values.single;
+      }
+
+      testWidgets('Practice, Game, Scrimmage, Meeting and Other, with no '
+          'box to type in until Other', (tester) async {
+        final rsvps = await newEvent(tester);
+        expect(titlePicked(tester), TitleChoice.practice);
+        expect(find.widgetWithText(TextField, 'Title'), findsNothing);
+        expect(titleBox, findsNothing);
+        await tester.tap(titleList);
+        await tester.pumpAndSettle();
+        // The open list's rows (the box itself shows the one picked).
+        final rows = tester
+            .widgetList<DropdownMenuItem<TitleChoice>>(
+              find.byType(DropdownMenuItem<TitleChoice>),
+            )
+            .map((item) => (item.child as Text).data);
+        expect(rows.toSet().toList(), [
+          'Practice',
+          'Game',
+          'Scrimmage',
+          'Meeting',
+          'Other',
+        ]);
+        await tester.tap(find.text('Meeting').last);
+        await tester.pumpAndSettle();
+        // The type follows the title.
+        expect(chipOn(tester, 'Meeting'), isTrue);
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'Meeting');
+        expect(saved.type, EventType.meeting);
+      });
+
+      testWidgets('a Game is "Game" until it has an opponent, then "vs. '
+          'Eagles", which the list says', (tester) async {
+        final rsvps = await newEvent(tester);
+        await pickTitle(tester, 'Game');
+        expect(chipOn(tester, 'Game'), isTrue);
+        expect(find.textContaining('Shows as'), findsNothing);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Opponent'),
+          'Eagles',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Shows as “vs. Eagles”'), findsOneWidget);
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'vs. Eagles');
+        expect(saved.type, EventType.game);
+      });
+
+      testWidgets('a Game without an opponent saves as "Game"', (tester) async {
+        final rsvps = await newEvent(tester);
+        await pickTitle(tester, 'Game');
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'Game');
+        expect(saved.type, EventType.game);
+      });
+
+      testWidgets('a Scrimmage is a game, named with its opponent', (
+        tester,
+      ) async {
+        final rsvps = await newEvent(tester);
+        await pickTitle(tester, 'Scrimmage');
+        expect(chipOn(tester, 'Game'), isTrue);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Opponent'),
+          'Eagles',
+        );
+        await tester.tap(find.text('Away'));
+        await tester.pumpAndSettle();
+        expect(find.text('Shows as “Scrimmage @ Eagles”'), findsOneWidget);
+        // Tapping Game again keeps it a scrimmage.
+        await tester.tap(typeChip('Game'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.scrimmage);
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'Scrimmage @ Eagles');
+        expect(saved.type, EventType.game);
+        expect(saved.opponent, 'Eagles');
+      });
+
+      testWidgets('Other shows a box for the title, and needs one', (
+        tester,
+      ) async {
+        final rsvps = await newEvent(tester);
+        await pickTitle(tester, 'Other');
+        expect(chipOn(tester, 'Other'), isTrue);
+        // The box is there, with the cursor in it.
+        expect(tester.widget<TextField>(titleBox).focusNode?.hasFocus, isTrue);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, isEmpty);
+        expect(
+          tester.widget<TextField>(titleBox).decoration?.errorText,
+          'Add a title',
+        );
+        await tester.enterText(titleBox, 'Picture day');
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'Picture day');
+        expect(saved.type, EventType.other);
+      });
+
+      testWidgets('the type chips move the list, but not off Other, so a '
+          'game can have its own name', (tester) async {
+        final rsvps = await newEvent(tester);
+        await tester.tap(typeChip('Meeting'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.meeting);
+        await tester.tap(typeChip('Game'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.game);
+        // A Social isn't on the list: it's an Other, titled "Social"
+        // unless it's named.
+        await tester.tap(typeChip('Social'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.other);
+        expect(
+          tester.widget<TextField>(titleBox).decoration?.hintText,
+          'Social',
+        );
+        await tester.enterText(titleBox, 'Championship');
+        await tester.tap(typeChip('Game'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.other);
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'Championship');
+        expect(saved.type, EventType.game);
+      });
+
+      testWidgets('an event opens on its own title: a named one on Other '
+          'with the name, a scrimmage on Scrimmage', (tester) async {
+        final scrimmage = event(
+          'e2',
+          days: 2,
+          title: 'Scrimmage vs. Eagles',
+          type: EventType.game,
+        ).copyWith(opponent: 'Eagles');
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          events: [
+            event('e1', title: 'Hitting practice'),
+            scrimmage,
+          ],
+        );
+        await openDetails(tester, 'Hitting practice');
+        await menu(tester, 'Edit');
+        expect(titlePicked(tester), TitleChoice.other);
+        expect(
+          tester.widget<TextField>(titleBox).controller?.text,
+          'Hitting practice',
+        );
+        // It's still a practice, and saving changes nothing of it.
+        expect(chipOn(tester, 'Practice'), isTrue);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Notes'),
+          'Bring a bat',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.events['e1']!.title, 'Hitting practice');
+        expect(rsvps.events.events['e1']!.type, EventType.practice);
+
+        unawaited(
+          GoRouter.of(tester.element(find.byType(Navigator).first))
+              .push('/g/a/schedule/e/e2/edit'),
+        );
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.scrimmage);
+        // A new opponent renames it.
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Opponent'),
+          'Hawks',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.events['e2']!.title, 'Scrimmage vs. Hawks');
+      });
     });
 
     testWidgets('Save goes to the field with the problem: it scrolls there, '
@@ -951,7 +1167,7 @@ void main() {
         300,
         scrollable: form,
       );
-      expect(onScreen(tester, 'Title'), isFalse);
+      expect(onScreen(tester, 'What is it?'), isFalse);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(
@@ -961,9 +1177,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(onScreen(tester, 'Title'), isTrue);
-      expect(field(tester, 'Title').focusNode?.hasFocus, isTrue);
-      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Fun');
+      expect(onScreen(tester, 'What is it?'), isTrue);
+      expect(field(tester, 'What is it?').focusNode?.hasFocus, isTrue);
+      await tester.enterText(titleBox, 'Fun');
       // Too long, as an old event or a paste could be: each field in turn.
       for (final (label, max) in [
         ('Place', Limits.locationNameMax),
@@ -993,7 +1209,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining(RegExp(r'^\d+/\d+$')), findsNothing);
       const max = Limits.eventTitleMax;
-      final title = find.widgetWithText(TextField, 'Title');
+      // A team types a title only under Other (#138).
+      await pickTitle(tester, 'Other');
+      final title = titleBox;
       await tester.enterText(title, 'x' * (max * 0.8 - 1).ceil());
       await tester.pump();
       expect(find.textContaining(RegExp(r'^\d+/\d+$')), findsNothing);
@@ -1114,13 +1332,14 @@ void main() {
       await openDetails(tester, 'vs. Eagles');
       await menu(tester, 'Duplicate');
       // The title stays automatic, so it follows the new opponent.
-      expect(find.widgetWithText(TextField, 'vs. Eagles'), findsOneWidget);
+      expect(titlePicked(tester), TitleChoice.game);
+      expect(find.text('Shows as “vs. Eagles”'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(TextField, 'Opponent'),
         'Hawks',
       );
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextField, 'vs. Hawks'), findsOneWidget);
+      expect(find.text('Shows as “vs. Hawks”'), findsOneWidget);
       // The deadline waits for the date, then lands as far before it.
       await tester.scrollUntilVisible(
         find.text('Set from the date you pick'),
@@ -2439,14 +2658,11 @@ void main() {
       expect(find.text('Edit event'), findsOneWidget);
       // One event of a series doesn't get its own repeat rule.
       expect(find.text('Repeat'), findsNothing);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Practice'),
-        'Scrimmage',
-      );
+      await typeTitle(tester, 'Hitting');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(rsvps.events.calls, ['updateSeries this']);
-      expect(rsvps.events.lastTemplate?.title, 'Scrimmage');
+      expect(rsvps.events.lastTemplate?.title, 'Hitting');
     });
   });
 

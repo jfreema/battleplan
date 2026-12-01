@@ -295,6 +295,68 @@ abstract class EventDraft with _$EventDraft {
   }
 }
 
+/// A team event's title, picked from a list instead of typed (#138, owner's
+/// request 2026-12-01; SCHED-3): Practice, Game, Scrimmage, Meeting, or
+/// Other, which shows a box to type it. A group's events keep the typed
+/// title. Each choice is a type and a title, both saved as they always
+/// were: nothing new is stored.
+enum TitleChoice {
+  practice,
+  game,
+  scrimmage,
+  meeting,
+  other;
+
+  /// The type picking this sets. A scrimmage is a game: it has an
+  /// opponent, home or away, and an arrival time, and counts with Games.
+  EventType get type => switch (this) {
+    practice => EventType.practice,
+    game || scrimmage => EventType.game,
+    meeting => EventType.meeting,
+    other => EventType.other,
+  };
+
+  /// Where the list goes when [type]'s chip is picked: a Social has no
+  /// place on it, so it's an Other.
+  static TitleChoice forType(EventType type) => switch (type) {
+    EventType.practice => practice,
+    EventType.game => game,
+    EventType.meeting => meeting,
+    EventType.social || EventType.other => other,
+  };
+
+  /// The title this saves with [opponent], as [EventDraft.title]: empty
+  /// where the draft titles itself ("Practice", "Meeting", a game's "vs.
+  /// Eagles"), "Game" for a game without an opponent yet, and "Scrimmage",
+  /// "Scrimmage vs. Eagles" or "Scrimmage @ Eagles". [typed] for Other.
+  /// Saved as text, so in English, as [autoTypeTitle]'s are.
+  String titleWith(String opponent, HomeAway? homeAway, {String typed = ''}) {
+    final versus = autoGameTitle(opponent, homeAway);
+    return switch (this) {
+      practice || meeting => '',
+      game => versus.isEmpty ? 'Game' : '',
+      scrimmage => versus.isEmpty ? 'Scrimmage' : 'Scrimmage $versus',
+      other => typed,
+    };
+  }
+
+  /// The choice [draft] stands for, as when an event is opened for
+  /// editing: the one of its type that would save its very title, or else
+  /// Other, with the title in the box. So a practice called "Hitting
+  /// practice" opens on Other and keeps its name and its type.
+  static TitleChoice of(EventDraft draft) {
+    final title = draft.effectiveTitle;
+    for (final c in [practice, game, scrimmage, meeting]) {
+      if (c.type != draft.type) continue;
+      final saved = draft.copyWith(
+        title: c.titleWith(draft.opponent, draft.homeAway),
+      );
+      if (saved.effectiveTitle == title) return c;
+    }
+    return other;
+  }
+}
+
 /// When a new event starts unless changed: 6 PM (SCHED-3).
 const int defaultStartMinutes = 18 * 60;
 

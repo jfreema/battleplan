@@ -321,6 +321,84 @@ void main() {
       expect(blank.copyWith(title: ' Scrimmage ').effectiveTitle, 'Scrimmage');
     });
 
+    test("a team's title list: what each choice saves, its type, and the "
+        'choice an event opens on (#138)', () {
+      const zone = 'America/Chicago';
+      // What each saves as the draft's title, by opponent.
+      for (final (choice, none, home, away) in [
+        (TitleChoice.practice, 'Practice', 'Practice', 'Practice'),
+        (TitleChoice.meeting, 'Meeting', 'Meeting', 'Meeting'),
+        (TitleChoice.game, 'Game', 'vs. Eagles', '@ Eagles'),
+        (
+          TitleChoice.scrimmage,
+          'Scrimmage',
+          'Scrimmage vs. Eagles',
+          'Scrimmage @ Eagles',
+        ),
+      ]) {
+        for (final (opponent, side, title) in [
+          ('', null, none),
+          (' Eagles ', HomeAway.home, home),
+          ('Eagles', HomeAway.away, away),
+        ]) {
+          final d = EventDraft(
+            timeZone: zone,
+            type: choice.type,
+            opponent: opponent,
+            homeAway: side,
+            title: choice.titleWith(opponent, side),
+          );
+          expect(d.effectiveTitle, title, reason: '$choice "$opponent"');
+          // And it opens on the same choice again.
+          expect(TitleChoice.of(d), choice, reason: '$choice "$opponent"');
+        }
+      }
+      // Other saves what's typed.
+      expect(
+        TitleChoice.other.titleWith('Eagles', null, typed: 'Final'),
+        'Final',
+      );
+      // A scrimmage is a game; a Social goes to Other.
+      expect(TitleChoice.scrimmage.type, EventType.game);
+      expect(TitleChoice.forType(EventType.social), TitleChoice.other);
+      for (final c in TitleChoice.values) {
+        if (c != TitleChoice.scrimmage) {
+          expect(TitleChoice.forType(c.type), c);
+        }
+      }
+      // An event with a name of its own opens on Other, whatever its type,
+      // and so does a word from the list on another type.
+      for (final d in [
+        const EventDraft(timeZone: zone, title: 'Hitting practice'),
+        const EventDraft(timeZone: zone, type: EventType.game, title: 'Final'),
+        const EventDraft(
+          timeZone: zone,
+          type: EventType.game,
+          opponent: 'Eagles',
+          title: 'Game',
+        ),
+        const EventDraft(
+          timeZone: zone,
+          type: EventType.game,
+          opponent: 'Eagles',
+          title: 'Scrimmage vs. Hawks',
+        ),
+        const EventDraft(
+          timeZone: zone,
+          type: EventType.other,
+          title: 'Practice',
+        ),
+        const EventDraft(timeZone: zone, type: EventType.social),
+        const EventDraft(
+          timeZone: zone,
+          type: EventType.meeting,
+          title: 'Parents',
+        ),
+      ]) {
+        expect(TitleChoice.of(d), TitleChoice.other, reason: '$d');
+      }
+    });
+
     test('an event titled as its type stays untitled when edited or '
         'duplicated, so its title follows the type (#17)', () {
       Event event(EventType type, String title) => Event(
