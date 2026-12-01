@@ -23,7 +23,7 @@ Keep it true to the app: change this page when a feature it names changes. Don't
 Team chat, schedule, RSVPs, and a play whiteboard for every sports team.
 ```
 
-**Full description** (4,000 characters at most; this one is about 2,200; the scheme list says True Royal since #125, 2026-11-29 (Royal & Yellow from #117, 2026-11-27, which the Play Console's copy still says until it's pasted again, TODO.md), and the app's name is written BattlePlan since #120. The Play Console still had its text of 2026-11-07, from before Boot Camp Mix ("Five color schemes: Army green, Light, Dark, Navy, and Light blue"); this text replaced it on 2026-11-27, when Google approved the listing sent that evening with the name, the icon and the feature graphic (TODO.md). The phone screenshots take #117's coral with their next upload):
+**Full description** (4,000 characters at most; this one is about 2,400; since 1.5.0 (2026-12-01) its Schedule section says places are found on the map and its Plays line says a play can go to another team's coach; the scheme list says True Royal since #125, 2026-11-29 (Royal & Yellow from #117, 2026-11-27, which the Play Console's copy still says until it's pasted again, TODO.md), and the app's name is written BattlePlan since #120. The Play Console still had its text of 2026-11-07, from before Boot Camp Mix ("Five color schemes: Army green, Light, Dark, Navy, and Light blue"); this text replaced it on 2026-11-27, when Google approved the listing sent that evening with the name, the icon and the feature graphic (TODO.md). The phone screenshots take #117's coral with their next upload):
 
 ```
 BattlePlan is team chat and scheduling for sports teams, free for every team and with no ads. Coaches, players, and parents get the whole team in one app: the chat, the schedule, who's coming, and the team's files.
@@ -36,6 +36,7 @@ TEAM CHAT
 
 SCHEDULE AND RSVPS
 • Games, practices, and events with opponents, places, and reminders
+• Find a place on the map and its address fills in, and places you've used come back in a tap
 • Going, Maybe, or Can't go in one tap, for yourself or for each of your players, right from the schedule
 • Assignments like snacks, drinks, and scorekeeper that families volunteer for
 • Coaches see how many players are coming
@@ -50,7 +51,7 @@ PLAYERS AND PARENTS
 MORE FOR COACHES
 • Polls for quick decisions
 • Documents: lineups, rules, waivers, and links
-• Plays: a whiteboard with real baseball, basketball, soccer, football, and volleyball fields and courts. Drag players and the ball, draw routes, play the steps back, and save the plays worth keeping, then post them to the chat, or save or share them as animated GIFs
+• Plays: a whiteboard with real baseball, basketball, soccer, football, and volleyball fields and courts. Drag players and the ball, draw routes, play the steps back, and save the plays worth keeping, then post them to the chat, save or share them as animated GIFs, or share a play with another team's coach
 • Dues: track who owes and who's paid for uniforms and fees, and show the team how to pay. Payments go person to person, outside the app
 • Bring your team's messages, photos, files, and schedule over from the app or calendar you use now
 
@@ -166,7 +167,18 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.4.9** (ROADMAP tasks 508, 513 and 515; 276 characters; for release `623 (1.4.9)`, Release Android run 29 on `9140512`, which adds only docs to the App Store's build 622; the same What's New as the App Store's 1.4.9 in [STORE-LISTING.md](STORE-LISTING.md)):
+**1.5.0** (ROADMAP tasks 508, 513, 515, 518 to 521, 523 and 524; 396 characters. Android never had a 1.4.9: Release Android run 29 stopped when GitHub's runner shut down, and the owner then asked for everything made on 2026-12-01 to go out together as 1.5.0. So these notes carry 1.4.9's True Royal, quieter schedule cards and smaller download too, as 1.4.8's carried 1.4.7's; [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New for each):
+
+```
+Making an event is quicker: pick a team event's title from a list, set times in quarter hours, and let the Place box remember where you've played or find a place on the map and fill in its address.
+
+• Share a play with another team by link or code
+• Royal & Yellow is now called True Royal, with the same colors
+• Quieter schedule cards: only the answer you picked stands out
+• A smaller download
+```
+
+**1.4.9** (never released on Android, see 1.5.0; ROADMAP tasks 508, 513 and 515; 276 characters; written for release `623 (1.4.9)`, Release Android run 29 on `9140512`, which failed in its build; the same What's New as the App Store's 1.4.9 in [STORE-LISTING.md](STORE-LISTING.md)):
 
 ```
 Royal & Yellow is now called True Royal. If you picked it, you keep it, with the same colors.

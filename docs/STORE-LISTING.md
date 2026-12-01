@@ -45,6 +45,18 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.0** (ROADMAP tasks 518 to 521, 523 and 524; the owner's requests of 2026-12-01, and "Also once done I want it to be version 1.5.0". Everything made since the 1.4.9 build (622, `5ba3a99`) that people see: an event's times in quarter hours (518, #137), a team event's title from a list (519, #138), the Place box's past places (520, #139) and places from the map (523, #140), and sharing a play with another team (521, #141). The platform's default color scheme (522, #142) and the theme editor's See-through slider (516, #135) are for super admins only. 1.4.9 is still Waiting for Review as this is written, and App Store Connect takes no new version while one is in review, so 1.5.0 is made there once 1.4.9 is approved (or taken out of review), with this text and the description below, whose Schedule section says places are found on the map and whose Plays line says a play can go to another team's coach; the review notes and screenshots carry over.)
+
+```
+Making an event is quicker:
+• Pick a team event's title from a list: Practice, Game, Scrimmage, Meeting, or Other
+• The Place box remembers where your team has played, and finds new places on the map. Pick one and its address fills in
+• Times are set in quarter hours, so 6:30 is one tap. The keyboard button still takes any minute
+
+Also new:
+• Share a play with another team: send a link or a code, and their coach adds a copy to their own plays
+```
+
 **What's New in 1.4.9** (ROADMAP tasks 508, 513, 515 and 517; asked for on 2026-11-29: 'rename the Royal and Yellow theme to "True Royal"', then released at the owner's request on 2026-11-30: "you go ahead and deploy to the ios store and publish. id like it to be version 1.4.9". 1.4.8 went live in the App Store on 2026-11-30, so 1.4.9 waits on no review. Built by Release iOS run 25 from `5ba3a99` (build 622), which only adds to `11c7fca` the release workflow's fix for the private repo, after Release to prod run 92 put `11c7fca`'s server live, and sent with this text and the description below, whose scheme list says True Royal (App Store Connect's 1.4.7 and 1.4.8 say Royal & Yellow); the review notes and screenshots carry over. Everything made since the 1.4.8 build (612, `0f458de`) that the app shows: True Royal's name (task 508, #125), the schedule's quieter answer buttons (515, #133), and a smaller app without the unused icon fonts (513, #129). The new theme editor parts (#128, #135) are for super admins only; the colors of #127 were already live through prod's saved themes; the photo types (#131) change nothing anyone sees.)
 
 ```
@@ -146,6 +158,7 @@ TEAM CHAT
 
 SCHEDULE AND RSVPS
 • Games, practices, and events with opponents, places, and reminders
+• Find a place on the map and its address fills in, and places you've used come back in a tap
 • Going, Maybe, or Can't go in one tap, for yourself or for each of your players, right from the schedule
 • Assignments like snacks, drinks, and scorekeeper that families volunteer for
 • Coaches see how many players are coming
@@ -160,7 +173,7 @@ PLAYERS AND PARENTS
 MORE FOR COACHES
 • Polls for quick decisions
 • Documents: lineups, rules, waivers, and links
-• Plays: a whiteboard with real baseball, basketball, soccer, football, and volleyball fields and courts. Drag players and the ball, draw routes, play the steps back, and save the plays worth keeping, then post them to the chat, or save or share them as animated GIFs
+• Plays: a whiteboard with real baseball, basketball, soccer, football, and volleyball fields and courts. Drag players and the ball, draw routes, play the steps back, and save the plays worth keeping, then post them to the chat, save or share them as animated GIFs, or share a play with another team's coach
 • Dues: track who owes and who's paid for uniforms and fees, and show the team how to pay. Payments go person to person, outside the app
 • Bring your team's messages, photos, files, and schedule over from the app or calendar you use now
 • Start a new season from a team, bringing along the players, parents, and coaches you pick
