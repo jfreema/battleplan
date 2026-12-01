@@ -45,6 +45,7 @@ import 'package:battleplan/features/players/domain/player_details.dart';
 import 'package:battleplan/features/players/domain/player_repository.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_repository.dart';
+import 'package:battleplan/features/plays/domain/play_share.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/polls/domain/poll_repository.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
@@ -4470,6 +4471,34 @@ class FakePlayRepository implements PlayRepository {
     calls.add('delete ${id.value}');
     plays.removeWhere((p) => p.id == id);
     _changes.add(null);
+  }
+
+  /// Plays shared with other teams (#141), by code. A test adds one to
+  /// stand for another coach's, or a null one for a code that's past its
+  /// days.
+  final Map<String, SharedPlay?> shares = {};
+
+  /// The code the next share gets.
+  String nextCode = 'ABCDE23456';
+
+  @override
+  Future<String> share(Play play, UserId uid, String byName) async {
+    calls.add('share ${play.id.value} by $byName');
+    if (failure case final f?) throw f;
+    shares[nextCode] = (
+      code: nextCode,
+      play: shareablePlay(play),
+      sharedByName: byName,
+      expiresAt: DateTime.now().add(const Duration(days: Limits.playShareDays)),
+    );
+    return nextCode;
+  }
+
+  @override
+  Future<SharedPlay?> shared(String code) async {
+    calls.add('shared $code');
+    if (failure case final f?) throw f;
+    return shares[code];
   }
 }
 

@@ -33,6 +33,7 @@ abstract final class Collections {
   static const String notifyLog = 'notifyLog';
   static const String notifyRetries = 'notifyRetries';
   static const String plays = 'plays';
+  static const String playShares = 'playShares';
   static const String calendarLinks = 'calendarLinks';
   static const String teamCalendars = 'teamCalendars';
   static const String answerLinks = 'answerLinks';
@@ -85,6 +86,8 @@ abstract final class Limits {
   static const int playElementsMax = 150;
   static const int playPointsMax = 64;
   static const int playLabelMax = 12;
+  static const int playShareDays = 30;
+  static const int playShareCodeLength = 10;
   static const int playTextMax = 200;
   static const int playsPerEventMax = 5;
   static const int announcementBannerMax = 280;

@@ -210,6 +210,95 @@ final class PlayFamily extends $Family
   String toString() => r'playProvider';
 }
 
+/// The play shared under [code] (BOARD-6, #141), read once: null when
+/// there's none, or it's past its days.
+
+@ProviderFor(sharedPlay)
+final sharedPlayProvider = SharedPlayFamily._();
+
+/// The play shared under [code] (BOARD-6, #141), read once: null when
+/// there's none, or it's past its days.
+
+final class SharedPlayProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<SharedPlay?>,
+          SharedPlay?,
+          FutureOr<SharedPlay?>
+        >
+    with $FutureModifier<SharedPlay?>, $FutureProvider<SharedPlay?> {
+  /// The play shared under [code] (BOARD-6, #141), read once: null when
+  /// there's none, or it's past its days.
+  SharedPlayProvider._({
+    required SharedPlayFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'sharedPlayProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$sharedPlayHash();
+
+  @override
+  String toString() {
+    return r'sharedPlayProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<SharedPlay?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<SharedPlay?> create(Ref ref) {
+    final argument = this.argument as String;
+    return sharedPlay(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is SharedPlayProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$sharedPlayHash() => r'19d284306044fa0fb5b1a5ec0385e6ecd8dc2ed8';
+
+/// The play shared under [code] (BOARD-6, #141), read once: null when
+/// there's none, or it's past its days.
+
+final class SharedPlayFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<SharedPlay?>, String> {
+  SharedPlayFamily._()
+    : super(
+        retry: null,
+        name: r'sharedPlayProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The play shared under [code] (BOARD-6, #141), read once: null when
+  /// there's none, or it's past its days.
+
+  SharedPlayProvider call(String code) =>
+      SharedPlayProvider._(argument: code, from: this);
+
+  @override
+  String toString() => r'sharedPlayProvider';
+}
+
 /// The whiteboard on this device (BOARD-2): kept until it's cleared.
 
 @ProviderFor(whiteboardStore)

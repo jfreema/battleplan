@@ -3,6 +3,7 @@ import { logger } from 'firebase-functions/v2';
 import { removeAllOrphanMessageFiles } from '../chat/service.js';
 import { removeAllOrphanDocumentFiles } from '../documents/service.js';
 import { pruneDevices } from '../notify/service.js';
+import { prunePlayShares } from '../plays/service.js';
 import { remindOpenReports } from '../safety/alerts.js';
 import { moveSharedContacts, nameOldJoinLines, turnOffOldReminderDefaults } from './migrations.js';
 import { reconcileAllStorage, type RecountResult } from './storage.js';
@@ -21,6 +22,8 @@ export interface CleanupSteps {
   /** One-time changes to data, each run once (ops/migrations, #48). */
   runMigrations: () => Promise<number>;
   pruneDevices: () => Promise<number>;
+  /** Shared plays past their 30 days (#141). */
+  prunePlayShares: () => Promise<number>;
   removeAllOrphanDocumentFiles: () => Promise<number>;
   removeAllOrphanMessageFiles: () => Promise<number>;
   reconcileAllStorage: (options: { stopAtMs: number }) => Promise<RecountResult>;
@@ -48,6 +51,7 @@ const STEPS: CleanupSteps = {
     return changed;
   },
   pruneDevices: () => pruneDevices(),
+  prunePlayShares: () => prunePlayShares(),
   removeAllOrphanDocumentFiles,
   removeAllOrphanMessageFiles,
   reconcileAllStorage,
@@ -57,7 +61,8 @@ const STEPS: CleanupSteps = {
  * Daily housekeeping (ARCH §6.4): first reminds super admins of reports
  * open more than 12 hours (SAFE-4), the step that matters most and one
  * quick query; then runs any one-time change to data not run yet (#48);
- * then prunes devices that stopped checking in, removes
+ * then prunes devices that stopped checking in and shared plays past
+ * their 30 days (#141), removes
  * document uploads whose document was never created and chat photos no
  * message shows, and last recomputes every team's storage total from the
  * bucket. Each step catches its own failure, so none stops the rest, and
@@ -86,6 +91,8 @@ export async function runDailyCleanup(steps: CleanupSteps = STEPS, now: () => nu
   // NOTIF-10: the app rewrites its device at least daily, so one untouched
   // for 60 days is abandoned.
   const devicesPruned = await step('devices', 'device_prune_failed', 0, steps.pruneDevices);
+  // BOARD-6: a play shared with another team opens for 30 days, then goes.
+  const playSharesPruned = await step('playShares', 'play_share_prune_failed', 0, steps.prunePlayShares);
   // DOC-2: an upload whose document was never saved (the app closed, the
   // save failed) is gone after a day. Before the recount, so it counts.
   const orphanDocumentFiles = await step(
@@ -118,6 +125,7 @@ export async function runDailyCleanup(steps: CleanupSteps = STEPS, now: () => nu
     reportsWaiting,
     migrated,
     devicesPruned,
+    playSharesPruned,
     orphanDocumentFiles,
     orphanMessageFiles,
     teamsReconciled: recount.teams,

@@ -68,6 +68,7 @@ import 'package:battleplan/features/players/presentation/who_are_you_screen.dart
 import 'package:battleplan/features/plays/presentation/play_routes.dart';
 import 'package:battleplan/features/plays/presentation/play_screen.dart';
 import 'package:battleplan/features/plays/presentation/plays_screen.dart';
+import 'package:battleplan/features/plays/presentation/shared_play_screen.dart';
 import 'package:battleplan/features/safety/presentation/blocked_people_screen.dart';
 import 'package:battleplan/features/safety/presentation/reports_screen.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
@@ -435,6 +436,18 @@ GoRouter router(Ref ref) {
             pageBuilder: (_, state) => PanelPage(
               key: state.pageKey,
               child: const ColorSchemeScreen.defaultScheme(),
+            ),
+          ),
+          // A play another coach shared (BOARD-6, #141), from their link
+          // or its code; with ?team, to add to that team.
+          GoRoute(
+            path: 'play/:code',
+            builder: (_, state) => SharedPlayScreen(
+              code: state.pathParameters['code']!,
+              team: switch (state.uri.queryParameters['team']) {
+                final String id when id.isNotEmpty => GroupId(id),
+                _ => null,
+              },
             ),
           ),
           // Your schedule (SCHED-2), from See all on Teams: every active

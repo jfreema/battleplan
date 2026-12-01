@@ -532,6 +532,8 @@ const TEAM_COLLECTIONS = [
   Collections.eventSeries,
   Collections.groupDocuments,
   Collections.plays,
+  // Copies of its plays shared with other teams (#141).
+  Collections.playShares,
   Collections.playerGuardians,
   Collections.guardianRequests,
   // Before players: a player's details carry its team's groupId (PLAYER-12).

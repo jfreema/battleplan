@@ -3,17 +3,25 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_repository.dart';
+import 'package:battleplan/features/plays/domain/play_share.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Plays in Firestore (ARCH §6.2 `plays`, §6.14), written directly under
 /// the rules. Elements are kept compact: a play is a few kilobytes.
 class FirestorePlayRepository implements PlayRepository {
-  const new(this._db);
+  const new(this._db, {this.newCode = newShareCode});
 
   final FirebaseFirestore _db;
 
+  /// Makes a shared play's code; a test's own, to know it.
+  final String Function() newCode;
+
   CollectionReference<Map<String, dynamic>> get _plays =>
       _db.collection(Collections.plays);
+
+  /// Plays shared with other teams, each under its code (BOARD-6).
+  CollectionReference<Map<String, dynamic>> get _shares =>
+      _db.collection(Collections.playShares);
 
   @override
   Stream<List<Play>> watchPlays(GroupId groupId) => _plays
@@ -65,6 +73,52 @@ class FirestorePlayRepository implements PlayRepository {
     } on FirebaseException catch (e) {
       throw _failure(e);
     }
+  }
+
+  @override
+  Future<String> share(Play play, UserId uid, String byName) async {
+    final code = newCode();
+    try {
+      await _shares.doc(code).set({
+        ...playToFirestore(shareablePlay(play)),
+        'groupId': play.groupId.value,
+        'sharedBy': uid.value,
+        'sharedByName': byName,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw _failure(e);
+    }
+    return code;
+  }
+
+  @override
+  Future<SharedPlay?> shared(String code) async {
+    final DocumentSnapshot<Map<String, dynamic>> doc;
+    try {
+      doc = await _shares.doc(code).get();
+    } on FirebaseException catch (e) {
+      // The rules open a copy only within its days, and say the same of
+      // one that was never there.
+      if (e.code == 'permission-denied') return null;
+      throw _failure(e);
+    }
+    final data = doc.data();
+    if (data == null) return null;
+    final play = playFromFirestore(doc.id, data);
+    final created = (data['createdAt'] as Timestamp?)?.toDate();
+    return (
+      code: doc.id,
+      play: (
+        board: play.board,
+        variant: play.variant,
+        title: play.title,
+        note: play.note,
+        steps: play.steps,
+      ),
+      sharedByName: '${data['sharedByName'] ?? ''}',
+      expiresAt: created?.add(const Duration(days: Limits.playShareDays)),
+    );
   }
 }
 

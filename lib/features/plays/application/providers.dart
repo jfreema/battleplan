@@ -1,6 +1,7 @@
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_repository.dart';
+import 'package:battleplan/features/plays/domain/play_share.dart';
 import 'package:battleplan/features/plays/domain/whiteboard_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -19,6 +20,12 @@ Stream<List<Play>> teamPlays(Ref ref, GroupId groupId) =>
 @riverpod
 Stream<Play?> play(Ref ref, PlayId id) =>
     ref.watch(playRepositoryProvider).watchPlay(id);
+
+/// The play shared under [code] (BOARD-6, #141), read once: null when
+/// there's none, or it's past its days.
+@riverpod
+Future<SharedPlay?> sharedPlay(Ref ref, String code) =>
+    ref.watch(playRepositoryProvider).shared(code);
 
 /// The whiteboard on this device (BOARD-2): kept until it's cleared.
 @Riverpod(keepAlive: true)

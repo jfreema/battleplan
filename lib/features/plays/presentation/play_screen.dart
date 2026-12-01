@@ -6,6 +6,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
+import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/plays_icon.dart';
@@ -19,6 +20,7 @@ import 'package:battleplan/features/plays/domain/play_gif.dart';
 import 'package:battleplan/features/plays/domain/play_rules.dart';
 import 'package:battleplan/features/plays/presentation/play_board.dart';
 import 'package:battleplan/features/plays/presentation/play_image.dart';
+import 'package:battleplan/features/plays/presentation/shared_play_screen.dart';
 import 'package:battleplan/features/plays/presentation/step_player.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,7 +30,8 @@ import 'package:material_ui/material_ui.dart';
 /// One play, for everyone on the team (BOARD-3, BOARD-4): the board, step
 /// by step, and its notes, with Post to chat and Save as GIF under it
 /// (BOARD-5), and Share, which sends the GIF through the share sheet.
-/// Admins edit, duplicate, and delete it.
+/// Admins edit, duplicate, and delete it, and share a copy with another
+/// team (BOARD-6).
 class PlayScreen extends ConsumerStatefulWidget {
   const new({required this.groupId, required this.playId, super.key});
 
@@ -219,6 +222,35 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     }
   }
 
+  /// Shares a copy of the play with other teams (BOARD-6, #141): saves
+  /// the copy under a new code, then shows the link and the code to send
+  /// another coach.
+  Future<void> _shareWithTeam(Play play) async {
+    final l10n = AppLocalizations.of(context);
+    final uid = ref.read(authUserProvider).value?.uid;
+    if (uid == null) return;
+    // By their name on the team, which the rules check; a super admin who
+    // isn't on it, by their own.
+    final name =
+        ref.read(myMembershipProvider(widget.groupId))?.displayName ??
+        ref.read(myProfileProvider).value?.displayName ??
+        '';
+    final String code;
+    try {
+      code = await ref
+          .read(playRepositoryProvider)
+          .share(play, UserId(uid), name);
+    } on AppFailure {
+      if (mounted) showAppSnackBar(context, l10n.playShareTeamFailed);
+      return;
+    }
+    if (!mounted) return;
+    await showCardDialog<void>(
+      context: context,
+      builder: (_) => ShareWithTeamDialog(code: code, title: play.title),
+    );
+  }
+
   Future<void> _delete(Play play) async {
     final l10n = AppLocalizations.of(context);
     final ok = await showConfirmDialog(
@@ -281,6 +313,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
               onSelected: (v) => unawaited(switch (v) {
                 'board' => _toWhiteboard(play),
                 'copy' => _duplicate(play),
+                'team' => _shareWithTeam(play),
                 _ => _delete(play),
               }),
               itemBuilder: (_) => [
@@ -289,6 +322,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
                   child: Text(l10n.playToWhiteboard),
                 ),
                 PopupMenuItem(value: 'copy', child: Text(l10n.playDuplicate)),
+                PopupMenuItem(value: 'team', child: Text(l10n.playShareTeam)),
                 PopupMenuItem(value: 'delete', child: Text(l10n.playDelete)),
               ],
             ),

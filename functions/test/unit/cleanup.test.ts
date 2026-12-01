@@ -19,6 +19,7 @@ function steps(over: Partial<CleanupSteps> = {}, ms = 1_000) {
     remindOpenReports: step('reports', 2),
     runMigrations: step('migrations', 1),
     pruneDevices: step('devices', 3),
+    prunePlayShares: step('shares', 7),
     removeAllOrphanDocumentFiles: step('documents', 4),
     removeAllOrphanMessageFiles: step('photos', 5),
     reconcileAllStorage: async ({ stopAtMs }) => {
@@ -39,6 +40,7 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       'reports',
       'migrations',
       'devices',
+      'shares',
       'documents',
       'photos',
       `storage until ${CLEANUP_CUT_SHORT_MS}`,
@@ -47,12 +49,13 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       reportsWaiting: 2,
       migrated: 1,
       devicesPruned: 3,
+      playSharesPruned: 7,
       orphanDocumentFiles: 4,
       orphanMessageFiles: 5,
       teamsReconciled: 6,
       teamsFailed: 0,
       cutShort: false,
-      totalMs: 6_000,
+      totalMs: 7_000,
       reportsMs: 1_000,
       storageMs: 1_000,
     });
@@ -69,7 +72,7 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       },
     });
     const out = await runDailyCleanup(s.all, s.now);
-    expect(s.ran).toEqual(['reports', 'migrations', 'documents', 'photos']);
+    expect(s.ran).toEqual(['reports', 'migrations', 'shares', 'documents', 'photos']);
     expect(out).toMatchObject({ reportsWaiting: 2, devicesPruned: 0, teamsReconciled: 0 });
     expect(error.mock.calls.map((c) => c[0])).toEqual(['device_prune_failed', 'storage_reconcile_failed']);
     error.mockRestore();
@@ -83,7 +86,7 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       },
     });
     const out = await runDailyCleanup(s.all, s.now);
-    expect(s.ran).toEqual(['reports', 'devices', 'documents', 'photos', `storage until ${CLEANUP_CUT_SHORT_MS}`]);
+    expect(s.ran).toEqual(['reports', 'devices', 'shares', 'documents', 'photos', `storage until ${CLEANUP_CUT_SHORT_MS}`]);
     expect(out).toMatchObject({ migrated: 0, devicesPruned: 3, teamsReconciled: 6 });
     expect(error.mock.calls.map((c) => c[0])).toEqual(['migration_failed']);
     error.mockRestore();

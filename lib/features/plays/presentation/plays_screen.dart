@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
@@ -17,6 +18,7 @@ import 'package:battleplan/features/plays/domain/board_layout.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_rules.dart';
 import 'package:battleplan/features/plays/presentation/play_board.dart';
+import 'package:battleplan/features/plays/presentation/shared_play_screen.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -113,6 +115,24 @@ class SavedPlaysScreen extends ConsumerWidget {
     if (tabRoot) return Scaffold(body: body);
     return GumdropScaffold(
       title: canEdit ? l10n.playsSaved : l10n.tabPlays,
+      // A play another coach shared, by its code (BOARD-6, #141), for
+      // those who draw the team's plays.
+      actions: [
+        if (canEdit)
+          IconButton(
+            tooltip: l10n.playImport,
+            icon: const Icon(AppIcons.download),
+            onPressed: () async {
+              final code = await showCardDialog<String>(
+                context: context,
+                builder: (_) => const ImportPlayDialog(),
+              );
+              if (code != null && context.mounted) {
+                unawaited(context.push(sharedPlayPath(code, team: groupId)));
+              }
+            },
+          ),
+      ],
       body: body,
     );
   }

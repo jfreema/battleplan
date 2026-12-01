@@ -1242,10 +1242,9 @@ service cloud.firestore {
         || (steps[i] is map && steps[i].keys().hasOnly(['elements'])
             && steps[i].elements is list && steps[i].elements.size() <= 150);
     }
-    function validPlay(p) {
-      return p.keys().hasOnly(['groupId', 'board', 'variant', 'title', 'note', 'steps',
-            'createdBy', 'createdAt', 'updatedAt'])
-        && p.board in ['baseball', 'basketball', 'soccer', 'football', 'volleyball', 'blank']
+    // The drawing itself, the same in a team's play and a shared copy.
+    function playDrawingOk(p) {
+      return p.board in ['baseball', 'basketball', 'soccer', 'football', 'volleyball', 'blank']
         && p.variant in ['full', 'half']
         && p.title is string && p.title.trim().size() > 0 && p.title.size() <= 80
         && p.note is string && p.note.size() <= 1000
@@ -1253,7 +1252,12 @@ service cloud.firestore {
         && playStepOk(p.steps, 0) && playStepOk(p.steps, 1) && playStepOk(p.steps, 2)
         && playStepOk(p.steps, 3) && playStepOk(p.steps, 4) && playStepOk(p.steps, 5)
         && playStepOk(p.steps, 6) && playStepOk(p.steps, 7) && playStepOk(p.steps, 8)
-        && playStepOk(p.steps, 9)
+        && playStepOk(p.steps, 9);
+    }
+    function validPlay(p) {
+      return p.keys().hasOnly(['groupId', 'board', 'variant', 'title', 'note', 'steps',
+            'createdBy', 'createdAt', 'updatedAt'])
+        && playDrawingOk(p)
         && p.updatedAt == request.time;
     }
 
@@ -1268,6 +1272,30 @@ service cloud.firestore {
         && onlyChanges(['board', 'variant', 'title', 'note', 'steps', 'updatedAt'])
         && validPlay(incoming());
       allow delete: if playEditorOk(resource.data.groupId);
+    }
+
+    // A play shared with another team (BOARD-6, #141): a copy of its
+    // drawing under a code, which is the document's ID, 10 characters that
+    // can't be guessed (Limits.playShareCodeLength). Whoever is signed in
+    // and has the code reads that one copy, for 30 days (playShareDays);
+    // nobody lists them, and nothing else of the team opens with it. Only
+    // someone who may draw the team's plays shares one, as themselves, by
+    // the name the team knows them by. A copy is never changed; the server
+    // deletes it once it's past its day (dailyCleanup) and with its team.
+    match /playShares/{code} {
+      allow get: if signedIn()
+        && resource.data.createdAt + duration.value(30, 'd') > request.time;
+      allow list: if false;
+      allow create: if code.matches('^[A-HJ-NP-Z2-9]{10}$')
+        && playEditorOk(incoming().groupId)
+        && incoming().keys().hasOnly(['groupId', 'board', 'variant', 'title', 'note', 'steps',
+              'sharedBy', 'sharedByName', 'createdAt'])
+        && playDrawingOk(incoming())
+        && incoming().sharedBy == uid()
+        && incoming().sharedByName is string && incoming().sharedByName.size() <= 60
+        && (superAdmin() || incoming().sharedByName == member(incoming().groupId).displayName)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // ---- Documents, notifications, safety, admin --------------------------
