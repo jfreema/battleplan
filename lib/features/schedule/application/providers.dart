@@ -16,6 +16,7 @@ import 'package:battleplan/features/schedule/domain/assignment_repository.dart';
 import 'package:battleplan/features/schedule/domain/calendar_link.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
+import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
@@ -43,6 +44,11 @@ RsvpRepository rsvpRepository(Ref ref) =>
 /// Overridden in app/providers.dart.
 @Riverpod(keepAlive: true)
 CalendarLinkRepository calendarLinkRepository(Ref ref) =>
+    throw UnimplementedError('Wired in app/providers.dart');
+
+/// Overridden in app/providers.dart.
+@Riverpod(keepAlive: true)
+PlaceSearchRepository placeSearchRepository(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
 
 /// Overridden in app/providers.dart.

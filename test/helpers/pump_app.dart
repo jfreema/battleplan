@@ -58,6 +58,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeAssignmentRepository? assignmentRepo,
   FakeDuesRepository? duesRepo,
   FakeCalendarLinkRepository? calendarLinks,
+  FakePlaceSearchRepository? placeSearch,
   FakeCalendarAdder? calendar,
   FakeDocumentRepository? documentRepo,
   FakeFileChooser? fileChooser,
@@ -151,6 +152,10 @@ Future<FakeLocalPrefs> pumpApp(
         ),
         calendarLinkRepositoryProvider.overrideWithValue(
           calendarLinks ?? FakeCalendarLinkRepository(),
+        ),
+        // No places from the map unless a test brings some (#140).
+        placeSearchRepositoryProvider.overrideWithValue(
+          placeSearch ?? FakePlaceSearchRepository(),
         ),
         documentRepositoryProvider.overrideWithValue(
           documentRepo ?? FakeDocumentRepository(),

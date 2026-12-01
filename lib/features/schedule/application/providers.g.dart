@@ -156,6 +156,59 @@ String _$calendarLinkRepositoryHash() =>
 
 /// Overridden in app/providers.dart.
 
+@ProviderFor(placeSearchRepository)
+final placeSearchRepositoryProvider = PlaceSearchRepositoryProvider._();
+
+/// Overridden in app/providers.dart.
+
+final class PlaceSearchRepositoryProvider
+    extends
+        $FunctionalProvider<
+          PlaceSearchRepository,
+          PlaceSearchRepository,
+          PlaceSearchRepository
+        >
+    with $Provider<PlaceSearchRepository> {
+  /// Overridden in app/providers.dart.
+  PlaceSearchRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'placeSearchRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$placeSearchRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<PlaceSearchRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  PlaceSearchRepository create(Ref ref) {
+    return placeSearchRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PlaceSearchRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PlaceSearchRepository>(value),
+    );
+  }
+}
+
+String _$placeSearchRepositoryHash() =>
+    r'63b5e2120876627da0a6d09e24d4aa55a3da75b3';
+
+/// Overridden in app/providers.dart.
+
 @ProviderFor(assignmentRepository)
 final assignmentRepositoryProvider = AssignmentRepositoryProvider._();
 

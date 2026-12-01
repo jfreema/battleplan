@@ -21,12 +21,14 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/presentation/event_card.dart';
 import 'package:battleplan/features/schedule/presentation/event_details_screen.dart';
 import 'package:battleplan/features/schedule/presentation/event_form_screen.dart';
+import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -130,6 +132,9 @@ void main() {
     bool? isCoach,
     // What time the form thinks it is (#17); the device's by default.
     DateTime Function()? clock,
+    // The map's places for the Place box (#140); none by default.
+    FakePlaceSearchRepository? placeSearch,
+    FakeLinkOpener? linkOpener,
     Size size = const Size(400, 1600),
   }) async {
     final eventRepo = FakeEventRepository(events);
@@ -164,6 +169,8 @@ void main() {
       playerRepo: players,
       calendar: calendar,
       messageRepo: messages,
+      placeSearch: placeSearch,
+      linkOpener: linkOpener,
       overrides: [if (clock != null) clockProvider.overrideWithValue(clock)],
       size: size,
     );
@@ -821,6 +828,171 @@ void main() {
         saved.location,
         const EventLocation(name: 'Central Gym', address: '5 Main St'),
       );
+    });
+
+    group('the Place box finds places on the map (#140)', () {
+      const FoundPlace park = (
+        name: 'Perkins Road Community Park',
+        address: '7122 Perkins Road, Baton Rouge, LA 70808',
+        lat: 30.3963,
+        lng: -91.1179,
+      );
+      // The team has been to the gym, whose address says where it plays,
+      // and to a field whose address doesn't.
+      List<Event> past() => [
+        event('e1', days: -7).copyWith(
+          location: const EventLocation(
+            name: 'Central Gym',
+            address: '5 Main St, Baton Rouge, LA',
+          ),
+        ),
+        event('e2', days: -3).copyWith(
+          location: const EventLocation(name: 'Field 4', address: 'Field 4'),
+        ),
+        event('e3', days: -2).copyWith(
+          location: const EventLocation(name: 'Field 4', address: 'Field 4'),
+        ),
+      ];
+      final place = find.widgetWithText(TextField, 'Place');
+      String text(WidgetTester tester, String label) => tester
+          .widget<TextField>(find.widgetWithText(TextField, label))
+          .controller!
+          .text;
+
+      /// Types [typed] in the Place box and waits out the pause and the
+      /// search.
+      Future<void> type(WidgetTester tester, String typed) async {
+        await tester.ensureVisible(place);
+        await tester.tap(place);
+        await tester.enterText(place, typed);
+        await tester.pump(PlaceField.pause);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('near where the team has been, and picking one fills in '
+          'and saves its name and address', (tester) async {
+        final search = FakePlaceSearchRepository([park])
+          ..near = (lat: 30.45, lng: -91.15);
+        final links = FakeLinkOpener();
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          events: past(),
+          placeSearch: search,
+          linkOpener: links,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await type(tester, 'perk');
+        // Asked for this team, near the address that says where it plays:
+        // the most used one doesn't.
+        expect(search.asked, [
+          (
+            groupId: 'a',
+            typed: 'perk',
+            near: null,
+            nearText: '5 Main St, Baton Rouge, LA',
+          ),
+        ]);
+        expect(find.text('Perkins Road Community Park'), findsOneWidget);
+        expect(
+          find.text('7122 Perkins Road, Baton Rouge, LA 70808'),
+          findsOneWidget,
+        );
+        // Whose places they are, and a tap says more.
+        await tester.tap(find.text('© OpenStreetMap'));
+        await tester.pumpAndSettle();
+        expect(links.opened, [openStreetMapCredit]);
+        expect(
+          openStreetMapCredit.toString(),
+          'https://www.openstreetmap.org/copyright',
+        );
+        await tester.tap(find.text('Perkins Road Community Park'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Place'), 'Perkins Road Community Park');
+        expect(
+          text(tester, 'Address'),
+          '7122 Perkins Road, Baton Rouge, LA 70808',
+        );
+        // The next search looks near the place just picked, not where the
+        // server looked the first time.
+        await type(tester, 'perkins road y');
+        expect(search.asked.last.typed, 'perkins road y');
+        expect(search.asked.last.near, (lat: 30.3963, lng: -91.1179));
+        await tester.tap(find.text('Perkins Road Community Park').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        final saved = rsvps.events.events.values.firstWhere(
+          (e) => !{'e1', 'e2', 'e3'}.contains(e.id.value),
+        );
+        expect(
+          saved.location,
+          const EventLocation(
+            name: 'Perkins Road Community Park',
+            address: '7122 Perkins Road, Baton Rouge, LA 70808',
+          ),
+        );
+      });
+
+      testWidgets('a second search goes where the server looked the first '
+          "time, and a team with no place yet isn't sent anywhere", (
+        tester,
+      ) async {
+        final search = FakePlaceSearchRepository([park])
+          ..near = (lat: 30.45, lng: -91.15);
+        await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          events: past(),
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await type(tester, 'perk');
+        await type(tester, 'perki');
+        expect(search.asked.map((a) => a.near), [
+          null,
+          (lat: 30.45, lng: -91.15),
+        ]);
+
+        // A team with no events: nothing to look near.
+        final fresh = FakePlaceSearchRepository([park]);
+        await openSchedule(tester, role: MemberRole.admin, placeSearch: fresh);
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await type(tester, 'perk');
+        expect(fresh.asked.single.near, isNull);
+        expect(fresh.asked.single.nearText, isNull);
+        expect(find.text('Perkins Road Community Park'), findsOneWidget);
+      });
+
+      testWidgets("a search that can't be done leaves the box as it was, "
+          "with the team's own places", (tester) async {
+        final search = FakePlaceSearchRepository([park])
+          ..failure = const RateLimited('Slow down, try again later.');
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          events: past(),
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await type(tester, 'cent');
+        expect(tester.takeException(), isNull);
+        expect(search.asked, hasLength(1));
+        expect(find.text('Perkins Road Community Park'), findsNothing);
+        expect(find.text('© OpenStreetMap'), findsNothing);
+        expect(find.text('Looking for places…'), findsNothing);
+        // The team's own place is still offered, and still fills in.
+        await tester.tap(find.text('Central Gym'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Address'), '5 Main St, Baton Rouge, LA');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, ['create']);
+      });
     });
 
     testWidgets("an event's times are picked on a dial of quarter hours "

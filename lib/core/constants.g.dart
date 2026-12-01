@@ -123,6 +123,10 @@ abstract final class Limits {
   static const int reportsPerUserPerDay = 20;
   static const int directChatsPerUserPerDay = 20;
   static const int clientErrorsPerIpPerHour = 30;
+  static const int placeSearchesPerDay = 350;
+  static const int placeSearchesPerUserPerHour = 60;
+  static const int placeSearchMinLetters = 3;
+  static const int placeSearchResultsMax = 5;
   static const int securityNoticesPerUserPerDay = 10;
   static const int superAdminEmailsPerDay = 50;
   static const int emailsPerDayProd = 90;

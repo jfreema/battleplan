@@ -53,6 +53,18 @@ List<EventLocation> placesOf(Iterable<Event> events) {
   return [for (final u in found.values.toList()..sort(byUse)) u.place];
 }
 
+/// Where OpenStreetMap says whose its places are, which the credit under
+/// found places opens (#140): its data is free to use and keep, with that
+/// credit.
+final Uri openStreetMapCredit = Uri.https(
+  'www.openstreetmap.org',
+  '/copyright',
+);
+
+/// A place the search service found for what was typed (#140): its name,
+/// its address on one line, and where it is, when the service says.
+typedef FoundPlace = ({String name, String address, double? lat, double? lng});
+
 /// The [places] to offer for what's [typed] in the Place box, at most
 /// [max]: all of them, in order, while it's empty, and otherwise the ones
 /// with it in their name or address, those whose name starts with it
@@ -76,6 +88,21 @@ List<EventLocation> matchingPlaces(
     }
   }
   return [...starts, ...has].take(max).toList();
+}
+
+/// The address among the team's [places], the most used first, that says
+/// where the team plays, for a search to look near (#140): the first with
+/// a ZIP or postal code, or a state after its town ("…, Baton Rouge, LA").
+/// "100 River Rd" alone could be anywhere, so it's passed over. Null when
+/// no address says.
+String? nearAddressOf(List<EventLocation> places) {
+  final whole = RegExp(
+    r'\b\d{5}(-\d{4})?\b|,\s*[A-Za-z]{2}\b|\b[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d\b',
+  );
+  for (final place in places) {
+    if (whole.hasMatch(place.address)) return place.address;
+  }
+  return null;
 }
 
 String _tidy(String text) => text.trim().replaceAll(RegExp(r'\s+'), ' ');

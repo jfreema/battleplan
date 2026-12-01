@@ -1,21 +1,34 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The event form's Place box (SCHED-3). The places the team's events have
-/// been at ([places], #139) come up under it: all of them when it's empty,
-/// and the ones matching what's typed. Picking one fills in the place and
-/// its address.
-class PlaceField extends StatelessWidget {
+/// The event form's Place box (SCHED-3). Two kinds of place come up under
+/// it, and picking either fills in the place and its address:
+///
+/// * the places the team's events have been at ([places], #139): all of
+///   them when the box is empty, and the ones matching what's typed, at
+///   once;
+/// * places the search service finds for what's typed ([search], #140),
+///   under those, a moment after the typing stops.
+class PlaceField extends StatefulWidget {
   const new({
     required this.controller,
     required this.address,
     required this.focusNode,
     required this.places,
     required this.onChanged,
+    this.search,
+    this.onFound,
+    this.credit,
+    this.onCredit,
     this.buildCounter,
     super.key,
   });
@@ -31,67 +44,355 @@ class PlaceField extends StatelessWidget {
 
   /// The place or the address changed, typed or picked.
   final VoidCallback onChanged;
+
+  /// Finds places for what's typed; null where there's no search (#140).
+  /// It may fail: then nothing is found.
+  final Future<List<FoundPlace>> Function(String typed)? search;
+
+  /// A found place was picked, after the boxes took its name and address.
+  final ValueChanged<FoundPlace>? onFound;
+
+  /// Whose places the found ones are, written under them.
+  final String? credit;
+
+  /// The credit was tapped: opens whose they are.
+  final VoidCallback? onCredit;
   final InputCounterWidgetBuilder? buildCounter;
 
-  /// What to offer for what's typed: nothing when the only match is the
+  /// How long the typing must stop before a search goes out, so a place's
+  /// name costs a search or two, not one a letter.
+  static const pause = Duration(milliseconds: 600);
+
+  /// The fewest letters worth a search, which the server asks for too.
+  static const int minLetters = Limits.placeSearchMinLetters;
+
+  @override
+  State<PlaceField> createState() => _PlaceFieldState();
+}
+
+class _PlaceFieldState extends State<PlaceField> {
+  final _list = OverlayPortalController();
+
+  /// What the box said when the lists were last worked out.
+  late String _text = widget.controller.text;
+
+  /// The text a pick put in the box: it isn't searched for again.
+  String? _picked;
+
+  Timer? _wait;
+
+  /// The latest search; an older one's answer is dropped.
+  int _asked = 0;
+  bool _searching = false;
+  List<FoundPlace> _found = const [];
+
+  /// The row the arrow keys are on, counting the team's places and then
+  /// the found ones; null until one is pressed.
+  int? _row;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_typed);
+    widget.focusNode.addListener(_show);
+  }
+
+  @override
+  void didUpdateWidget(PlaceField old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.controller, widget.controller)) {
+      old.controller.removeListener(_typed);
+      widget.controller.addListener(_typed);
+    }
+    if (!identical(old.focusNode, widget.focusNode)) {
+      old.focusNode.removeListener(_show);
+      widget.focusNode.addListener(_show);
+    }
+    // The team's places arrive a moment after the form opens.
+    if (!identical(old.places, widget.places)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _show();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    widget.controller.removeListener(_typed);
+    widget.focusNode.removeListener(_show);
+    super.dispose();
+  }
+
+  /// The team's places for what's typed: none when the only match is the
   /// place already in the two boxes.
-  List<EventLocation> _matching(String typed) {
-    final found = matchingPlaces(places, typed);
+  List<EventLocation> get _past {
+    final typed = widget.controller.text;
+    final found = matchingPlaces(widget.places, typed);
     if (found.length == 1 &&
         found.single.name == typed.trim() &&
-        found.single.address == address.text.trim()) {
+        found.single.address == widget.address.text.trim()) {
       return const [];
     }
     return found;
   }
 
+  bool get _open =>
+      widget.focusNode.hasFocus &&
+      (_past.isNotEmpty || _found.isNotEmpty || _searching);
+
+  /// Opens the list while the box is in use and there's something to
+  /// offer, and closes it otherwise.
+  void _show() {
+    if (!mounted) return;
+    if (_open) {
+      _list.show();
+    } else if (_list.isShowing) {
+      _list.hide();
+    }
+    setState(() {});
+  }
+
+  void _typed() {
+    final text = widget.controller.text;
+    // The cursor moving isn't typing.
+    if (text == _text) return;
+    _text = text;
+    _row = null;
+    _wait?.cancel();
+    _asked++;
+    _searching = false;
+    // Found places stay while they still fit what's typed, so the list
+    // doesn't blink with each letter.
+    final typed = text.trim().toLowerCase();
+    _found = [
+      for (final place in _found)
+        if (typed.isNotEmpty && place.name.toLowerCase().contains(typed)) place,
+    ];
+    if (widget.search != null &&
+        text != _picked &&
+        text.trim().length >= PlaceField.minLetters) {
+      _wait = Timer(PlaceField.pause, () => unawaited(_ask(text)));
+    }
+    _show();
+  }
+
+  Future<void> _ask(String text) async {
+    final search = widget.search;
+    if (search == null || !mounted) return;
+    final asked = ++_asked;
+    _searching = true;
+    _show();
+    List<FoundPlace> found;
+    try {
+      found = await search(text.trim());
+    } on Object {
+      // No connection, the day's searches used up, the service down: the
+      // box is still there to type in.
+      found = const [];
+    }
+    if (!mounted || asked != _asked) return;
+    _searching = false;
+    // Not the team's own places over again.
+    final known = {
+      for (final p in widget.places)
+        '${p.name.toLowerCase()}\n${p.address.toLowerCase()}',
+    };
+    _found = [
+      for (final place in found)
+        if (!known.contains(
+          '${place.name.toLowerCase()}\n${place.address.toLowerCase()}',
+        ))
+          place,
+    ];
+    _show();
+  }
+
+  /// Puts [name] and [address] in the two boxes and closes the list.
+  void _fill(String name, String address) {
+    _wait?.cancel();
+    _asked++;
+    _searching = false;
+    _found = const [];
+    _picked = name;
+    _text = name;
+    _row = null;
+    widget.controller.value = TextEditingValue(
+      text: name,
+      selection: TextSelection.collapsed(offset: name.length),
+    );
+    widget.address.text = address;
+    if (_list.isShowing) _list.hide();
+    setState(() {});
+    widget.onChanged();
+  }
+
+  void _pick(int row) {
+    final past = _past;
+    if (row < past.length) {
+      _fill(past[row].name, past[row].address);
+    } else if (row - past.length < _found.length) {
+      final place = _found[row - past.length];
+      _fill(place.name, place.address);
+      widget.onFound?.call(place);
+    }
+  }
+
+  /// Moves the arrow keys' row by [by], stopping at either end.
+  void _move(int by) {
+    final rows = _past.length + _found.length;
+    if (rows == 0) return;
+    setState(() {
+      _row = switch (_row) {
+        null => by > 0 ? 0 : rows - 1,
+        final row => (row + by).clamp(0, rows - 1),
+      };
+    });
+  }
+
+  /// The list, under the box or over it, wherever the keyboard leaves more
+  /// room, as wide as the box.
+  Widget _buildList(BuildContext context, OverlayChildLayoutInfo info) {
+    if (info.childPaintTransform.determinant() == 0) {
+      return const SizedBox.shrink();
+    }
+    final box = info.childSize;
+    final media = MediaQuery.of(context);
+    final screen = media.padding.deflateRect(
+      media.viewInsets.deflateRect(Offset.zero & info.overlaySize),
+    );
+    final inBox = MatrixUtils.transformRect(
+      info.childPaintTransform.clone()..invert(),
+      screen,
+    );
+    final above = -inBox.top;
+    final below = inBox.bottom - box.height;
+    final up = above > below;
+    final room = math.max(up ? above : below, kMinInteractiveDimension);
+    return Transform(
+      transform: info.childPaintTransform.clone()
+        ..translateByDouble(0, up ? inBox.top : inBox.bottom - room, 0, 1),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: box.width,
+          height: room,
+          child: Align(
+            alignment: up ? Alignment.bottomLeft : Alignment.topLeft,
+            // A tap in the list isn't a tap away from the box.
+            child: TextFieldTapRegion(
+              child: ExcludeFocus(
+                child: _Places(
+                  past: _past,
+                  found: _found,
+                  searching: _searching,
+                  credit: widget.credit,
+                  onCredit: widget.onCredit,
+                  row: _row,
+                  onPick: _pick,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return RawAutocomplete<EventLocation>(
-      textEditingController: controller,
-      focusNode: focusNode,
-      // Above the box when the keyboard leaves more room there.
-      optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
-      displayStringForOption: (place) => place.name,
-      optionsBuilder: (value) => _matching(value.text),
-      onSelected: (place) {
-        address.text = place.address;
-        onChanged();
-      },
-      fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>
-          TextField(
-            controller: controller,
-            focusNode: focusNode,
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _list,
+      overlayChildBuilder: _buildList,
+      child: TextFieldTapRegion(
+        // The arrow keys walk the list while it's open, and Escape closes
+        // it; otherwise they're the box's own.
+        child: CallbackShortcuts(
+          bindings: {
+            if (_list.isShowing) ...{
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _move(1),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _move(-1),
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                _list.hide();
+                setState(() => _row = null);
+              },
+            },
+          },
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
             maxLength: Limits.locationNameMax,
-            buildCounter: buildCounter,
+            buildCounter: widget.buildCounter,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
               labelText: l10n.eventPlace,
               border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => onChanged(),
-            onSubmitted: (_) => onSubmitted(),
+            onChanged: (_) => widget.onChanged(),
+            // Enter takes the row the arrow keys are on.
+            onSubmitted: (_) {
+              final row = _row;
+              if (row != null && _list.isShowing) _pick(row);
+            },
           ),
-      optionsViewBuilder: (context, onSelected, options) =>
-          _Places(places: options.toList(), onSelected: onSelected),
+        ),
+      ),
     );
   }
 }
 
-/// The places offered under the box: each one's name over its address.
+/// The places offered by the box: the team's own, then the found ones,
+/// each one's name over its address.
 class _Places extends StatelessWidget {
-  const new({required this.places, required this.onSelected});
+  const new({
+    required this.past,
+    required this.found,
+    required this.searching,
+    required this.credit,
+    required this.onCredit,
+    required this.row,
+    required this.onPick,
+  });
 
-  final List<EventLocation> places;
-  final AutocompleteOnSelected<EventLocation> onSelected;
+  final List<EventLocation> past;
+  final List<FoundPlace> found;
+  final bool searching;
+  final String? credit;
+  final VoidCallback? onCredit;
+  final int? row;
+  final ValueChanged<int> onPick;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final menu = theme.popupMenuTheme;
-    // The one the arrow keys are on.
-    final highlighted = AutocompleteHighlightedOption.of(context);
+    final muted = GumdropColors.of(context).textMuted;
+    final small = theme.textTheme.bodySmall?.copyWith(color: muted);
+
+    Widget place(int i, IconData icon, String name, String address) {
+      final named = name.isNotEmpty;
+      return ListTile(
+        dense: true,
+        // A quiet tint for the arrow keys' row; on a phone nothing is "on"
+        // a row until it's tapped.
+        tileColor: i == row ? theme.hoverColor : null,
+        leading: Icon(icon),
+        title: Text(
+          named ? name : address,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: named && address.isNotEmpty
+            ? Text(address, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : null,
+        onTap: () => onPick(i),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Material(
@@ -99,35 +400,54 @@ class _Places extends StatelessWidget {
         shape: menu.shape,
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 264),
-          child: ListView.builder(
+          constraints: const BoxConstraints(maxHeight: 320),
+          child: ListView(
             padding: EdgeInsets.zero,
             shrinkWrap: true,
-            itemCount: places.length,
-            itemBuilder: (context, i) {
-              final place = places[i];
-              final named = place.name.isNotEmpty;
-              return ListTile(
-                dense: true,
-                // A quiet tint, not the accent: on a phone nothing is
-                // "on" it until it's tapped.
-                tileColor: i == highlighted ? theme.hoverColor : null,
-                leading: const Icon(AppIcons.history),
-                title: Text(
-                  named ? place.name : place.address,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            children: [
+              for (final (i, p) in past.indexed)
+                place(i, AppIcons.history, p.name, p.address),
+              for (final (i, p) in found.indexed)
+                place(past.length + i, AppIcons.location, p.name, p.address),
+              if (searching)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(l10n.placeSearching, style: small),
+                    ],
+                  ),
                 ),
-                subtitle: named && place.address.isNotEmpty
-                    ? Text(
-                        place.address,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      )
-                    : null,
-                onTap: () => onSelected(place),
-              );
-            },
+              // Whose the found places are, with them.
+              if (found.isNotEmpty && credit != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: InkWell(
+                    onTap: onCredit,
+                    // Tall enough to tap.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(credit!, maxLines: 1, style: small),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

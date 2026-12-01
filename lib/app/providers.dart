@@ -58,6 +58,7 @@ import 'package:battleplan/features/schedule/data/firestore_assignment_repositor
 import 'package:battleplan/features/schedule/data/firestore_calendar_link_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_event_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
+import 'package:battleplan/features/schedule/data/functions_place_search_repository.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
 import 'package:battleplan/features/settings/data/shared_prefs_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -164,6 +165,9 @@ List<Override> buildOverrides({
   ),
   calendarLinkRepositoryProvider.overrideWithValue(
     FirestoreCalendarLinkRepository(firestore, functions),
+  ),
+  placeSearchRepositoryProvider.overrideWithValue(
+    FunctionsPlaceSearchRepository(functions),
   ),
   inviteRepositoryProvider.overrideWithValue(
     FunctionsInviteRepository(functions),

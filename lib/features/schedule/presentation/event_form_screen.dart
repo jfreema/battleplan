@@ -22,6 +22,8 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/place_field.dart';
@@ -324,6 +326,30 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     if (day != null) _set((d) => d.copyWith(date: day));
   }
 
+  /// Where place searches look first (#140): where the last one looked,
+  /// or the place last picked from one. Null until the first search, which
+  /// sends an address of the team's for the server to find instead.
+  PlacePoint? _near;
+
+  /// Places from the map for what's [typed] in the Place box, near where
+  /// the team has been (#140). Fails as the repository does; the box then
+  /// offers only the team's own [pastPlaces].
+  Future<List<FoundPlace>> _searchPlaces(
+    String typed,
+    List<EventLocation> pastPlaces,
+  ) async {
+    final result = await ref
+        .read(placeSearchRepositoryProvider)
+        .search(
+          widget.group.id,
+          typed,
+          near: _near,
+          nearText: nearAddressOf(pastPlaces),
+        );
+    _near ??= result.near;
+    return result.places;
+  }
+
   Future<int?> _pickTime(int minutes) async {
     final t = await showQuarterHourPicker(
       context: context,
@@ -563,6 +589,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final d = _current;
     final deadline = d.deadline;
     final title = _isNew ? l10n.eventNew : l10n.eventEditTitle;
+    // The places the team's events have been at (#139).
+    final pastPlaces =
+        ref.watch(pastPlacesProvider(widget.group.id)).value ??
+        const <EventLocation>[];
     final missingDate = d.date == null;
 
     Widget section(String text) => Padding(
@@ -843,11 +873,23 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     controller: _place,
                     address: _address,
                     focusNode: _placeFocus,
-                    places:
-                        ref.watch(pastPlacesProvider(widget.group.id)).value ??
-                        const [],
+                    places: pastPlaces,
                     buildCounter: _nearLimit,
                     onChanged: () => setState(() {}),
+                    // Places from the map, too, a moment after the typing
+                    // stops (#140).
+                    search: (typed) => _searchPlaces(typed, pastPlaces),
+                    // The next search looks near the one picked.
+                    onFound: (place) {
+                      final (lat, lng) = (place.lat, place.lng);
+                      if (lat != null && lng != null) {
+                        _near = (lat: lat, lng: lng);
+                      }
+                    },
+                    credit: l10n.placeSearchCredit,
+                    onCredit: () => unawaited(
+                      ref.read(linkOpenerProvider).open(openStreetMapCredit),
+                    ),
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(

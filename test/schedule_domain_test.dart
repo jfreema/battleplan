@@ -382,6 +382,45 @@ void main() {
       expect(matchingPlaces(places, 'zoo'), isEmpty);
     });
 
+    test("the address a place search looks near: the team's most used one "
+        'that says where it is (#140)', () {
+      const park = EventLocation(name: 'Park', address: '100 River Rd');
+      const gym = EventLocation(
+        name: 'Gym',
+        address: '5 Main St, Baton Rouge, LA',
+      );
+      const field = EventLocation(
+        name: 'Field',
+        address: '7122 Perkins Road, Baton Rouge 70808',
+      );
+      // A street alone could be anywhere: passed over for the next.
+      expect(nearAddressOf(const [park, gym, field]), gym.address);
+      expect(nearAddressOf(const [park, field, gym]), field.address);
+      for (final whole in [
+        '1151 King Street West, Toronto M6K 3C5',
+        'Zachary, LA',
+        '12 Elm St 70810-1234',
+      ]) {
+        expect(
+          nearAddressOf([park, EventLocation(name: 'X', address: whole)]),
+          whole,
+        );
+      }
+      for (final vague in [
+        '',
+        '100 River Rd',
+        'Field 4, behind the school',
+        'Room 12345678',
+      ]) {
+        expect(
+          nearAddressOf([EventLocation(name: 'X', address: vague)]),
+          isNull,
+          reason: vague,
+        );
+      }
+      expect(nearAddressOf(const []), isNull);
+    });
+
     test("a team's title list: what each choice saves, its type, and the "
         'choice an event opens on (#138)', () {
       const zone = 'America/Chicago';

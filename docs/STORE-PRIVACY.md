@@ -24,6 +24,8 @@ If the app starts collecting something new, change the Privacy Policy, the priva
 
 Not collected: health information (medical notes were removed on 2026-10-20), precise location, contacts (the system calendar sheet reads them, not BattlePlan), browsing or search history, purchases, payment details (no card, bank, or payment account numbers: BattlePlan takes no payments, and a due's amount and the payments admins record against it, with their amounts and dates, are the only financial information), the advertising ID, and audio. Nothing is used for tracking or advertising, and nothing is sold.
 
+**Place search** (#140, 2026-12-01). What's typed in an event's Place box goes through BattlePlan's server to Photon, komoot's search over OpenStreetMap, to find places. The server keeps none of it, only a count for the day's limit, and sends nothing about the person or their device, so it isn't search history collected about anyone and the labels below are unchanged. The Privacy Policy names the service among the companies that help run BattlePlan (effective December 1, 2026).
+
 ## App Store: App Privacy
 
 - **Do you or your third-party partners collect data from this app?** Yes.
