@@ -382,43 +382,41 @@ void main() {
       expect(matchingPlaces(places, 'zoo'), isEmpty);
     });
 
-    test("the address a place search looks near: the team's most used one "
-        'that says where it is (#140)', () {
-      const park = EventLocation(name: 'Park', address: '100 River Rd');
-      const gym = EventLocation(
-        name: 'Gym',
-        address: '5 Main St, Baton Rouge, LA',
+    test('a past place keeps its latest Google Maps pin (#145)', () {
+      Event at(String id, int day, String? pin) => Event(
+        id: EventId(id),
+        groupId: const GroupId('a'),
+        type: EventType.practice,
+        title: 'Practice',
+        startAt: DateTime.utc(2026, 11, day, 18),
+        endAt: DateTime.utc(2026, 11, day, 19, 30),
+        timeZone: 'America/Chicago',
+        createdBy: 'coach',
+        location: EventLocation(
+          name: 'Central Gym',
+          address: '5 Main St',
+          placeId: pin,
+        ),
       );
-      const field = EventLocation(
-        name: 'Field',
-        address: '7122 Perkins Road, Baton Rouge 70808',
+      // Pinned once, then used again without the pin: it keeps the pin.
+      expect(
+        placesOf([at('a', 1, 'ChIJgym'), at('b', 2, null)]).single,
+        const EventLocation(
+          name: 'Central Gym',
+          address: '5 Main St',
+          placeId: 'ChIJgym',
+        ),
       );
-      // A street alone could be anywhere: passed over for the next.
-      expect(nearAddressOf(const [park, gym, field]), gym.address);
-      expect(nearAddressOf(const [park, field, gym]), field.address);
-      for (final whole in [
-        '1151 King Street West, Toronto M6K 3C5',
-        'Zachary, LA',
-        '12 Elm St 70810-1234',
-      ]) {
-        expect(
-          nearAddressOf([park, EventLocation(name: 'X', address: whole)]),
-          whole,
-        );
-      }
-      for (final vague in [
-        '',
-        '100 River Rd',
-        'Field 4, behind the school',
-        'Room 12345678',
-      ]) {
-        expect(
-          nearAddressOf([EventLocation(name: 'X', address: vague)]),
-          isNull,
-          reason: vague,
-        );
-      }
-      expect(nearAddressOf(const []), isNull);
+      // An older pin goes to a place first used later without one.
+      expect(
+        placesOf([at('b', 5, null), at('a', 1, 'ChIJold')]).single.placeId,
+        'ChIJold',
+      );
+      // The latest pin wins.
+      expect(
+        placesOf([at('a', 1, 'ChIJold'), at('b', 9, 'ChIJnew')]).single.placeId,
+        'ChIJnew',
+      );
     });
 
     test("a team's title list: what each choice saves, its type, and the "

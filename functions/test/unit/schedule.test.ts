@@ -597,6 +597,15 @@ describe('saveEventSeries input', () => {
     expect(ok({ action: 'create', groupId: 'g', recurrence, template: { ...template, endTime: null } })).toBe(false);
     expect(ok({ action: 'create', groupId: 'g', recurrence, template: { ...template, title: '  ' } })).toBe(false);
     expect(ok({ action: 'create', groupId: 'g', recurrence, template: { ...template, location: { name: '', address: '' } } })).toBe(false);
+    // #145: a Google Maps pin is its place ID alone, which will do by itself.
+    const pinned = (placeId: unknown, name = '') => ({
+      action: 'create', groupId: 'g', recurrence, template: { ...template, location: { name, address: '', placeId } },
+    });
+    expect(ok(pinned('ChIJ_central-ms1'))).toBe(true);
+    expect(ok(pinned(null, 'Park'))).toBe(true);
+    expect(ok(pinned('ChIJ abc', 'Park'))).toBe(false);
+    expect(ok(pinned('x'.repeat(301), 'Park'))).toBe(false);
+    expect(ok(pinned(''))).toBe(false);
     expect(ok({ action: 'cancel', eventId: 'e1', scope: 'all' })).toBe(false);
     expect(ok({ action: 'delete', eventId: 'e1', scope: 'following', dryRun: true })).toBe(true);
   });
@@ -611,6 +620,17 @@ describe('saveEventSeries input', () => {
     if (parsed.action !== 'create') throw new Error('expected a create');
     const t = normalizeTemplate(parsed.template);
     expect(t).toMatchObject({ startTime: null, endTime: null, opponent: null, homeAway: null, arriveMinutesBefore: null });
+  });
+
+  it("keeps a place's Google Maps pin, and writes none when there isn't one (#145)", () => {
+    const parse = (location: object) => {
+      const parsed = SaveSeriesInput.parse({ action: 'create', groupId: 'g', recurrence, template: { ...template, location } });
+      if (parsed.action !== 'create') throw new Error('expected a create');
+      return normalizeTemplate(parsed.template).location;
+    };
+    expect(parse({ name: ' Gym ', address: '', placeId: 'ChIJgym' })).toEqual({ name: 'Gym', address: '', placeId: 'ChIJgym' });
+    expect(parse({ name: 'Gym', address: '' })).toEqual({ name: 'Gym', address: '' });
+    expect(parse({ name: 'Gym', address: '', placeId: null })).toEqual({ name: 'Gym', address: '' });
   });
 });
 

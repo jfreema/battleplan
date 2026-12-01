@@ -28,6 +28,9 @@ RETIRED=(
   adminSaveCampTheme adminSaveTheme adminSendPasswordReset adminSetGroupQuota
   adminSetGroupSuspended adminSetSuperAdmin adminSetUserDisabled
   adminUpdateConfig adminUpdateGroup adminUpdatePlayer adminUpdateUser
+  # #145 (2026-12-01): the OpenStreetMap place search, only ever on dev; the
+  # app asks Google's place search itself now.
+  searchPlaces
 )
 
 log=$(mktemp)

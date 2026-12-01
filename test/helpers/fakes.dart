@@ -4508,38 +4508,22 @@ class FakePlayRepository implements PlayRepository {
   }
 }
 
-/// Place search in memory (#140): answers every search with [places], or
-/// with [failure], and notes what was asked.
+/// Google's place search in memory (#145): answers every search with
+/// [places], or with [failure], and notes what was typed.
 class FakePlaceSearchRepository implements PlaceSearchRepository {
   new([List<FoundPlace>? places]) : places = places ?? [];
 
   List<FoundPlace> places;
-
-  /// Where the server says it looked first.
-  PlacePoint? near;
   AppFailure? failure;
 
-  /// Each search: the team, what was typed, and where to look first.
-  final List<
-    ({String groupId, String typed, PlacePoint? near, String? nearText})
-  >
-  asked = [];
+  /// What was typed, search by search.
+  final List<String> asked = [];
 
   @override
-  Future<PlaceSearchResult> search(
-    GroupId groupId,
-    String typed, {
-    PlacePoint? near,
-    String? nearText,
-  }) async {
-    asked.add((
-      groupId: groupId.value,
-      typed: typed,
-      near: near,
-      nearText: nearText,
-    ));
+  Future<List<FoundPlace>> search(String typed) async {
+    asked.add(typed);
     if (failure case final f?) throw f;
-    return (places: places, near: near ?? this.near);
+    return places;
   }
 }
 

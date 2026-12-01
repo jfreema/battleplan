@@ -120,7 +120,10 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
     final now = ref.watch(minuteClockProvider);
     final what = nextUpWhat(l10n, event);
     final when = nextUpWhen(l10n, event, zone, now);
-    final place = event.location?.label;
+    final place = switch (event.location?.label) {
+      final l? when l.isNotEmpty => l,
+      _ => null,
+    };
     void open() => openEvent(context, event, from: l10n.tabChat);
 
     // What goes at the end: the answer buttons, the answer, "Answer for…",

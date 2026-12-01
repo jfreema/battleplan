@@ -23,6 +23,9 @@ abstract class EventDraft with _$EventDraft {
     @Default('') String description,
     @Default('') String locationName,
     @Default('') String locationAddress,
+
+    /// The Google Maps place the event is pinned to (#145), or null.
+    String? locationPlaceId,
     @Default(false) bool allDay,
 
     /// Empty on a duplicate until picked (SCHED-3 Duplicate).
@@ -104,6 +107,7 @@ abstract class EventDraft with _$EventDraft {
       description: event.description,
       locationName: event.location?.name ?? '',
       locationAddress: event.location?.address ?? '',
+      locationPlaceId: event.location?.placeId,
       allDay: event.allDay,
       date: duplicate ? null : firstDay,
       endDate: duplicate || lastDay == firstDay ? null : lastDay,
@@ -160,8 +164,9 @@ abstract class EventDraft with _$EventDraft {
   EventLocation? get location {
     final name = locationName.trim();
     final address = locationAddress.trim();
-    if (name.isEmpty && address.isEmpty) return null;
-    return EventLocation(name: name, address: address);
+    final pin = locationPlaceId;
+    if (name.isEmpty && address.isEmpty && pin == null) return null;
+    return EventLocation(name: name, address: address, placeId: pin);
   }
 
   /// The last day of an all-day event.

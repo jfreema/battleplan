@@ -171,6 +171,20 @@ describe('creating events (SCHED-3, Q12)', () => {
     );
   });
 
+  it('takes a place pinned on Google Maps, by its place ID, with or without words (#145)', async () => {
+    for (const [id, location] of [
+      ['pin1', { name: 'Central Middle School', address: '', placeId: 'ChIJ_central-ms1' }],
+      ['pin2', { name: '', address: '', placeId: 'ChIJpinonly' }],
+      ['pin3', { name: 'Park', address: '1 Main St', placeId: null }],
+      ['pin4', { name: 'Park', address: '', placeId: 'x'.repeat(300) }],
+    ] as const) {
+      await assertSucceeds(as('alice').doc(`events/${id}`).set(fresh('alice', 'teamA', { location })));
+    }
+    // And a pin comes off, or goes on, when the event is edited.
+    await assertSucceeds(as('alice').doc('events/pin1').update({ location: { name: 'Central Middle School', address: '' }, updatedAt: now() }));
+    await assertSucceeds(as('alice').doc('events/pin3').update({ location: { name: 'Park', address: '1 Main St', placeId: 'ChIJpark' }, updatedAt: now() }));
+  });
+
   it('refuses bad fields', async () => {
     const bad: object[] = [
       { title: '' },
@@ -180,6 +194,12 @@ describe('creating events (SCHED-3, Q12)', () => {
       { location: { name: '', address: '' } },
       { location: { name: 'x'.repeat(101), address: '' } },
       { location: { name: 'Park', address: 'x'.repeat(201) } },
+      // #145: a Google Maps pin is its place ID, and nothing else of Google's.
+      { location: { name: 'Park', address: '', placeId: '' } },
+      { location: { name: 'Park', address: '', placeId: 'ChIJ abc' } },
+      { location: { name: 'Park', address: '', placeId: 'x'.repeat(301) } },
+      { location: { name: 'Park', address: '', placeId: 7 } },
+      { location: { name: 'Park', address: '', placeId: 'ChIJabc', lat: 30.4 } },
       { endAt: ts(START) },
       { allDay: true },
       { startDate: '2030-06-01' },

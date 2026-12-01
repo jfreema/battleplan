@@ -11,13 +11,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The event form's Place box (SCHED-3). Two kinds of place come up under
-/// it, and picking either fills in the place and its address:
+/// it:
 ///
 /// * the places the team's events have been at ([places], #139): all of
 ///   them when the box is empty, and the ones matching what's typed, at
-///   once;
-/// * places the search service finds for what's typed ([search], #140),
-///   under those, a moment after the typing stops.
+///   once. Picking one fills in the place and its address, and its pin;
+/// * places Google finds for what's typed ([search], #145), under those, a
+///   moment after the typing stops, with "Google Maps" under them. Picking
+///   one pins the event to that place and leaves the boxes as typed:
+///   Google's terms let an app keep a place's ID, not its name or address.
 class PlaceField extends StatefulWidget {
   const new({
     required this.controller,
@@ -26,9 +28,7 @@ class PlaceField extends StatefulWidget {
     required this.places,
     required this.onChanged,
     this.search,
-    this.onFound,
-    this.credit,
-    this.onCredit,
+    this.onPinned,
     this.buildCounter,
     super.key,
   });
@@ -45,26 +45,27 @@ class PlaceField extends StatefulWidget {
   /// The place or the address changed, typed or picked.
   final VoidCallback onChanged;
 
-  /// Finds places for what's typed; null where there's no search (#140).
+  /// Finds places for what's typed; null where there's no search (#145).
   /// It may fail: then nothing is found.
   final Future<List<FoundPlace>> Function(String typed)? search;
 
-  /// A found place was picked, after the boxes took its name and address.
-  final ValueChanged<FoundPlace>? onFound;
-
-  /// Whose places the found ones are, written under them.
-  final String? credit;
-
-  /// The credit was tapped: opens whose they are.
-  final VoidCallback? onCredit;
+  /// A place was picked, and the event is pinned to that place ID on
+  /// Google Maps, or to nothing (a past place without a pin). The found
+  /// place is Google's, to show while the form is open; null for one of
+  /// the team's own.
+  final void Function(String? placeId, FoundPlace? found)? onPinned;
   final InputCounterWidgetBuilder? buildCounter;
 
   /// How long the typing must stop before a search goes out, so a place's
   /// name costs a search or two, not one a letter.
   static const pause = Duration(milliseconds: 600);
 
-  /// The fewest letters worth a search, which the server asks for too.
+  /// The fewest letters worth a search.
   static const int minLetters = Limits.placeSearchMinLetters;
+
+  /// Whose the found places are, under them, as Google's terms ask: its
+  /// name, never translated or wrapped.
+  static const credit = 'Google Maps';
 
   @override
   State<PlaceField> createState() => _PlaceFieldState();
@@ -193,35 +194,33 @@ class _PlaceFieldState extends State<PlaceField> {
     }
     if (!mounted || asked != _asked) return;
     _searching = false;
-    // Not the team's own places over again.
-    final known = {
-      for (final p in widget.places)
-        '${p.name.toLowerCase()}\n${p.address.toLowerCase()}',
-    };
+    // Not a place the team has pinned before over again.
+    final pinned = {for (final p in widget.places) ?p.placeId};
     _found = [
       for (final place in found)
-        if (!known.contains(
-          '${place.name.toLowerCase()}\n${place.address.toLowerCase()}',
-        ))
-          place,
+        if (!pinned.contains(place.placeId)) place,
     ];
     _show();
   }
 
-  /// Puts [name] and [address] in the two boxes and closes the list.
-  void _fill(String name, String address) {
+  /// Closes the list after a pick, and, for one of the team's own places,
+  /// puts its [name] and [address] in the two boxes. The text left in the
+  /// box isn't searched for again.
+  void _done({String? name, String? address}) {
     _wait?.cancel();
     _asked++;
     _searching = false;
     _found = const [];
-    _picked = name;
-    _text = name;
     _row = null;
-    widget.controller.value = TextEditingValue(
-      text: name,
-      selection: TextSelection.collapsed(offset: name.length),
-    );
-    widget.address.text = address;
+    if (name != null) {
+      _text = name;
+      widget.controller.value = TextEditingValue(
+        text: name,
+        selection: TextSelection.collapsed(offset: name.length),
+      );
+    }
+    if (address != null) widget.address.text = address;
+    _picked = widget.controller.text;
     if (_list.isShowing) _list.hide();
     setState(() {});
     widget.onChanged();
@@ -230,11 +229,13 @@ class _PlaceFieldState extends State<PlaceField> {
   void _pick(int row) {
     final past = _past;
     if (row < past.length) {
-      _fill(past[row].name, past[row].address);
+      final place = past[row];
+      _done(name: place.name, address: place.address);
+      widget.onPinned?.call(place.placeId, null);
     } else if (row - past.length < _found.length) {
       final place = _found[row - past.length];
-      _fill(place.name, place.address);
-      widget.onFound?.call(place);
+      _done();
+      widget.onPinned?.call(place.placeId, place);
     }
   }
 
@@ -286,8 +287,6 @@ class _PlaceFieldState extends State<PlaceField> {
                   past: _past,
                   found: _found,
                   searching: _searching,
-                  credit: widget.credit,
-                  onCredit: widget.onCredit,
                   row: _row,
                   onPick: _pick,
                 ),
@@ -351,8 +350,6 @@ class _Places extends StatelessWidget {
     required this.past,
     required this.found,
     required this.searching,
-    required this.credit,
-    required this.onCredit,
     required this.row,
     required this.onPick,
   });
@@ -360,8 +357,6 @@ class _Places extends StatelessWidget {
   final List<EventLocation> past;
   final List<FoundPlace> found;
   final bool searching;
-  final String? credit;
-  final VoidCallback? onCredit;
   final int? row;
   final ValueChanged<int> onPick;
 
@@ -408,7 +403,7 @@ class _Places extends StatelessWidget {
               for (final (i, p) in past.indexed)
                 place(i, AppIcons.history, p.name, p.address),
               for (final (i, p) in found.indexed)
-                place(past.length + i, AppIcons.location, p.name, p.address),
+                place(past.length + i, AppIcons.location, p.name, p.detail),
               if (searching)
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -426,23 +421,31 @@ class _Places extends StatelessWidget {
                     ],
                   ),
                 ),
-              // Whose the found places are, with them.
-              if (found.isNotEmpty && credit != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: InkWell(
-                    onTap: onCredit,
-                    // Tall enough to tap.
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: kMinInteractiveDimension,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(credit!, maxLines: 1, style: small),
-                        ),
+              // Whose the found places are, with them (Google's terms:
+              // Roboto or the app's own sans, normal weight, 12 to 16,
+              // white, near-black or gray, readable on its background).
+              if (found.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      PlaceField.credit,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        fontFamilyFallback: const ['sans-serif'],
+                        fontWeight: FontWeight.w400,
+                        fontSize: 13,
+                        letterSpacing: 0,
+                        color:
+                            ThemeData.estimateBrightnessForColor(
+                                  menu.color ?? theme.colorScheme.surface,
+                                ) ==
+                                Brightness.dark
+                            ? Colors.white
+                            : const Color(0xFF1F1F1F),
                       ),
                     ),
                   ),

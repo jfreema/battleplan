@@ -1,9 +1,10 @@
 // The event form's Place box (SPEC SCHED-3): the team's past places come
-// up at once (#139), and places the search service finds come up under
-// them a moment after the typing stops (#140, owner's request 2026-12-01:
-// "i would like typing into the Location box to start a google search for
-// nearby locations that can be selected so that the address can be
-// autofilled in."). Picking either fills in the place and its address.
+// up at once (#139), and places Google finds come up under them a moment
+// after the typing stops (#145, the owner's report 2026-12-01 of the
+// OpenStreetMap search before it: "It spins for a while and doesn't find
+// Central Middle School at all"). Picking one of the team's places fills
+// in its name and address and its pin; picking one of Google's pins the
+// event to it and leaves the boxes as typed, as Google's terms ask.
 import 'dart:async';
 
 import 'package:battleplan/core/design/app_icons.dart';
@@ -16,13 +17,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  const park = EventLocation(name: 'Riverside Park', address: '100 River Rd');
+  const park = EventLocation(
+    name: 'Riverside Park',
+    address: '100 River Rd',
+    placeId: 'ChIJriverside',
+  );
   const gym = EventLocation(name: 'Central Gym', address: '5 Main St');
-  const FoundPlace found = (
-    name: 'Riverbend Fields',
-    address: '42 Levee Rd, Baton Rouge, LA 70802',
-    lat: 30.4,
-    lng: -91.2,
+  const school = (
+    placeId: 'ChIJcentralms',
+    name: 'Central Middle School',
+    detail: 'Sullivan Road, Baton Rouge, LA, USA',
   );
 
   /// The box and the Address box under it, with [search] behind it. The
@@ -32,7 +36,7 @@ void main() {
       TextEditingController place,
       TextEditingController address,
       List<String> asked,
-      List<FoundPlace> picked,
+      List<(String?, FoundPlace?)> pinned,
     })
   >
   pump(
@@ -48,7 +52,7 @@ void main() {
     addTearDown(address.dispose);
     addTearDown(focus.dispose);
     final asked = <String>[];
-    final picked = <FoundPlace>[];
+    final pinned = <(String?, FoundPlace?)>[];
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -68,11 +72,9 @@ void main() {
                       ? null
                       : (typed) {
                           asked.add(typed);
-                          return search?.call(typed) ?? Future.value([found]);
+                          return search?.call(typed) ?? Future.value([school]);
                         },
-                  onFound: picked.add,
-                  credit: '© OpenStreetMap',
-                  onCredit: () => asked.add('credit'),
+                  onPinned: (id, found) => pinned.add((id, found)),
                 ),
                 TextField(
                   controller: address,
@@ -84,7 +86,7 @@ void main() {
         ),
       ),
     );
-    return (place: place, address: address, asked: asked, picked: picked);
+    return (place: place, address: address, asked: asked, pinned: pinned);
   }
 
   final box = find.widgetWithText(TextField, 'Place');
@@ -101,8 +103,8 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets("the team's places come up at once, and found ones under them "
-      'after a pause', (tester) async {
+  testWidgets("the team's places come up at once, and Google's under them "
+      'after a pause, with its name', (tester) async {
     final f = await pump(tester);
     await tester.tap(box);
     await tester.pump();
@@ -111,57 +113,63 @@ void main() {
       ('Riverside Park', AppIcons.history),
       ('Central Gym', AppIcons.history),
     ]);
-    await tester.enterText(box, 'riv');
+    await tester.enterText(box, 'cen');
     await tester.pump();
     // At once: the team's own match. No search yet.
-    expect(rows(tester), [('Riverside Park', AppIcons.history)]);
+    expect(rows(tester), [('Central Gym', AppIcons.history)]);
     expect(f.asked, isEmpty);
-    expect(find.text('© OpenStreetMap'), findsNothing);
+    expect(find.text('Google Maps'), findsNothing);
     await pause(tester);
-    // The search went out, and its answer is in.
-    expect(f.asked, ['riv']);
+    expect(f.asked, ['cen']);
     expect(find.text('Looking for places…'), findsNothing);
     expect(rows(tester), [
-      ('Riverside Park', AppIcons.history),
-      ('Riverbend Fields', AppIcons.location),
+      ('Central Gym', AppIcons.history),
+      ('Central Middle School', AppIcons.location),
     ]);
-    expect(find.text('42 Levee Rd, Baton Rouge, LA 70802'), findsOneWidget);
-    // Whose places the found ones are; a tap says more, and leaves the
-    // list open.
-    await tester.tap(find.text('© OpenStreetMap'));
-    await tester.pump();
-    expect(f.asked, ['riv', 'credit']);
-    expect(rows(tester), hasLength(2));
-    // And it's tall enough to tap.
-    expect(
-      tester
-          .getSize(
-            find.ancestor(
-              of: find.text('© OpenStreetMap'),
-              matching: find.byType(InkWell),
-            ),
-          )
-          .height,
-      greaterThanOrEqualTo(48),
-    );
+    expect(find.text('Sullivan Road, Baton Rouge, LA, USA'), findsOneWidget);
+    // Whose they are, as Google's terms ask: its name, on one line.
+    final credit = tester.widget<Text>(find.text('Google Maps'));
+    expect(credit.maxLines, 1);
+    expect(credit.softWrap, isFalse);
+    expect(credit.style?.fontWeight, FontWeight.w400);
+    expect(credit.style?.fontSize, inInclusiveRange(12, 16));
   });
 
-  testWidgets('picking a found place fills in the place and its address', (
-    tester,
-  ) async {
+  testWidgets("picking Google's place pins the event and leaves the boxes "
+      'as typed', (tester) async {
     final f = await pump(tester);
     await tester.tap(box);
-    await tester.enterText(box, 'riverb');
+    await tester.enterText(box, 'central midd');
     await pause(tester);
-    await tester.tap(find.text('Riverbend Fields'));
+    await tester.tap(find.text('Central Middle School'));
     await tester.pump();
-    expect(f.place.text, 'Riverbend Fields');
-    expect(f.address.text, '42 Levee Rd, Baton Rouge, LA 70802');
-    expect(f.picked, [found]);
-    // The list is gone, and the name it put there isn't searched for.
+    expect(f.pinned, [('ChIJcentralms', school)]);
+    // Google's name and address aren't copied (its terms).
+    expect(f.place.text, 'central midd');
+    expect(f.address.text, isEmpty);
+    // The list is gone, and the words left aren't searched for again.
     expect(find.byType(ListTile), findsNothing);
     await tester.pump(PlaceField.pause * 2);
-    expect(f.asked, ['riverb']);
+    expect(f.asked, ['central midd']);
+  });
+
+  testWidgets("picking one of the team's places fills in its name and "
+      'address, and its pin, or none', (tester) async {
+    final f = await pump(tester);
+    await tester.tap(box);
+    await tester.pump();
+    await tester.tap(find.text('Riverside Park'));
+    await tester.pump();
+    expect(f.place.text, 'Riverside Park');
+    expect(f.address.text, '100 River Rd');
+    expect(f.pinned, [('ChIJriverside', null)]);
+    await tester.enterText(box, 'centr');
+    await tester.pump();
+    await tester.tap(find.text('Central Gym'));
+    await tester.pump();
+    expect(f.address.text, '5 Main St');
+    // No pin: the pin comes off.
+    expect(f.pinned.last, (null, null));
   });
 
   testWidgets('a search waits for the typing to stop, and for three letters', (
@@ -169,24 +177,24 @@ void main() {
   ) async {
     final f = await pump(tester);
     await tester.tap(box);
-    await tester.enterText(box, 'ri');
+    await tester.enterText(box, 'ce');
     await pause(tester);
     expect(f.asked, isEmpty);
     // A letter at a time, each before the pause is up: one search, for the
     // last of them.
-    for (final typed in ['riv', 'rive', 'river', 'riverb']) {
+    for (final typed in ['cen', 'cent', 'centr', 'central']) {
       await tester.enterText(box, typed);
       await tester.pump(PlaceField.pause ~/ 2);
     }
     expect(f.asked, isEmpty);
     await pause(tester);
-    expect(f.asked, ['riverb']);
+    expect(f.asked, ['central']);
     // Spaces around it don't count as letters, and aren't sent.
     await tester.enterText(box, ' ab ');
     await pause(tester);
     await tester.enterText(box, ' abc ');
     await pause(tester);
-    expect(f.asked, ['riverb', 'abc']);
+    expect(f.asked, ['central', 'abc']);
   });
 
   testWidgets("an answer that comes after more typing isn't shown", (
@@ -199,30 +207,30 @@ void main() {
       search: (typed) => (answers[typed] = Completer()).future,
     );
     await tester.tap(box);
-    await tester.enterText(box, 'lev');
+    await tester.enterText(box, 'cen');
     await tester.pump(PlaceField.pause);
-    await tester.enterText(box, 'levee');
+    await tester.enterText(box, 'central');
     await tester.pump(PlaceField.pause);
-    expect(f.asked, ['lev', 'levee']);
+    expect(f.asked, ['cen', 'central']);
     // The first answer arrives late: dropped.
-    answers['lev']!.complete([
-      (name: 'Levittown Hall', address: '', lat: null, lng: null),
+    answers['cen']!.complete([
+      (placeId: 'ChIJcenter', name: 'Centerville Hall', detail: ''),
     ]);
     await tester.pump();
-    expect(find.text('Levittown Hall'), findsNothing);
+    expect(find.text('Centerville Hall'), findsNothing);
     expect(find.text('Looking for places…'), findsOneWidget);
-    answers['levee']!.complete([found]);
+    answers['central']!.complete([school]);
     await tester.pump();
-    expect(rows(tester), [('Riverbend Fields', AppIcons.location)]);
+    expect(rows(tester), [('Central Middle School', AppIcons.location)]);
   });
 
-  testWidgets("a found place the team already has isn't listed twice, and "
+  testWidgets("a place the team has pinned before isn't listed twice, and "
       'found ones that no longer fit go as the typing goes on', (tester) async {
     await pump(
       tester,
       search: (_) async => [
-        (name: 'riverside park', address: '100 RIVER RD', lat: 1, lng: 2),
-        found,
+        (placeId: 'ChIJriverside', name: 'Riverside Park', detail: 'x'),
+        (placeId: 'ChIJriverbend', name: 'Riverbend Fields', detail: 'y'),
       ],
     );
     await tester.tap(box);
@@ -247,54 +255,44 @@ void main() {
       search: (_) async => throw StateError('offline'),
     );
     await tester.tap(box);
-    await tester.enterText(box, 'riverbend');
+    await tester.enterText(box, 'central');
     await pause(tester);
     expect(tester.takeException(), isNull);
     expect(find.byType(ListTile), findsNothing);
     expect(find.text('Looking for places…'), findsNothing);
-    expect(f.place.text, 'riverbend');
+    expect(f.place.text, 'central');
   });
 
-  testWidgets("with no search service, only the team's places come up", (
-    tester,
-  ) async {
+  testWidgets("with no search, only the team's places come up", (tester) async {
     final f = await pump(tester, noSearch: true);
     await tester.tap(box);
     await tester.enterText(box, 'central');
     await pause(tester);
     expect(f.asked, isEmpty);
     expect(rows(tester), [('Central Gym', AppIcons.history)]);
-    await tester.tap(find.text('Central Gym'));
-    await tester.pump();
-    expect(f.place.text, 'Central Gym');
-    expect(f.address.text, '5 Main St');
-    expect(f.picked, isEmpty);
   });
 
   testWidgets('the arrow keys walk the list, Enter takes a row, and Escape '
       'closes it', (tester) async {
     final f = await pump(tester);
     await tester.tap(box);
-    await tester.enterText(box, 'ri');
-    await tester.pump();
-    await tester.enterText(box, 'riv');
+    await tester.enterText(box, 'cent');
     await pause(tester);
     expect(rows(tester), hasLength(2));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.byType(ListTile), findsNothing);
     // Typing opens it again.
-    await tester.enterText(box, 'rive');
+    await tester.enterText(box, 'centr');
     await pause(tester);
     expect(rows(tester), hasLength(2));
-    // Down, down: the found place; up and down again stay in the list.
+    // Down, down: Google's place; down again stays on it.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    expect(f.place.text, 'Riverbend Fields');
-    expect(f.picked, [found]);
+    expect(f.pinned, [('ChIJcentralms', school)]);
   });
 }

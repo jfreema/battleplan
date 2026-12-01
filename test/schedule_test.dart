@@ -12,7 +12,7 @@ import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/dog_tag.dart';
-import 'package:battleplan/core/widgets/quarter_hour_picker.dart';
+import 'package:battleplan/core/widgets/event_time_picker.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -21,7 +21,6 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
-import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -830,29 +829,12 @@ void main() {
       );
     });
 
-    group('the Place box finds places on the map (#140)', () {
-      const FoundPlace park = (
-        name: 'Perkins Road Community Park',
-        address: '7122 Perkins Road, Baton Rouge, LA 70808',
-        lat: 30.3963,
-        lng: -91.1179,
+    group('the Place box finds places on Google Maps (#145)', () {
+      const school = (
+        placeId: 'ChIJcentralms',
+        name: 'Central Middle School',
+        detail: 'Sullivan Road, Baton Rouge, LA, USA',
       );
-      // The team has been to the gym, whose address says where it plays,
-      // and to a field whose address doesn't.
-      List<Event> past() => [
-        event('e1', days: -7).copyWith(
-          location: const EventLocation(
-            name: 'Central Gym',
-            address: '5 Main St, Baton Rouge, LA',
-          ),
-        ),
-        event('e2', days: -3).copyWith(
-          location: const EventLocation(name: 'Field 4', address: 'Field 4'),
-        ),
-        event('e3', days: -2).copyWith(
-          location: const EventLocation(name: 'Field 4', address: 'Field 4'),
-        ),
-      ];
       final place = find.widgetWithText(TextField, 'Place');
       String text(WidgetTester tester, String label) => tester
           .widget<TextField>(find.widgetWithText(TextField, label))
@@ -869,112 +851,134 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('near where the team has been, and picking one fills in '
-          'and saves its name and address', (tester) async {
-        final search = FakePlaceSearchRepository([park])
-          ..near = (lat: 30.45, lng: -91.15);
+      Event saved(FakeRsvpRepository rsvps) =>
+          rsvps.events.events.values.single;
+
+      testWidgets('picking a place pins the event to it, the boxes keep '
+          'what the coach typed, and Directions opens it', (tester) async {
+        final search = FakePlaceSearchRepository([school]);
         final links = FakeLinkOpener();
         final rsvps = await openSchedule(
           tester,
           role: MemberRole.admin,
-          events: past(),
           placeSearch: search,
           linkOpener: links,
         );
         await tester.tap(find.byTooltip('New event'));
         await tester.pumpAndSettle();
-        await type(tester, 'perk');
-        // Asked for this team, near the address that says where it plays:
-        // the most used one doesn't.
-        expect(search.asked, [
-          (
-            groupId: 'a',
-            typed: 'perk',
-            near: null,
-            nearText: '5 Main St, Baton Rouge, LA',
-          ),
-        ]);
-        expect(find.text('Perkins Road Community Park'), findsOneWidget);
+        await type(tester, 'Central Middle');
+        expect(search.asked, ['Central Middle']);
+        expect(find.text('Central Middle School'), findsOneWidget);
+        expect(find.text('Google Maps'), findsOneWidget);
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        // Google's words show while the form is open, and aren't copied.
+        expect(text(tester, 'Place'), 'Central Middle');
+        expect(text(tester, 'Address'), isEmpty);
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
         expect(
-          find.text('7122 Perkins Road, Baton Rouge, LA 70808'),
+          find.text(
+            'Central Middle School · Sullivan Road, Baton Rouge, LA, USA',
+          ),
           findsOneWidget,
         );
-        // Whose places they are, and a tap says more.
-        await tester.tap(find.text('© OpenStreetMap'));
+        // Directions open that very place.
+        await tester.tap(find.byTooltip('Open in Maps').last);
         await tester.pumpAndSettle();
-        expect(links.opened, [openStreetMapCredit]);
-        expect(
-          openStreetMapCredit.toString(),
-          'https://www.openstreetmap.org/copyright',
-        );
-        await tester.tap(find.text('Perkins Road Community Park'));
-        await tester.pumpAndSettle();
-        expect(text(tester, 'Place'), 'Perkins Road Community Park');
-        expect(
-          text(tester, 'Address'),
-          '7122 Perkins Road, Baton Rouge, LA 70808',
-        );
-        // The next search looks near the place just picked, not where the
-        // server looked the first time.
-        await type(tester, 'perkins road y');
-        expect(search.asked.last.typed, 'perkins road y');
-        expect(search.asked.last.near, (lat: 30.3963, lng: -91.1179));
-        await tester.tap(find.text('Perkins Road Community Park').last);
-        await tester.pumpAndSettle();
+        final maps = links.opened.single;
+        expect(maps.host, 'www.google.com');
+        expect(maps.queryParameters['query_place_id'], 'ChIJcentralms');
+        expect(maps.queryParameters['query'], 'Central Middle');
+        await tester.enterText(place, 'Central Middle School');
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
-        final saved = rsvps.events.events.values.firstWhere(
-          (e) => !{'e1', 'e2', 'e3'}.contains(e.id.value),
-        );
+        // Saved: the coach's words and Google's place ID, nothing of
+        // Google's own.
         expect(
-          saved.location,
+          saved(rsvps).location,
           const EventLocation(
-            name: 'Perkins Road Community Park',
-            address: '7122 Perkins Road, Baton Rouge, LA 70808',
+            name: 'Central Middle School',
+            placeId: 'ChIJcentralms',
           ),
         );
       });
 
-      testWidgets('a second search goes where the server looked the first '
-          "time, and a team with no place yet isn't sent anywhere", (
-        tester,
-      ) async {
-        final search = FakePlaceSearchRepository([park])
-          ..near = (lat: 30.45, lng: -91.15);
-        await openSchedule(
+      testWidgets('the pin comes off with its button, and a pin alone is '
+          'enough to save', (tester) async {
+        final search = FakePlaceSearchRepository([school]);
+        final rsvps = await openSchedule(
           tester,
           role: MemberRole.admin,
-          events: past(),
           placeSearch: search,
         );
         await tester.tap(find.byTooltip('New event'));
         await tester.pumpAndSettle();
-        await type(tester, 'perk');
-        await type(tester, 'perki');
-        expect(search.asked.map((a) => a.near), [
-          null,
-          (lat: 30.45, lng: -91.15),
-        ]);
-
-        // A team with no events: nothing to look near.
-        final fresh = FakePlaceSearchRepository([park]);
-        await openSchedule(tester, role: MemberRole.admin, placeSearch: fresh);
-        await tester.tap(find.byTooltip('New event'));
+        await type(tester, 'cent');
+        await tester.tap(find.text('Central Middle School'));
         await tester.pumpAndSettle();
-        await type(tester, 'perk');
-        expect(fresh.asked.single.near, isNull);
-        expect(fresh.asked.single.nearText, isNull);
-        expect(find.text('Perkins Road Community Park'), findsOneWidget);
+        await tester.tap(find.byTooltip('Take the pin off'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pinned on Google Maps'), findsNothing);
+        await type(tester, 'centr');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        // The words cleared: the pin alone.
+        await tester.enterText(place, '');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          saved(rsvps).location,
+          const EventLocation(placeId: 'ChIJcentralms'),
+        );
+      });
+
+      testWidgets("an event's pin shows when it's edited, and on its page, "
+          'whose Directions open the place', (tester) async {
+        final links = FakeLinkOpener();
+        await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          events: [
+            event(
+              'e1',
+            ).copyWith(location: const EventLocation(placeId: 'ChIJcentralms')),
+          ],
+          linkOpener: links,
+        );
+        await openDetails(tester, 'Practice');
+        // No words of the coach's own: it says it's pinned.
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
+        await tester.tap(find.text('Directions'));
+        await tester.pumpAndSettle();
+        expect(
+          links.opened.single.queryParameters['query_place_id'],
+          'ChIJcentralms',
+        );
+        await menu(tester, 'Edit');
+        await tester.scrollUntilVisible(
+          find.text('Pinned on Google Maps'),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
       });
 
       testWidgets("a search that can't be done leaves the box as it was, "
           "with the team's own places", (tester) async {
-        final search = FakePlaceSearchRepository([park])
-          ..failure = const RateLimited('Slow down, try again later.');
+        final search = FakePlaceSearchRepository([school])
+          ..failure = const RateLimited('place-search-cap');
         final rsvps = await openSchedule(
           tester,
           role: MemberRole.admin,
-          events: past(),
+          events: [
+            event('e1', days: -7).copyWith(
+              location: const EventLocation(
+                name: 'Central Gym',
+                address: '5 Main St, Baton Rouge, LA',
+              ),
+            ),
+          ],
           placeSearch: search,
         );
         await tester.tap(find.byTooltip('New event'));
@@ -982,10 +986,8 @@ void main() {
         await type(tester, 'cent');
         expect(tester.takeException(), isNull);
         expect(search.asked, hasLength(1));
-        expect(find.text('Perkins Road Community Park'), findsNothing);
-        expect(find.text('© OpenStreetMap'), findsNothing);
-        expect(find.text('Looking for places…'), findsNothing);
-        // The team's own place is still offered, and still fills in.
+        expect(find.text('Central Middle School'), findsNothing);
+        expect(find.text('Google Maps'), findsNothing);
         await tester.tap(find.text('Central Gym'));
         await tester.pumpAndSettle();
         expect(text(tester, 'Address'), '5 Main St, Baton Rouge, LA');
@@ -995,8 +997,8 @@ void main() {
       });
     });
 
-    testWidgets("an event's times are picked on a dial of quarter hours "
-        '(#137)', (tester) async {
+    testWidgets("an event's times are picked on a dial of five-minute "
+        'marks (#144)', (tester) async {
       await openSchedule(tester, role: MemberRole.admin);
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
@@ -1004,23 +1006,22 @@ void main() {
       await tester.ensureVisible(starts);
       await tester.tap(starts);
       await tester.pumpAndSettle();
-      expect(find.byType(QuarterHourPicker), findsOneWidget);
+      expect(find.byType(EventTimePicker), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(RegExp('^Select minutes')));
       await tester.pumpAndSettle();
-      // Only the quarters are on the dial.
-      final picker = find.byType(QuarterHourPicker);
+      // Every five minutes is on the dial, and nothing between.
+      final picker = find.byType(EventTimePicker);
       Finder mark(String minute) =>
           find.descendant(of: picker, matching: find.text(minute));
-      expect(mark('15'), findsOneWidget);
-      expect(mark('45'), findsOneWidget);
-      expect(mark('05'), findsNothing);
-      expect(mark('20'), findsNothing);
-      await tester.tap(mark('45'));
+      expect(mark('05'), findsOneWidget);
+      expect(mark('35'), findsOneWidget);
+      expect(mark('33'), findsNothing);
+      await tester.tap(mark('35'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: starts, matching: find.textContaining(':45')),
+        find.descendant(of: starts, matching: find.textContaining(':35')),
         findsOneWidget,
       );
     });

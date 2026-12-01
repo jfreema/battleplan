@@ -58,7 +58,8 @@ import 'package:battleplan/features/schedule/data/firestore_assignment_repositor
 import 'package:battleplan/features/schedule/data/firestore_calendar_link_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_event_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
-import 'package:battleplan/features/schedule/data/functions_place_search_repository.dart';
+import 'package:battleplan/features/schedule/data/google_place_search_repository.dart';
+import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
 import 'package:battleplan/features/settings/data/shared_prefs_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -166,9 +167,17 @@ List<Override> buildOverrides({
   calendarLinkRepositoryProvider.overrideWithValue(
     FirestoreCalendarLinkRepository(firestore, functions),
   ),
-  placeSearchRepositoryProvider.overrideWithValue(
-    FunctionsPlaceSearchRepository(functions),
-  ),
+  // Google's place search, asked from the app (#145): the web's key, or
+  // the phone's. Desktop has none, so its Place box offers the team's own
+  // places only.
+  placeSearchRepositoryProvider.overrideWithValue(switch (_placesPlatform()) {
+    final platform? => GooglePlaceSearchRepository(
+      apiKey: env.placesApiKey(platform)!,
+      platform: platform,
+      appId: env.appId,
+    ),
+    null => const NoPlaceSearch(),
+  }),
   inviteRepositoryProvider.overrideWithValue(
     FunctionsInviteRepository(functions),
   ),
@@ -225,3 +234,12 @@ List<Override> buildOverrides({
   deviceAppVersionProvider.overrideWithValue(build.full),
   localPrefsRepositoryProvider.overrideWithValue(SharedPrefsRepository(prefs)),
 ];
+
+/// Which of Google's place search keys this build uses (#145).
+PlacesPlatform? _placesPlatform() => kIsWeb
+    ? PlacesPlatform.web
+    : switch (defaultTargetPlatform) {
+        TargetPlatform.iOS => PlacesPlatform.ios,
+        TargetPlatform.android => PlacesPlatform.android,
+        _ => null,
+      };

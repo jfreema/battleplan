@@ -374,7 +374,9 @@ class _Details extends ConsumerWidget {
                 if (event.location case final loc?)
                   PageRow(
                     icon: AppIcons.location,
-                    title: loc.name.isNotEmpty ? loc.name : loc.address,
+                    // A place pinned on Google Maps with no name or
+                    // address of the coach's own says so (#145).
+                    title: loc.label.isNotEmpty ? loc.label : l10n.placePinned,
                     subtitle: loc.name.isNotEmpty && loc.address.isNotEmpty
                         ? loc.address
                         : null,

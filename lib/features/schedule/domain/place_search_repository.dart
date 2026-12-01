@@ -1,26 +1,21 @@
-import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 
-/// A point on the map: degrees north and east.
-typedef PlacePoint = ({double lat, double lng});
-
-/// A search's places, and where it looked first, to send with the next
-/// search so it doesn't have to be worked out again.
-typedef PlaceSearchResult = ({List<FoundPlace> places, PlacePoint? near});
-
-/// Finds places for the event form's Place box (SCHED-3, #140) through the
-/// `searchPlaces` callable (ARCH §6.16): OpenStreetMap's places, whose
-/// names and addresses may be saved on an event. Members of the team; the
-/// server limits each person's searches an hour and everyone's a day.
+/// Finds places for the event form's Place box (SCHED-3, #145; ARCH §6.16):
+/// Google's place search, asked by the app itself, so the places near the
+/// person typing come first. Google's terms let the app show what it
+/// finds but keep only a place's ID, so that's all a pick saves.
 abstract interface class PlaceSearchRepository {
-  /// Up to five places for what was [typed] (three letters or more), the
-  /// ones near [near] first, or else near where [nearText], an address the
-  /// team has been to, is found. Throws an `AppFailure` when the search
-  /// can't be done: no connection, the service down, or the limits used up.
-  Future<PlaceSearchResult> search(
-    GroupId groupId,
-    String typed, {
-    PlacePoint? near,
-    String? nearText,
-  });
+  /// Up to five places for what was [typed] (three letters or more), in
+  /// the US and Canada. Throws an `AppFailure` when the search can't be
+  /// done: no connection, Google down, or the day's searches used up.
+  Future<List<FoundPlace>> search(String typed);
+}
+
+/// No place search: where the app has no key for it (desktop). The Place
+/// box then offers the team's own places only.
+class NoPlaceSearch implements PlaceSearchRepository {
+  const new();
+
+  @override
+  Future<List<FoundPlace>> search(String typed) async => const [];
 }

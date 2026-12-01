@@ -65,6 +65,7 @@ abstract final class Limits {
   static const int eventNotesMax = 2000;
   static const int locationNameMax = 100;
   static const int locationAddressMax = 200;
+  static const int placeIdMax = 300;
   static const int opponentMax = 60;
   static const int arriveMinutesMax = 240;
   static const int rsvpNoteMax = 200;
@@ -123,8 +124,6 @@ abstract final class Limits {
   static const int reportsPerUserPerDay = 20;
   static const int directChatsPerUserPerDay = 20;
   static const int clientErrorsPerIpPerHour = 30;
-  static const int placeSearchesPerDay = 350;
-  static const int placeSearchesPerUserPerHour = 60;
   static const int placeSearchMinLetters = 3;
   static const int placeSearchResultsMax = 5;
   static const int securityNoticesPerUserPerDay = 10;

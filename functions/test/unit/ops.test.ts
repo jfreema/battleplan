@@ -116,10 +116,11 @@ describe('the functions the deploys delete (tools/delete_retired_functions.sh)',
     m[1].split(',').map((n) => n.trim()).filter(Boolean),
   );
 
-  it('names the 27 admin callables #54 took out', () => {
+  it('names the 27 admin callables #54 took out, and the place search #145 did', () => {
     const ops = ADMIN_OPS_THEN().map((op) => `admin${op[0].toUpperCase()}${op.slice(1)}`);
-    // The first theme editor's two went with the callables (#54).
-    expect(retired).toEqual([...ops, 'adminDeleteTheme', 'adminSaveTheme'].sort());
+    // The first theme editor's two went with the callables (#54), and the
+    // OpenStreetMap place search, on dev for a morning, with #145.
+    expect(retired).toEqual([...ops, 'adminDeleteTheme', 'adminSaveTheme', 'searchPlaces'].sort());
   });
 
   it('never names a function the code still deploys, or the codebase', () => {

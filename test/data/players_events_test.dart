@@ -651,6 +651,21 @@ void main() {
       expect(e.type, EventType.game);
       expect(e.title, 'vs. Hawks');
       expect(e.location!.name, 'Field 3');
+      expect(e.location!.placeId, isNull);
+      // #145: a Google Maps pin goes along with the words, and comes back.
+      final pinned = await repo.createEvent(
+        _g,
+        draft().copyWith(locationPlaceId: 'ChIJfield3'),
+        createdBy: const UserId('coach'),
+      );
+      expect(
+        (await db.doc('events/${pinned.value}').get()).data()!['location'],
+        {'name': 'Field 3', 'address': '1 Main St', 'placeId': 'ChIJfield3'},
+      );
+      expect(
+        (await repo.watchEvent(pinned).first)!.location!.placeId,
+        'ChIJfield3',
+      );
       expect(e.homeAway, HomeAway.home);
       expect(e.reminderOffsets, [60]);
       expect(e.canceledAt, isNull);

@@ -256,15 +256,20 @@ Future<void> shareEvent(
   if (context.mounted) showAppSnackBar(context, l10n.linkCopied);
 }
 
-/// Opens Maps with directions to the event's place (SCHED-4).
-Future<void> openDirections(WidgetRef ref, EventLocation location) => ref
-    .read(linkOpenerProvider)
-    .open(
-      Uri.https('www.google.com', '/maps/search/', {
-        'api': '1',
-        'query': location.mapsQuery,
-      }),
-    );
+/// Opens Maps with directions to the event's place (SCHED-4): the exact
+/// place it's pinned to on Google Maps when it is (#145), else a search
+/// for its name and address.
+Future<void> openDirections(WidgetRef ref, EventLocation location) =>
+    ref.read(linkOpenerProvider).open(directionsUri(location));
+
+/// Google Maps for [location]. With a pin, Maps opens that place, and the
+/// words only stand in should it not know the ID.
+Uri directionsUri(EventLocation location) =>
+    Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': location.mapsQuery.isEmpty ? 'Event' : location.mapsQuery,
+      'query_place_id': ?location.placeId,
+    });
 
 /// Shows the storage-full message when [e] is that failure (STORE-4).
 void showSaveFailure(BuildContext context, AppFailure e) {

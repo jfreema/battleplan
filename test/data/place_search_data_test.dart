@@ -1,117 +1,177 @@
-// Place search's data layer (SPEC SCHED-3, #140; ARCH §6.16): what the
-// `searchPlaces` callable is sent, how its answer is read, and how its
-// refusals come back.
-import 'package:battleplan/core/failure.dart';
-import 'package:battleplan/core/ids.dart';
-import 'package:battleplan/features/schedule/data/functions_place_search_repository.dart';
-import 'package:flutter_test/flutter_test.dart';
+// Google's place search from the app (SPEC SCHED-3, #145; ARCH §6.16):
+// what's sent to Google, with each platform's key and its app's headers,
+// how its answer is read, and how its refusals come back.
+import 'dart:convert';
 
-import '../helpers/fake_functions.dart';
+import 'package:battleplan/core/env.dart';
+import 'package:battleplan/core/failure.dart';
+import 'package:battleplan/features/schedule/data/google_place_search_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
-  late FakeFunctions functions;
-  late FunctionsPlaceSearchRepository repo;
-  const team = GroupId('a');
-
-  setUp(() {
-    functions = FakeFunctions();
-    repo = FunctionsPlaceSearchRepository(functions);
-  });
-
-  test('a search sends the team and what was typed, and reads the places '
-      'and where the server looked', () async {
-    functions.handlers['searchPlaces'] = (_) => {
-      'places': [
-        {
-          'name': 'Perkins Road Community Park',
-          'address': '7122 Perkins Road, Baton Rouge, LA 70808',
-          'lat': 30.3963,
-          'lng': -91.1179,
-        },
-        // With only a name, and where it is as whole numbers.
-        {'name': 'The Field', 'lat': 30, 'lng': -91},
-        // Not places: left out.
-        {'address': 'No name'},
-        {'name': ''},
-        'oops',
-        null,
-      ],
-      'near': {'lat': 30.4, 'lng': -91.1},
-    };
-    final result = await repo.search(team, 'perkins');
-    expect(functions.lastData('searchPlaces'), {
-      'groupId': 'a',
-      'query': 'perkins',
-    });
-    expect(result.places, const [
-      (
-        name: 'Perkins Road Community Park',
-        address: '7122 Perkins Road, Baton Rouge, LA 70808',
-        lat: 30.3963,
-        lng: -91.1179,
-      ),
-      (name: 'The Field', address: '', lat: 30.0, lng: -91.0),
-    ]);
-    expect(result.near, (lat: 30.4, lng: -91.1));
-  });
-
-  test('where to look first goes along: a point, or else an address', () async {
-    await repo.search(
-      team,
-      'park',
-      near: (lat: 30.4, lng: -91.1),
-      nearText: '100 River Rd, Baton Rouge, LA',
-    );
-    // The point is enough: the address isn't looked up again.
-    expect(functions.lastData('searchPlaces'), {
-      'groupId': 'a',
-      'query': 'park',
-      'near': {'lat': 30.4, 'lng': -91.1},
-    });
-    await repo.search(team, 'park', nearText: '100 River Rd, Baton Rouge, LA');
-    expect(functions.lastData('searchPlaces'), {
-      'groupId': 'a',
-      'query': 'park',
-      'nearText': '100 River Rd, Baton Rouge, LA',
-    });
-    await repo.search(team, 'park', nearText: '');
-    expect(functions.lastData('searchPlaces'), {
-      'groupId': 'a',
-      'query': 'park',
-    });
-  });
-
-  test('an answer with nothing in it is no places, nowhere', () async {
-    for (final answer in <Object?>[
-      <String, dynamic>{},
-      {'places': 'none', 'near': 'here'},
+  /// Google's answer for two places, and a suggestion that isn't a place.
+  final answer = jsonEncode({
+    'suggestions': [
       {
-        'places': <Object?>[],
-        'near': {'lat': '30', 'lng': -91},
+        'placePrediction': {
+          'placeId': 'ChIJcentralms',
+          'structuredFormat': {
+            'mainText': {
+              'text': 'Central Middle School',
+              'matches': <Object>[],
+            },
+            'secondaryText': {'text': 'Sullivan Road, Baton Rouge, LA, USA'},
+          },
+        },
       },
+      {'queryPrediction': <String, Object>{}},
+      {
+        'placePrediction': {
+          'placeId': 'ChIJpark',
+          'structuredFormat': {
+            'mainText': {'text': 'Central Sports Park'},
+          },
+        },
+      },
+    ],
+  });
+
+  GooglePlaceSearchRepository repo(
+    PlacesPlatform platform,
+    List<http.Request> sent, {
+    int status = 200,
+    String? body,
+  }) => GooglePlaceSearchRepository(
+    apiKey: 'test-key',
+    platform: platform,
+    appId: 'app.getbattleplan.dev',
+    client: MockClient((request) async {
+      sent.add(request);
+      return http.Response(body ?? answer, status);
+    }),
+  );
+
+  test('a search asks Google for places in the US and Canada, and reads '
+      'each place and the rest of its line', () async {
+    final sent = <http.Request>[];
+    final places = await repo(PlacesPlatform.web, sent).search('central');
+    final request = sent.single;
+    expect(request.method, 'POST');
+    expect(
+      request.url.toString(),
+      'https://places.googleapis.com/v1/places:autocomplete',
+    );
+    expect(request.headers['X-Goog-Api-Key'], 'test-key');
+    // Only what the list shows: Google charges for no more.
+    expect(
+      request.headers['X-Goog-FieldMask'],
+      'suggestions.placePrediction.placeId,'
+      'suggestions.placePrediction.structuredFormat',
+    );
+    expect(jsonDecode(request.body), {
+      'input': 'central',
+      'includedRegionCodes': ['us', 'ca'],
+      'languageCode': 'en',
+    });
+    // The browser says which site it is; no app headers.
+    expect(request.headers.keys.where((k) => k.startsWith('X-Ios')), isEmpty);
+    expect(
+      request.headers.keys.where((k) => k.startsWith('X-Android')),
+      isEmpty,
+    );
+    expect(places, const [
+      (
+        placeId: 'ChIJcentralms',
+        name: 'Central Middle School',
+        detail: 'Sullivan Road, Baton Rouge, LA, USA',
+      ),
+      (placeId: 'ChIJpark', name: 'Central Sports Park', detail: ''),
+    ]);
+  });
+
+  test("the phones' keys say which app is asking", () async {
+    final sent = <http.Request>[];
+    await repo(PlacesPlatform.ios, sent).search('central');
+    expect(
+      sent.last.headers['X-Ios-Bundle-Identifier'],
+      'app.getbattleplan.dev',
+    );
+    await repo(PlacesPlatform.android, sent).search('central');
+    expect(sent.last.headers['X-Android-Package'], 'app.getbattleplan.dev');
+    expect(
+      sent.last.headers['X-Android-Cert'],
+      GooglePlaceSearchRepository.androidCert,
+    );
+    expect(GooglePlaceSearchRepository.androidCert, hasLength(40));
+  });
+
+  test('at most five places, and none from an answer that has none', () {
+    final many = jsonEncode({
+      'suggestions': [
+        for (var i = 0; i < 8; i++)
+          {
+            'placePrediction': {
+              'placeId': 'id$i',
+              'structuredFormat': {
+                'mainText': {'text': 'Park $i'},
+              },
+            },
+          },
+      ],
+    });
+    expect(placesFromAutocomplete(many).map((p) => p.name), [
+      'Park 0',
+      'Park 1',
+      'Park 2',
+      'Park 3',
+      'Park 4',
+    ]);
+    for (final body in [
+      '',
+      'oops',
+      '{}',
+      '{"suggestions": "none"}',
+      '{"suggestions": [{"placePrediction": {"placeId": ""}}]}',
+      '{"suggestions": [{"placePrediction": {"placeId": "x", "structuredFormat": {}}}]}',
     ]) {
-      functions.handlers['searchPlaces'] = (_) => answer;
-      final result = await repo.search(team, 'park');
-      expect(result.places, isEmpty);
-      expect(result.near, isNull);
+      expect(placesFromAutocomplete(body), isEmpty, reason: body);
     }
   });
 
-  test("the server's refusals come back as failures", () async {
-    for (final (code, type) in [
-      ('permission-denied', PermissionDenied),
-      ('resource-exhausted', RateLimited),
-      ('invalid-argument', InvalidInput),
-      ('unavailable', Offline),
-      ('deadline-exceeded', Offline),
-      ('internal', UnknownFailure),
+  test("Google's refusals come back as failures", () async {
+    for (final (status, type) in [
+      (429, RateLimited),
+      (403, PermissionDenied),
+      (500, UnknownFailure),
     ]) {
-      functions.fail('searchPlaces', code);
       await expectLater(
-        repo.search(team, 'park'),
+        repo(PlacesPlatform.web, [], status: status, body: '{}').search('x'),
         throwsA(isA<AppFailure>().having((f) => f.runtimeType, 'type', type)),
-        reason: code,
+        reason: '$status',
       );
     }
+    // No connection.
+    final offline = GooglePlaceSearchRepository(
+      apiKey: 'k',
+      platform: PlacesPlatform.web,
+      appId: 'a',
+      client: MockClient((_) async => throw http.ClientException('down')),
+    );
+    await expectLater(offline.search('x'), throwsA(isA<Offline>()));
+  });
+
+  test('every flavor and platform has its own key', () {
+    const dev = AppEnv(flavor: AppFlavor.dev, useEmulators: false);
+    const prod = AppEnv(flavor: AppFlavor.prod, useEmulators: false);
+    final keys = {
+      for (final env in [dev, prod])
+        for (final p in PlacesPlatform.values) env.placesApiKey(p),
+    };
+    expect(keys, hasLength(6));
+    expect(keys.every((k) => k != null && k.startsWith('AIza')), isTrue);
+    expect(dev.appId, 'app.getbattleplan.dev');
+    expect(prod.appId, 'app.getbattleplan');
   });
 }

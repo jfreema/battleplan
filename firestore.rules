@@ -874,12 +874,18 @@ service cloud.firestore {
         && e.updatedAt == request.time;
     }
     // A place: a name or an address, or none at all.
+    // A place: a name, an address, or both, and the Google Maps place it's
+    // pinned to (#145: only Google's place ID, which its terms let us keep);
+    // a pin alone will do.
     function validLocation(l) {
       return l == null
-        || (l.keys().hasOnly(['name', 'address'])
+        || (l.keys().hasOnly(['name', 'address', 'placeId'])
             && l.get('name', '') is string && l.get('name', '').size() <= 100
             && l.get('address', '') is string && l.get('address', '').size() <= 200
-            && (l.get('name', '').size() > 0 || l.get('address', '').size() > 0));
+            && (l.get('placeId', null) == null
+                || (l.placeId is string && l.placeId.matches('^[A-Za-z0-9_-]{1,300}$')))
+            && (l.get('name', '').size() > 0 || l.get('address', '').size() > 0
+                || l.get('placeId', null) != null));
     }
     function gameFieldsOk(e) {
       let arrive = e.get('arriveMinutesBefore', null);

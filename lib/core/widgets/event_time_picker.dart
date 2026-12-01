@@ -2,21 +2,25 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// The time picker for an event's times (#137): Material's dial look, but
-/// its minute dial has only 00, 15, 30 and 45, and a tap or drag snaps to
-/// the nearest of them. The keyboard button swaps the dial for Material's
-/// own typed entry, which takes any minute, for an odd start like 6:10;
+/// The time picker for an event's times: Material's dial look, but a tap
+/// or drag on its minute dial snaps to the nearest five minutes, the marks
+/// it shows (#144, owner's request 2026-12-01: "I made the minute hand in
+/// the event time scheduler too rigid by limiting it to 15 minute
+/// increments. can you change it to 5 minute increments?"; quarter hours
+/// from #137 that morning until then). Material's own dial lets a drag
+/// land on any minute. The keyboard button swaps the dial for Material's
+/// own typed entry, which takes any minute, for an odd start like 6:12;
 /// Cancel there comes back to the dial.
-Future<TimeOfDay?> showQuarterHourPicker({
+Future<TimeOfDay?> showEventTimePicker({
   required BuildContext context,
   required TimeOfDay initialTime,
 }) async {
   var time = initialTime;
   for (;;) {
     if (!context.mounted) return null;
-    final picked = await showDialog<QuarterHourPick>(
+    final picked = await showDialog<EventTimePick>(
       context: context,
-      builder: (_) => QuarterHourPicker(initialTime: time),
+      builder: (_) => EventTimePicker(initialTime: time),
     );
     if (picked == null || !picked.typing) return picked?.time;
     time = picked.time;
@@ -30,31 +34,36 @@ Future<TimeOfDay?> showQuarterHourPicker({
   }
 }
 
-/// What [QuarterHourPicker] closes with: the time on its dial, and whether
+/// What [EventTimePicker] closes with: the time on its dial, and whether
 /// the keyboard button closed it, to type the time instead.
-typedef QuarterHourPick = ({TimeOfDay time, bool typing});
+typedef EventTimePick = ({TimeOfDay time, bool typing});
 
-/// The minutes the dial offers.
-const quarterHours = [0, 15, 30, 45];
+/// How far apart the minute dial's marks are, which a tap or drag snaps to.
+const minuteStep = 5;
 
-/// [minute] snapped to the nearest quarter hour on the dial, where 53
-/// comes round to 00 (the hour doesn't change: the dial only sets
-/// minutes).
-int nearestQuarter(int minute) => ((minute + 7) ~/ 15) * 15 % 60;
+/// The minutes the dial offers: 00, 05, 10 … 55.
+final List<int> minuteMarks = List.unmodifiable([
+  for (var m = 0; m < 60; m += minuteStep) m,
+]);
 
-/// The dialog [showQuarterHourPicker] opens: the hour, then the minute, on
+/// [minute] snapped to the nearest mark on the dial, where 58 comes round
+/// to 00 (the hour doesn't change: the dial only sets minutes).
+int nearestMinuteMark(int minute) =>
+    (minute + minuteStep ~/ 2) ~/ minuteStep * minuteStep % 60;
+
+/// The dialog [showEventTimePicker] opens: the hour, then the minute, on
 /// a dial, with AM and PM unless the device uses a 24-hour clock. It
-/// closes with a [QuarterHourPick], or nothing for Cancel.
-class QuarterHourPicker extends StatefulWidget {
+/// closes with a [EventTimePick], or nothing for Cancel.
+class EventTimePicker extends StatefulWidget {
   const new({required this.initialTime, super.key});
 
   final TimeOfDay initialTime;
 
   @override
-  State<QuarterHourPicker> createState() => _QuarterHourPickerState();
+  State<EventTimePicker> createState() => _EventTimePickerState();
 }
 
-class _QuarterHourPickerState extends State<QuarterHourPicker> {
+class _EventTimePickerState extends State<EventTimePicker> {
   late TimeOfDay _time = widget.initialTime;
   bool _minutes = false;
 
@@ -63,7 +72,7 @@ class _QuarterHourPickerState extends State<QuarterHourPicker> {
   }
 
   void _close({required bool typing}) =>
-      Navigator.pop<QuarterHourPick>(context, (time: _time, typing: typing));
+      Navigator.pop<EventTimePick>(context, (time: _time, typing: typing));
 
   @override
   Widget build(BuildContext context) {
@@ -312,9 +321,8 @@ class _Mark {
   final bool inner;
 }
 
-/// The clock face: the hours, then the quarter hours (#137), with a hand
-/// to the one picked. A tap or a drag picks the nearest mark; the minutes
-/// have only four.
+/// The clock face: the hours, then the minutes in fives (#144), with a hand
+/// to the one picked. A tap or a drag picks the nearest mark.
 class _Dial extends StatelessWidget {
   const new({
     required this.size,
@@ -342,7 +350,7 @@ class _Dial extends StatelessWidget {
   List<_Mark> _marks(MaterialLocalizations l) {
     if (minutes) {
       return [
-        for (final m in quarterHours)
+        for (final m in minuteMarks)
           _Mark(m, l.formatMinute(TimeOfDay(hour: 0, minute: m)), m / 60),
       ];
     }
@@ -375,7 +383,7 @@ class _Dial extends StatelessWidget {
   int get _value => minutes ? time.minute : time.hour;
 
   /// Where the picked value sits: on a mark, or for a minute the dial
-  /// doesn't offer (one typed in, or from before #137), at its own place.
+  /// doesn't offer (one typed in, or from before #144), at its own place.
   ({double turn, bool inner, String label}) _picked(
     MaterialLocalizations l,
     List<_Mark> marks,
@@ -399,7 +407,7 @@ class _Dial extends StatelessWidget {
     final d = p - Offset(size / 2, size / 2);
     final turn = (math.atan2(d.dx, -d.dy) / (2 * math.pi)) % 1;
     if (minutes) {
-      return time.replacing(minute: nearestQuarter((turn * 60).round()));
+      return time.replacing(minute: nearestMinuteMark((turn * 60).round()));
     }
     final step = (turn * 12).round() % 12;
     if (use24) {

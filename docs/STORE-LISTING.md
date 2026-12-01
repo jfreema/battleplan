@@ -45,13 +45,13 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.0** (ROADMAP tasks 518 to 521, 523 and 524; the owner's requests of 2026-12-01, and "Also once done I want it to be version 1.5.0". Everything made since the 1.4.9 build (622, `5ba3a99`) that people see: an event's times in quarter hours (518, #137), a team event's title from a list (519, #138), the Place box's past places (520, #139) and places from the map (523, #140), and sharing a play with another team (521, #141). The platform's default color scheme (522, #142) and the theme editor's See-through slider (516, #135) are for super admins only. 1.4.9 is still Waiting for Review as this is written, and App Store Connect takes no new version while one is in review, so 1.5.0 is made there once 1.4.9 is approved (or taken out of review), with this text and the description below, whose Schedule section says places are found on the map and whose Plays line says a play can go to another team's coach; the review notes and screenshots carry over.)
+**What's New in 1.5.0** (ROADMAP tasks 518 to 521 and 523 to 526; the owner's requests of 2026-12-01, and "Also once done I want it to be version 1.5.0". Everything made since the 1.4.9 build (622, `5ba3a99`) that people see: an event's times on a dial that snaps to five minutes (518, #137, and 525, #144), a team event's title from a list (519, #138), the Place box's past places (520, #139) and places from Google Maps (523, #140, and 526, #145), and sharing a play with another team (521, #141). The platform's default color scheme (522, #142) and the theme editor's See-through slider (516, #135) are for super admins only. 1.4.9 is still Waiting for Review as this is written, and App Store Connect takes no new version while one is in review, so 1.5.0 is made there once 1.4.9 is approved (or taken out of review), with this text and the description below, whose Schedule section says places are found on Google Maps and whose Plays line says a play can go to another team's coach; the review notes and screenshots carry over.)
 
 ```
 Making an event is quicker:
 • Pick a team event's title from a list: Practice, Game, Scrimmage, Meeting, or Other
-• The Place box remembers where your team has played, and finds new places on the map. Pick one and its address fills in
-• Times are set in quarter hours, so 6:30 is one tap. The keyboard button still takes any minute
+• The Place box remembers where your team has played, and finds places on Google Maps, so Directions take everyone to the right spot
+• Times snap to five minutes, so 6:30 is one tap. The keyboard button still takes any minute
 
 Also new:
 • Share a play with another team: send a link or a code, and their coach adds a copy to their own plays
@@ -158,7 +158,7 @@ TEAM CHAT
 
 SCHEDULE AND RSVPS
 • Games, practices, and events with opponents, places, and reminders
-• Find a place on the map and its address fills in, and places you've used come back in a tap
+• Find a place on Google Maps for exact directions, and places you've used come back in a tap
 • Going, Maybe, or Can't go in one tap, for yourself or for each of your players, right from the schedule
 • Assignments like snacks, drinks, and scorekeeper that families volunteer for
 • Coaches see how many players are coming

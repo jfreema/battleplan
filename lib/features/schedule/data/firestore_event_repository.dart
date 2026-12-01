@@ -180,9 +180,7 @@ class FirestoreEventRepository implements EventRepository {
       'type': t.type.value,
       'title': t.title,
       'description': t.description,
-      'location': t.location == null
-          ? null
-          : {'name': t.location!.name, 'address': t.location!.address},
+      'location': locationToFirestore(t.location),
       'allDay': t.allDay,
       'startAt': Timestamp.fromDate(draft.startAt!),
       'endAt': Timestamp.fromDate(draft.endAt!),
@@ -419,9 +417,7 @@ Map<String, Object?> templateToJson(EventTemplate t) => {
   'type': t.type.value,
   'title': t.title,
   'description': t.description,
-  'location': t.location == null
-      ? null
-      : {'name': t.location!.name, 'address': t.location!.address},
+  'location': locationToFirestore(t.location),
   'allDay': t.allDay,
   'startTime': t.startTime,
   'endTime': t.endTime,
@@ -445,6 +441,12 @@ RsvpCounts _counts(Object? x) => x is Map
 
 DateTime? _time(Object? x) => x is Timestamp ? x.toDate() : null;
 
+/// An event's place as the rules check it: its name and address, and the
+/// Google Maps place it's pinned to when it is (#145).
+Map<String, Object?>? locationToFirestore(EventLocation? l) => l == null
+    ? null
+    : {'name': l.name, 'address': l.address, 'placeId': ?l.placeId};
+
 /// Reads an `events` document (ARCH §6.2).
 Event eventFromFirestore(String id, Map<String, dynamic> x) {
   final location = x['location'];
@@ -460,6 +462,10 @@ Event eventFromFirestore(String id, Map<String, dynamic> x) {
         ? EventLocation(
             name: location['name'] as String? ?? '',
             address: location['address'] as String? ?? '',
+            placeId: switch (location['placeId']) {
+              final String id when id.isNotEmpty => id,
+              _ => null,
+            },
           )
         : null,
     allDay: x['allDay'] == true,

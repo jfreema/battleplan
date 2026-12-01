@@ -468,7 +468,10 @@ $RsvpCountsCopyWith<$Res> get staffCounts {
 /// @nodoc
 mixin _$EventLocation {
 
- String get name; String get address;
+ String get name; String get address;/// The place on Google Maps it's pinned to (#145): Google's place ID,
+/// which Directions opens. Only the ID is kept, as Google's terms
+/// allow; the name and address are the coach's own.
+ String? get placeId;
 /// Create a copy of EventLocation
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -480,20 +483,20 @@ $EventLocationCopyWith<EventLocation> get copyWith => _$EventLocationCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as EventLocation;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventLocation&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.address, _this.address) || other.address == _this.address));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventLocation&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.address, _this.address) || other.address == _this.address)&&(identical(other.placeId, _this.placeId) || other.placeId == _this.placeId));
 }
 
 
 @override
 int get hashCode {
   final _this = this as EventLocation;
-  return Object.hash(runtimeType,_this.name,_this.address);
+  return Object.hash(runtimeType,_this.name,_this.address,_this.placeId);
 }
 
 @override
 String toString() {
   final _this = this as EventLocation;
-  return 'EventLocation(name: ${_this.name}, address: ${_this.address})';
+  return 'EventLocation(name: ${_this.name}, address: ${_this.address}, placeId: ${_this.placeId})';
 }
 
 
@@ -504,7 +507,7 @@ abstract mixin class $EventLocationCopyWith<$Res>  {
   factory $EventLocationCopyWith(EventLocation value, $Res Function(EventLocation) _then) = _$EventLocationCopyWithImpl;
 @useResult
 $Res call({
- String name, String address
+ String name, String address, String? placeId
 });
 
 
@@ -521,11 +524,12 @@ class _$EventLocationCopyWithImpl<$Res>
 
 /// Create a copy of EventLocation
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? address = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? address = null,Object? placeId = freezed,}) {
   return _then(EventLocation(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
-as String,
+as String,placeId: freezed == placeId ? _self.placeId : placeId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -610,10 +614,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String address)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String address,  String? placeId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _EventLocation() when $default != null:
-return $default(_that.name,_that.address);case _:
+return $default(_that.name,_that.address,_that.placeId);case _:
   return orElse();
 
 }
@@ -631,10 +635,10 @@ return $default(_that.name,_that.address);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String address)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String address,  String? placeId)  $default,) {final _that = this;
 switch (_that) {
 case _EventLocation():
-return $default(_that.name,_that.address);case _:
+return $default(_that.name,_that.address,_that.placeId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -651,10 +655,10 @@ return $default(_that.name,_that.address);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String address)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String address,  String? placeId)?  $default,) {final _that = this;
 switch (_that) {
 case _EventLocation() when $default != null:
-return $default(_that.name,_that.address);case _:
+return $default(_that.name,_that.address,_that.placeId);case _:
   return null;
 
 }
@@ -666,11 +670,15 @@ return $default(_that.name,_that.address);case _:
 
 
 class _EventLocation extends EventLocation {
-  const _EventLocation({this.name = '', this.address = ''}): super._();
+  const _EventLocation({this.name = '', this.address = '', this.placeId}): super._();
   
 
 @override@JsonKey() final  String name;
 @override@JsonKey() final  String address;
+/// The place on Google Maps it's pinned to (#145): Google's place ID,
+/// which Directions opens. Only the ID is kept, as Google's terms
+/// allow; the name and address are the coach's own.
+@override final  String? placeId;
 
 /// Create a copy of EventLocation
 /// with the given fields replaced by the non-null parameter values.
@@ -682,18 +690,18 @@ _$EventLocationCopyWith<_EventLocation> get copyWith => __$EventLocationCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EventLocation&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EventLocation&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address)&&(identical(other.placeId, placeId) || other.placeId == placeId));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,address);
+    return Object.hash(runtimeType,name,address,placeId);
 }
 
 @override
 String toString() {
-    return 'EventLocation(name: $name, address: $address)';
+    return 'EventLocation(name: $name, address: $address, placeId: $placeId)';
 }
 
 
@@ -704,7 +712,7 @@ abstract mixin class _$EventLocationCopyWith<$Res> implements $EventLocationCopy
   factory _$EventLocationCopyWith(_EventLocation value, $Res Function(_EventLocation) _then) = __$EventLocationCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String address
+ String name, String address, String? placeId
 });
 
 
@@ -721,11 +729,12 @@ class __$EventLocationCopyWithImpl<$Res>
 
 /// Create a copy of EventLocation
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? address = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? address = null,Object? placeId = freezed,}) {
   return _then(_EventLocation(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
-as String,
+as String,placeId: freezed == placeId ? _self.placeId : placeId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

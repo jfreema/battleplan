@@ -1,6 +1,9 @@
 /// Which Firebase project and app ID a build talks to (ARCH §5.7).
 enum AppFlavor { dev, prod }
 
+/// Where the app runs, for Google's place search keys (#145).
+enum PlacesPlatform { web, ios, android }
+
 /// Build-time environment, chosen by the entry point (`main_dev.dart`,
 /// `main_prod.dart`) and `--dart-define=USE_EMULATORS=true`.
 class AppEnv {
@@ -37,6 +40,31 @@ class AppEnv {
             '628123687470-5ean303f7qcev52tbg9hqjmrul2f5qi9'
                 '.apps.googleusercontent.com',
         };
+
+  /// Google's place search key for [platform] (#145, ARCH §6.16), or null
+  /// where there's none (desktop). Not secrets, like Firebase's own: each
+  /// works only for Places API (New), only from this flavor's website or
+  /// app (an HTTP referrer, an iOS bundle ID, an Android package and
+  /// signing certificate), and each project's searches are capped at
+  /// Google, 320 a day in prod and 30 in dev. The emulators use dev's.
+  String? placesApiKey(PlacesPlatform platform) => switch ((flavor, platform)) {
+    (AppFlavor.prod, PlacesPlatform.web) =>
+      'AIzaSyDLi07f0wrBMbYLXglSeEKSUnfnmOoOJ4s',
+    (AppFlavor.prod, PlacesPlatform.ios) =>
+      'AIzaSyAk7-Zd5OMZGYCoVR4Se4MJZYb1VvMTPDw',
+    (AppFlavor.prod, PlacesPlatform.android) =>
+      'AIzaSyCQL-DaXoag9SGADViacY9j7fBQM6MWaxY',
+    (AppFlavor.dev, PlacesPlatform.web) =>
+      'AIzaSyAJS8V95hhj3B9raxAmVZpr5M_EFx4tGU8',
+    (AppFlavor.dev, PlacesPlatform.ios) =>
+      'AIzaSyD3sFrlDLbEtW-Y7JUJFAik0Qqavcv4I3w',
+    (AppFlavor.dev, PlacesPlatform.android) =>
+      'AIzaSyAyuM8Z5eZjvFf7uixL3pH2iljno8r0a5s',
+  };
+
+  /// The app's ID on iPhone and Android, which Google's iOS and Android
+  /// keys check (`ios/Runner.xcodeproj`, `android/app/build.gradle.kts`).
+  String get appId => isProd ? 'app.getbattleplan' : 'app.getbattleplan.dev';
 
   /// Shown as a small banner so dev builds are never mistaken for prod.
   String? get bannerLabel => switch ((flavor, useEmulators)) {

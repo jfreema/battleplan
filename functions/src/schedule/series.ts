@@ -61,8 +61,15 @@ const Location = z
   .object({
     name: z.string().max(Limits.locationNameMax).default(''),
     address: z.string().max(Limits.locationAddressMax).default(''),
+    // #145: the Google Maps place it's pinned to, by Google's place ID only.
+    placeId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .max(Limits.placeIdMax)
+      .nullable()
+      .optional(),
   })
-  .refine((l) => l.name.trim() !== '' || l.address.trim() !== '');
+  .refine((l) => l.name.trim() !== '' || l.address.trim() !== '' || !!l.placeId);
 
 /** A series' event fields minus dates (ARCH §6.2 eventSeries.template). */
 const TemplateShape = z.object({
@@ -170,7 +177,13 @@ export function normalizeTemplate<T extends TemplateInput>(t: T): T {
   return {
     ...t,
     title: t.title.trim(),
-    location: t.location ? { name: t.location.name.trim(), address: t.location.address.trim() } : null,
+    location: t.location
+      ? {
+          name: t.location.name.trim(),
+          address: t.location.address.trim(),
+          ...(t.location.placeId ? { placeId: t.location.placeId } : {}),
+        }
+      : null,
     startTime: t.allDay ? null : t.startTime,
     endTime: t.allDay ? null : t.endTime,
     arriveMinutesBefore: game ? t.arriveMinutesBefore : null,

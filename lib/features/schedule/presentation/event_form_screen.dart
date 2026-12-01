@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
@@ -12,7 +13,7 @@ import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
-import 'package:battleplan/core/widgets/quarter_hour_picker.dart';
+import 'package:battleplan/core/widgets/event_time_picker.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -22,7 +23,6 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
-import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
@@ -326,32 +326,20 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     if (day != null) _set((d) => d.copyWith(date: day));
   }
 
-  /// Where place searches look first (#140): where the last one looked,
-  /// or the place last picked from one. Null until the first search, which
-  /// sends an address of the team's for the server to find instead.
-  PlacePoint? _near;
+  /// The place Google found that the event was just pinned to (#145):
+  /// its name and line, shown under the boxes while the form is open, and
+  /// never saved (Google's terms). Null for a pin that came with the event
+  /// or a past place, which shows as pinned, without Google's words.
+  FoundPlace? _pinnedPlace;
 
-  /// Places from the map for what's [typed] in the Place box, near where
-  /// the team has been (#140). Fails as the repository does; the box then
-  /// offers only the team's own [pastPlaces].
-  Future<List<FoundPlace>> _searchPlaces(
-    String typed,
-    List<EventLocation> pastPlaces,
-  ) async {
-    final result = await ref
-        .read(placeSearchRepositoryProvider)
-        .search(
-          widget.group.id,
-          typed,
-          near: _near,
-          nearText: nearAddressOf(pastPlaces),
-        );
-    _near ??= result.near;
-    return result.places;
-  }
+  /// Pins the event to [placeId] on Google Maps, or takes the pin off.
+  void _pin(String? placeId, FoundPlace? found) => setState(() {
+    _pinnedPlace = found;
+    _draft = _draft.copyWith(locationPlaceId: placeId);
+  });
 
   Future<int?> _pickTime(int minutes) async {
-    final t = await showQuarterHourPicker(
+    final t = await showEventTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
     );
@@ -868,7 +856,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                   section(l10n.eventWhere),
                   // The places the team's events have been at come up
                   // under the box, and picking one fills in its address
-                  // too (#139).
+                  // too (#139); and places Google finds, a moment after
+                  // the typing stops, which pin the event (#145).
                   PlaceField(
                     controller: _place,
                     address: _address,
@@ -876,20 +865,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     places: pastPlaces,
                     buildCounter: _nearLimit,
                     onChanged: () => setState(() {}),
-                    // Places from the map, too, a moment after the typing
-                    // stops (#140).
-                    search: (typed) => _searchPlaces(typed, pastPlaces),
-                    // The next search looks near the one picked.
-                    onFound: (place) {
-                      final (lat, lng) = (place.lat, place.lng);
-                      if (lat != null && lng != null) {
-                        _near = (lat: lat, lng: lng);
-                      }
-                    },
-                    credit: l10n.placeSearchCredit,
-                    onCredit: () => unawaited(
-                      ref.read(linkOpenerProvider).open(openStreetMapCredit),
-                    ),
+                    search: ref.read(placeSearchRepositoryProvider).search,
+                    onPinned: _pin,
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(
@@ -911,6 +888,13 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
+                  if (d.locationPlaceId != null)
+                    _PinnedRow(
+                      found: _pinnedPlace,
+                      onDirections: () =>
+                          unawaited(openDirections(ref, d.location!)),
+                      onRemove: () => _pin(null, null),
+                    ),
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: _notes,
@@ -1343,6 +1327,69 @@ class _TimeZoneListState extends State<_TimeZoneList> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The Google Maps place the event is pinned to (#145), under the Address
+/// box: Google's name for it and its line while the form that found it is
+/// open (shown, never saved), else just that it's pinned; Directions to
+/// it; and a way to take the pin off.
+class _PinnedRow extends StatelessWidget {
+  const new({
+    required this.found,
+    required this.onDirections,
+    required this.onRemove,
+  });
+
+  final FoundPlace? found;
+  final VoidCallback onDirections;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = GumdropColors.of(context).textMutedOnPage;
+    final place = found;
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.sm),
+      child: Row(
+        children: [
+          Icon(AppIcons.location, size: 20, color: muted),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.placePinned,
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+                if (place != null)
+                  Text(
+                    place.detail.isEmpty
+                        ? place.name
+                        : '${place.name} · ${place.detail}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.eventOpenInMaps,
+            icon: const Icon(AppIcons.directions),
+            onPressed: onDirections,
+          ),
+          IconButton(
+            tooltip: l10n.placeUnpin,
+            icon: const Icon(AppIcons.close),
+            onPressed: onRemove,
+          ),
+        ],
+      ),
     );
   }
 }

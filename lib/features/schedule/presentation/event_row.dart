@@ -127,7 +127,7 @@ class EventRow extends StatelessWidget {
                 ? eventCountsText(l10n, event, isTeam: isTeam, total: total)
                 : null;
             final where = [
-              if (event.location case final loc?) loc.label,
+              if (event.location?.label case final l? when l.isNotEmpty) l,
               ?count,
             ].join(' · ');
             return IntrinsicHeight(
@@ -250,8 +250,9 @@ class EventRow extends StatelessWidget {
                                   semanticsLabel: count == null
                                       ? null
                                       : [
-                                          if (event.location case final loc?)
-                                            loc.label,
+                                          if (event.location?.label
+                                              case final l? when l.isNotEmpty)
+                                            l,
                                           if (isTeam)
                                             l10n.rsvpPlayersGoing(
                                               goingOf(event, isTeam: isTeam),

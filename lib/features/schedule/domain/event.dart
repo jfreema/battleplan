@@ -103,8 +103,15 @@ abstract class Event with _$Event {
 /// Where an event is. Either part may be empty, not both.
 @freezed
 abstract class EventLocation with _$EventLocation {
-  const factory({@Default('') String name, @Default('') String address}) =
-      _EventLocation;
+  const factory({
+    @Default('') String name,
+    @Default('') String address,
+
+    /// The place on Google Maps it's pinned to (#145): Google's place ID,
+    /// which Directions opens. Only the ID is kept, as Google's terms
+    /// allow; the name and address are the coach's own.
+    String? placeId,
+  }) = _EventLocation;
 
   const new _();
 
