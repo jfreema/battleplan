@@ -166,10 +166,14 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.4.9** (ROADMAP task 508; 93 characters so far; add whatever else lands before the build):
+**1.4.9** (ROADMAP tasks 508, 513 and 515; 276 characters; for release `623 (1.4.9)`, Release Android run 29 on `9140512`, which adds only docs to the App Store's build 622; the same What's New as the App Store's 1.4.9 in [STORE-LISTING.md](STORE-LISTING.md)):
 
 ```
 Royal & Yellow is now called True Royal. If you picked it, you keep it, with the same colors.
+
+Also new:
+• Quieter schedule cards: only the answer you picked stands out, and the rest are simple outlines
+• A smaller download: the app no longer carries icon styles it never used
 ```
 
 **1.4.8** (ROADMAP task 507; 487 characters; release `612 (1.4.8)`, Release Android run 27, rolled out to everyone on 2026-11-29 with these notes). Android's production track had 1.4.6 (below), and no 1.4.7 was built for Android, so these carry 1.4.7's icon and colors too ([STORE-LISTING.md](STORE-LISTING.md) has both versions' App Store notes).
