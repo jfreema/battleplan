@@ -165,7 +165,9 @@ void main() {
         tester,
         auth: FakeAuthRepository(user: boss),
         admin: admin,
-        size: const Size(390, 1600),
+        // Tall enough for Platform settings down to Save, with the Look
+        // card above the emails (#142).
+        size: const Size(390, 2000),
       );
       await go(tester, path);
       return admin;

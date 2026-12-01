@@ -97,9 +97,16 @@ class ColorSchemeScreen extends ConsumerWidget {
         ? l10n.colorSchemeNoteNoTeamDefault
         : l10n.colorSchemeNote;
 
+    // My default while I've picked none is only the platform's, or the
+    // app's (#142): tapping it makes it mine, so it stays if that changes.
+    final unpicked =
+        id == null &&
+        ref.watch(myProfileProvider.select((p) => p.value?.pickedScheme)) ==
+            null;
+
     // [scheme] null takes my pick back (a team only).
     Future<void> choose(TeamScheme? scheme) async {
-      if (scheme == pick) return;
+      if (scheme == pick && !unpicked) return;
       final messenger = ScaffoldMessenger.of(context);
       try {
         if (id == null) {

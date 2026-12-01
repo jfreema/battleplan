@@ -5,6 +5,9 @@ import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/scheme_defaults.dart';
+import 'package:battleplan/features/admin/application/providers.dart';
+import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/groups/application/providers.dart'
@@ -70,9 +73,15 @@ void main() {
     List<dynamic> memberships = const [],
     FakeAuthRepository? auth,
     FakeGroupRepository? groups,
+    FakeAdminRepository? admin,
   }) async {
     final c = ProviderContainer(
       overrides: [
+        // The platform's settings, which every signed-in app reads: the
+        // default scheme for those who've picked none (#142).
+        adminRepositoryProvider.overrideWithValue(
+          admin ?? FakeAdminRepository(),
+        ),
         authRepositoryProvider.overrideWithValue(
           auth ?? FakeAuthRepository(user: user),
         ),
@@ -415,7 +424,9 @@ void main() {
       final prefs = FakeLocalPrefs();
       final c = await container(users: users, prefs: prefs);
       c.listen(defaultSchemeControllerProvider, (_, _) {});
-      // An account that never picked one starts on the default, Black.
+      // An account that never picked one starts on the default, Black,
+      // once the platform's settings have loaded and set no other (#142).
+      await _settle();
       expect(c.read(defaultSchemeControllerProvider), TeamScheme.dark);
       final saving = c
           .read(defaultSchemeControllerProvider.notifier)
@@ -426,6 +437,91 @@ void main() {
       expect(users.colorScheme, TeamScheme.army);
       expect(prefs.defaultSchemeValue, TeamScheme.army);
       expect(c.read(defaultSchemeControllerProvider), TeamScheme.army);
+    });
+
+    test("an account that's picked none sees the platform's default, as "
+        'soon as it changes, and the device keeps it (#142)', () async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(defaultScheme: TeamScheme.light),
+      );
+      final prefs = FakeLocalPrefs();
+      final c = await container(admin: admin, prefs: prefs);
+      c.listen(defaultSchemeControllerProvider, (_, _) {});
+      await _settle();
+      expect(c.read(defaultSchemeControllerProvider), TeamScheme.light);
+      // For the next cold start, before the settings load.
+      expect(prefs.defaultSchemeValue, TeamScheme.light);
+      // A super admin changes it: it follows, live.
+      admin.config = const AppConfig(defaultScheme: TeamScheme.navy);
+      await _settle();
+      expect(c.read(defaultSchemeControllerProvider), TeamScheme.navy);
+      // Set back to none: the app's own, Black.
+      admin.config = const AppConfig();
+      await _settle();
+      expect(c.read(defaultSchemeControllerProvider), TeamScheme.dark);
+    });
+
+    test("a pick wins over the platform's default, and so does an old "
+        "theme that was one; System wasn't (#142)", () async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(defaultScheme: TeamScheme.light),
+      );
+      final picked = await container(
+        admin: admin,
+        users: FakeUserRepository()..colorScheme = TeamScheme.army,
+      );
+      await _settle();
+      expect(picked.read(defaultSchemeControllerProvider), TeamScheme.army);
+      // Changing the platform's leaves it.
+      admin.config = const AppConfig(defaultScheme: TeamScheme.navy);
+      await _settle();
+      expect(picked.read(defaultSchemeControllerProvider), TeamScheme.army);
+
+      // From before color schemes: Dark was a pick (it's Navy now), and
+      // System, which every new account has, wasn't.
+      expect(pickedSchemeForThemeMode(ThemePreference.dark), TeamScheme.navy);
+      expect(pickedSchemeForThemeMode(ThemePreference.system), isNull);
+      expect(pickedSchemeForThemeMode(null), isNull);
+      expect(schemeForThemeMode(ThemePreference.system), TeamScheme.dark);
+    });
+
+    test("picking the scheme the platform already shows makes it one's "
+        'own, so it stays when the platform changes (#142)', () async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(defaultScheme: TeamScheme.light),
+      );
+      final users = FakeUserRepository();
+      final c = await container(admin: admin, users: users);
+      c.listen(defaultSchemeControllerProvider, (_, _) {});
+      await _settle();
+      expect(c.read(defaultSchemeControllerProvider), TeamScheme.light);
+      expect(users.colorScheme, isNull);
+      await c
+          .read(defaultSchemeControllerProvider.notifier)
+          .set(TeamScheme.light);
+      await _settle();
+      expect(users.colorScheme, TeamScheme.light);
+      admin.config = const AppConfig(defaultScheme: TeamScheme.navy);
+      await _settle();
+      expect(c.read(defaultSchemeControllerProvider), TeamScheme.light);
+      // Picking it again saves nothing more.
+      expect(users.colorSchemeSaves, 1);
+      await c
+          .read(defaultSchemeControllerProvider.notifier)
+          .set(TeamScheme.light);
+      expect(users.colorSchemeSaves, 1);
+    });
+
+    test("signed out, it's the app's own: the platform's settings are for "
+        'people signed in (#142)', () async {
+      final c = await container(
+        user: null,
+        admin: FakeAdminRepository(
+          config: const AppConfig(defaultScheme: TeamScheme.light),
+        ),
+      );
+      await _settle();
+      expect(c.read(appSchemeProvider), TeamScheme.dark);
     });
   });
 }

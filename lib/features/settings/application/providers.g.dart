@@ -62,7 +62,8 @@ String _$localPrefsRepositoryHash() =>
     r'4bd3d9bebc93b9482537a6972a87c46ccf5a2e65';
 
 /// My default color scheme (SET-2): this device's copy at once, then the
-/// account's, which wins (another device may have changed it). The profile is
+/// account's, which wins (another device may have changed it), or for an
+/// account that's picked none, the platform's (#142). The profile is
 /// watched, not listened to, so a profile that loaded before this provider was
 /// first read still counts.
 
@@ -70,13 +71,15 @@ String _$localPrefsRepositoryHash() =>
 final defaultSchemeControllerProvider = DefaultSchemeControllerProvider._();
 
 /// My default color scheme (SET-2): this device's copy at once, then the
-/// account's, which wins (another device may have changed it). The profile is
+/// account's, which wins (another device may have changed it), or for an
+/// account that's picked none, the platform's (#142). The profile is
 /// watched, not listened to, so a profile that loaded before this provider was
 /// first read still counts.
 final class DefaultSchemeControllerProvider
     extends $NotifierProvider<DefaultSchemeController, TeamScheme> {
   /// My default color scheme (SET-2): this device's copy at once, then the
-  /// account's, which wins (another device may have changed it). The profile is
+  /// account's, which wins (another device may have changed it), or for an
+  /// account that's picked none, the platform's (#142). The profile is
   /// watched, not listened to, so a profile that loaded before this provider was
   /// first read still counts.
   DefaultSchemeControllerProvider._()
@@ -107,10 +110,11 @@ final class DefaultSchemeControllerProvider
 }
 
 String _$defaultSchemeControllerHash() =>
-    r'0377f6e13322fe62ce760b7a11668419619e1ab5';
+    r'c6b75b85d08c454e6e99bef54e1fa6c1fe377535';
 
 /// My default color scheme (SET-2): this device's copy at once, then the
-/// account's, which wins (another device may have changed it). The profile is
+/// account's, which wins (another device may have changed it), or for an
+/// account that's picked none, the platform's (#142). The profile is
 /// watched, not listened to, so a profile that loaded before this provider was
 /// first read still counts.
 

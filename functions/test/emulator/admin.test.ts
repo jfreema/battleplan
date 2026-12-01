@@ -1071,6 +1071,25 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
     await expect(asRoot(adminOp('updateConfig'), settings({ maxUploadMb: 50 }))).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
+  it("saves the color scheme people who haven't picked one see, and audits it (#142)", async () => {
+    await asRoot(adminOp('updateConfig'), settings({ defaultScheme: 'light' }));
+    expect((await config()).defaultScheme).toBe('light');
+    // A save without it, as an admin panel from before sends, leaves it.
+    await asRoot(adminOp('updateConfig'), settings({ supportEmail: 'help@getbattleplan.app' }));
+    expect((await config()).defaultScheme).toBe('light');
+    // Null puts the app's own back.
+    await asRoot(adminOp('updateConfig'), settings({ defaultScheme: null }));
+    expect((await config()).defaultScheme).toBeNull();
+    const entries = await audits('updateConfig');
+    expect(entries.map((e) => [e.before.defaultScheme, e.after.defaultScheme])).toEqual(
+      expect.arrayContaining([
+        [null, 'light'],
+        ['light', null],
+      ]),
+    );
+    await expect(asRoot(adminOp('updateConfig'), settings({ defaultScheme: 'plaid' }))).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
   it("makes one kind of team: kind 'team', no teamType, even if an old app sends one (TEAM-1)", async () => {
     const { groupId } = await newTeam('pat');
     const team = (await groups().doc(groupId).get()).data()!;

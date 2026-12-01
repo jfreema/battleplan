@@ -260,6 +260,18 @@ describe('platform settings (ADMIN-7)', () => {
     expect(configFields(UpdateConfigInput.parse(config()))).not.toHaveProperty('emailAdminAlerts');
   });
 
+  it("saves the scheme for people who haven't picked one (#142) only when the form sends it", () => {
+    expect(ok(UpdateConfigInput, config({ defaultScheme: 'light' }))).toBe(true);
+    expect(ok(UpdateConfigInput, config({ defaultScheme: null }))).toBe(true);
+    expect(ok(UpdateConfigInput, config({ defaultScheme: 'plaid' }))).toBe(false);
+    expect(ok(UpdateConfigInput, config({ defaultScheme: 7 }))).toBe(false);
+    expect(configFields(UpdateConfigInput.parse(config({ defaultScheme: 'light' })))).toMatchObject({ defaultScheme: 'light' });
+    // Null is the app's own again.
+    expect(configFields(UpdateConfigInput.parse(config({ defaultScheme: null }))).defaultScheme).toBeNull();
+    // An admin panel from before it leaves it as it was.
+    expect(configFields(UpdateConfigInput.parse(config()))).not.toHaveProperty('defaultScheme');
+  });
+
   it('stores the banner end as a Timestamp', () => {
     const fields = configFields(UpdateConfigInput.parse(config()));
     const banner = fields.announcementBanner as { expiresAt: Timestamp };

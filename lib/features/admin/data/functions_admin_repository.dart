@@ -458,6 +458,8 @@ class FunctionsAdminRepository implements AdminRepository {
       'supportEmail': config.supportEmail.trim(),
       'emailAdminAlerts': config.emailAdminAlerts,
       'emailsPerDay': ?config.emailsPerDay,
+      // Null puts the app's own back (#142).
+      'defaultScheme': config.defaultScheme?.value,
       'announcementBanner': banner == null
           ? null
           : {
@@ -521,6 +523,7 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
     emailAdminAlerts:
         d['emailAdminAlerts'] as bool? ?? defaults.emailAdminAlerts,
     emailsPerDay: (d['emailsPerDay'] as num?)?.toInt(),
+    defaultScheme: TeamScheme.tryParse(d['defaultScheme'] as String?),
     announcementBanner: banner is Map && expires != null
         ? Announcement(
             text: _str(banner['text']),

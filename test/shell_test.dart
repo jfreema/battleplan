@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/core/widgets/team_switcher_button.dart';
+import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
@@ -586,10 +587,15 @@ void main() {
       for (final gone in ['Navy', 'Sky Blue Pop', 'Scoreboard']) {
         expect(find.text(gone), findsNothing);
       }
-      // The checked row writes nothing.
+      // The checked row is only the default until it's tapped: then it's
+      // theirs, and stays if the platform's default changes (#142).
       await tester.tap(find.text('Black'));
       await tester.pumpAndSettle();
-      expect(users.colorScheme, isNull);
+      expect(users.colorScheme, TeamScheme.dark);
+      // Tapped again, it writes nothing more.
+      await tester.tap(find.text('Black'));
+      await tester.pumpAndSettle();
+      expect(users.colorSchemeSaves, 1);
       await tester.tap(find.text('Army green'));
       await tester.pumpAndSettle();
       expect(users.colorScheme, TeamScheme.army);
@@ -603,6 +609,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(page(tester), SchemeRoles.army.page);
       expect(find.text('Army green · when a team has none'), findsOneWidget);
+    });
+
+    testWidgets("a new account starts in the platform's default scheme, "
+        'until it picks its own (#142)', (tester) async {
+      final users = FakeUserRepository();
+      final admin = FakeAdminRepository(
+        config: const AppConfig(defaultScheme: TeamScheme.light),
+      );
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: {'a': testGroup('a', 'Thunder')},
+        memberships: [testMembership('a', 'coach')],
+        users: users,
+        admin: admin,
+      );
+      await tester.pumpAndSettle();
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/teams');
+      await tester.pumpAndSettle();
+      expect(page(tester), SchemeRoles.light.page);
+      await tester.scrollUntilVisible(
+        find.text('Default color scheme'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Light · when a team has none'), findsOneWidget);
+      // Nothing was saved for them: it's the platform's, not a pick.
+      expect(users.colorScheme, isNull);
+      // A super admin changes it, and they follow.
+      admin.config = const AppConfig(defaultScheme: TeamScheme.army);
+      await tester.pumpAndSettle();
+      expect(page(tester), SchemeRoles.army.page);
+      // Their own pick wins from then on.
+      await tester.tap(find.text('Default color scheme'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Black'));
+      await tester.pumpAndSettle();
+      expect(users.colorScheme, TeamScheme.dark);
+      admin.config = const AppConfig(defaultScheme: TeamScheme.light);
+      await tester.pumpAndSettle();
+      expect(page(tester), SchemeRoles.dark.page);
     });
 
     testWidgets('Team settings → Color scheme saves my pick for the team', (

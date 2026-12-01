@@ -824,6 +824,7 @@ const CONFIG_KEYS = [
   'supportEmail',
   'emailAdminAlerts',
   'emailsPerDay',
+  'defaultScheme',
   'announcementBanner',
 ] as const;
 

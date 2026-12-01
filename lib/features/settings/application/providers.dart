@@ -7,7 +7,7 @@ import 'package:battleplan/core/logging.dart';
 import 'package:battleplan/core/scheme_defaults.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/application/providers.dart'
-    show themeOverridesProvider;
+    show appConfigProvider, themeOverridesProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/settings/domain/local_prefs_repository.dart';
@@ -23,7 +23,8 @@ LocalPrefsRepository localPrefsRepository(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
 
 /// My default color scheme (SET-2): this device's copy at once, then the
-/// account's, which wins (another device may have changed it). The profile is
+/// account's, which wins (another device may have changed it), or for an
+/// account that's picked none, the platform's (#142). The profile is
 /// watched, not listened to, so a profile that loaded before this provider was
 /// first read still counts.
 @Riverpod(keepAlive: true)
@@ -35,11 +36,24 @@ class DefaultSchemeController extends _$DefaultSchemeController {
     final local = prefs.defaultScheme(uid: uid);
     // Only the signed-in account's profile: right after a switch, the
     // previous one may still be the last value.
-    final synced = ref.watch(
-      myProfileProvider.select(
-        (p) => p.value?.uid == uid ? p.value?.defaultScheme : null,
-      ),
+    final (loaded, picked) = ref.watch(
+      myProfileProvider.select((p) {
+        final profile = p.value;
+        return profile != null && profile.uid == uid
+            ? (true, profile.pickedScheme)
+            : (false, null);
+      }),
     );
+    // Someone who's picked none sees the platform's default (#142), set in
+    // the Super Admin Panel, or the app's own when it sets none. Until the
+    // settings load, this device's copy stands, so nothing flashes.
+    var synced = picked;
+    if (loaded && picked == null) {
+      final (known, platform) = ref.watch(
+        appConfigProvider.select((c) => (c.hasValue, c.value?.defaultScheme)),
+      );
+      if (known) synced = platform ?? defaultTeamScheme;
+    }
     if (uid != null && synced != null && synced != local) {
       unawaited(prefs.setDefaultScheme(uid, synced));
     }
@@ -51,7 +65,10 @@ class DefaultSchemeController extends _$DefaultSchemeController {
   /// the write fails, the old value comes back and the error is rethrown.
   Future<void> set(TeamScheme value) async {
     final old = state;
-    if (value == old) return;
+    // Picking the one already showing still counts when it's only the
+    // platform's default (#142): it's theirs from then on.
+    final picked = ref.read(myProfileProvider).value?.pickedScheme;
+    if (value == old && picked != null) return;
     state = value;
     final uid = ref.read(authUserProvider).value?.uid;
     if (uid == null) return;

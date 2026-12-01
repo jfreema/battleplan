@@ -1161,8 +1161,12 @@ class FakeUserRepository implements UserRepository {
     _changes.add(null);
   }
 
+  /// How many times a color scheme was saved.
+  int colorSchemeSaves = 0;
+
   @override
   Future<void> setColorScheme(String uid, TeamScheme scheme) async {
+    colorSchemeSaves++;
     colorScheme = scheme;
     _changes.add(null);
   }

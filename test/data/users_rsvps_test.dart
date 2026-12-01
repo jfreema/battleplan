@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/scheme_defaults.dart';
 import 'package:battleplan/features/auth/data/firestore_user_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
@@ -62,10 +63,11 @@ void main() {
       expect(notificationPrefsFromFirestore(null), isEmpty);
       final sparse = userProfileFromFirestore('x', const {});
       expect(sparse.status, UserStatus.active);
-      // A profile with no theme yet starts on the default, Dark
-      // (schemeForThemeMode).
+      // A profile with no theme yet has picked none: it sees the
+      // platform's default (#142), or the app's own, Dark.
       expect(sparse.themeMode, ThemePreference.system);
-      expect(sparse.defaultScheme, TeamScheme.dark);
+      expect(sparse.pickedScheme, isNull);
+      expect(schemeForThemeMode(sparse.themeMode), TeamScheme.dark);
       expect(
         userProfileFromFirestore('z', const {'themeMode': 'olive'}).themeMode,
         ThemePreference.olive,
@@ -133,7 +135,7 @@ void main() {
       expect(d['avatarColor'], 'grape');
       final p = userProfileFromFirestore('u1', d);
       expect(p.colorScheme, TeamScheme.skyblue);
-      expect(p.defaultScheme, TeamScheme.skyblue);
+      expect(p.pickedScheme, TeamScheme.skyblue);
       expect(p.avatarColor, AvatarColor.grape);
       // None picked: the old theme's scheme; an unknown value reads as none.
       final old = userProfileFromFirestore('z', const {
@@ -142,7 +144,7 @@ void main() {
         'avatarColor': 'red',
       });
       expect(old.colorScheme, isNull);
-      expect(old.defaultScheme, TeamScheme.navy);
+      expect(old.pickedScheme, TeamScheme.navy);
       expect(old.avatarColor, isNull);
     });
 

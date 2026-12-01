@@ -48,9 +48,11 @@ abstract class UserProfile with _$UserProfile {
 
   const new _();
 
-  /// The default color scheme (SET-2): the one picked, else the old
-  /// theme's.
-  TeamScheme get defaultScheme => colorScheme ?? schemeForThemeMode(themeMode);
+  /// The default color scheme they picked (SET-2), or the old theme's if
+  /// that was a pick; null when they've picked none, and see the
+  /// platform's default (#142).
+  TeamScheme? get pickedScheme =>
+      colorScheme ?? pickedSchemeForThemeMode(themeMode);
 
   /// First-run setup (18+ and Terms) is still to do (AUTH-5).
   bool get needsSetup => adultConfirmedAt == null || acceptedTermsAt == null;

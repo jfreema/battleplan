@@ -1287,6 +1287,62 @@ void main() {
       expect(admin.savedConfigs.single.emailAdminAlerts, isFalse);
     });
 
+    testWidgets("sets the color scheme new people see, or the app's own "
+        '(#142)', (tester) async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(supportEmail: 'help@getbattleplan.app'),
+      );
+      await open(tester, '/admin/settings', admin: admin, size: tall);
+      final scheme = find.byType(DropdownButtonFormField<TeamScheme?>);
+      await tester.ensureVisible(scheme);
+      // None set: the app's own, named.
+      expect(
+        find.descendant(
+          of: scheme,
+          matching: find.text("The app's own (Black)"),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('until they pick a color scheme'),
+        findsOneWidget,
+      );
+      await tester.tap(scheme);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Light').last);
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(admin.savedConfigs.single.defaultScheme, TeamScheme.light);
+      // And back to the app's own.
+      await tester.ensureVisible(scheme);
+      await tester.tap(scheme);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("The app's own (Black)").last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(admin.savedConfigs.last.defaultScheme, isNull);
+    });
+
+    testWidgets('a save keeps the scheme set before (#142)', (tester) async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(
+          supportEmail: 'help@getbattleplan.app',
+          defaultScheme: TeamScheme.navy,
+        ),
+      );
+      await open(tester, '/admin/settings', admin: admin, size: tall);
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(admin.savedConfigs.single.defaultScheme, TeamScheme.navy);
+    });
+
     testWidgets('saving says how many teams moved to the storage limit '
         '(STORE-1)', (tester) async {
       final admin = FakeAdminRepository(

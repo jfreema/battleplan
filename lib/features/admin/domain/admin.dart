@@ -392,6 +392,12 @@ abstract class AppConfig with _$AppConfig {
     /// (#47); null until set, when the server uses this project's default
     /// ([defaultEmailsPerDay]).
     int? emailsPerDay,
+
+    /// The color scheme people who haven't picked one see (#142,
+    /// `config/app.defaultScheme`): new accounts, mostly. Null is the
+    /// app's own (Black, `defaultTeamScheme`). A person's own pick always
+    /// wins.
+    TeamScheme? defaultScheme,
     Announcement? announcementBanner,
 
     /// The first theme editor's colors (#82): changes to the schemes before

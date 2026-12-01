@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/links.dart';
 import 'package:battleplan/core/services/service_providers.dart';
@@ -20,7 +21,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// ADMIN-7 at `/admin/settings`: whether anyone can create teams and how
 /// many a day, the default storage quota and largest upload, the support
-/// email, and the announcement banner (text, severity, end). Checked here
+/// email, the color scheme new people see (#142), and the announcement
+/// banner (text, severity, end). Checked here
 /// before saving, and again by the server.
 class PlatformSettingsScreen extends ConsumerStatefulWidget {
   const new({super.key});
@@ -44,6 +46,10 @@ class _PlatformSettingsScreenState
   BannerSeverity _severity = BannerSeverity.info;
   DateTime? _expiresAt;
 
+  /// The scheme people who haven't picked one see (#142); null is the
+  /// app's own.
+  TeamScheme? _defaultScheme;
+
   /// Filled from the saved settings once they arrive.
   bool _loaded = false;
   bool _saving = false;
@@ -64,6 +70,9 @@ class _PlatformSettingsScreenState
     _loaded = true;
     _allowCreation = c.allowUserGroupCreation;
     _emailAlerts = c.emailAdminAlerts;
+    // As the Boot Camp Mix scheme it's drawn in; one the app doesn't
+    // offer anymore shows as that.
+    _defaultScheme = c.defaultScheme?.look;
     _perDay.text = '${c.maxGroupsCreatedPerUserPerDay}';
     _quota.text = '${c.defaultStorageQuotaMb}';
     _upload.text = '${c.maxUploadMb}';
@@ -89,6 +98,7 @@ class _PlatformSettingsScreenState
     emailsPerDay: int.tryParse(_emails.text.trim()) ?? 0,
     supportEmail: _support.text.trim(),
     emailAdminAlerts: _emailAlerts,
+    defaultScheme: _defaultScheme,
     announcementBanner: _bannerOn
         ? Announcement(
             text: _bannerText.text.trim(),
@@ -241,6 +251,38 @@ class _PlatformSettingsScreenState
                         ConfigProblem.maxUpload,
                         l10n.adminRangeError(1, Limits.maxUploadMb),
                       ),
+                    ),
+                  ],
+                ),
+                // The color scheme someone sees before they pick one
+                // (#142): new accounts, mostly. A pick always wins, and so
+                // does a team's own default.
+                AdminSectionCard(
+                  title: l10n.adminLook,
+                  children: [
+                    DropdownButtonFormField<TeamScheme?>(
+                      initialValue: _defaultScheme,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.adminDefaultScheme,
+                        helperText: l10n.adminDefaultSchemeHelp,
+                        helperMaxLines: 4,
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          child: Text(
+                            l10n.adminDefaultSchemeApp(
+                              defaultTeamScheme.label(l10n),
+                            ),
+                          ),
+                        ),
+                        for (final scheme in bootCampSchemes)
+                          DropdownMenuItem(
+                            value: scheme,
+                            child: Text(scheme.label(l10n)),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _defaultScheme = v),
                     ),
                   ],
                 ),
