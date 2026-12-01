@@ -238,9 +238,10 @@ The app, the emails, and the website write it BattlePlan now. These names live i
 
 ## Releasing 1.5.0 (2026-12-01)
 
-Everything asked for on 2026-12-01 (#137 to #142) is in, and the app is 1.5.0. In this order:
+Everything asked for on 2026-12-01 (#137 to #142, #144, #145) is in, and the app is 1.5.0. Sent to both stores that afternoon; what's left is the stores' review.
 
-- [ ] **Push `main`** with GitHub Desktop, and wait for **CI** to pass. It deploys to dev.
-- [ ] **Release to prod** (Actions tab → Run workflow, on `main`): the rules for shared plays and for an event's Google Maps pin, the Platform settings' new color scheme setting, and the web app.
-- [ ] **Release Android** (Actions tab → Run workflow, track `production`): it builds 1.5.0 and uploads it as a draft. Then, in the Play Console, the draft takes the 1.5.0 notes from docs/STORE-LISTING-PLAY.md and goes for review (Claude can paste the notes and send it, if asked). Android skips 1.4.9: run 29 never finished, and 1.5.0 has everything in it.
-- [ ] **iOS:** 1.4.9 is waiting for Apple's review, and App Store Connect takes no new version until it's approved. Once it is: **Release iOS**, then version 1.5.0 in App Store Connect with the What's New and description from docs/STORE-LISTING.md (Claude can do both, if asked).
+- [x] **Push `main`** and **CI**: CI run 291 on `9556525`, which deployed to dev.
+- [x] **Release to prod**: run 93 on `9556525`.
+- [x] **Release Android**, track `production`: run 31 on `05b5bff` built `633 (1.5.0)` (runs 29 and 30 ran GitHub's machine out of memory, fixed in `05b5bff`, ROADMAP task 527). In the Play Console it has the 1.5.0 notes from docs/STORE-LISTING-PLAY.md and was sent for review, full rollout once approved.
+- [x] **iOS**: Apple approved 1.4.9 (622) while it was in review, so it's live. Release iOS run 26 on `9556525` built 632, and version 1.5.0 in App Store Connect, with the What's New and description from docs/STORE-LISTING.md, was submitted for review, released automatically once approved.
+- [ ] Once both are approved: the next release is 1.5.1 (patch numbers again).
