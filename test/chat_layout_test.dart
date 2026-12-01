@@ -26,7 +26,16 @@ import 'helpers/pump_app.dart';
 import 'helpers/scenes.dart';
 
 void main() {
-  final start = DateTime.now().subtract(const Duration(hours: 2));
+  // Two to three hours ago, on the hour: messages a few minutes apart then
+  // share a day in every whole-hour time zone. Started from "now", a run
+  // just before 2 AM Central put midnight, and its date line, between them.
+  final hour = DateTime.now();
+  final start = DateTime(
+    hour.year,
+    hour.month,
+    hour.day,
+    hour.hour,
+  ).subtract(const Duration(hours: 2));
 
   Message msg(
     String id,

@@ -762,6 +762,67 @@ void main() {
       expect(saved.reminderOffsets, [1440]);
     });
 
+    testWidgets("the Place box offers the team's past places, and picking "
+        'one fills in its address (#139)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          // Riverside Park, 100 River Rd, twice: the most used.
+          event('e1'),
+          event('e2', days: -7),
+          event('e3', days: -3).copyWith(
+            location: const EventLocation(
+              name: 'Central Gym',
+              address: '5 Main St',
+            ),
+          ),
+        ],
+      );
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      final place = find.widgetWithText(TextField, 'Place');
+      String text(String label) => tester
+          .widget<TextField>(find.widgetWithText(TextField, label))
+          .controller!
+          .text;
+      await tester.ensureVisible(place);
+      // Nothing is offered until the box is in use.
+      expect(find.text('Central Gym'), findsNothing);
+      await tester.tap(place);
+      await tester.pumpAndSettle();
+      // Empty: every place, the most used first, each over its address.
+      final offered = find
+          .byType(ListTile)
+          .evaluate()
+          .where((e) => (e.widget as ListTile).leading is Icon);
+      expect(
+        [for (final e in offered) ((e.widget as ListTile).title! as Text).data]
+            .where((t) => t == 'Riverside Park' || t == 'Central Gym'),
+        ['Riverside Park', 'Central Gym'],
+      );
+      expect(find.text('100 River Rd'), findsOneWidget);
+      // Typing narrows them.
+      await tester.enterText(place, 'cen');
+      await tester.pumpAndSettle();
+      expect(find.text('Riverside Park'), findsNothing);
+      await tester.tap(find.text('Central Gym'));
+      await tester.pumpAndSettle();
+      expect(text('Place'), 'Central Gym');
+      expect(text('Address'), '5 Main St');
+      // Picked, the list is gone.
+      expect(find.text('5 Main St'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = rsvps.events.events.values.firstWhere(
+        (e) => !{'e1', 'e2', 'e3'}.contains(e.id.value),
+      );
+      expect(
+        saved.location,
+        const EventLocation(name: 'Central Gym', address: '5 Main St'),
+      );
+    });
+
     testWidgets("an event's times are picked on a dial of quarter hours "
         '(#137)', (tester) async {
       await openSchedule(tester, role: MemberRole.admin);

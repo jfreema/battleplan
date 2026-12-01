@@ -13,6 +13,7 @@ import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -319,6 +320,66 @@ void main() {
       }
       // Typed wins.
       expect(blank.copyWith(title: ' Scrimmage ').effectiveTitle, 'Scrimmage');
+    });
+
+    test("a team's past places: each once, the most used first, and a bare "
+        'name with its address (#139)', () {
+      var n = 0;
+      Event at(String name, String address, {int day = 1}) => Event(
+        id: EventId('e${n++}'),
+        groupId: const GroupId('a'),
+        type: EventType.practice,
+        title: 'Practice',
+        startAt: DateTime.utc(2026, 11, day, 18),
+        endAt: DateTime.utc(2026, 11, day, 19, 30),
+        timeZone: 'America/Chicago',
+        createdBy: 'coach',
+        location: name.isEmpty && address.isEmpty
+            ? null
+            : EventLocation(name: name, address: address),
+      );
+      final places = placesOf([
+        at('Riverside Park', '100 River Rd', day: 2),
+        // The same place, whatever its capitals and spacing; the latest
+        // way it was written is kept.
+        at('riverside  park ', '100 river rd', day: 3),
+        at('Riverside Park', '100 River Rd', day: 9),
+        // Used bare: it counts for the park, not as a place of its own.
+        at('Riverside Park', '', day: 4),
+        at('Central Gym', '5 Main St', day: 20),
+        at('Central Gym', '5 Main St', day: 21),
+        // Used as often as the gym, but longer ago.
+        at('Eagles Field', '9 Oak Ave', day: 5),
+        at('Eagles Field', '9 Oak Ave', day: 6),
+        // An address alone, and a name alone with no address anywhere.
+        at('', '77 Elm St', day: 7),
+        at('Pizza place', '', day: 8),
+        // No place.
+        at('', ''),
+      ]);
+      expect(places, const [
+        EventLocation(name: 'Riverside Park', address: '100 River Rd'),
+        EventLocation(name: 'Central Gym', address: '5 Main St'),
+        EventLocation(name: 'Eagles Field', address: '9 Oak Ave'),
+        EventLocation(name: 'Pizza place'),
+        EventLocation(address: '77 Elm St'),
+      ]);
+      // Nothing typed: all of them, up to the most that fit.
+      expect(matchingPlaces(places, ' '), places);
+      expect(matchingPlaces(places, '', max: 2), places.take(2));
+      // Typed: names that start with it first, then names and addresses
+      // with it anywhere.
+      expect(matchingPlaces(places, 'e'), const [
+        EventLocation(name: 'Eagles Field', address: '9 Oak Ave'),
+        EventLocation(name: 'Riverside Park', address: '100 River Rd'),
+        EventLocation(name: 'Central Gym', address: '5 Main St'),
+        EventLocation(name: 'Pizza place'),
+        EventLocation(address: '77 Elm St'),
+      ]);
+      expect(matchingPlaces(places, 'MAIN'), const [
+        EventLocation(name: 'Central Gym', address: '5 Main St'),
+      ]);
+      expect(matchingPlaces(places, 'zoo'), isEmpty);
     });
 
     test("a team's title list: what each choice saves, its type, and the "

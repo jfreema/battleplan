@@ -24,6 +24,7 @@ import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
+import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/foundation.dart';
@@ -835,17 +836,18 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     ),
                   if (_canRepeat) _repeatSection(context, d),
                   section(l10n.eventWhere),
-                  TextField(
+                  // The places the team's events have been at come up
+                  // under the box, and picking one fills in its address
+                  // too (#139).
+                  PlaceField(
                     controller: _place,
+                    address: _address,
                     focusNode: _placeFocus,
-                    maxLength: Limits.locationNameMax,
+                    places:
+                        ref.watch(pastPlacesProvider(widget.group.id)).value ??
+                        const [],
                     buildCounter: _nearLimit,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventPlace,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: () => setState(() {}),
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(

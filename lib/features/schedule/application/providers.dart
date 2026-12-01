@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zone_names.dart';
@@ -15,6 +16,7 @@ import 'package:battleplan/features/schedule/domain/assignment_repository.dart';
 import 'package:battleplan/features/schedule/domain/calendar_link.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/rsvp_repository.dart';
@@ -548,6 +550,21 @@ Future<List<Event>> eventsBetween(
   DateTime from,
   DateTime until,
 ) => ref.watch(eventRepositoryProvider).eventsBetween(groupId, from, until);
+
+/// The places a team's (or group's) events have been at, for the event
+/// form's Place box (#139): from its next 100 events and its latest 100,
+/// read once when the form opens ([placesOf]). Empty while it loads, and if
+/// it can't be read: the box is still there to type in.
+@riverpod
+Future<List<EventLocation>> pastPlaces(Ref ref, GroupId groupId) async {
+  final repo = ref.watch(eventRepositoryProvider);
+  final now = ref.watch(clockProvider)();
+  final pages = await Future.wait([
+    repo.watchUpcoming(groupId, now, limit: Limits.queryLimitMax).first,
+    repo.watchPast(groupId, now, limit: Limits.queryLimitMax).first,
+  ]);
+  return placesOf([for (final page in pages) ...page.events]);
+}
 
 /// A team's latest 50 events starting before [before], live.
 @riverpod
