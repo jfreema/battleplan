@@ -61,6 +61,8 @@ jobs:
     timeout-minutes: 65
     permissions:
       actions: read
+      # The checkout below: in a private repo, a job without it can't read the code.
+      contents: read
     steps:
       - name: Release from main
         if: github.ref != 'refs/heads/main'
