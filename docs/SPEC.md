@@ -876,7 +876,7 @@ Players that others answer for never get accounts, and every account belongs to 
   - **Type:** Game, Practice, Meeting, Social, or Other.
   - **Basics:**
     - Title. Left blank, a game fills itself in as "vs. Opponent" or "@ Opponent", and a Practice, Meeting or Social is saved as its type ("Practice"); the field shows that in grey before Save, following the type picked. Only Other needs one typed (#17, 2026-11-16: Practice, Meeting and Social always needed one, and Save said so out of sight).
-    - Date; start and end time, or all-day; time zone, defaulting to the team's. A new event starts today at 6 PM in the team's time zone, or **tomorrow** at 6 PM once it's 6 PM there, so one made in the evening isn't already over (#17).
+    - Date; start and end time, or all-day; time zone, defaulting to the team's. The times, and an RSVP deadline's, are picked on a clock dial: the hour, then the minute, whose dial has only **00, 15, 30 and 45**, so a tap or a drag snaps to the nearest quarter hour; the keyboard button swaps the dial for typed entry, which takes any minute, for a start like 6:10 (#137, owner's request 2026-12-01: "When selecting a minute hand, it should only be increments of 15 minutes. no numbers in between. it shoudl snap to the nearest 15 mins."). A time already off the quarter hour shows as it is until it's changed. A new event starts today at 6 PM in the team's time zone, or **tomorrow** at 6 PM once it's 6 PM there, so one made in the evening isn't already over (#17).
     - Location (name and address, with Open in Maps).
     - Notes.
   - **Game fields:** opponent, home or away, arrival time ("Arrive 30 min early").

@@ -12,6 +12,7 @@ import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/dog_tag.dart';
+import 'package:battleplan/core/widgets/quarter_hour_picker.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -739,6 +740,36 @@ void main() {
       expect(saved.allDay, isTrue);
       // The hour picked before it was all day is dropped.
       expect(saved.reminderOffsets, [1440]);
+    });
+
+    testWidgets("an event's times are picked on a dial of quarter hours "
+        '(#137)', (tester) async {
+      await openSchedule(tester, role: MemberRole.admin);
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      final starts = find.widgetWithText(ListTile, 'Starts');
+      await tester.ensureVisible(starts);
+      await tester.tap(starts);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuarterHourPicker), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Select minutes')));
+      await tester.pumpAndSettle();
+      // Only the quarters are on the dial.
+      final picker = find.byType(QuarterHourPicker);
+      Finder mark(String minute) =>
+          find.descendant(of: picker, matching: find.text(minute));
+      expect(mark('15'), findsOneWidget);
+      expect(mark('45'), findsOneWidget);
+      expect(mark('05'), findsNothing);
+      expect(mark('20'), findsNothing);
+      await tester.tap(mark('45'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: starts, matching: find.textContaining(':45')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('No reminders is a choice, the default, and clears the '

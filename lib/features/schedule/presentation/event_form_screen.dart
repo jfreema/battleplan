@@ -12,6 +12,7 @@ import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
+import 'package:battleplan/core/widgets/quarter_hour_picker.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -282,7 +283,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   }
 
   Future<int?> _pickTime(int minutes) async {
-    final t = await showTimePicker(
+    final t = await showQuarterHourPicker(
       context: context,
       initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
     );
