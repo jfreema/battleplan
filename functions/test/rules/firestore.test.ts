@@ -674,6 +674,12 @@ describe('cache and server-only fields', () => {
     await assertFails(db.doc('groups/teamA').update({ sport: 'chess' }));
     await assertFails(db.doc('groups/teamA').update({ 'settings.canDelete': true }));
     await assertFails(db.doc('groups/teamA').update({ photoPath: 'groups/teamB/avatar/1.jpg' }));
+    // The team's time zone, which its new events start in (SCHED-9, #150):
+    // an IANA ID.
+    await assertSucceeds(db.doc('groups/teamA').update({ timeZone: 'America/Denver' }));
+    for (const timeZone of ['', 'Mountain Time', '+05:00', 7, null]) {
+      await assertFails(db.doc('groups/teamA').update({ timeZone }));
+    }
   });
 
   it('keeps lastPostedAt at the request time', async () => {

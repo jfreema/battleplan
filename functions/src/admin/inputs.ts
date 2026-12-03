@@ -13,6 +13,7 @@ import {
   teamSchemeValues,
 } from '../shared/constants.js';
 import { teamColor } from '../shared/team_color.js';
+import { timeZoneId } from '../shared/time_zone.js';
 import { teamStatusValues } from '../teams/status.js';
 
 /** The Gumdrop candy message colors of the chat look (CHAT-18), stored as their
@@ -102,7 +103,7 @@ export const UpdateGroupInput = z
     description: z.string().trim().max(GROUP_DESCRIPTION_MAX).optional(),
     color: teamColor.nullable().optional(),
     sport: z.enum(sportValues).optional(),
-    timeZone: z.string().min(1).max(64).optional(),
+    timeZone: timeZoneId.optional(),
     settings: z
       .strictObject({
         membersCanCreateEvents: z.boolean().optional(),

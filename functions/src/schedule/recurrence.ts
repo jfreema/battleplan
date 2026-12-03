@@ -136,6 +136,16 @@ export function isTimeZone(timeZone: string): boolean {
   }
 }
 
+/**
+ * [timeZone] when this runtime knows it, else UTC, which is how the app
+ * reads a zone it doesn't know. A stored zone goes through this before
+ * any date math, which throws on an unknown zone: one event with a bad
+ * zone once stopped every team's reminders (#150).
+ */
+export function knownZone(timeZone: unknown): string {
+  return typeof timeZone === 'string' && timeZone !== '' && isTimeZone(timeZone) ? timeZone : 'UTC';
+}
+
 /** The zone's offset from UTC at [ms], in milliseconds (Chicago in summer: -5 h). */
 export function zoneOffsetMs(ms: number, timeZone: string): number {
   const parts = Object.fromEntries(

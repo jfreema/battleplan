@@ -134,6 +134,8 @@ void main() {
     // The map's places for the Place box (#140); none by default.
     FakePlaceSearchRepository? placeSearch,
     FakeLinkOpener? linkOpener,
+    // The phone's own time zone; Chicago, the team's, by default.
+    TimeZones? timeZones,
     Size size = const Size(400, 1600),
   }) async {
     final eventRepo = FakeEventRepository(events);
@@ -170,7 +172,10 @@ void main() {
       messageRepo: messages,
       placeSearch: placeSearch,
       linkOpener: linkOpener,
-      overrides: [if (clock != null) clockProvider.overrideWithValue(clock)],
+      overrides: [
+        if (clock != null) clockProvider.overrideWithValue(clock),
+        if (timeZones != null) timeZonesProvider.overrideWithValue(timeZones),
+      ],
       size: size,
     );
     if (tapSchedule) {
@@ -1471,6 +1476,48 @@ void main() {
       expect(
         rsvps.events.events.values.single.startAt,
         ZonedTime.instantOf(zone, addDays(today(), 1), 18 * 60),
+      );
+    });
+
+    testWidgets("a coach away on a trip still makes 6 PM in the team's "
+        "time, not the phone's (#150)", (tester) async {
+      // The phone is in Honolulu, four or five hours behind the team in
+      // Chicago; it's 10 AM in Chicago.
+      final now = ZonedTime.instantOf(zone, today(), 10 * 60);
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        clock: () => now,
+        timeZones: const FixedTimeZones('Pacific/Honolulu'),
+      );
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      // The form's times are the team's, and it says so.
+      final starts = find.widgetWithText(ListTile, 'Starts');
+      expect(
+        find.descendant(of: starts, matching: find.textContaining('6:00')),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(ListTile, 'Central Time (Chicago)'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = rsvps.events.events.values.single;
+      expect(saved.timeZone, zone);
+      expect(saved.startAt, ZonedTime.instantOf(zone, today(), 18 * 60));
+      // Its page gives the team's 6 PM, and the coach's own time beside it.
+      unawaited(
+        GoRouter.of(tester.element(find.byType(Navigator).first))
+            .push('/g/a/schedule/e/${saved.id.value}'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          RegExp(r'^6:00\sPM C[SD]T · [12]:00\sPM your time$'),
+        ),
+        findsOneWidget,
       );
     });
 

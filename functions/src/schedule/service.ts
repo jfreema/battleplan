@@ -11,7 +11,7 @@ import { chunk, trySend } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
 import { deleteEventAssignments } from './assignments.js';
-import { addDays, dateInZone, wallTimeToMs, type Recurrence } from './recurrence.js';
+import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
 
 const MINUTE_MS = 60_000;
 
@@ -139,7 +139,8 @@ export function eventView(d: DocumentData): EventView {
     startMs: msOf(d.startAt),
     endMs: msOf(d.endAt),
     startDate: typeof d.startDate === 'string' ? d.startDate : null,
-    timeZone: typeof d.timeZone === 'string' && d.timeZone ? d.timeZone : 'UTC',
+    // A zone the server doesn't know reads as UTC, as in the app (#150).
+    timeZone: knownZone(d.timeZone),
     location: d.location && typeof d.location === 'object' ? (d.location as EventView['location']) : null,
     reminderOffsets: Array.isArray(d.reminderOffsets) ? d.reminderOffsets.filter((o): o is number => typeof o === 'number') : [],
     canceled: Boolean(d.canceledAt),
@@ -869,21 +870,31 @@ function sameReminderInputs(a: EventView, b: EventView): boolean {
 }
 
 /**
+ * How long after a reminder falls due the tick keeps trying it when it
+ * fails, before it takes the event out of the queue (#150): long enough to
+ * ride out a passing outage. The event's next edit works its reminder time
+ * out again.
+ */
+export const REMINDER_GIVE_UP_MS = 60 * MINUTE_MS;
+
+/**
  * Sends the reminders that are due (SCHED-8), for the `tick` job. Reads
  * only due events through the nextReminderAt index (ARCH §10.2 rule 11),
- * then moves each one's nextReminderAt on to its next reminder, so it
- * leaves the query. Returns how many reminders went out.
+ * a page at a time, then moves each one's nextReminderAt on to its next
+ * reminder, so it leaves the query. One event that fails never holds up
+ * the rest (#150): the run carries on past it, the next tick tries it
+ * again, and after [REMINDER_GIVE_UP_MS] it leaves the queue. Returns how
+ * many reminders went out.
  */
-export async function sendDueReminders(now = Timestamp.now()): Promise<number> {
+export async function sendDueReminders(now = Timestamp.now(), pageSize = 100): Promise<number> {
   const nowMs = now.toMillis();
   let sent = 0;
+  let last: FirebaseFirestore.QueryDocumentSnapshot | null = null;
   for (;;) {
-    const due = await db()
-      .collection(Collections.events)
-      .where('nextReminderAt', '<=', now)
-      .orderBy('nextReminderAt')
-      .limit(100)
-      .get();
+    let query = db().collection(Collections.events).where('nextReminderAt', '<=', now).orderBy('nextReminderAt').limit(pageSize);
+    // After the last one read: one still due because it failed isn't read twice.
+    if (last) query = query.startAfter(last);
+    const due = await query.get();
     for (const doc of due.docs) {
       try {
         const data = doc.data();
@@ -905,10 +916,26 @@ export async function sendDueReminders(now = Timestamp.now()): Promise<number> {
         await settleNextReminder(doc.ref, view, nowMs, 0);
       } catch (e) {
         logger.error('event_reminder_failed', { eventId: doc.id, error: String(e) });
-        return sent; // Try the rest on the next tick rather than loop on it.
+        await dropFailingReminder(doc, nowMs);
       }
     }
-    if (due.size < 100) return sent;
+    if (due.size < pageSize) return sent;
+    last = due.docs[due.docs.length - 1];
+  }
+}
+
+/**
+ * Takes an event out of the queue when its reminder still fails
+ * [REMINDER_GIVE_UP_MS] after it fell due (#150). Only as the tick read it:
+ * an edit since then has worked out its own reminder time.
+ */
+async function dropFailingReminder(doc: FirebaseFirestore.QueryDocumentSnapshot, nowMs: number): Promise<void> {
+  if (nowMs - msOf(doc.get('nextReminderAt')) < REMINDER_GIVE_UP_MS) return;
+  try {
+    await doc.ref.update({ nextReminderAt: null }, { lastUpdateTime: doc.updateTime });
+    logger.warn('event_reminder_dropped', { eventId: doc.id });
+  } catch (e) {
+    logger.error('event_reminder_not_dropped', { eventId: doc.id, error: String(e) });
   }
 }
 

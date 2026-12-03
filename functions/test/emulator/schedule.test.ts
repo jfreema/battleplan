@@ -11,7 +11,7 @@ import { repostEvent, saveEventSeries } from '../../src/schedule/handlers.js';
 import { removePlayer } from '../../src/players/service.js';
 import { dateInZone, wallTimeToMs } from '../../src/schedule/recurrence.js';
 import { SaveSeriesInput, saveSeries } from '../../src/schedule/series.js';
-import { eventView, followUpEventWrite, recountEventRsvps, settleNextReminder } from '../../src/schedule/service.js';
+import { eventView, followUpEventWrite, recountEventRsvps, sendDueReminders, settleNextReminder } from '../../src/schedule/service.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
 import { groupMemberId } from '../../src/shared/ids.js';
@@ -830,6 +830,53 @@ describe('reminders on the tick (SCHED-8)', () => {
     await writeEvent('e1', { ...data, startAt: later, endAt: Timestamp.fromMillis(ms(later) + 3_600_000), updatedAt: Timestamp.now() });
     const [change] = await sends('eventChanged');
     expect(await centerFor(change)).toEqual(['alex', 'lee', 'sam']);
+  });
+
+  // #150: the tick took due events in order and stopped at the first that
+  // failed, which stayed first, so one bad event stopped every team's
+  // reminders. These dates can't be read, so working out the reminder
+  // throws, as an unknown time zone once made it.
+  const unreadable = (dueAt: number) =>
+    oneOff(DAY, { allDay: true, startDate: 'someday', endDate: 'someday', reminderOffsets: [1440], nextReminderAt: Timestamp.fromMillis(dueAt) });
+
+  it("carries on past an event it can't read, and drops one that has failed for an hour (#150)", async () => {
+    const now = Date.now();
+    await db().collection(Collections.events).doc('stuck').set(unreadable(now - 61 * 60_000));
+    await db().collection(Collections.events).doc('new').set(unreadable(now - 2 * 60_000));
+    const good = oneOff(30 * 60_000, { reminderOffsets: [60], nextReminderAt: Timestamp.fromMillis(now - 60_000) });
+    await db().collection(Collections.events).doc('e1').set(good);
+    await runTick();
+    expect(await sends('eventReminder')).toEqual([`e1_r60_${Math.floor(ms(good.startAt) / 1000)}`]);
+    expect((await eventData('e1'))?.nextReminderAt).toBeNull();
+    // Failing for over an hour: out of the queue. Just failed: tried again.
+    expect((await eventData('stuck'))?.nextReminderAt).toBeNull();
+    expect(ms((await eventData('new'))?.nextReminderAt)).toBe(now - 2 * 60_000);
+    // Fixed by an edit, it's back in the queue.
+    await writeEvent('stuck', { ...unreadable(now), startDate: day(2), endDate: day(2) });
+    expect((await eventData('stuck'))?.nextReminderAt).toBeInstanceOf(Timestamp);
+  });
+
+  it('reads on past a whole page of events that fail (#150)', async () => {
+    const now = Date.now();
+    for (const id of ['b1', 'b2', 'b3']) await db().collection(Collections.events).doc(id).set(unreadable(now - 3 * 60_000));
+    await db().collection(Collections.events).doc('e1').set(oneOff(30 * 60_000, { reminderOffsets: [60], nextReminderAt: Timestamp.fromMillis(now - 60_000) }));
+    expect(await sendDueReminders(Timestamp.now(), 2)).toBe(1);
+    expect(await sends('eventReminder')).toHaveLength(1);
+  });
+
+  it("reminds about an all-day event in a zone the server doesn't know, by UTC (#150)", async () => {
+    const date = day(3);
+    const start = wallTimeToMs(date, '00:00', CHI);
+    await writeEvent('e1', oneOff(0, {
+      allDay: true, startDate: date, endDate: date, startAt: Timestamp.fromMillis(start), endAt: Timestamp.fromMillis(start + DAY),
+      timeZone: 'Mars/Olympus', reminderOffsets: [1440],
+    }));
+    // 6 PM the evening before, in UTC.
+    const at = wallTimeToMs(day(2), '18:00', 'UTC');
+    expect(ms((await eventData('e1'))?.nextReminderAt)).toBe(at);
+    expect(await sendDueReminders(Timestamp.fromMillis(at))).toBe(1);
+    const [key] = await sends('eventReminder');
+    expect(await body(key, 'sam')).toBe('Reminder: Practice tomorrow · Riverside Park');
   });
 
   it("on a team, still reminds a coach whose own old answer is Not going (PLAYER-6)", async () => {

@@ -79,6 +79,9 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function onlyChanges(keys) { return changed().hasOnly(keys); }
     function incoming() { return request.resource.data; }
+    // A time zone as stored: an IANA ID such as "America/Chicago" (SCHED-9).
+    // The server reads one it doesn't know as UTC (#150).
+    function zoneId(z) { return z is string && z.matches('[A-Za-z][A-Za-z0-9_+/-]{0,63}'); }
 
     // ---- Accounts ----------------------------------------------------------
 
@@ -105,8 +108,7 @@ service cloud.firestore {
         && validPrefs(p.notificationPrefs)
         // The time zone times show in (SET-7): an IANA ID, or null for the
         // device's.
-        && (p.get('timeZone', null) == null
-            || (p.timeZone is string && p.timeZone.matches('[A-Za-z][A-Za-z0-9_+/-]{0,63}')))
+        && (p.get('timeZone', null) == null || zoneId(p.timeZone))
         // The default color scheme (SET-2) and the icon color (SET-8). Keep
         // the lists in step with teamScheme and avatarColor in
         // shared/constants.json (rules_lists.test.ts checks).
@@ -181,6 +183,8 @@ service cloud.firestore {
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
                         'newMemberNotificationLevel', 'updatedAt'])
         && validGroup(incoming(), g)
+        // New events start in the team's zone (SCHED-9), so it must be one.
+        && (!('timeZone' in changed()) || zoneId(incoming().timeZone))
         && (resource.data.get('kind', 'team') != 'group' || incoming().sport == resource.data.sport)
         && (!('chatTheme' in changed()) || validChatTheme(incoming().chatTheme, g))
         // The team's default color scheme (SET-2): one of the five, or
@@ -862,7 +866,7 @@ service cloud.firestore {
               && e.endDate is string && e.endDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
               && e.endDate >= e.startDate
             : e.allDay == false && e.get('startDate', null) == null && e.get('endDate', null) == null)
-        && e.timeZone is string && e.timeZone.size() > 0 && e.timeZone.size() <= 64
+        && zoneId(e.timeZone)
         && gameFieldsOk(e)
         && e.rsvpEnabled is bool
         && (e.get('rsvpDeadline', null) == null

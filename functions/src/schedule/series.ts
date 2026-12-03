@@ -25,6 +25,7 @@ import {
   expandDates,
   isDate,
   isTimeZone,
+  knownZone,
   occurrenceOn,
   type Occurrence,
   type Recurrence,
@@ -245,13 +246,13 @@ function withReminder(data: Record<string, unknown>, nowMs: number): Record<stri
 function seriesDateOf(d: DocumentData): string {
   if (typeof d.seriesDate === 'string') return d.seriesDate;
   if (d.allDay && typeof d.startDate === 'string') return d.startDate;
-  return dateInZone((d.startAt as Timestamp).toMillis(), String(d.timeZone ?? 'UTC'));
+  return dateInZone((d.startAt as Timestamp).toMillis(), knownZone(d.timeZone));
 }
 
 /** The date an event is on now (it may have moved off its series date). */
 function currentDateOf(d: DocumentData): string {
   if (d.allDay && typeof d.startDate === 'string') return d.startDate;
-  return dateInZone((d.startAt as Timestamp).toMillis(), String(d.timeZone ?? 'UTC'));
+  return dateInZone((d.startAt as Timestamp).toMillis(), knownZone(d.timeZone));
 }
 
 function startMsOf(d: DocumentData): number {

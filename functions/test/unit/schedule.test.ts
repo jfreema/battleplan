@@ -11,6 +11,7 @@ import {
   expandDates,
   isDate,
   isoWeekday,
+  knownZone,
   lastAllowedDate,
   occurrenceOn,
   wallTimeToMs,
@@ -362,6 +363,41 @@ describe('reminders (SCHED-8)', () => {
 
   it('dedupes per offset and start time', () => {
     expect(reminderDedupeKey('e1', 60, 1_700_000_000_500)).toBe('e1_r60_1700000000');
+  });
+});
+
+describe("a time zone the server doesn't know (#150)", () => {
+  // An all-day event in a zone only a modified app could save once stopped
+  // every team's reminders: working out its reminder threw, on every tick.
+  const tournament = {
+    title: 'Tournament',
+    allDay: true,
+    startDate: '2026-10-17',
+    endDate: '2026-10-17',
+    startAt: Timestamp.fromMillis(Date.parse('2026-10-17T00:00:00Z')),
+    endAt: Timestamp.fromMillis(Date.parse('2026-10-18T00:00:00Z')),
+    reminderOffsets: [1440],
+  };
+
+  it('reads as UTC, as the app reads it', () => {
+    expect(knownZone(CHI)).toBe(CHI);
+    for (const z of ['Mars/Olympus', '', null, undefined, 42]) expect(knownZone(z)).toBe('UTC');
+    expect(eventView({ ...tournament, timeZone: 'Mars/Olympus' }).timeZone).toBe('UTC');
+    expect(eventView({ ...tournament, timeZone: CHI }).timeZone).toBe(CHI);
+  });
+
+  it("still gives the event's reminders and their wording", () => {
+    const v = eventView({ ...tournament, timeZone: 'Mars/Olympus' });
+    // 6 PM the evening before, in UTC.
+    const at = Date.parse('2026-10-16T18:00:00Z');
+    expect(reminderTimes(v)).toEqual([{ offset: 1440, atMs: at }]);
+    expect(dueReminderOffset(v, at)).toBe(1440);
+    expect(reminderBody(v, at)).toBe('Reminder: Tournament tomorrow');
+    expect(startedBefore(v, at)).toBe(false);
+    const timed = eventView({ title: 'Practice', startAt: Timestamp.fromMillis(Date.parse('2026-10-13T23:00:00Z')), timeZone: 'Mars/Olympus' });
+    expect(reminderBody(timed, Date.parse('2026-10-13T22:00:00Z'))).toBe('Reminder: Practice today at 11:00 PM');
+    // The zone as stored, as the server read it before: that threw.
+    expect(() => reminderTimes({ ...v, timeZone: 'Mars/Olympus' })).toThrow(RangeError);
   });
 });
 

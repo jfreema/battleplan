@@ -228,6 +228,17 @@ describe('creating events (SCHED-3, Q12)', () => {
     for (const extra of bad) await assertFails(create('alice', 'teamA', extra));
   });
 
+  it("takes an IANA time zone, the team's or an away event's, and nothing else (#150)", async () => {
+    for (const [i, timeZone] of ['America/New_York', 'America/Argentina/Buenos_Aires', 'Etc/GMT+5', 'UTC'].entries()) {
+      await assertSucceeds(as('alice').doc(`events/z${i}`).set(fresh('alice', 'teamA', { timeZone })));
+    }
+    for (const timeZone of ['', ' America/Chicago', 'Central Time', '../x', '+05:00', '5/Five', 'A'.repeat(65), 7, null]) {
+      await assertFails(create('alice', 'teamA', { timeZone }));
+    }
+    await assertSucceeds(as('alice').doc('events/eA').update({ timeZone: 'America/Denver', updatedAt: now() }));
+    await assertFails(as('alice').doc('events/eA').update({ timeZone: 'Mountain Time', updatedAt: now() }));
+  });
+
   it('lets super admins create events on any team (§3), not archived ones', async () => {
     const sam = env.authenticatedContext('sam', { superAdmin: true }).firestore();
     await assertSucceeds(sam.doc('events/bySam').set(fresh('sam')));

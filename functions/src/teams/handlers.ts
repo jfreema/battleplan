@@ -7,6 +7,7 @@ import { auth, db } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
 import { Collections, Limits, sportValues } from '../shared/constants.js';
 import { teamColor } from '../shared/team_color.js';
+import { timeZoneId } from '../shared/time_zone.js';
 import { requireAuth } from '../shared/guards.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { parse } from '../shared/validate.js';
@@ -54,7 +55,7 @@ const CreateGroupInput = z.object({
   kind: z.enum(['team', 'group']).optional(),
   sport: z.enum(sportValues),
   color: teamColor.optional(),
-  timeZone: z.string().min(1).max(64),
+  timeZone: timeZoneId,
   description: z.string().max(500).optional(),
   // The app's ID for this attempt, the same on every retry of it (TEAM-1).
   requestId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
