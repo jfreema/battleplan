@@ -16,10 +16,11 @@ List<MyTeam> ownedTeams(List<MyTeam> teams) => [
 ];
 
 /// AUTH-10: before deleting the account, an owner picks a new owner for
-/// each team they own. A team left on "Automatic" goes to its
-/// longest-serving admin, otherwise its longest-serving member (or is
-/// archived when nobody else is on it). Returns team ID → picked member,
-/// or null if they cancelled.
+/// each team they own, from the people who have joined it. A team left on
+/// "Automatic" goes to its longest-serving admin, otherwise its
+/// longest-serving member, never to someone who hasn't joined yet (or is
+/// archived when nobody else has joined it, #148). Returns team ID →
+/// picked member, or null if they cancelled.
 Future<Map<String, String>?> pickNewOwners(
   BuildContext context,
   List<MyTeam> teams,

@@ -2230,7 +2230,7 @@
   "newOwnersTitle": "Choose new owners",
   "newOwnersBody": "Pick who takes over each team you own. Automatic picks the longest-serving admin, otherwise the longest-serving member.",
   "newOwnerAutomatic": "Automatic",
-  "newOwnerNobody": "Nobody else is on this team, so it will be archived",
+  "newOwnerNobody": "Nobody else has joined this team, so it will be archived",
   "linkChangeOptions": "Expiry and uses",
   "linkChangeOptionsHelp": "How long the link works, and how many people can use it",
   "linkSettingsRow": "Link settings",

@@ -417,7 +417,8 @@ Each requirement has an ID, a release tag, and a short description. IDs are stab
 - **AUTH-10 · MVP · Delete account.**
   - Settings → Account → Delete account explains what will happen, asks the user to sign in again, then deletes everything.
   - In the iPhone, iPad, and Mac apps, an account with Apple sign-in signs in with Apple once more, so the app can revoke Apple's tokens first (App Review 5.1.1(v)). Closing Apple's sheet deletes nothing. The web and Android can't revoke; people there can remove BattlePlan under Sign in with Apple in their Apple Account settings.
-  - Owners pick a new owner for each team they own. If they skip it, ownership goes to the longest-serving admin, otherwise the longest-serving member. Teams with nobody else are archived.
+  - Owners pick a new owner for each team they own, from the people who have joined it. If they skip it, ownership goes to the longest-serving admin, otherwise the longest-serving member. Teams nobody else has joined are archived, and the picker says so: "Nobody else has joined this team, so it will be archived".
+  - **Never to someone who hasn't joined** (#148, found in the 2026-12-02 bug hunt; the owner's go that day: "do #148"). A person added by email who has never signed in ("Not joined yet", AUTH-6) is never the new owner, picked or automatic. Until #148 the automatic pick could hand a team to one, who had never opened the app, while the picker already left them out.
   - Their player links end (as a player or a guardian). A player left with no links stays on the roster for admins to manage. Their player claims, and the players they added that no admin approved yet, are deleted.
   - Their past messages stay, shown from "Deleted user".
   - Their own shares of a group's dues stay with its admins, shown from "Deleted user", and how to pay they saved for a team is removed (DUES-2, DUES-3).

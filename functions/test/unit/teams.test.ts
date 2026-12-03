@@ -33,6 +33,26 @@ describe('nextOwner', () => {
     expect(nextOwner(members, 'owner', 'gone')).toBe('a1');
     expect(nextOwner(members, 'owner', 'owner')).toBe('a1');
   });
+
+  it("never picks someone who hasn't joined yet (#148)", () => {
+    // Added by email and never signed in: "Not joined yet".
+    const members = [
+      { uid: 'owner', role: 'owner', joinedAt: at(1) },
+      { uid: 'a0', role: 'admin', joinedAt: at(2), pending: true },
+      { uid: 'm0', role: 'member', joinedAt: at(3), pending: true },
+      { uid: 'm1', role: 'member', joinedAt: at(4), pending: false },
+      { uid: 'm2', role: 'member', joinedAt: at(5) },
+    ];
+    // Passed over, admin or not, for the longest-serving member who has joined.
+    expect(nextOwner(members, 'owner')).toBe('m1');
+    // Not even when picked: the app never offers them.
+    expect(nextOwner(members, 'owner', 'm0')).toBe('m1');
+    expect(nextOwner(members, 'owner', 'a0')).toBe('m1');
+    // A joined admin still comes first.
+    expect(nextOwner([...members, { uid: 'a1', role: 'admin', joinedAt: at(9) }], 'owner')).toBe('a1');
+    // With nobody else who has joined there's nobody, and the team is archived.
+    expect(nextOwner(members.slice(0, 3), 'owner')).toBeNull();
+  });
 });
 
 import { canChangeRole, canRemove } from '../../src/teams/service.js';

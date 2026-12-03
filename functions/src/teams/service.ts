@@ -27,15 +27,21 @@ interface MemberRow {
   uid: string;
   role: string;
   joinedAt?: FirebaseFirestore.Timestamp;
+  /** Added by email and hasn't signed in yet: "Not joined yet" (AUTH-6). */
+  pending?: boolean;
 }
 
 /**
  * Picks who takes over a team when its owner leaves (AUTH-10): the
  * member the owner picked if they're still on the team, else the
- * longest-serving admin, else the longest-serving member, else nobody.
+ * longest-serving admin, else the longest-serving member, else nobody,
+ * and the team is archived. Only people who have joined count: someone
+ * added by email who never signed in ("Not joined yet") is never picked,
+ * as the app's own pickers never offer them, and a team with nobody else
+ * who has joined is archived, as the app's delete dialog says (#148).
  */
 export function nextOwner(members: MemberRow[], leavingUid: string, picked?: string): string | null {
-  const others = members.filter((m) => m.uid !== leavingUid);
+  const others = members.filter((m) => m.uid !== leavingUid && m.pending !== true);
   if (picked && others.some((m) => m.uid === picked)) return picked;
   const byTenure = (a: MemberRow, b: MemberRow) =>
     (a.joinedAt?.toMillis() ?? 0) - (b.joinedAt?.toMillis() ?? 0);

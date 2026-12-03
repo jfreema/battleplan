@@ -354,6 +354,47 @@ void main() {
       expect(auth.deletedNewOwners, {'a': 'max'});
     });
 
+    testWidgets("a team whose only other person hasn't joined offers nobody "
+        'and says it will be archived (#148)', (tester) async {
+      final auth = FakeAuthRepository(user: coach);
+      await pumpApp(
+        tester,
+        auth: auth,
+        groups: {'a': testGroup('a', 'Thunder')},
+        memberRepo: FakeMemberRepository([
+          testMembership('a', 'coach', role: MemberRole.owner, name: 'Jordan'),
+          // Added by email and never signed in: "Not joined yet".
+          testMembership(
+            'a',
+            'kim',
+            role: MemberRole.admin,
+            name: 'Kim Park',
+          ).copyWith(pending: true),
+        ]),
+      );
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/settings');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Delete account'),
+        100,
+        // The page's own list, under the frame's (#14).
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Delete account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nobody else has joined this team, so it will be archived'),
+        findsOneWidget,
+      );
+      expect(find.text('Kim Park'), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+      expect(auth.deleted, isTrue);
+      expect(auth.deletedNewOwners, isEmpty);
+    });
+
     testWidgets('cancelling the pick deletes nothing', (tester) async {
       final auth = FakeAuthRepository(user: coach);
       await pumpApp(

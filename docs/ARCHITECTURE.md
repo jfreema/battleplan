@@ -439,7 +439,7 @@ Leave the default **"One account per email address"** setting on. We don't need 
 
 App Store and Google Play both require in-app account deletion. The callable `deleteAccount`:
 
-- transfers ownership of any teams the user owns;
+- transfers ownership of any teams the user owns, to the member each owner picked, else the longest-serving admin, else the longest-serving member, only among people who have joined (`nextOwner` skips a `pending` membership, #148), or archives a team nobody else has joined;
 - deletes their memberships, player links, player claims, pending players they proposed, devices, blocks, and notifications (a player left with no links stays on the roster for admins to manage);
 - deletes their RSVPs for upcoming events and keeps past ones;
 - anonymizes their messages to "Deleted user";

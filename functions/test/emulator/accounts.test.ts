@@ -55,7 +55,7 @@ async function person(uid: string, extra: object = {}): Promise<void> {
   });
 }
 
-async function member(groupId: string, uid: string, role: string, joinedDaysAgo: number): Promise<void> {
+async function member(groupId: string, uid: string, role: string, joinedDaysAgo: number, extra: object = {}): Promise<void> {
   await db().collection(Collections.groupMembers).doc(`${groupId}_${uid}`).set({
     groupId,
     uid,
@@ -63,6 +63,7 @@ async function member(groupId: string, uid: string, role: string, joinedDaysAgo:
     displayName: uid,
     photoPath: null,
     joinedAt: Timestamp.fromMillis(Date.now() - joinedDaysAgo * 86_400_000),
+    ...extra,
   });
 }
 
@@ -213,6 +214,31 @@ describe('deleting an account hands each team to the owner\'s pick (AUTH-10)', (
     await member('thunder', 'max', 'member', 10);
     await run(accounts.deleteAccount, 'pat', { newOwners: { thunder: 'max' } }, { auth_time: Math.floor(Date.now() / 1000) });
     expect((await db().collection(Collections.groups).doc('thunder').get()).get('ownerId')).toBe('max');
+  });
+
+  it("never hands a team to someone who hasn't joined, and archives one nobody else has joined (#148)", async () => {
+    await person('pat');
+    for (const g of ['thunder', 'hawks', 'cubs']) {
+      await db().collection(Collections.groups).doc(g).set({ name: g, ownerId: 'pat', memberCount: 3, archivedAt: null });
+      await member(g, 'pat', 'owner', 30);
+      // Added by email 20 days ago and never signed in: "Not joined yet".
+      await member(g, 'ana', 'member', 20, { pending: true });
+    }
+    await member('thunder', 'max', 'member', 10);
+    await member('cubs', 'max', 'member', 10);
+    // Cubs: a pick of Ana, which the app never offers.
+    await deleteAccount('pat', { cubs: 'ana' });
+    const group = async (g: string) => (await db().collection(Collections.groups).doc(g).get()).data();
+    const role = async (id: string) => (await db().collection(Collections.groupMembers).doc(id).get()).get('role');
+    expect((await group('thunder'))?.ownerId).toBe('max');
+    expect(await role('thunder_max')).toBe('owner');
+    expect(await role('thunder_ana')).toBe('member');
+    expect((await group('cubs'))?.ownerId).toBe('max');
+    // Only Ana is left on the Hawks: archived, as the app's delete dialog says.
+    const hawks = await group('hawks');
+    expect(hawks).toMatchObject({ ownerId: 'pat', status: 'archived' });
+    expect(hawks?.archivedAt).not.toBeNull();
+    expect(await role('hawks_ana')).toBe('member');
   });
 });
 
