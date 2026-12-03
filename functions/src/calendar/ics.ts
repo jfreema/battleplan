@@ -2,6 +2,7 @@
 // RFC 5545, written by hand like the app's own .ics for Add to calendar
 // (lib/core/services/calendar.dart). Times are UTC; all-day events are
 // dates, the day after the last as the end.
+import { PINNED_PLACE, pinOf } from '../schedule/place.js';
 
 /** An event as a team's cached calendar keeps it (`teamCalendars`). */
 export interface CalendarEvent {
@@ -14,7 +15,8 @@ export interface CalendarEvent {
   /** All-day events: the first and last day, YYYY-MM-DD, which never shift (SCHED-9). */
   startDate: string | null;
   endDate: string | null;
-  location: { name: string; address: string } | null;
+  /** The coach's name and address, and the Google Maps pin when there is one (#145). */
+  location: { name: string; address: string; placeId?: string } | null;
   description: string;
   /** Games: how early to arrive, in minutes. */
   arriveMinutesBefore: number | null;
@@ -85,11 +87,12 @@ export function feedTitle(e: FeedEvent): string {
   return `${e.canceled ? 'Canceled: ' : ''}${e.team ? `${e.team} · ` : ''}${e.title}`;
 }
 
-/** The place, as one line: its name and its address. */
+/** The place, as one line: its name and its address, or "Pinned on Google Maps" for a pin alone (#149). */
 export function feedPlace(location: CalendarEvent['location']): string {
   if (!location) return '';
   const name = location.name.trim();
   const address = location.address.trim();
+  if (!name && !address) return pinOf(location) ? PINNED_PLACE : '';
   if (!name) return address;
   if (!address || address.toLowerCase().includes(name.toLowerCase())) return address || name;
   return `${name}, ${address}`;

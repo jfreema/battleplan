@@ -275,6 +275,12 @@ void main() {
       await needs(['functions/src/shared/constants.ts']),
       only({'app', 'functions', 'fdeploy', 'deploy'}),
     );
+    // schedule_domain_test.dart checks the server's words for a place
+    // that's only a pin against the app's (#149).
+    expect(
+      await needs(['functions/src/schedule/place.ts']),
+      only({'app', 'functions', 'fdeploy', 'deploy'}),
+    );
     // schedule_domain_test.dart reads the server's recurrence vectors.
     expect(
       await needs(['functions/test/unit/fixtures/series_vectors.json']),

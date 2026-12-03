@@ -704,6 +704,41 @@ void main() {
   group('text', () {
     final l10n = AppLocalizationsEn();
 
+    test("a place in words: its name, else its address, else a pin's words, "
+        "which are the server's too (#149)", () {
+      expect(placeLabel(l10n, null), isNull);
+      expect(
+        placeLabel(
+          l10n,
+          const EventLocation(
+            name: 'Riverside Park',
+            address: '1 River Rd',
+            placeId: 'ChIJpin',
+          ),
+        ),
+        'Riverside Park',
+      );
+      expect(
+        placeLabel(
+          l10n,
+          const EventLocation(address: '1 River Rd', placeId: 'ChIJpin'),
+        ),
+        '1 River Rd',
+      );
+      expect(
+        placeLabel(l10n, const EventLocation(placeId: 'ChIJpin')),
+        'Pinned on Google Maps',
+      );
+      expect(placeLabel(l10n, const EventLocation()), isNull);
+      // The server's chat card, notices, emails and calendar links say it
+      // the same way.
+      final server = File('functions/src/schedule/place.ts').readAsStringSync();
+      expect(
+        RegExp("PINNED_PLACE = '([^']*)'").firstMatch(server)?[1],
+        l10n.placePinned,
+      );
+    });
+
     test('event counts: players only on a team, everyone in a group '
         '(PLAYER-6)', () {
       final e = Event(

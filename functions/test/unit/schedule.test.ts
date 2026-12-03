@@ -29,6 +29,7 @@ import {
   eventCreatedBody,
   eventNeedsFollowUp,
   eventView,
+  locationLabel,
   startedBefore,
   nextReminderAtMs,
   reminderTimes,
@@ -40,6 +41,7 @@ import {
   seriesCreatedBody,
   seriesSummary,
   statusesOf,
+  timeOrPlaceChanged,
   type EventView,
 } from '../../src/schedule/service.js';
 
@@ -279,6 +281,65 @@ describe('notification wording (NOTIF-5)', () => {
       reminderOffsets: [15, 'x'],
     });
     expect(v).toMatchObject({ title: 'Event', startMs: 1000, endMs: 2000, canceled: true, reminderOffsets: [15], timeZone: 'UTC' });
+  });
+});
+
+describe("a place that's only a pin on Google Maps (#149)", () => {
+  // A place picked on the map keeps only Google's place ID (#145), and
+  // since 1.5.0 an event may have nothing else.
+  const pin = (placeId = 'ChIJpin1') => ({ name: '', address: '', placeId });
+  const named = (placeId?: string | null) => ({ name: 'Riverside Park', address: '', ...(placeId === undefined ? {} : { placeId }) });
+  const noon = Date.parse('2026-10-13T17:00:00Z');
+
+  it('says "Pinned on Google Maps" where the name would go', () => {
+    expect(locationLabel(pin())).toBe('Pinned on Google Maps');
+    expect(locationLabel({ placeId: 'ChIJpin1' })).toBe('Pinned on Google Maps');
+    // The coach's own name or address still comes first.
+    expect(locationLabel(named('ChIJpin1'))).toBe('Riverside Park');
+    expect(locationLabel({ name: ' ', address: '1 River Rd', placeId: 'ChIJpin1' })).toBe('1 River Rd');
+    // No pin, no place.
+    expect(locationLabel({ name: '', address: '', placeId: null })).toBe('');
+    expect(locationLabel({ name: '', address: '', placeId: '' })).toBe('');
+    expect(locationLabel(null)).toBe('');
+    // The chat card, the reminder, and the RSVP email's line (answers/service.ts) all read it.
+    const pinned = view({ location: pin() });
+    expect(eventCardText(pinned)).toBe('Practice · Tue, Oct 13 at 6:00 PM · Pinned on Google Maps');
+    expect(reminderBody(pinned, noon)).toBe('Reminder: Practice today at 6:00 PM · Pinned on Google Maps');
+    expect(reminderBody(pinned, noon, ['Emma'])).toBe('Emma: Practice today at 6:00 PM · Pinned on Google Maps');
+    // As read from the event document.
+    expect(locationLabel(eventView({ title: 'Practice', location: pin() }).location)).toBe('Pinned on Google Maps');
+  });
+
+  it('counts a new pin as a new place', () => {
+    // A pin where there was a name and address.
+    expect(eventChangedBody(view(), view({ location: pin() }))).toBe('Practice location changed: Pinned on Google Maps');
+    // One pin to another, with no name: once, nothing changed.
+    expect(eventChangedBody(view({ location: pin() }), view({ location: pin('ChIJpin2') }))).toBe(
+      'Practice location changed: Pinned on Google Maps',
+    );
+    // The pin moved under the same name: Directions go somewhere else.
+    expect(eventChangedBody(view({ location: named('ChIJpin1') }), view({ location: named('ChIJpin2') }))).toBe(
+      'Practice location changed: Riverside Park',
+    );
+    expect(eventChangedBody(view({ location: named() }), view({ location: named('ChIJpin1') }))).toBe(
+      'Practice location changed: Riverside Park',
+    );
+    expect(timeOrPlaceChanged(view({ location: named('ChIJpin1') }), view({ location: named('ChIJpin2') }))).toBe(true);
+    // Moved, and to a new pin: the line names the place.
+    const later = { startMs: Date.parse('2026-10-13T23:30:00Z'), endMs: Date.parse('2026-10-14T01:00:00Z') };
+    expect(eventChangedBody(view({ location: pin() }), view({ ...later, location: pin('ChIJpin2') }))).toBe(
+      'Practice moved to Tue, Oct 13 at 6:30 PM · Pinned on Google Maps',
+    );
+    // The pin taken away.
+    expect(eventChangedBody(view({ location: pin() }), view({ location: null }))).toBe('Practice location removed');
+  });
+
+  it('is the same place when the pin is', () => {
+    expect(eventChangedBody(view({ location: pin() }), view({ location: pin() }))).toBeNull();
+    expect(eventChangedBody(view({ location: pin() }), view({ location: pin(), title: 'Practice!' }))).toBeNull();
+    // No pin is no pin, however it's stored.
+    expect(eventChangedBody(view({ location: named() }), view({ location: named(null) }))).toBeNull();
+    expect(timeOrPlaceChanged(view({ location: named() }), view({ location: named(null) }))).toBe(false);
   });
 });
 

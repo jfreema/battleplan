@@ -169,7 +169,14 @@ export function calendarEventOf(id: string, d: DocumentData): CalendarEvent {
     endMs: msOf(d.endAt),
     startDate: typeof d.startDate === 'string' ? d.startDate : null,
     endDate: typeof d.endDate === 'string' ? d.endDate : null,
-    location: location ? { name: String(location.name ?? ''), address: String(location.address ?? '') } : null,
+    location: location
+      ? {
+          name: String(location.name ?? ''),
+          address: String(location.address ?? ''),
+          // The pin, so a place that's only a pin still shows (#149).
+          ...(typeof location.placeId === 'string' && location.placeId ? { placeId: location.placeId } : {}),
+        }
+      : null,
     description: String(d.description ?? ''),
     arriveMinutesBefore: d.type === 'game' ? arrive : null,
     canceled: d.canceledAt != null,

@@ -217,6 +217,15 @@ String timeRange(
   return withDay ? '${dayLabel(l10n, start)} · $range' : range;
 }
 
+/// Where an event is, in words: the place's name, its address when it has
+/// no name, or "Pinned on Google Maps" for a place that's only a pin
+/// (#149), which 1.5.0 lets a coach save. Null for no place.
+String? placeLabel(AppLocalizations l10n, EventLocation? location) {
+  if (location == null) return null;
+  if (location.label.isNotEmpty) return location.label;
+  return location.placeId != null ? l10n.placePinned : null;
+}
+
 /// "6:00 PM CDT · 7:00 PM your time" when the event's zone shows a
 /// different clock than the viewer's; null when they agree or it's all
 /// day (SCHED-9).

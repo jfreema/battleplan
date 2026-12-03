@@ -100,7 +100,9 @@ abstract class Event with _$Event {
   bool endedBefore(DateTime now) => !endAt.isAfter(now);
 }
 
-/// Where an event is. Either part may be empty, not both.
+/// Where an event is: its name, its address, and the place on Google Maps
+/// it's pinned to. Any of them may be missing, not all three: since 1.5.0 a
+/// pin alone is a place (#145, #149).
 @freezed
 abstract class EventLocation with _$EventLocation {
   const factory({
@@ -115,7 +117,8 @@ abstract class EventLocation with _$EventLocation {
 
   const new _();
 
-  /// "Riverside Park", or the address when there's no name.
+  /// "Riverside Park", or the address when there's no name; empty for a
+  /// place that's only a pin, which placeLabel words (#149).
   String get label => name.isNotEmpty ? name : address;
 
   /// What Directions searches for in Maps: the address when known.

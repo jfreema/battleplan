@@ -222,7 +222,12 @@ Future<void> addToCalendar(
         ? '${l10n.eventCanceled}: ${event.title}'
         : event.title,
     description: event.description,
-    location: event.location?.mapsQuery ?? '',
+    // Its name and address, or "Pinned on Google Maps" for a pin alone
+    // (#149).
+    location: switch (event.location) {
+      final l? when l.mapsQuery.isNotEmpty => l.mapsQuery,
+      final l => placeLabel(l10n, l) ?? '',
+    },
     start: event.startAt,
     end: event.endAt,
     timeZone: event.timeZone,

@@ -85,6 +85,15 @@ describe('what an event shows', () => {
     expect(feedPlace({ name: 'Riverside Park', address: 'Riverside Park, 1 Park Rd' })).toBe('Riverside Park, 1 Park Rd');
   });
 
+  it("says a place that's only a pin is pinned on Google Maps (#149)", () => {
+    expect(feedPlace({ name: '', address: '', placeId: 'ChIJpin1' })).toBe('Pinned on Google Maps');
+    expect(feedPlace({ name: ' ', address: ' ', placeId: 'ChIJpin1' })).toBe('Pinned on Google Maps');
+    // The coach's own name and address still come first.
+    expect(feedPlace({ name: 'Riverside Park', address: '', placeId: 'ChIJpin1' })).toBe('Riverside Park');
+    expect(feedPlace({ name: 'Riverside Park', address: '1 Park Rd', placeId: 'ChIJpin1' })).toBe('Riverside Park, 1 Park Rd');
+    expect(feedPlace({ name: '', address: '' })).toBe('');
+  });
+
   it('notes the arrival time for games, the notes, and the way back to the app', () => {
     expect(feedNotes(event({ type: 'game', arriveMinutesBefore: 45, description: 'White jerseys.' }))).toBe(
       'Arrive 45 minutes early.\n\nWhite jerseys.\n\nOpen in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1',
@@ -169,6 +178,10 @@ describe('links and the team copy', () => {
     expect(calendarChanged('e1', { ...base, seriesId: 's1' }, { ...base, seriesId: 's1', title: 'Moved' })).toBe(false);
     expect(calendarChanged('imp-abc', undefined, base)).toBe(false);
     expect(calendarChanged('imp-abc', base, { ...base, title: 'Edited after import' })).toBe(true);
+    // A new pin is a new place (#149).
+    const at = (placeId: string) => ({ ...base, location: { name: 'Field 3', address: '', placeId } });
+    expect(calendarChanged('e1', at('ChIJpin1'), at('ChIJpin2'))).toBe(true);
+    expect(calendarChanged('e1', at('ChIJpin1'), at('ChIJpin1'))).toBe(false);
   });
 
   it("keeps what a feed prints, and a game's arrival time only", () => {
@@ -201,5 +214,13 @@ describe('links and the team copy', () => {
       updatedMs: START - 1000,
     });
     expect(calendarEventOf('e9', { ...doc, type: 'practice' }).arriveMinutesBefore).toBeNull();
+    // The pin, so a place that's only a pin still prints (#149).
+    const pinned = calendarEventOf('e9', { ...doc, location: { name: '', address: '', placeId: 'ChIJpin1' } });
+    expect(pinned.location).toEqual({ name: '', address: '', placeId: 'ChIJpin1' });
+    expect(feedPlace(pinned.location)).toBe('Pinned on Google Maps');
+    expect(calendarEventOf('e9', { ...doc, location: { name: 'Field 3', address: '', placeId: null } }).location).toStrictEqual({
+      name: 'Field 3',
+      address: '',
+    });
   });
 });

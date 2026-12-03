@@ -653,6 +653,18 @@ describe('the events trigger (ARCH §6.4)', () => {
     expect(await body(key, 'aunt')).toBe('Practice location changed: Field 3');
   });
 
+  it("names a place that's only a pin on Google Maps, and tells the team when the pin moves (#149)", async () => {
+    const pin = (placeId: string) => ({ name: '', address: '', placeId });
+    await writeEvent('e1', oneOff(3 * DAY, { location: pin('ChIJpin1') }));
+    const card = await db().collection(Collections.messages).doc('e1').get();
+    expect(card.get('text')).toMatch(/^Practice · \w{3}, \w{3} \d+ at .+ · Pinned on Google Maps$/);
+    // Moved to another place on the map, with still no name of the coach's own.
+    await writeEvent('e1', { ...(await eventData('e1')), location: pin('ChIJpin2'), updatedAt: Timestamp.now() });
+    const changes = await sends('eventChanged');
+    expect(changes).toHaveLength(1);
+    expect(await body(changes[0], 'sam')).toBe('Practice location changed: Pinned on Google Maps');
+  });
+
   it('exits early for Functions-only changes and series events, and clears RSVPs on delete', async () => {
     const data = oneOff(3 * DAY);
     await writeEvent('e1', data);

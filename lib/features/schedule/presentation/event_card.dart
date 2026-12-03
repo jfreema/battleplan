@@ -108,10 +108,7 @@ class EventCard extends ConsumerWidget {
     }
     final accent = typeAccent(context, event.type);
     final day = ZonedTime.wallClock(zone, event.startAt);
-    final where = switch (event.location?.label) {
-      final l? when l.isNotEmpty => l,
-      _ => null,
-    };
+    final where = placeLabel(l10n, event.location);
     // The event panel (#85, SPEC §5.4): a header in the event's color under
     // a halftone, with the date on a starburst and the kind on a mustard
     // tag over the title in outlined bubbly letters; then the time and

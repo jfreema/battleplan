@@ -2800,6 +2800,45 @@ void main() {
       );
     });
 
+    testWidgets("a place that's only a pin on Google Maps says so in chat, "
+        'on the schedule, and in the calendar, not nothing (#149)', (
+      tester,
+    ) async {
+      final calendar = FakeCalendarAdder();
+      final pinned = event('e1')
+          .copyWith(location: const EventLocation(placeId: 'ChIJpinonly'));
+      final card = Message(
+        id: 'm-e1',
+        groupId: const GroupId('a'),
+        authorId: 'coach',
+        authorName: 'Coach Lee',
+        type: MessageType.event,
+        text: 'Practice',
+        eventId: 'e1',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      );
+      await openSchedule(
+        tester,
+        tapSchedule: false,
+        events: [pinned],
+        messages: FakeMessageRepository([card]),
+        calendar: calendar,
+      );
+      // The chat's card, and Next up over the chat.
+      expect(
+        find.textContaining('· Pinned on Google Maps', findRichText: true),
+        findsWidgets,
+      );
+      await tester.tap(find.text('Schedule'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pinned on Google Maps'), findsOneWidget);
+      await openDetails(tester, 'Practice');
+      expect(find.text('Pinned on Google Maps'), findsOneWidget);
+      await tester.tap(find.byTooltip('Add to calendar'));
+      await tester.pumpAndSettle();
+      expect(calendar.added.single.location, 'Pinned on Google Maps');
+    });
+
     testWidgets("members can't edit, cancel, or delete someone else's", (
       tester,
     ) async {

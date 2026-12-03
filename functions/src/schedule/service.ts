@@ -11,6 +11,7 @@ import { chunk, trySend } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
 import { deleteEventAssignments } from './assignments.js';
+import { placeLabel, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
 
 const MINUTE_MS = 60_000;
@@ -118,7 +119,7 @@ export interface EventView {
   /** All-day events: the first date, which never shifts (SCHED-9). */
   startDate: string | null;
   timeZone: string;
-  location: { name?: string; address?: string } | null;
+  location: Place | null;
   reminderOffsets: number[];
   canceled: boolean;
   /** game, practice, meeting, social, or other; read by the new-event line. */
@@ -197,9 +198,12 @@ export function whenLabel(e: EventView): string {
   return e.allDay ? eventDay(e) : `${eventDay(e)} at ${timeLabel(e.startMs, e.timeZone)}`;
 }
 
-/** The place's name, or its address when it has no name. */
+/**
+ * The place's name, or its address when it has no name, or "Pinned on
+ * Google Maps" for a pin alone (#149).
+ */
 export function locationLabel(location: EventView['location']): string {
-  return (location?.name ?? '').trim() || (location?.address ?? '').trim();
+  return placeLabel(location);
 }
 
 /** "game", "practice", "meeting", or "event" for the new-event line. */
@@ -228,8 +232,9 @@ export function eventCardText(e: EventView): string {
   return `${e.title} · ${whenLabel(e)}${place ? ` · ${place}` : ''}`;
 }
 
+/** The same place: name, address, and pin, so moving the pin is a place change (#149). */
 function sameLocation(a: EventView['location'], b: EventView['location']): boolean {
-  return (a?.name ?? '') === (b?.name ?? '') && (a?.address ?? '') === (b?.address ?? '');
+  return samePlace(a, b);
 }
 
 /** Whether the date, time, or place changed (SCHED-6: those notify). */

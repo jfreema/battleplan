@@ -66,6 +66,9 @@ needs_of() {
     # the App job checks, and the recurrence vectors are read by the app's
     # tests and the server's.
     functions/src/shared/constants.ts) echo app functions fdeploy ;;
+    # The server's words for a place that's only a pin, which an app test
+    # checks against the app's own (#149).
+    functions/src/schedule/place.ts) echo app functions fdeploy ;;
     functions/test/unit/fixtures/*) echo app functions ;;
     # The server's tests aren't deployed (firebase.json ignores test/).
     functions/test/*) echo functions ;;
