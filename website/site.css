@@ -1,8 +1,8 @@
 /* BattlePlan website (WEB-1, WEB-5). Plain CSS, no build step.
    Camo HQ (#94, owner's pick 2026-11-23) in the Team Shirt lettering (#104,
    owner's pick 2026-11-27): the site drawn the way the app draws Boot Camp
-   Mix. The colors written here (:root) are its default scheme's, Noir
-   (Black's until Noir took its place, #151); every page's <html> asks for
+   Mix. The colors written here (:root) are its default scheme's, Black
+   (in Noir's look since #151); every page's <html> asks for
    Army green, the site's default since #118, and a visitor can tap any of
    the twelve (#111). Bubbly outlined titles
    on a hard olive
@@ -54,20 +54,20 @@
   font-display: swap;
 }
 
-/* ---------- Color roles (Boot Camp Mix, Noir; SPEC §7.4) ----------
+/* ---------- Color roles (Boot Camp Mix, Black; SPEC §7.4) ----------
    page / band: the page and the alternate band (the app's tab bar; in
-   Noir both are black). text / muted: on the page, the band, and panels.
+   Black both are black). text / muted: on the page, the band, and panels.
    card / rim / drop: a panel, its ink outline, and its hard shadow (a
    lighter gray: ink wouldn't show on black). trim: the color of tags,
    buttons, the star, and links. The bright faces (red, green, ...) carry
    ink lettering in every place they're used.
-   Noir took Black's place in the app, and so here (#151, owner 2026-12-03:
-   "Replace Graphite with Nightfall, and then replace Black with Noir."):
-   its trim is white, where Black's was the logo's coral, which Army green
-   alone keeps (#121, owner 2026-11-27: "Go ahead make the change from
+   Black took Noir's look in the app, and so here (#151, owner 2026-12-03:
+   "Replace Graphite with Nightfall, and then replace Black with Noir.",
+   keeping the name Black): its trim is white, where it was the logo's
+   coral, which Army green alone keeps (#121, owner 2026-11-27: "Go ahead make the change from
    yellow to coral. Where it was previously red change it to yellow.").
    tools/make_web_schemes.py checks every color here against the app's
-   Noir. */
+   Noir palette, Black's. */
 :root {
   color-scheme: dark;
   --page: #000000;
@@ -104,15 +104,15 @@
      turned to black on a pale one. */
   --name-filter: none;
   /* The heroes: the header's lettering, the ground under it, and the
-     camouflage. Noir's headers are plain in the app, so it has no
+     camouflage. Black's headers are plain in the app, so it has no
      camouflage here: its heroes are the page's color under the page's
-     dots (the rule under Heroes, below), as True Royal's and Nightfall's
+     dots (the rule under Heroes, below), as True Royal's and Graphite's
      are. A scheme with camouflage names its picture and its ground. */
   --hero-text: #ffffff;
   --hero-ground: #000000;
   --camo: none;
 
-  /* Bright faces, as in the app's Noir scheme: the closing slab, a card's
+  /* Bright faces, as in the app's Black scheme: the closing slab, a card's
      first stripe, a disc, an app's badge. */
   --red: #ff6259;
   --green: #5edc7f;
@@ -332,9 +332,9 @@ h1 .eyebrow { text-wrap: wrap; }
   --text: var(--hero-text); --muted: var(--hero-text); --strong: var(--hero-text);
   border-bottom: 3px solid var(--ink);
 }
-/* With no scheme named the site is Noir (:root), whose headers are plain in
+/* With no scheme named the site is Black (:root), whose headers are plain in
    the app (#151): the page's dots on the page's color, as body has, and as
-   the generated blocks give True Royal and Nightfall.
+   the generated blocks give True Royal and Graphite.
    tools/make_web_schemes.py checks this rule is here. */
 html:not([data-scheme]) :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
 .hero::before, .feature-hero::before, .lp-board::before {
@@ -838,7 +838,7 @@ kbd, .ui {
 }
 
 /* ---------- GENERATED SCHEMES (tools/make_web_schemes.py): do not edit by hand ---------- */
-/* Every scheme but Noir (:root above), from the app's palettes in
+/* Every scheme but Black (:root above), from the app's palettes in
    lib/core/design/camp_palette.dart. Every page's <html> names Army
    green, the site's default (#118); website/scheme.js sets
    data-scheme to the one a visitor tapped, for a day (#111). */
@@ -1000,7 +1000,7 @@ html[data-scheme="candypop"] {
 }
 html[data-scheme="candypop"] :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
 html[data-scheme="graphite"] {
-  /* Nightfall */
+  /* Graphite */
   color-scheme: dark;
   --page: #23252a;
   --band: #191a1e;

@@ -2,8 +2,8 @@
 """The website's color schemes (#111), from the app's own palettes.
 
 Reads each Boot Camp Mix palette in lib/core/design/camp_palette.dart and
-writes, for every scheme but Noir (the website's own :root, written by
-hand; Black's until Noir took its place, #151):
+writes, for every scheme but Black (the website's own :root, written by
+hand; in Noir's look since #151):
 
   * a block of the site's role tokens, `html[data-scheme="<value>"]`, between
     the GENERATED SCHEMES markers at the end of website/site.css, which
@@ -14,16 +14,16 @@ hand; Black's until Noir took its place, #151):
     four camouflage colors: camo-army.svg (the Playbook band's, drawn by
     tools/make_web_camo.py) with its four colors swapped. A scheme whose
     headers are plain in the app (CandyTouches.plainHeader: True Royal,
-    #117; Noir and Nightfall, #151) gets none: its heroes are the page's
+    #117; Black and Graphite in Noir's and Nightfall's looks, #151) gets none: its heroes are the page's
     color under the page's dots, with no halftone.
 
-It also checks the hand-written :root against the app's Noir palette, token
+It also checks the hand-written :root against the app's Noir palette (Black's), token
 by token, and stops if a color there has fallen out of step.
 
 The star is a picture, so it comes in two: burst.svg, mustard, and
 burst-coral.svg, written here from it in the app's coral, SITE_CORAL, for the
-schemes whose trim is that coral: Army green, alone since Noir and Nightfall
-took Black's and Graphite's places (#151). The three had it from #121 (owner
+schemes whose trim is that coral: Army green, alone since Black and Graphite
+took Noir's and Nightfall's looks (#151). The three had it from #121 (owner
 2026-11-27: "the app's color scheme with the yellow-coral swap should change
 as well for black, army green, and graphite"). Each scheme's --burst names
 its own.
@@ -48,8 +48,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PALETTES = ROOT / "lib/core/design/camp_palette.dart"
 CSS = ROOT / "website/site.css"
 # The camouflage every other scheme's is made from: Army green's, which the
-# Playbook band shows in every scheme (camo-black.svg until #151, when Noir,
-# whose headers are plain, took Black's place).
+# Playbook band shows in every scheme (camo-black.svg until #151, when Black
+# took Noir's look, whose headers are plain).
 CAMO = ROOT / "website/images/camo-army.svg"
 BURST = ROOT / "website/images/burst.svg"
 BURST_CORAL = ROOT / "website/images/burst-coral.svg"
@@ -63,7 +63,7 @@ SCHEMES = [
     ("light", "light", "Light"),
     ("skyblue", "sky", "Sky Blue"),
     ("candypop", "trueRoyal", "True Royal"),
-    ("graphite", "nightfall", "Nightfall"),
+    ("graphite", "nightfall", "Graphite"),
     ("navy", "navySteel", "Navy Steel"),
     ("darkarmy", "forest", "Forest"),
     ("wildcat", "wildcat", "Central Wildcats"),
@@ -73,7 +73,7 @@ SCHEMES = [
 ]
 # The website's own scheme, the one :root is written in: the app's default.
 # Its stored value (what scheme.js calls it), its palette's name, its name.
-ROOT_SCHEME = ("dark", "noir", "Noir")
+ROOT_SCHEME = ("dark", "noir", "Black")
 # The coral starburst's color (#121): the app's coral, Army green's trim (and
 # Black's and Graphite's until #151), and the colour the logo's B is drawn
 # round.
@@ -244,7 +244,7 @@ def block(value, name, p):
 
 
 def check_root(p):
-    """The hand-written :root is the website's own scheme, Noir: every token
+    """The hand-written :root is the website's own scheme, Black: every token
     a generated block would give it must be there with the palette's value,
     and, its headers being plain, the rule that draws its heroes plain."""
     value, _, name = ROOT_SCHEME
@@ -300,7 +300,7 @@ def main():
     (ROOT / "website/images/camo-black.svg").unlink(missing_ok=True)
     css = CSS.read_text()
     generated = (
-        BEGIN + "\n/* Every scheme but Noir (:root above), from the app's palettes in\n"
+        BEGIN + "\n/* Every scheme but Black (:root above), from the app's palettes in\n"
         "   lib/core/design/camp_palette.dart. Every page's <html> names Army\n"
         "   green, the site's default (#118); website/scheme.js sets\n"
         "   data-scheme to the one a visitor tapped, for a day (#111). */\n" + "\n".join(blocks) + "\n" + END + "\n"

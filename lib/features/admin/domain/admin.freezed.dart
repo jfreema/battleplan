@@ -4107,7 +4107,7 @@ mixin _$AppConfig {
 /// ([defaultEmailsPerDay]).
  int? get emailsPerDay;/// The color scheme people who haven't picked one see (#142,
 /// `config/app.defaultScheme`): new accounts, mostly. Null is the
-/// app's own (Noir, `defaultTeamScheme`). A person's own pick always
+/// app's own (Black, `defaultTeamScheme`). A person's own pick always
 /// wins.
  TeamScheme? get defaultScheme; Announcement? get announcementBanner;/// The first theme editor's colors (#82): changes to the schemes before
 /// Boot Camp Mix, and the saved themes in their slots, by scheme. Read
@@ -4355,7 +4355,7 @@ class _AppConfig extends AppConfig {
 @override final  int? emailsPerDay;
 /// The color scheme people who haven't picked one see (#142,
 /// `config/app.defaultScheme`): new accounts, mostly. Null is the
-/// app's own (Noir, `defaultTeamScheme`). A person's own pick always
+/// app's own (Black, `defaultTeamScheme`). A person's own pick always
 /// wins.
 @override final  TeamScheme? defaultScheme;
 @override final  Announcement? announcementBanner;

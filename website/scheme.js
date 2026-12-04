@@ -14,9 +14,9 @@
    Loaded in every page's <head>, before the page draws, so a scheme picked
    earlier is in place on the first frame: it sets data-scheme on <html>,
    which site.css's generated blocks (tools/make_web_schemes.py) turn into
-   that scheme's colors (no data-scheme is Noir, the app's default, in
-   Black's place and its stored value, dark, since #151: the colors
-   site.css is written in), and points the browser's own color-scheme and
+   that scheme's colors (no data-scheme is Black, the app's default, dark,
+   in Noir's look since #151: the colors site.css is written in), and
+   points the browser's own color-scheme and
    theme-color at it. On the landing page it makes the twelve pictures in
    the color schemes band into buttons that pick one; the default takes the
    stored pick away. The pick is kept in this browser only (localStorage),
@@ -30,7 +30,7 @@
   var KEEP_MS = 24 * 60 * 60 * 1000;
   var SCHEMES = ["dark", "army", "light", "skyblue", "candypop", "graphite", "navy", "darkarmy", "wildcat", "purplegold", "deserttan", "sugarrush"];
   var root = document.documentElement;
-  // The site's default: what the page's own markup says, or Noir (dark)
+  // The site's default: what the page's own markup says, or Black (dark)
   // if it says nothing (or names a scheme that's gone).
   var DEFAULT = SCHEMES.indexOf(root.getAttribute("data-scheme")) < 0 ? "dark" : root.getAttribute("data-scheme");
 

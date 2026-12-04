@@ -136,19 +136,19 @@ abstract class _$DefaultSchemeController extends $Notifier<TeamScheme> {
   }
 }
 
-/// The scheme outside a team: the default ([defaultTeamScheme], Noir)
+/// The scheme outside a team: the default ([defaultTeamScheme], Black)
 /// signed out, else my default.
 
 @ProviderFor(appScheme)
 final appSchemeProvider = AppSchemeProvider._();
 
-/// The scheme outside a team: the default ([defaultTeamScheme], Noir)
+/// The scheme outside a team: the default ([defaultTeamScheme], Black)
 /// signed out, else my default.
 
 final class AppSchemeProvider
     extends $FunctionalProvider<TeamScheme, TeamScheme, TeamScheme>
     with $Provider<TeamScheme> {
-  /// The scheme outside a team: the default ([defaultTeamScheme], Noir)
+  /// The scheme outside a team: the default ([defaultTeamScheme], Black)
   /// signed out, else my default.
   AppSchemeProvider._()
     : super(

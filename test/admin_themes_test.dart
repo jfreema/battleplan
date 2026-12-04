@@ -392,7 +392,7 @@ void main() {
     expect(admin.savedCampThemes.single.$1, TeamScheme.dark);
     expect(admin.savedCampThemes.single.$2.colors, {CampColor.red: _coral});
     expect(admin.savedCampThemes.single.$2.header, HeaderStyle.camo);
-    expect(find.textContaining('Everyone using Noir sees'), findsOneWidget);
+    expect(find.textContaining('Everyone using Black sees'), findsOneWidget);
     expect(save(tester).onPressed, isNull);
   });
 

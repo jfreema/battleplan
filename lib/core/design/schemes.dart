@@ -785,7 +785,7 @@ extension TeamSchemeLook on TeamScheme {
       ) ==
       Brightness.dark;
 
-  /// "Army green", "Noir", "Sky Blue" and the rest: what this is drawn in.
+  /// "Army green", "Black", "Sky Blue" and the rest: what this is drawn in.
   String label(AppLocalizations l10n) => switch (look) {
     TeamScheme.army => l10n.schemeArmy,
     TeamScheme.light => l10n.schemeLight,

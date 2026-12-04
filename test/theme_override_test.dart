@@ -156,7 +156,7 @@ void main() {
       expect(TeamScheme.custom2.look, TeamScheme.light);
       // A dark one as Noir, in Black's stored value (#151).
       expect(TeamScheme.custom3.look, TeamScheme.dark);
-      expect(TeamScheme.custom3.label(l10n), 'Noir');
+      expect(TeamScheme.custom3.label(l10n), 'Black');
       // A slot with nothing in it: the default, Noir.
       expect(TeamScheme.custom4.look, TeamScheme.dark);
     });

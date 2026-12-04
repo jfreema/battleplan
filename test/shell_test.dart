@@ -577,9 +577,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      // A new account starts on the default, Noir (Dark until #85, Black
-      // until #151; owner's request 2026-11-10).
-      expect(find.text('Noir · when a team has none'), findsOneWidget);
+      // A new account starts on the default, Black (Dark until #85; Noir's
+      // look since #151; owner's request 2026-11-10).
+      expect(find.text('Black · when a team has none'), findsOneWidget);
       await tester.tap(find.text('Default color scheme'));
       await tester.pumpAndSettle();
       expect(page(tester), SchemeRoles.dark.page);
@@ -589,11 +589,11 @@ void main() {
       }
       // The checked row is only the default until it's tapped: then it's
       // theirs, and stays if the platform's default changes (#142).
-      await tester.tap(find.text('Noir'));
+      await tester.tap(find.text('Black'));
       await tester.pumpAndSettle();
       expect(users.colorScheme, TeamScheme.dark);
       // Tapped again, it writes nothing more.
-      await tester.tap(find.text('Noir'));
+      await tester.tap(find.text('Black'));
       await tester.pumpAndSettle();
       expect(users.colorSchemeSaves, 1);
       await tester.tap(find.text('Army green'));
@@ -644,7 +644,7 @@ void main() {
       // Their own pick wins from then on.
       await tester.tap(find.text('Default color scheme'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Noir'));
+      await tester.tap(find.text('Black'));
       await tester.pumpAndSettle();
       expect(users.colorScheme, TeamScheme.dark);
       admin.config = const AppConfig(defaultScheme: TeamScheme.light);
@@ -672,11 +672,11 @@ void main() {
       // No team default: the first row is my own default, checked.
       expect(
         tester.getSemantics(
-          find.bySemanticsLabel(RegExp(r'^Your default \(Noir\), ')),
+          find.bySemanticsLabel(RegExp(r'^Your default \(Black\), ')),
         ),
         isSemantics(isSelected: true, isButton: true, hasTapAction: true),
       );
-      await tester.tap(find.text('Your default (Noir)'));
+      await tester.tap(find.text('Your default (Black)'));
       await tester.pumpAndSettle();
       expect(members.calls.where((c) => c.startsWith('scheme')), isEmpty);
       await tester.tap(find.text('Light'));
@@ -708,12 +708,12 @@ void main() {
         await tester.pumpAndSettle();
         // My explicit pick wins over the team's default.
         expect(page(tester), SchemeRoles.dark.page);
-        expect(find.text('Noir'), findsOneWidget);
+        expect(find.text('Black'), findsOneWidget);
         await tester.tap(find.text('Color scheme'));
         await tester.pumpAndSettle();
         expect(find.text('Team default (Army green)'), findsOneWidget);
         expect(
-          tester.getSemantics(find.bySemanticsLabel(RegExp('^Noir, '))),
+          tester.getSemantics(find.bySemanticsLabel(RegExp('^Black, '))),
           isSemantics(isSelected: true, isButton: true, hasTapAction: true),
         );
         // Team default deletes my pick, and the team's Army green reaches
@@ -779,7 +779,7 @@ void main() {
 
     testWidgets('a pick of a scheme that left is drawn and checked as the '
         'closest of the twelve, and never rewritten (#85)', (tester) async {
-      // Scoreboard left in #85; it's drawn as Noir (Black until #151).
+      // Scoreboard left in #85; it's drawn as Black (Noir's look since #151).
       final members = FakeMemberRepository([
         testMembership(
           'a',
@@ -798,7 +798,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(page(tester), SchemeRoles.dark.page);
       expect(
-        tester.getSemantics(find.bySemanticsLabel(RegExp('^Noir, '))),
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^Black, '))),
         isSemantics(isSelected: true, isButton: true, hasTapAction: true),
       );
       expect(members.calls.where((c) => c.startsWith('scheme')), isEmpty);
@@ -806,7 +806,7 @@ void main() {
     });
 
     testWidgets('a pick of Teal Wave, which left in #105, is drawn, named and '
-        "checked as Nightfall, which has Graphite's place (#151), and never "
+        "checked as Graphite (Nightfall's look since #151), and never "
         'rewritten', (tester) async {
       final members = FakeMemberRepository([
         testMembership('a', 'coach').copyWith(colorScheme: TeamScheme.tealwave),
@@ -821,11 +821,11 @@ void main() {
       GoRouter.of(tester.element(find.byType(Scaffold).first))
           .go('/g/a/scheme');
       await tester.pumpAndSettle();
-      // Nightfall: Teal Wave went to Graphite, the closest scheme then
-      // (#105), and Nightfall has Graphite's place since #151.
+      // Graphite: Teal Wave went to it, the closest scheme then (#105),
+      // drawn in Nightfall's look since #151.
       expect(page(tester), SchemeRoles.graphite.page);
       expect(
-        tester.getSemantics(find.bySemanticsLabel(RegExp('^Nightfall, '))),
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^Graphite, '))),
         isSemantics(isSelected: true, isButton: true, hasTapAction: true),
       );
       // It isn't offered any more.

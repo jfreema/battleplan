@@ -89,7 +89,7 @@ void main() {
         testMembership('a', 'coach', role: MemberRole.owner),
       ]),
     );
-    expectPicked(tester, 'Noir', picked: true);
+    expectPicked(tester, 'Black', picked: true);
     expectPicked(tester, 'System default', picked: false);
     expect(find.text('Everyone sees their own default'), findsOneWidget);
     // With no pick of mine, I see the team's default.
@@ -100,7 +100,7 @@ void main() {
     expect(groups.updates, contains('colorScheme none'));
     expect(groups.groups['a']!.colorScheme, isNull);
     expectPicked(tester, 'System default', picked: true);
-    expectPicked(tester, 'Noir', picked: false);
+    expectPicked(tester, 'Black', picked: false);
     // Now my own default.
     expect(drawnIn(tester), TeamScheme.light);
 
@@ -145,7 +145,7 @@ void main() {
     expect(find.text("Reset everyone's color scheme?"), findsOneWidget);
     expect(
       find.text(
-        'Everyone will see Thunder in Noir. They can still pick their own '
+        'Everyone will see Thunder in Black. They can still pick their own '
         'afterward.',
       ),
       findsOneWidget,
