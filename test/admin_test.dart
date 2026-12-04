@@ -1299,7 +1299,7 @@ void main() {
       expect(
         find.descendant(
           of: scheme,
-          matching: find.text("The app's own (Black)"),
+          matching: find.text("The app's own (Noir)"),
         ),
         findsOneWidget,
       );
@@ -1320,7 +1320,7 @@ void main() {
       await tester.ensureVisible(scheme);
       await tester.tap(scheme);
       await tester.pumpAndSettle();
-      await tester.tap(find.text("The app's own (Black)").last);
+      await tester.tap(find.text("The app's own (Noir)").last);
       await tester.pumpAndSettle();
       await tester.ensureVisible(save);
       await tester.tap(save);

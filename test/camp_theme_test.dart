@@ -26,18 +26,69 @@ void main() {
   group('config/app.campThemes', () {
     test("reads each scheme's tokens as colors, skipping anything else", () {
       final themes = campThemesFromConfig({
-        'dark': {'red': '#f45b5b', 'mustard': '#FDD023', 'accent': '#000000'},
+        'navy': {'red': '#f45b5b', 'mustard': '#FDD023', 'accent': '#000000'},
         'light': {'page': 'white', 'red': 12},
         'plaid': {'red': '#F45B5B'},
         'army': 'not a map',
       });
       expect(themes, {
-        TeamScheme.dark: const CampTheme(
+        TeamScheme.navy: const CampTheme(
           colors: {CampColor.red: _coral, CampColor.mustard: 0xFFFDD023},
         ),
       });
       expect(campThemesFromConfig(null), isEmpty);
       expect(campColorsToConfig({CampColor.red: _coral}), {'red': '#F45B5B'});
+    });
+
+    // Noir and Nightfall took Black's and Graphite's stored values (#151,
+    // owner 2026-12-03: "Replace Graphite with Nightfall, and then replace
+    // Black with Noir."), so what the editor had saved for Black and
+    // Graphite is still under `dark` and `graphite`, for the apps from
+    // before, which still draw those two. Noir's and Nightfall's own are
+    // under `noir` and `nightfall`.
+    test("Noir's and Nightfall's are under their own keys, and what was "
+        "saved for Black and Graphite isn't read (#151)", () {
+      expect(campThemeKeys, {'dark': 'noir', 'graphite': 'nightfall'});
+      for (final MapEntry(key: scheme, value: key) in campThemeKeys.entries) {
+        // Each is for one of the twelve, and no key is a scheme's stored
+        // value, so an entry is only ever one scheme's.
+        expect(bootCampSchemes, contains(TeamScheme.tryParse(scheme)));
+        expect(TeamScheme.tryParse(key), isNull, reason: key);
+      }
+      expect(schemeOfCampThemeKey('noir'), TeamScheme.dark);
+      expect(schemeOfCampThemeKey('nightfall'), TeamScheme.graphite);
+      expect(schemeOfCampThemeKey('dark'), isNull);
+      expect(schemeOfCampThemeKey('graphite'), isNull);
+      expect(schemeOfCampThemeKey('army'), TeamScheme.army);
+      expect(schemeOfCampThemeKey('plaid'), isNull);
+      final themes = campThemesFromConfig({
+        // Prod's entries for Black and Graphite, as #127 left them.
+        'dark': {
+          'ink': '#23241F',
+          'balloon': '#4F93B9',
+          'header': 'topo',
+          'sprinkles': false,
+        },
+        'graphite': {'header': 'halftone'},
+        // What the editor saves for Noir and Nightfall.
+        'noir': {'red': '#F45B5B'},
+        'nightfall': {'header': 'stripes'},
+        'navy': {'header': 'digital'},
+      });
+      expect(themes, {
+        TeamScheme.dark: const CampTheme(colors: {CampColor.red: _coral}),
+        TeamScheme.graphite: const CampTheme(header: HeaderStyle.stripes),
+        TeamScheme.navy: const CampTheme(header: HeaderStyle.digital),
+      });
+      // With only what was saved for Black and Graphite, the two are as
+      // they ship.
+      expect(
+        campThemesFromConfig({
+          'dark': {'balloon': '#4F93B9', 'header': 'topo'},
+          'graphite': {'header': 'halftone'},
+        }),
+        isEmpty,
+      );
     });
 
     test('the app reads them with the rest of config/app, leaving the first '
@@ -112,14 +163,14 @@ void main() {
       "a scheme's entry keeps them, and they're part of what it changes",
       () {
         final themes = campThemesFromConfig({
-          'dark': {
+          'navy': {
             'opacity': {'panel': 80},
           },
         });
         expect(themes, {
-          TeamScheme.dark: const CampTheme(opacity: {CampColor.panel: 80}),
+          TeamScheme.navy: const CampTheme(opacity: {CampColor.panel: 80}),
         });
-        expect(themes[TeamScheme.dark]!.isEmpty, isFalse);
+        expect(themes[TeamScheme.navy]!.isEmpty, isFalse);
         expect(
           const CampTheme(opacity: {CampColor.panel: 80}),
           isNot(const CampTheme(opacity: {CampColor.panel: 70})),
@@ -130,7 +181,7 @@ void main() {
     test('a see-through color is drawn as that much of it over what shows '
         'through it, worked out in order; words and the page stay as they '
         'are', () {
-      const p = CampPalette.black;
+      const p = CampPalette.noir;
       final seen = p.seeThrough(const {
         CampColor.panel: 50,
         CampColor.answerRow: 50,
@@ -148,8 +199,8 @@ void main() {
         ((top.toARGB32() & 0xFF) * a + (under.toARGB32() & 0xFF) * (1 - a))
             .round(),
       );
-      // Black's charcoal panel half over its page.
-      expect(seen.panel, const Color(0xFF191917));
+      // Noir's near-black panel half over its black page.
+      expect(seen.panel, const Color(0xFF0B0B0B));
       expect(seen.panel, mix(p.panel, p.page, 0.5));
       // The answer row over the panel as it now looks.
       expect(seen.answerRow, mix(p.answerRow, seen.panel, 0.5));
@@ -191,7 +242,7 @@ void main() {
     });
 
     test('the readability check sees the colors as they look', () {
-      // A gray balloon reads on Black's page, but half see-through it's
+      // A gray balloon reads on Noir's page, but half see-through it's
       // nearly the page's color: refused; a quarter see-through, fine.
       const gray = {CampColor.balloon: 0xFF484848};
       expect(
@@ -257,7 +308,7 @@ void main() {
   group("a palette with the editor's colors", () {
     test('changes only what they set, the see-through dots and halftone '
         'kept', () {
-      const base = CampPalette.black;
+      const base = CampPalette.noir;
       final edited = base.withColors({
         CampColor.red: const Color(_coral),
         CampColor.page: const Color(0xFF101010),
@@ -304,7 +355,7 @@ void main() {
     });
 
     test("the header's lettering on the page, where the scheme's own header "
-        'is plain (True Royal, #117)', () {
+        'is plain (True Royal, #117; Noir and Nightfall, #151)', () {
       const royal = CampPalette.trueRoyal;
       expect(
         campPairs(royal).map((p) => (p.fg, p.bg)),
@@ -323,14 +374,17 @@ void main() {
         problems.map((p) => (p.fg, p.bg)),
         contains((CampColor.headerLettering, CampColor.page)),
       );
+      // Noir's and Nightfall's headers are plain too (#151).
+      const plain = {TeamScheme.candypop, TeamScheme.dark, TeamScheme.graphite};
       // Elsewhere the header's lettering is on the camouflage, whatever the
       // page is: Sky Blue's is white too.
       for (final scheme in bootCampSchemes) {
-        if (scheme == TeamScheme.candypop) continue;
+        final pairs = campPairs(SchemeRoles.builtIn(scheme).palette)
+            .map((p) => (p.fg, p.bg));
+        const onPage = (CampColor.headerLettering, CampColor.page);
         expect(
-          campPairs(SchemeRoles.builtIn(scheme).palette)
-              .map((p) => (p.fg, p.bg)),
-          isNot(contains((CampColor.headerLettering, CampColor.page))),
+          pairs,
+          plain.contains(scheme) ? contains(onPage) : isNot(contains(onPage)),
           reason: scheme.value,
         );
       }
@@ -345,7 +399,10 @@ void main() {
         for (final pair in campThemeProblems(p, p.withColors(colors)))
           (pair.fg, pair.bg),
       ];
-      const dark = CampPalette.black;
+      // Central Wildcats: a dark scheme with a camouflage header, whose ink
+      // and tab bar are the same black (Black's place in this test until
+      // Noir, whose header is plain, took it in #151).
+      const dark = CampPalette.wildcat;
       expect(problems(dark, {CampColor.page: dark.text}), [
         (CampColor.text, CampColor.page),
       ]);
@@ -370,8 +427,8 @@ void main() {
       ]);
       // And the editor's own two letterings read, so they're drawn.
       expect(campThemeReads(twoLetteringsScheme, twoLetterings), isTrue);
-      // Black's ink is black on its near-black page as it ships: never
-      // refused for that.
+      // Its ink is the tab bar's black as it ships: never refused for
+      // that.
       expect(problems(dark, {CampColor.shadow: dark.ink}), isEmpty);
     });
 
@@ -459,14 +516,14 @@ void main() {
     test('are on unless saved as off, and off alone is a change', () {
       final themes = campThemesFromConfig({
         'navy': {'sprinkles': false},
-        'dark': {'red': '#F45B5B', 'header': 'topo', 'sprinkles': false},
+        'wildcat': {'red': '#F45B5B', 'header': 'topo', 'sprinkles': false},
         // On, or anything but false, is as it ships.
         'light': {'sprinkles': true},
         'army': {'sprinkles': 'no'},
       });
       expect(themes, {
         TeamScheme.navy: const CampTheme(sprinkles: false),
-        TeamScheme.dark: const CampTheme(
+        TeamScheme.wildcat: const CampTheme(
           colors: {CampColor.red: _coral},
           header: HeaderStyle.topo,
           sprinkles: false,
@@ -486,9 +543,31 @@ void main() {
         TeamScheme.navy: const CampTheme(sprinkles: false),
       });
       expect(ThemeCatalog.sprinklesOf(TeamScheme.navy), isFalse);
-      expect(ThemeCatalog.sprinklesOf(TeamScheme.dark), isTrue);
+      expect(ThemeCatalog.sprinklesOf(TeamScheme.army), isTrue);
       // Sprinkles alone change no color.
       expect(SchemeRoles.of(TeamScheme.navy), same(SchemeRoles.navy));
+    });
+
+    test('Noir and Nightfall come without them, whatever is saved (#151)', () {
+      for (final scheme in [TeamScheme.dark, TeamScheme.graphite]) {
+        expect(ThemeCatalog.sprinklesOf(scheme), isFalse, reason: scheme.value);
+      }
+      // A saved entry leaves them off: there's no switch for them there.
+      ThemeCatalog.installCamp({
+        TeamScheme.dark: const CampTheme(header: HeaderStyle.topo),
+      });
+      expect(ThemeCatalog.sprinklesOf(TeamScheme.dark), isFalse);
+      // The schemes drawn as them have none either: Scoreboard as Noir,
+      // Teal Wave as Nightfall.
+      expect(ThemeCatalog.sprinklesOf(TeamScheme.scoreboard), isFalse);
+      expect(ThemeCatalog.sprinklesOf(TeamScheme.tealwave), isFalse);
+      // Every other scheme has them as it ships.
+      for (final scheme in bootCampSchemes) {
+        if (scheme == TeamScheme.dark || scheme == TeamScheme.graphite) {
+          continue;
+        }
+        expect(ThemeCatalog.sprinklesOf(scheme), isTrue, reason: scheme.value);
+      }
     });
   });
 
@@ -496,13 +575,13 @@ void main() {
     test("are read and kept with the scheme's colors, the camouflage unless "
         'set', () {
       final themes = campThemesFromConfig({
-        'dark': {'red': '#F45B5B', 'header': 'topo'},
+        'wildcat': {'red': '#F45B5B', 'header': 'topo'},
         'light': {'header': 'stripes'},
         'army': {'header': 'plaid'},
         'sky': {'header': 'camo'},
       });
       expect(themes, {
-        TeamScheme.dark: const CampTheme(
+        TeamScheme.wildcat: const CampTheme(
           colors: {CampColor.red: _coral},
           header: HeaderStyle.topo,
         ),
@@ -530,49 +609,74 @@ void main() {
       expect(SchemeRoles.of(TeamScheme.dark), same(SchemeRoles.dark));
     });
 
-    test("a scheme with plain headers (True Royal, #117) has the page's "
-        'color under its dots there, with no camouflage; another pattern the '
-        'editor picks is still drawn', () async {
-      Future<Map<int, int>> colors(CampPalette p, HeaderStyle style) async {
-        final recorder = ui.PictureRecorder();
-        CamoPainter(
-          p,
-          style: style,
-        ).paint(Canvas(recorder), const Size(400, 140));
-        final image = await recorder.endRecording().toImage(400, 140);
-        final bytes = (await image.toByteData())!;
-        final counts = <int, int>{};
-        for (var i = 0; i < bytes.lengthInBytes; i += 4) {
-          final argb =
-              bytes.getUint8(i + 3) << 24 |
-              bytes.getUint8(i) << 16 |
-              bytes.getUint8(i + 1) << 8 |
-              bytes.getUint8(i + 2);
-          counts[argb] = (counts[argb] ?? 0) + 1;
+    test(
+      'a scheme with plain headers (True Royal, #117; Noir and Nightfall, '
+      "#151) has the page's color under its dots there, with no "
+      'camouflage; another pattern the editor picks is still drawn',
+      () async {
+        Future<Map<int, int>> colors(CampPalette p, HeaderStyle style) async {
+          final recorder = ui.PictureRecorder();
+          CamoPainter(
+            p,
+            style: style,
+          ).paint(Canvas(recorder), const Size(400, 140));
+          final image = await recorder.endRecording().toImage(400, 140);
+          final bytes = (await image.toByteData())!;
+          final counts = <int, int>{};
+          for (var i = 0; i < bytes.lengthInBytes; i += 4) {
+            final argb =
+                bytes.getUint8(i + 3) << 24 |
+                bytes.getUint8(i) << 16 |
+                bytes.getUint8(i + 1) << 8 |
+                bytes.getUint8(i + 2);
+            counts[argb] = (counts[argb] ?? 0) + 1;
+          }
+          image.dispose();
+          return counts;
         }
-        image.dispose();
-        return counts;
-      }
 
-      const royal = CampPalette.trueRoyal;
-      final plain = await colors(royal, HeaderStyle.camo);
-      // Mostly the page's royal, and none of the camouflage's blotches.
-      expect(plain[royal.page.toARGB32()]! / (400 * 140), greaterThan(0.8));
-      for (final c in [royal.camoBig, royal.camoMid, royal.camoSmall]) {
-        expect(plain[c.toARGB32()], isNull);
-      }
-      // The dots are there: something other than the page's color.
-      expect(plain.length, greaterThan(1));
-      // A camouflage scheme has its ground and blotches, and no page color.
-      const army = CampPalette.army;
-      final camo = await colors(army, HeaderStyle.camo);
-      expect(camo[army.camoBig.toARGB32()], isNotNull);
-      expect(camo[army.page.toARGB32()], isNull);
-      // True Royal with another pattern: its camouflage colors.
-      final stripes = await colors(royal, HeaderStyle.stripes);
-      expect(stripes[royal.page.toARGB32()], isNull);
-      expect(stripes[royal.camoGround.toARGB32()], isNotNull);
-    });
+        const royal = CampPalette.trueRoyal;
+        final plain = await colors(royal, HeaderStyle.camo);
+        // Mostly the page's royal, and none of the camouflage's blotches.
+        expect(plain[royal.page.toARGB32()]! / (400 * 140), greaterThan(0.8));
+        for (final c in [royal.camoBig, royal.camoMid, royal.camoSmall]) {
+          expect(plain[c.toARGB32()], isNull);
+        }
+        // The dots are there: something other than the page's color.
+        expect(plain.length, greaterThan(1));
+        // A camouflage scheme has its ground and blotches, and no page color.
+        const army = CampPalette.army;
+        final camo = await colors(army, HeaderStyle.camo);
+        expect(camo[army.camoBig.toARGB32()], isNotNull);
+        expect(camo[army.page.toARGB32()], isNull);
+        // True Royal with another pattern: its camouflage colors.
+        final stripes = await colors(royal, HeaderStyle.stripes);
+        expect(stripes[royal.page.toARGB32()], isNull);
+        expect(stripes[royal.camoGround.toARGB32()], isNotNull);
+        // Nightfall's header is its charcoal page under the page's dots, and
+        // Noir's its black one (#151). (Noir's biggest blotches are black
+        // too, so only Nightfall's can be told from its page.)
+        const nightfall = CampPalette.nightfall;
+        final night = await colors(nightfall, HeaderStyle.camo);
+        expect(
+          night[nightfall.page.toARGB32()]! / (400 * 140),
+          greaterThan(0.8),
+        );
+        for (final c in [
+          nightfall.camoGround,
+          nightfall.camoBig,
+          nightfall.camoMid,
+          nightfall.camoSmall,
+        ]) {
+          expect(night[c.toARGB32()], isNull);
+        }
+        const noir = CampPalette.noir;
+        final black = await colors(noir, HeaderStyle.camo);
+        expect(black[noir.page.toARGB32()]! / (400 * 140), greaterThan(0.8));
+        expect(black[noir.camoGround.toARGB32()], isNull);
+        expect(black[noir.camoMid.toARGB32()], isNull);
+      },
+    );
 
     for (final style in HeaderStyle.values.skip(1)) {
       test(

@@ -1,9 +1,9 @@
 // One meaning per color (the usability review's #12, owner's go
 // 2026-11-16, as Boot Camp Mix has it since #85, SPEC §7.2): your own color
-// (mustard, or light blue in Black) is "you"; the scheme's red is games,
-// warnings (Canceled, what's owed, errors, Delete), unread, and the send
-// and + buttons; and Can't go is its own salmon, never the red. Labels and
-// decorations are never red.
+// (the scheme's trim, or a color of its own) is "you"; the scheme's red is
+// games, warnings (Canceled, what's owed, errors, Delete), unread, and the
+// send and + buttons; and Can't go is its own salmon, never the red. Labels
+// and decorations are never red.
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';

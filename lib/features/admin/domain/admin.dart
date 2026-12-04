@@ -395,7 +395,7 @@ abstract class AppConfig with _$AppConfig {
 
     /// The color scheme people who haven't picked one see (#142,
     /// `config/app.defaultScheme`): new accounts, mostly. Null is the
-    /// app's own (Black, `defaultTeamScheme`). A person's own pick always
+    /// app's own (Noir, `defaultTeamScheme`). A person's own pick always
     /// wins.
     TeamScheme? defaultScheme,
     Announcement? announcementBanner,

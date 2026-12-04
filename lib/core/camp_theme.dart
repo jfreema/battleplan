@@ -42,8 +42,9 @@ final class CampTheme {
   final CampColors colors;
   final HeaderStyle header;
 
-  /// Whether the headers are strewn with candy sprinkles, as every scheme
-  /// ships.
+  /// Whether the headers are strewn with candy sprinkles, as the schemes
+  /// that have them ship. Noir and Nightfall never have them, whatever is
+  /// here (#151, `CandyTouches.noSprinkles`).
   final bool sprinkles;
 
   /// The see-through colors (#135); empty, every color solid, as every
@@ -104,17 +105,35 @@ final class CampTheme {
   }
 }
 
-/// `config/app.campThemes` as the app reads it: under each scheme's value,
-/// its tokens as `#RRGGBB`, `header` for its header background, and
-/// `sprinkles: false` when its headers have none (anything else is on).
-/// Unknown schemes, tokens, styles, and malformed colors are skipped, so
-/// one bad entry can't break the rest. The old editor's `config/app.themes`
-/// is left alone: its fields were the schemes before Boot Camp Mix (#85).
+/// The scheme whose theme editor changes `config/app.campThemes` keeps
+/// under [key]: the scheme with that stored value, but for the two saved
+/// under a key of their own (`campThemeKeys`, #151). Noir and Nightfall
+/// took Black's and Graphite's stored values, so theirs are under `noir`
+/// and `nightfall`; what's under `dark` and `graphite` was saved for Black
+/// and Graphite (in prod, Black's ink and blue balloons, its topo map
+/// header and Graphite's halftone one), which the apps from before still
+/// draw and still read, so it stays there and is never read here: drawn
+/// over the new schemes it would give Noir blue balloons and both another
+/// header.
+TeamScheme? schemeOfCampThemeKey(String key) {
+  for (final MapEntry(key: scheme, value: saved) in campThemeKeys.entries) {
+    if (saved == key) return TeamScheme.tryParse(scheme);
+  }
+  return campThemeKeys.containsKey(key) ? null : TeamScheme.tryParse(key);
+}
+
+/// `config/app.campThemes` as the app reads it: under each scheme's value
+/// (or its own key, [schemeOfCampThemeKey]), its tokens as `#RRGGBB`,
+/// `header` for its header background, and `sprinkles: false` when its
+/// headers have none (anything else is on). Unknown schemes, tokens,
+/// styles, and malformed colors are skipped, so one bad entry can't break
+/// the rest. The old editor's `config/app.themes` is left alone: its fields
+/// were the schemes before Boot Camp Mix (#85).
 Map<TeamScheme, CampTheme> campThemesFromConfig(Object? raw) {
   if (raw is! Map) return const {};
   final out = <TeamScheme, CampTheme>{};
   for (final MapEntry(:key, :value) in raw.entries) {
-    final scheme = key is String ? TeamScheme.tryParse(key) : null;
+    final scheme = key is String ? schemeOfCampThemeKey(key) : null;
     if (scheme == null || value is! Map) continue;
     final colors = <CampColor, int>{};
     for (final MapEntry(:key, :value) in value.entries) {

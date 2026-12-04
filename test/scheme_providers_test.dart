@@ -374,7 +374,7 @@ void main() {
   });
 
   group('appScheme', () {
-    test('is the default, Black, once auth has loaded with nobody signed in '
+    test('is the default, Noir, once auth has loaded with nobody signed in '
         "(owner's request 2026-11-10)", () async {
       final c = await container(
         user: null,
@@ -424,7 +424,7 @@ void main() {
       final prefs = FakeLocalPrefs();
       final c = await container(users: users, prefs: prefs);
       c.listen(defaultSchemeControllerProvider, (_, _) {});
-      // An account that never picked one starts on the default, Black,
+      // An account that never picked one starts on the default, Noir,
       // once the platform's settings have loaded and set no other (#142).
       await _settle();
       expect(c.read(defaultSchemeControllerProvider), TeamScheme.dark);
@@ -455,7 +455,7 @@ void main() {
       admin.config = const AppConfig(defaultScheme: TeamScheme.navy);
       await _settle();
       expect(c.read(defaultSchemeControllerProvider), TeamScheme.navy);
-      // Set back to none: the app's own, Black.
+      // Set back to none: the app's own, Noir.
       admin.config = const AppConfig();
       await _settle();
       expect(c.read(defaultSchemeControllerProvider), TeamScheme.dark);

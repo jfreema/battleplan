@@ -155,9 +155,10 @@ class GumdropColors extends ThemeExtension<GumdropColors> {
       r.cardAccentText,
       ink: letteringOn(p.red),
     );
-    // "You": your own balloon's color (#85: mustard, or light blue on
-    // Black), its text that color made to read on the page or card, with
-    // ink writing on it (white where the ink doesn't read, #83).
+    // "You": your own balloon's color (#85: the scheme's trim, or its own,
+    // as Army green's yellow), its text that color made to read on the
+    // page or card, with ink writing on it (white where the ink doesn't
+    // read, #83).
     final you = candy(
       r.you,
       r.youLip,

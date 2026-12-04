@@ -54,11 +54,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(path(tester), '/profile');
 
-    // The row says which scheme new teams get: the test app's is Black.
+    // The row says which scheme new teams get: the test app's is Noir (Black's place, #151).
     final row = find.widgetWithText(PageRow, 'Color scheme');
     expect(row, findsOneWidget);
     expect(
-      find.descendant(of: row, matching: find.text('Black')),
+      find.descendant(of: row, matching: find.text('Noir')),
       findsOneWidget,
     );
     await tester.tap(row);

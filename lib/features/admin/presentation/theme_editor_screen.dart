@@ -501,7 +501,8 @@ class _AdminThemeEditorScreenState
                   child: CampThemePreview(
                     palette: palette,
                     header: _header,
-                    sprinkles: _sprinkles,
+                    // None in a scheme that comes without them (#151).
+                    sprinkles: _sprinkles && !palette.touches.noSprinkles,
                   ),
                 ),
               ],
@@ -532,15 +533,19 @@ class _AdminThemeEditorScreenState
                         ),
                   onTap: () => unawaited(_chooseHeader(palette)),
                 ),
-                // The candy sprinkles over it (#98), on as it ships.
-                SwitchListTile(
-                  key: const ValueKey('sprinkles'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.adminThemeSprinkles),
-                  subtitle: Text(l10n.adminThemeSprinklesHelp),
-                  value: _sprinkles,
-                  onChanged: (on) => setState(() => _sprinkles = on),
-                ),
+                // The candy sprinkles over it (#98), on as it ships. No
+                // switch in a scheme that comes without them (Noir and
+                // Nightfall, #151: `CandyTouches.noSprinkles`), where it
+                // would turn nothing on.
+                if (!palette.touches.noSprinkles)
+                  SwitchListTile(
+                    key: const ValueKey('sprinkles'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.adminThemeSprinkles),
+                    subtitle: Text(l10n.adminThemeSprinklesHelp),
+                    value: _sprinkles,
+                    onChanged: (on) => setState(() => _sprinkles = on),
+                  ),
               ],
             ),
             // Twelve colors of the super admin's own to pick from (#128).

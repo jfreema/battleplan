@@ -1,8 +1,8 @@
 // Boot Camp Mix's outlined lettering (#85, #86): page titles, the event's
 // title and counts, the team's name. It's a fill (white, or an answer's
 // color) inside a thick ink outline, and it reads where either stands apart
-// from what it sits on: the fill on a dark page (Black's ink outline is
-// black on near-black), the outline on a light one (Sky Blue's white fill
+// from what it sits on: the fill on a dark page (Noir's ink outline is
+// near-black on black), the outline on a light one (Sky Blue's white fill
 // on its sky blue). The text contrast check skips it
 // (test/helpers/contrast.dart), so this is its check, in every scheme.
 import 'package:battleplan/core/design/color_math.dart';

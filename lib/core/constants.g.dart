@@ -1005,6 +1005,12 @@ const Map<String, String> campSeeThroughOver = {
   'ballChain': 'page',
 };
 
+/// Where config/app.campThemes keeps a scheme's theme editor changes when that is not under its stored value (#151), by stored value.
+const Map<String, String> campThemeKeys = {
+  'dark': 'noir',
+  'graphite': 'nightfall',
+};
+
 /// The words a team's language filter masks (SAFE-7), from shared/strong_language.json.
 const List<String> strongLanguage = [
   'fuck*',

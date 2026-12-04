@@ -21,8 +21,8 @@ GumdropAccent chatCandyAccent(GumdropColors c, ChatCandy candy) {
     ChatCandy.mint => own(CandyFaces.mint, c.mint),
     ChatCandy.lemon => own(CandyFaces.lemon, c.lemon),
     ChatCandy.tangerine => own(CandyFaces.tangerine, c.tangerine),
-    // The theme's "you" color, your own balloon's (mustard, or light blue
-    // in Black, #85): what a team that hasn't picked a color sees, and the
+    // The theme's "you" color, your own balloon's (the scheme's trim, or
+    // its own, #85): what a team that hasn't picked a color sees, and the
     // stored "Cherry" pick from when it was coral.
     ChatCandy.cherry => c.you,
   };

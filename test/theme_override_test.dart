@@ -2,7 +2,8 @@
 // parsed, a theme's colors over its base's for the editor's preview, and
 // the readability check the editor saves by. Since Boot Camp Mix (#85) the
 // editor is hidden and no theme is drawn: the three schemes are drawn as
-// they ship, and a pick of a saved theme reads as Light or Black.
+// they ship, and a pick of a saved theme reads as Light or Noir (Black
+// until #151).
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_theme.dart';
 import 'package:battleplan/core/design/color_math.dart';
@@ -129,7 +130,7 @@ void main() {
       expect(ThemeCatalog.available, bootCampSchemes);
     });
 
-    test('a saved theme reads as Light or Black, by its page', () {
+    test('a saved theme reads as Light or Noir, by its page', () {
       final l10n = AppLocalizationsEn();
       ThemeCatalog.install(const {
         TeamScheme.custom1: ThemeOverride(
@@ -153,10 +154,10 @@ void main() {
       expect(TeamScheme.custom1.isDark, isFalse);
       // A white page reads as light, whatever it started from.
       expect(TeamScheme.custom2.look, TeamScheme.light);
-      // A dark one as Black.
+      // A dark one as Noir, in Black's stored value (#151).
       expect(TeamScheme.custom3.look, TeamScheme.dark);
-      expect(TeamScheme.custom3.label(l10n), 'Black');
-      // A slot with nothing in it: the default, Black.
+      expect(TeamScheme.custom3.label(l10n), 'Noir');
+      // A slot with nothing in it: the default, Noir.
       expect(TeamScheme.custom4.look, TeamScheme.dark);
     });
   });

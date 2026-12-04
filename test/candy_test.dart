@@ -134,7 +134,7 @@ void main() {
 
     test('are lemon and sky on a dark scheme, mustard and pink on a light '
         "one, Sugar Rush's own on it", () {
-      final dark = twinkleColors(CampPalette.black, light: false);
+      final dark = twinkleColors(CampPalette.noir, light: false);
       expect(dark.first, const Color(0xFFFFD43A));
       expect(dark.second, const Color(0xFF8FD8FF));
       final light = twinkleColors(CampPalette.light, light: true);
@@ -167,7 +167,7 @@ void main() {
       expect(CandySprinkles.outlined(CampPalette.light), isTrue);
       expect(CandySprinkles.outlined(CampPalette.desertTan), isTrue);
       expect(CandySprinkles.outlined(CampPalette.sugarRush), isTrue);
-      expect(CandySprinkles.outlined(CampPalette.black), isFalse);
+      expect(CandySprinkles.outlined(CampPalette.noir), isFalse);
       expect(CandySprinkles.outlined(CampPalette.army), isFalse);
     });
 
@@ -175,19 +175,19 @@ void main() {
       // Every rod painted, then none where the whole tile is kept off, and
       // none of the left half's where it is.
       final every = _CountingCanvas();
-      CandySprinkles.paint(every, CandySprinkles.tile, CampPalette.black);
+      CandySprinkles.paint(every, CandySprinkles.tile, CampPalette.army);
       final none = _CountingCanvas();
       CandySprinkles.paint(
         none,
         CandySprinkles.tile,
-        CampPalette.black,
+        CampPalette.army,
         keepOut: [Offset.zero & CandySprinkles.tile],
       );
       final half = _CountingCanvas();
       CandySprinkles.paint(
         half,
         CandySprinkles.tile,
-        CampPalette.black,
+        CampPalette.army,
         keepOut: [const Rect.fromLTWH(0, 0, 200, 140)],
       );
       expect(every.lines, greaterThan(30));
@@ -204,7 +204,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         Theme(
-          data: AppTheme.of(TeamScheme.dark),
+          data: AppTheme.of(TeamScheme.army),
           child: const Directionality(
             textDirection: TextDirection.ltr,
             child: Align(
@@ -235,6 +235,33 @@ void main() {
       expect(find.byType(SprinkleKeepOut), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    // Noir and Nightfall, the plain dark schemes (#151, in Black's and
+    // Graphite's stored values): their headers never have sprinkles.
+    for (final scheme in [TeamScheme.dark, TeamScheme.graphite]) {
+      testWidgets('a header in ${scheme.value}, which comes without them, '
+          'has none (#151)', (tester) async {
+        expect(ThemeCatalog.sprinklesOf(scheme), isFalse);
+        await tester.pumpWidget(
+          Theme(
+            data: AppTheme.of(scheme),
+            child: const Directionality(
+              textDirection: TextDirection.ltr,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: 390,
+                  child: CampHeader(top: false, child: SizedBox(height: 120)),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(CampHeader), findsOneWidget);
+        expect(find.byType(SprinkleLayer), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('Sugar Rush (#98)', () {
@@ -265,16 +292,15 @@ void main() {
       expect(t.sprinkles, hasLength(6));
       for (final scheme in bootCampSchemes) {
         if (scheme == TeamScheme.sugarrush) continue;
-        // True Royal's one touch is its plain headers (#117); the rest
-        // have none.
+        // True Royal's one touch is its plain headers (#117), Noir's and
+        // Nightfall's theirs with no sprinkles (#151); the rest have none.
         final touches = SchemeRoles.builtIn(scheme).palette.touches;
         expect(
-          identical(
-            touches,
-            scheme == TeamScheme.candypop
-                ? CandyTouches.trueRoyal
-                : CandyTouches.none,
-          ),
+          identical(touches, switch (scheme) {
+            TeamScheme.candypop => CandyTouches.trueRoyal,
+            TeamScheme.dark || TeamScheme.graphite => CandyTouches.plainDark,
+            _ => CandyTouches.none,
+          }),
           isTrue,
           reason: scheme.value,
         );

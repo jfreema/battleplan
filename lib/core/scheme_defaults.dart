@@ -3,8 +3,10 @@ import 'package:battleplan/core/constants.g.dart';
 /// The color scheme for anyone who hasn't picked one, unless the platform
 /// sets another (#142, `config/app.defaultScheme`), and for the signed-out
 /// screens: Dark (SET-2, owner's request 2026-11-10: "make the
-/// dark theme the default theme"; Army green before). It's worked out on
-/// the device and never stored, so a pick, once made, always wins.
+/// dark theme the default theme"; Army green before), which Black drew
+/// from #85 and Noir draws since #151, in the same stored value. It's
+/// worked out on the device and never stored, so a pick, once made, always
+/// wins.
 const TeamScheme defaultTeamScheme = TeamScheme.dark;
 
 /// The color scheme a person had before color schemes, from their old

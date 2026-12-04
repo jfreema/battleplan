@@ -48,7 +48,7 @@ Only the app icons sit on the tile: Apple refuses an app icon with any
 transparency, and Android draws every icon on a background layer. On the tile
 the track is black. Off it, the track is the tile's own Army green
 (OFF_TILE): the logo is mostly seen on black pages (the website's header, the
-splash and loading screens, the sign-in screen in Black), where a black track
+splash and loading screens, the sign-in screen in Noir), where a black track
 in a black edge would not be seen at all, and the owner didn't want a thin
 light outline round the mark to show it.
 

@@ -41,9 +41,9 @@ abstract final class CandyFaces {
 
 /// The color roles of one color scheme (SPEC SET-2, §7.4), which
 /// [GumdropColors.forScheme] fills the theme from. Since Boot Camp Mix
-/// (#85) there are three schemes, Army green, Black and Light, each built
-/// from its [CampPalette] ([SchemeRoles.camp]); the roles' names are the
-/// Open Field design's, which the widgets read.
+/// (#85) every scheme (three then, twelve now) is built from its
+/// [CampPalette] ([SchemeRoles.camp]); the roles' names are the Open Field
+/// design's, which the widgets read.
 @immutable
 class SchemeRoles {
   const new({
@@ -553,9 +553,11 @@ class SchemeRoles {
   /// lettering, woodland camouflage.
   static final army = SchemeRoles.camp(CampPalette.army);
 
-  /// Black (#85; the default, as Dark was): a black page, charcoal panels,
-  /// cream lettering, night camouflage, and your own balloons light blue.
-  static final dark = SchemeRoles.camp(CampPalette.black);
+  /// Noir (#151), in Black's place and its stored value (D96), so it's the
+  /// default, as Black (#85) and Dark before it were: a pure black page,
+  /// near-black panels, white lettering, trim and balloons, and plain
+  /// headers. The identifier keeps the stored value's name.
+  static final dark = SchemeRoles.camp(CampPalette.noir);
 
   /// Light (#85): a sand page, white panels, black lettering, desert
   /// camouflage.
@@ -576,8 +578,10 @@ class SchemeRoles {
   /// Geaux Tigahs (#86): purple and gold.
   static final purplegold = SchemeRoles.camp(CampPalette.purpleGold);
 
-  /// Graphite (#89): slate and coral.
-  static final graphite = SchemeRoles.camp(CampPalette.graphite);
+  /// Nightfall (#151), in Graphite's place (#89) and its stored value
+  /// (D96): charcoal, with one blue for the trim and your balloons, and
+  /// plain headers. The identifier keeps the stored value's name.
+  static final graphite = SchemeRoles.camp(CampPalette.nightfall);
 
   /// Navy Steel (#89), in Open Field's Navy's stored value (D81).
   static final navy = SchemeRoles.camp(CampPalette.navySteel);
@@ -691,9 +695,11 @@ abstract final class ThemeCatalog {
       _camp[scheme.look]?.header ?? HeaderStyle.camo;
 
   /// Whether [scheme]'s headers have the candy sprinkles (#98): unless the
-  /// theme editor turned them off for it.
+  /// theme editor turned them off for it, and never in a scheme that comes
+  /// without them ([CandyTouches.noSprinkles]: Noir and Nightfall, #151).
   static bool sprinklesOf(TeamScheme scheme) =>
-      _camp[scheme.look]?.sprinkles ?? true;
+      !SchemeRoles.builtIn(scheme).palette.touches.noSprinkles &&
+      (_camp[scheme.look]?.sprinkles ?? true);
 
   /// The schemes the pickers offer: Boot Camp Mix's twelve (#85, #86, #89,
   /// #90, #98, #105, #106). The other built-in schemes and saved themes are
@@ -709,7 +715,10 @@ abstract final class ThemeCatalog {
 /// since #117, True Royal since #125) in Candy Pop's place, and Desert Tan; and #98: Sugar Rush). Twelve since #105 took
 /// Teal Wave out (owner, 2026-11-27: "You can get rid of Teal Wave") and
 /// #106 took Tropic Blue out the same day ("Remove the tropic blue theme
-/// so that there's 12 themes, an even number.").
+/// so that there's 12 themes, an even number."). Still twelve since #151
+/// put Noir in Black's place and Nightfall in Graphite's, in their stored
+/// values (owner, 2026-12-03: "Replace Graphite with Nightfall, and then
+/// replace Black with Noir.").
 const List<TeamScheme> bootCampSchemes = [
   TeamScheme.army,
   TeamScheme.dark,
@@ -732,11 +741,12 @@ extension TeamSchemeLook on TeamScheme {
   /// itself for the twelve; for a scheme the app no longer offers, the
   /// closest. Stored picks are never rewritten, so an older app still
   /// shows its own. Since #89 Open Field's Navy is Navy Steel and its
-  /// Forest green is Forest (D81); Scoreboard goes to Black; Sky Blue Pop
-  /// to Sky Blue; Teal Wave (#105) to Graphite, the closest by color, which
-  /// keeps its coral; Tropic Blue (#106) to Sky Blue, the closest by color,
+  /// Forest green is Forest (D81); Scoreboard goes to Noir, the default
+  /// (Black until #151); Sky Blue Pop to Sky Blue; Teal Wave (#105) to
+  /// Nightfall, which has Graphite's place, Teal Wave's closest by color
+  /// when it left; Tropic Blue (#106) to Sky Blue, the closest by color,
   /// which keeps its white panels lettered in navy, its yellow trim and a
-  /// blue camouflage; a saved theme to Black or Light by how dark its page
+  /// blue camouflage; a saved theme to Noir or Light by how dark its page
   /// is.
   TeamScheme get look => switch (this) {
     TeamScheme.army => TeamScheme.army,
@@ -757,7 +767,7 @@ extension TeamSchemeLook on TeamScheme {
   };
 
   /// A saved theme's: Light when its page (its own, or its base's) is
-  /// light, else Black, as for a slot with no theme.
+  /// light, else Noir, as for a slot with no theme.
   TeamScheme get _savedLook {
     final theme = ThemeCatalog.themeOf(this);
     final page = theme?.page;
@@ -775,7 +785,7 @@ extension TeamSchemeLook on TeamScheme {
       ) ==
       Brightness.dark;
 
-  /// "Army green", "Black", "Sky Blue" and the rest: what this is drawn in.
+  /// "Army green", "Noir", "Sky Blue" and the rest: what this is drawn in.
   String label(AppLocalizations l10n) => switch (look) {
     TeamScheme.army => l10n.schemeArmy,
     TeamScheme.light => l10n.schemeLight,

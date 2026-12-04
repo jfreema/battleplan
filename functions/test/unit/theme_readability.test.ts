@@ -7,13 +7,14 @@ import { describe, expect, it } from 'vitest';
 import {
   campSchemeValues,
   campSeeThroughValues,
+  campThemeKey,
   deltaE,
   NEARLY_SAME,
   SaveCampThemeInput,
   seeThrough,
   unreadableCampParts,
 } from '../../src/admin/themes.js';
-import { CAMP_PALETTES, PLAIN_HEADER_SCHEMES } from '../../src/shared/constants.js';
+import { CAMP_PALETTES, CAMP_THEME_KEYS, PLAIN_HEADER_SCHEMES, teamSchemeValues } from '../../src/shared/constants.js';
 
 describe('deltaE', () => {
   it('deltaE is the distance in CIE Lab, as the app has it', () => {
@@ -37,7 +38,7 @@ describe('unreadableCampParts', () => {
     for (const scheme of campSchemeValues) expect(unreadableCampParts(scheme, {})).toEqual([]);
   });
 
-  it('lets games, send and alerts be any color that stands apart: coral on Black, gold on Geaux Tigahs', () => {
+  it('lets games, send and alerts be any color that stands apart: coral on Noir, gold on Geaux Tigahs', () => {
     expect(unreadableCampParts('dark', { red: '#F45B5B' })).toEqual([]);
     expect(unreadableCampParts('purplegold', { red: '#FDD023' })).toEqual([]);
   });
@@ -50,7 +51,7 @@ describe('unreadableCampParts', () => {
   });
 
   it('refuses text nearly the color of the page, tab bar, text boxes or panels', () => {
-    expect(unreadableCampParts('dark', { page: CAMP_PALETTES.dark.text })).toEqual(['text on page']);
+    expect(unreadableCampParts('army', { page: CAMP_PALETTES.army.text })).toEqual(['text on page']);
     expect(unreadableCampParts('light', { tabBar: '#1A1A1A' })).toEqual(['text on tabBar']);
     expect(unreadableCampParts('light', { panel: '#222222' })).toContain('panelText on panel');
     // Where an edit gives the panels a lettering of their own (as Tropic Blue
@@ -66,14 +67,21 @@ describe('unreadableCampParts', () => {
     expect(unreadableCampParts('sky', { camoGround: '#0B1531' })).toEqual([]);
   });
 
-  it("checks the header's lettering against the page where the scheme's own header is plain (True Royal, #117)", () => {
-    expect(PLAIN_HEADER_SCHEMES).toEqual(['candypop']);
+  it("checks the header's lettering against the page where the scheme's own header is plain (True Royal, #117; Noir and Nightfall, #151)", () => {
+    expect(PLAIN_HEADER_SCHEMES).toEqual(['dark', 'candypop', 'graphite']);
     // True Royal's header is its page under its dots, so a page turned
     // white would leave its white header lettering on white.
     expect(unreadableCampParts('candypop', { page: '#FFFFFF', text: '#101010' })).toContain('headerLettering on page');
     expect(unreadableCampParts('candypop', { page: '#FFFFFF', text: '#101010', headerLettering: '#101010' })).not.toContain(
       'headerLettering on page',
     );
+    // Noir's and Nightfall's headers are their pages too (#151).
+    for (const scheme of ['dark', 'graphite']) {
+      expect(unreadableCampParts(scheme, { page: '#FFFFFF', text: '#101010' })).toContain('headerLettering on page');
+      expect(unreadableCampParts(scheme, { page: '#FFFFFF', text: '#101010', headerLettering: '#101010' })).not.toContain(
+        'headerLettering on page',
+      );
+    }
     // Elsewhere the header's lettering is on the camouflage, whatever the
     // page is: Sky Blue's is white too.
     expect(unreadableCampParts('sky', { page: '#FFFFFF' })).not.toContain('headerLettering on page');
@@ -85,8 +93,8 @@ describe('unreadableCampParts', () => {
   });
 
   it('never refuses a pair the scheme ships with nearly the same', () => {
-    // Black's ink is black on its near-black page, by design: its panels
-    // stand off it on an olive shadow.
+    // Noir's ink is nearly its black page, by design: its panels stand off
+    // it on a lighter shadow.
     expect(deltaE(CAMP_PALETTES.dark.ink, CAMP_PALETTES.dark.page)).toBeLessThan(NEARLY_SAME);
     expect(unreadableCampParts('dark', { shadow: '#000000' })).toEqual([]);
   });
@@ -111,17 +119,18 @@ describe('unreadableCampParts', () => {
 
 describe('see-through colors (#135)', () => {
   it('mixes each with what shows through it, in order, as the app does, and leaves words and the page solid', () => {
-    const black = CAMP_PALETTES.dark;
-    const seen = seeThrough(black, { panel: 50, answerRow: 50, red: 50 });
-    // Black's charcoal panel half over its page: the app's test has the same.
-    expect(seen.panel).toBe('#191917');
+    const noir = CAMP_PALETTES.dark;
+    const seen = seeThrough(noir, { panel: 50, answerRow: 50, red: 50 });
+    // Noir's near-black panel half over its black page: the app's test has
+    // the same.
+    expect(seen.panel).toBe('#0B0B0B');
     // The answer row over the panel as it now looks.
     const half = (a: string, b: string) =>
       `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) / 2 + parseInt(b.slice(i, i + 2), 16) / 2).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
-    expect(seen.answerRow).toBe(half(black.answerRow, seen.panel));
-    expect(seen.red).toBe(half(black.red, black.page));
-    for (const solid of ['page', 'text', 'panelText', 'ink', 'mustard'] as const) expect(seen[solid]).toBe(black[solid]);
-    expect(seeThrough(black, {})).toEqual(black);
+    expect(seen.answerRow).toBe(half(noir.answerRow, seen.panel));
+    expect(seen.red).toBe(half(noir.red, noir.page));
+    for (const solid of ['page', 'text', 'panelText', 'ink', 'mustard'] as const) expect(seen[solid]).toBe(noir[solid]);
+    expect(seeThrough(noir, {})).toEqual(noir);
   });
 
   it('never lets words, icons or the page be see-through', () => {
@@ -134,7 +143,7 @@ describe('see-through colors (#135)', () => {
     }
   });
 
-  it('checks the colors as they look: a gray balloon reads on Black, but not half see-through', () => {
+  it('checks the colors as they look: a gray balloon reads on Noir, but not half see-through', () => {
     expect(unreadableCampParts('dark', { balloon: '#484848' })).toEqual([]);
     expect(unreadableCampParts('dark', { balloon: '#484848' }, { balloon: 50 })).toEqual(['balloon on page']);
     expect(unreadableCampParts('dark', { balloon: '#484848' }, { balloon: 75 })).toEqual([]);
@@ -150,5 +159,29 @@ describe('see-through colors (#135)', () => {
     expect(ok({ panel: '80' })).toBe(false);
     expect(ok({ text: 80 })).toBe(false);
     expect(ok({ page: 80 })).toBe(false);
+  });
+});
+
+describe("where a scheme's theme is kept (#151)", () => {
+  // Owner's go 2026-12-03: "Replace Graphite with Nightfall, and then replace
+  // Black with Noir." The two took Black's and Graphite's stored values, so
+  // what the editor had saved for Black and Graphite is still under dark and
+  // graphite, where the apps from before read it for those two.
+  it("keeps Noir's and Nightfall's under keys of their own, and every other scheme's under its value", () => {
+    expect(CAMP_THEME_KEYS).toEqual({ dark: 'noir', graphite: 'nightfall' });
+    expect(campThemeKey('dark')).toBe('noir');
+    expect(campThemeKey('graphite')).toBe('nightfall');
+    for (const scheme of campSchemeValues) {
+      if (!(scheme in CAMP_THEME_KEYS)) expect(campThemeKey(scheme)).toBe(scheme);
+    }
+  });
+
+  it('never keeps one under a stored value, where an app would read it as that scheme', () => {
+    const keys = Object.values(CAMP_THEME_KEYS);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const [scheme, key] of Object.entries(CAMP_THEME_KEYS)) {
+      expect(campSchemeValues).toContain(scheme);
+      expect(teamSchemeValues).not.toContain(key);
+    }
   });
 });

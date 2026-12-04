@@ -1154,20 +1154,20 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
   const campThemes = async () => ((await config().get()).get('campThemes') ?? {}) as Record<string, unknown>;
 
   it("saves a scheme's colors over a fresh config, upper-cased, and audits it", async () => {
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#f45b5b', mustard: '#FDD023' } });
-    expect(await campThemes()).toEqual({ dark: { red: '#F45B5B', mustard: '#FDD023' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#f45b5b', mustard: '#FDD023' } });
+    expect(await campThemes()).toEqual({ darkarmy: { red: '#F45B5B', mustard: '#FDD023' } });
     const [entry] = await audits('saveCampTheme');
-    expect(entry).toMatchObject({ actorId: 'root', targetType: 'theme', targetId: 'dark', after: { red: '#F45B5B' } });
+    expect(entry).toMatchObject({ actorId: 'root', targetType: 'theme', targetId: 'darkarmy', after: { red: '#F45B5B' } });
   });
 
   it("replaces what was saved for the scheme, and keeps the others, the first editor's themes and the settings", async () => {
     await config().set({ supportEmail: 'help@example.com', themes: { navy: { accent: '#FDD023' } }, campThemes: { army: { red: '#F45B5B' } } });
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B', page: '#101010' } });
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#E04A3A' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#F45B5B', page: '#101010' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#E04A3A' } });
     const saved = (await config().get()).data()!;
     expect(saved.supportEmail).toBe('help@example.com');
     expect(saved.themes).toEqual({ navy: { accent: '#FDD023' } });
-    expect(saved.campThemes).toEqual({ army: { red: '#F45B5B' }, dark: { red: '#E04A3A' } });
+    expect(saved.campThemes).toEqual({ army: { red: '#F45B5B' }, darkarmy: { red: '#E04A3A' } });
     const latest = (await audits('saveCampTheme')).at(-1)!;
     expect(latest.before).toEqual({ red: '#F45B5B', page: '#101010' });
   });
@@ -1178,8 +1178,8 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
     });
     for (const bad of [
       { scheme: 'scoreboard', colors: { red: '#F45B5B' } },
-      { scheme: 'dark', colors: { accent: '#F45B5B' } },
-      { scheme: 'dark', colors: { red: 'coral' } },
+      { scheme: 'darkarmy', colors: { accent: '#F45B5B' } },
+      { scheme: 'darkarmy', colors: { red: 'coral' } },
     ]) {
       await expect(asRoot(adminOp('saveCampTheme'), bad)).rejects.toMatchObject({ code: 'invalid-argument' });
     }
@@ -1188,15 +1188,15 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
   });
 
   it('saves a header background with the colors, and drops it for the camouflage (#91)', async () => {
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' }, header: 'topo' });
-    expect(await campThemes()).toEqual({ dark: { red: '#F45B5B', header: 'topo' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#F45B5B' }, header: 'topo' });
+    expect(await campThemes()).toEqual({ darkarmy: { red: '#F45B5B', header: 'topo' } });
     await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, header: 'stripes' });
     expect((await campThemes()).light).toEqual({ header: 'stripes' });
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' }, header: 'camo' });
-    expect((await campThemes()).dark).toEqual({ red: '#F45B5B' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#F45B5B' }, header: 'camo' });
+    expect((await campThemes()).darkarmy).toEqual({ red: '#F45B5B' });
     await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, header: 'camo' });
     expect((await campThemes()).light).toBeUndefined();
-    await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: {}, header: 'plaid' })).rejects.toMatchObject({
+    await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: {}, header: 'plaid' })).rejects.toMatchObject({
       code: 'invalid-argument',
     });
   });
@@ -1220,18 +1220,50 @@ describe("Boot Camp Mix's theme editor (#88)", () => {
   });
 
   it('puts a scheme back as it ships, from a reset or a save of no colors, and audits it', async () => {
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#F45B5B' } });
     await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: { red: '#F45B5B' } });
-    await asRoot(adminOp('resetCampTheme'), { scheme: 'dark' });
+    await asRoot(adminOp('resetCampTheme'), { scheme: 'darkarmy' });
     expect(await campThemes()).toEqual({ light: { red: '#F45B5B' } });
     await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {} });
     expect(await campThemes()).toEqual({});
     const [reset] = await audits('resetCampTheme');
-    expect(reset).toMatchObject({ targetId: 'dark', before: { red: '#F45B5B' } });
+    expect(reset).toMatchObject({ targetId: 'darkarmy', before: { red: '#F45B5B' } });
     // On a project with no config yet, a reset is a no-op.
     await config().delete();
     await asRoot(adminOp('resetCampTheme'), { scheme: 'army' });
     expect((await config().get()).exists).toBe(false);
+  });
+
+  // Owner's go 2026-12-03: "Replace Graphite with Nightfall, and then replace
+  // Black with Noir." The two took the stored values dark and graphite, where
+  // prod's config has what the editor saved for Black and Graphite, which the
+  // apps from before still read for those two.
+  it("keeps Noir's and Nightfall's under keys of their own, and never touches what was saved for Black and Graphite (#151)", async () => {
+    const old = { dark: { ink: '#23241F', balloon: '#4F93B9', header: 'topo', sprinkles: false }, graphite: { header: 'halftone' } };
+    await config().set({ campThemes: old });
+    // A save lands under the scheme's own key, with nothing before it:
+    // Black's entry isn't Noir's.
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#f45b5b' } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'graphite', colors: {}, header: 'stripes' });
+    expect(await campThemes()).toEqual({ ...old, noir: { red: '#F45B5B' }, nightfall: { header: 'stripes' } });
+    // The audit's target is still the scheme.
+    const [first, second] = await audits('saveCampTheme');
+    expect(first).toMatchObject({ targetType: 'theme', targetId: 'dark', after: { red: '#F45B5B' } });
+    expect(first.before ?? null).toBeNull();
+    expect(second).toMatchObject({ targetId: 'graphite', after: { header: 'stripes' } });
+    // The next save replaces its own entry.
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#E04A3A' } });
+    expect((await audits('saveCampTheme')).at(-1)!.before).toEqual({ red: '#F45B5B' });
+    // Put back as it ships, by a reset or a save of nothing: only its own
+    // entry goes.
+    await asRoot(adminOp('resetCampTheme'), { scheme: 'dark' });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'graphite', colors: {} });
+    expect(await campThemes()).toEqual(old);
+    const [reset] = await audits('resetCampTheme');
+    expect(reset).toMatchObject({ targetId: 'dark', before: { red: '#E04A3A' } });
+    // With nothing of its own saved, a reset leaves Black's there too.
+    await asRoot(adminOp('resetCampTheme'), { scheme: 'dark' });
+    expect(await campThemes()).toEqual(old);
   });
 });
 
@@ -1240,25 +1272,25 @@ describe('see-through colors in the theme editor (#135)', () => {
   const campThemes = async () => ((await config().get()).get('campThemes') ?? {}) as Record<string, unknown>;
 
   it('saves them beside the colors, leaving out the solid ones, alone or with nothing else', async () => {
-    await asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { red: '#F45B5B' }, opacity: { panel: 80, mustard: 100 } });
-    expect((await campThemes()).dark).toEqual({ red: '#F45B5B', opacity: { panel: 80 } });
+    await asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { red: '#F45B5B' }, opacity: { panel: 80, mustard: 100 } });
+    expect((await campThemes()).darkarmy).toEqual({ red: '#F45B5B', opacity: { panel: 80 } });
     await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, opacity: { answerRow: 50 } });
     expect((await campThemes()).light).toEqual({ opacity: { answerRow: 50 } });
     // All solid again, and nothing else: back as it ships.
     await asRoot(adminOp('saveCampTheme'), { scheme: 'light', colors: {}, opacity: { answerRow: 100 } });
     expect((await campThemes()).light).toBeUndefined();
     const [entry] = await audits('saveCampTheme');
-    expect(entry).toMatchObject({ targetId: 'dark', after: { opacity: { panel: 80 } } });
+    expect(entry).toMatchObject({ targetId: 'darkarmy', after: { opacity: { panel: 80 } } });
   });
 
   it('refuses words, the page, and anything past 50% see-through, and checks the colors as they look', async () => {
     for (const opacity of [{ text: 80 }, { page: 80 }, { panel: 45 }, { panel: 80.5 }]) {
-      await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: {}, opacity })).rejects.toMatchObject({
+      await expect(asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: {}, opacity })).rejects.toMatchObject({
         code: 'invalid-argument',
       });
     }
     await expect(
-      asRoot(adminOp('saveCampTheme'), { scheme: 'dark', colors: { balloon: '#484848' }, opacity: { balloon: 50 } }),
+      asRoot(adminOp('saveCampTheme'), { scheme: 'darkarmy', colors: { balloon: '#484848' }, opacity: { balloon: 50 } }),
     ).rejects.toMatchObject({ details: { reason: 'unreadable-theme', parts: ['balloon on page'] } });
     expect(await campThemes()).toEqual({});
   });
@@ -1278,8 +1310,9 @@ describe("a scheme's twelve custom colors (#128)", () => {
     await asRoot(adminOp('saveCampCustomColors'), { scheme: 'dark', colors: slots([0, '#4f93b9'], [11, '#F4EAD0']) });
     expect(await custom()).toEqual({ dark: slots([0, '#4F93B9'], [11, '#F4EAD0']) });
     const saved = (await config().get()).data()!;
-    // The look stays as it was, and putting it back keeps the slots.
-    expect(saved.campThemes).toEqual({ dark: { red: '#F45B5B' } });
+    // The look stays as it was (Noir's, under its own key, #151; the slots
+    // are under the scheme's value), and putting it back keeps the slots.
+    expect(saved.campThemes).toEqual({ noir: { red: '#F45B5B' } });
     await asRoot(adminOp('resetCampTheme'), { scheme: 'dark' });
     expect(await custom()).toEqual({ dark: slots([0, '#4F93B9'], [11, '#F4EAD0']) });
     const [entry] = await audits('saveCampCustomColors');

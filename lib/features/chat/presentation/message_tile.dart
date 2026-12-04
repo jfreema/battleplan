@@ -474,10 +474,10 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     final announcement = m.announcement && !deleted;
     final custom = mine && !announcement ? widget.bubbleColor : null;
     // Every message is a speech balloon (Boot Camp Mix, #85, SPEC §7.4):
-    // others' in the panel color, mine in my own color (mustard, or light
-    // blue in Black) or the chat look's, with ink text, or white on a dark
-    // team color. An announcement is a mustard one. A deleted message is an
-    // empty outline.
+    // others' in the panel color, mine in my own color (the scheme's
+    // balloon color: its trim's, or its own) or the chat look's, with ink
+    // text, or white on a dark team color. An announcement is a mustard
+    // one. A deleted message is an empty outline.
     final panel = c.card;
     final background = deleted
         ? null

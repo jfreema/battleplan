@@ -19,177 +19,178 @@ import 'package:material_ui/material_ui.dart';
 import 'helpers/two_letterings.dart';
 
 /// The design's tokens (#85, #86, #89), by name, in [bootCampSchemes]'
-/// order: Army green, Black, Light, Sky Blue, True Royal (Royal & Gold
-/// until #117, in Candy Pop's place since #90), Central Wildcats, Geaux Tigahs, Graphite, Navy Steel,
-/// Forest, Desert Tan, and Sugar Rush (Teal Wave left in #105, Tropic Blue
-/// in #106).
+/// order: Army green, Noir (in Black's place since #151), Light, Sky Blue,
+/// True Royal (Royal & Gold until #117, in Candy Pop's place since #90),
+/// Central Wildcats, Geaux Tigahs, Nightfall (in Graphite's place since
+/// #151), Navy Steel, Forest, Desert Tan, and Sugar Rush (Teal Wave left in
+/// #105, Tropic Blue in #106).
 const _tokens = <String, List<int>>{
   'ink': [
-    0xFF1A1A18, 0xFF23241F, 0xFF1A1A18, //
+    0xFF1A1A18, 0xFF1E1E20, 0xFF1A1A18, //
     0xFF0B1531, 0xFF050B24, 0xFF0B0B0B, 0xFF170730,
-    0xFF070A0D, 0xFF02060F, 0xFF050D09,
+    0xFF0B0C0E, 0xFF02060F, 0xFF050D09,
     0xFF24231B, 0xFF2B1A4A,
   ],
   'shadow': [
-    0xFF1A1A18, 0xFF363A28, 0xFF1A1A18, //
+    0xFF1A1A18, 0xFF2C2C30, 0xFF1A1A18, //
     0xFF0B1531, 0xFF050B24, 0xFF0B0B0B, 0xFF170730,
-    0xFF070A0D, 0xFF02060F, 0xFF050D09,
+    0xFF0B0C0E, 0xFF02060F, 0xFF050D09,
     0xFF24231B, 0xFF2B1A4A,
   ],
   'page': [
-    0xFF474C2B, 0xFF0D0D0C, 0xFFF2EBE0, //
+    0xFF474C2B, 0xFF000000, 0xFFF2EBE0, //
     0xFFBCD9F5, 0xFF17307F, 0xFF5E1224, 0xFF461D7C,
-    0xFF2B323B, 0xFF101D3A, 0xFF0F2E1F,
+    0xFF23252A, 0xFF101D3A, 0xFF0F2E1F,
     0xFFE4D6B4, 0xFFFFF4EA,
   ],
   'pageDots': [
-    0x331A1A18, 0x0EF4EAD0, 0x1A1A1A18, //
+    0x331A1A18, 0x14FFFFFF, 0x1A1A1A18, //
     0x210B1531, 0x12FFFFFF, 0x1CC0C5CC, 0x1CFDD023,
-    0x0FF1F4F7, 0x12F2F6FF, 0x0FFFFFFF,
+    0x0FFFFFFF, 0x12F2F6FF, 0x0FFFFFFF,
     0x1F24231B, 0x24FF5FA8,
   ],
   'panel': [
-    0xFF575A3A, 0xFF252522, 0xFFFFFFFF, //
+    0xFF575A3A, 0xFF151516, 0xFFFFFFFF, //
     0xFFFFFFFF, 0xFF22409E, 0xFF701C30, 0xFF55278F,
-    0xFF3A434E, 0xFF2B3850, 0xFF183E2C,
+    0xFF31343A, 0xFF2B3850, 0xFF183E2C,
     0xFFF4ECD8, 0xFFFFFFFF,
   ],
   'tabBar': [
-    0xFF3D4124, 0xFF070707, 0xFFFFFFFF, //
+    0xFF3D4124, 0xFF000000, 0xFFFFFFFF, //
     0xFFFFFFFF, 0xFF0E1E54, 0xFF0B0B0B, 0xFF2E1157,
-    0xFF1E242B, 0xFF08101F, 0xFF081F14,
+    0xFF191A1E, 0xFF08101F, 0xFF081F14,
     0xFFF4ECD8, 0xFFFFFFFF,
   ],
   'text': [
-    0xFFF4EAD0, 0xFFF4EAD0, 0xFF1A1A18, //
+    0xFFF4EAD0, 0xFFFFFFFF, 0xFF1A1A18, //
     0xFF0B1531, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
-    0xFFF1F4F7, 0xFFF2F6FF, 0xFFFFFFFF,
+    0xFFF4F5F7, 0xFFF2F6FF, 0xFFFFFFFF,
     0xFF24231B, 0xFF2B1A4A,
   ],
   'muted': [
-    0xFFD3CCAE, 0xFFB5B1A2, 0xFF5E584B, //
+    0xFFD3CCAE, 0xFFA1A1A6, 0xFF5E584B, //
     0xFF34476E, 0xFFC9D3F2, 0xFFCDD1D8, 0xFFD5C6F0,
-    0xFFAEB8C4, 0xFFAFBACB, 0xFFB5CFC0,
+    0xFFA9AEB8, 0xFFAFBACB, 0xFFB5CFC0,
     0xFF615A45, 0xFF6E5F87,
   ],
   'panelText': [
-    0xFFF4EAD0, 0xFFF4EAD0, 0xFF1A1A18, //
+    0xFFF4EAD0, 0xFFFFFFFF, 0xFF1A1A18, //
     0xFF0B1531, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
-    0xFFF1F4F7, 0xFFF2F6FF, 0xFFFFFFFF,
+    0xFFF4F5F7, 0xFFF2F6FF, 0xFFFFFFFF,
     0xFF24231B, 0xFF2B1A4A,
   ],
   'panelMuted': [
-    0xFFD3CCAE, 0xFFB5B1A2, 0xFF5E584B, //
+    0xFFD3CCAE, 0xFFA1A1A6, 0xFF5E584B, //
     0xFF34476E, 0xFFC9D3F2, 0xFFCDD1D8, 0xFFD5C6F0,
-    0xFFAEB8C4, 0xFFAFBACB, 0xFFB5CFC0,
+    0xFFA9AEB8, 0xFFAFBACB, 0xFFB5CFC0,
     0xFF615A45, 0xFF6E5F87,
   ],
   'mustard': [
-    0xFFFF7F66, 0xFFFF7F66, 0xFFEFBE2B, //
+    0xFFFF7F66, 0xFFF5F5F7, 0xFFEFBE2B, //
     0xFFF5C731, 0xFFF4EAD0, 0xFFC9CED6, 0xFFFDD023,
-    0xFFFF7F66, 0xFFF2F5FA, 0xFFFFFFFF,
+    0xFF7DB5FF, 0xFFF2F5FA, 0xFFFFFFFF,
     0xFFA3A95A, 0xFFFF8CC6,
   ],
   'balloon': [
-    0xFFF2C230, 0xFF4F93B9, 0xFFEFBE2B, //
+    0xFFF2C230, 0xFFF5F5F7, 0xFFEFBE2B, //
     0xFFF5C731, 0xFF4F93B9, 0xFFC9CED6, 0xFFFDD023,
-    0xFF93CFF5, 0xFFF2F5FA, 0xFFFFFFFF,
+    0xFF7DB5FF, 0xFFF2F5FA, 0xFFFFFFFF,
     0xFFA3A95A, 0xFFFF8CC6,
   ],
   'red': [
-    0xFFF2C230, 0xFFF2C230, 0xFFD4432C, //
+    0xFFF2C230, 0xFFFF6259, 0xFFD4432C, //
     0xFFF26A50, 0xFFF26A50, 0xFFEE4B37, 0xFFB08AE0,
-    0xFFF2C230, 0xFFFF7F66, 0xFFE5483A,
+    0xFFFF6259, 0xFFFF7F66, 0xFFE5483A,
     0xFFC9452E, 0xFFF2473D,
   ],
   'blue': [
-    0xFF5FA3C8, 0xFF4F93B9, 0xFF4A86A8, //
+    0xFF5FA3C8, 0xFF62AEFF, 0xFF4A86A8, //
     0xFF4C90E2, 0xFF6FC0FF, 0xFF5FA8E0, 0xFF5AA5EE,
-    0xFF5AA7F0, 0xFF5AA0E0, 0xFF5BA8E0,
+    0xFF4FD1D9, 0xFF5AA0E0, 0xFF5BA8E0,
     0xFF4A86A8, 0xFF35B0FF,
   ],
   'green': [
-    0xFF9AD04A, 0xFF8DC63F, 0xFF86B93B, //
+    0xFF9AD04A, 0xFF5EDC7F, 0xFF86B93B, //
     0xFF7CC84E, 0xFF86D04F, 0xFF86C94A, 0xFF7FCB52,
-    0xFF8DC63F, 0xFF7CC84E, 0xFF8BDB5A,
+    0xFF6FD67A, 0xFF7CC84E, 0xFF8BDB5A,
     0xFF6DB33F, 0xFF5ED36A,
   ],
   'orange': [
-    0xFFF5A040, 0xFFF2983A, 0xFFEE9230, //
+    0xFFF5A040, 0xFFFFB347, 0xFFEE9230, //
     0xFFF5943A, 0xFFF79A3C, 0xFFF59A3A, 0xFFF79A3C,
-    0xFFF5A93A, 0xFFF5943A, 0xFFF5A03A,
+    0xFFFFB454, 0xFFF5943A, 0xFFF5A03A,
     0xFFE08A2E, 0xFFFF9A2E,
   ],
   'purple': [
-    0xFFAD8CD6, 0xFF9B79C4, 0xFF8C68AD, //
+    0xFFAD8CD6, 0xFFB692FF, 0xFF8C68AD, //
     0xFFA98BEB, 0xFFC3A6FF, 0xFFB08AE0, 0xFFC7A6FF,
-    0xFFB49AF0, 0xFFA98BEB, 0xFFB794E8,
+    0xFFC98BFF, 0xFFA98BEB, 0xFFB794E8,
     0xFF8C68AD, 0xFFB58BFF,
   ],
   'unansweredTag': [
-    0xFF7E8160, 0xFF47473F, 0xFFDCD3C3, //
+    0xFF7E8160, 0xFF38383B, 0xFFDCD3C3, //
     0xFFE6F1FC, 0xFF4560B0, 0xFF8A5562, 0xFF7A56AE,
-    0xFF4F5966, 0xFF4A5670, 0xFF375A48,
+    0xFF4A4E57, 0xFF4A5670, 0xFF375A48,
     0xFFD3C6A6, 0xFFEDE6F5,
   ],
   'answerRow': [
-    0xFF4C5130, 0xFF1B1B19, 0xFFFAEDB2, //
+    0xFF4C5130, 0xFF0C0C0D, 0xFFFAEDB2, //
     0xFFFBEFB4, 0xFF13286A, 0xFF5A1525, 0xFF481F7C,
-    0xFF2E2A2D, 0xFF1A2742, 0xFF0C2619,
+    0xFF2A2C31, 0xFF1A2742, 0xFF0C2619,
     0xFFE6E2C0, 0xFFFFF0F7,
   ],
   'toolsRow': [
-    0xFF4C5130, 0xFF1A1A18, 0xFFE6DCCB, //
+    0xFF4C5130, 0xFF0E0E0F, 0xFFE6DCCB, //
     0xFFA9CBEE, 0xFF1A3486, 0xFF681A2E, 0xFF4E2287,
-    0xFF2F3740, 0xFF22304A, 0xFF14382A,
+    0xFF2B2D33, 0xFF22304A, 0xFF14382A,
     0xFFD8C9A5, 0xFFF5E1EE,
   ],
   'disabledIcon': [
-    0xFF8E9173, 0xFF64645C, 0xFFB2AB9B, //
+    0xFF8E9173, 0xFF5A5A5F, 0xFFB2AB9B, //
     0xFF6F86AB, 0xFF7A8CC4, 0xFFA88892, 0xFF9A86C0,
-    0xFF6F7A87, 0xFF6B7790, 0xFF6A897A,
+    0xFF6C717C, 0xFF6B7790, 0xFF6A897A,
     0xFFA39A80, 0xFFB6A9C9,
   ],
   'camoGround': [
-    0xFF3F4722, 0xFF23241F, 0xFFC7B787, //
+    0xFF3F4722, 0xFF0E0E0F, 0xFFC7B787, //
     0xFF2F5596, 0xFF1B3690, 0xFF55111F, 0xFF3F1A72,
-    0xFF333B45, 0xFF1C2840, 0xFF133524,
+    0xFF2A2C32, 0xFF1C2840, 0xFF133524,
     0xFFA8956A, 0xFFFFC4DD,
   ],
   'camoBig': [
-    0xFF2A3016, 0xFF161713, 0xFFA69468, //
+    0xFF2A3016, 0xFF000000, 0xFFA69468, //
     0xFF1E3A70, 0xFF112468, 0xFF350A14, 0xFF2A0F50,
-    0xFF232A32, 0xFF121A2C, 0xFF0B2418,
+    0xFF1D1F23, 0xFF121A2C, 0xFF0B2418,
     0xFF8A7A52, 0xFFFF9FCB,
   ],
   'camoMid': [
-    0xFF7F7A48, 0xFF3A3C33, 0xFFE0D4AC, //
+    0xFF7F7A48, 0xFF242426, 0xFFE0D4AC, //
     0xFF6390CC, 0xFF2F52B8, 0xFF8A2E42, 0xFF6C3DB0,
-    0xFF4A5562, 0xFF3A4760, 0xFF28543D,
+    0xFF3D4048, 0xFF3A4760, 0xFF28543D,
     0xFFC9B88C, 0xFFA9DCFF,
   ],
   'camoSmall': [
-    0xFF14170B, 0xFF070706, 0xFF6E6143, //
+    0xFF14170B, 0xFF050505, 0xFF6E6143, //
     0xFF0E1D42, 0xFF070F33, 0xFF0B0B0B, 0xFF150628,
-    0xFF12161B, 0xFF060A14, 0xFF05110B,
+    0xFF121316, 0xFF060A14, 0xFF05110B,
     0xFF5C5236, 0xFFFFE27D,
   ],
   'headerHalftone': [
-    0x33F4EAD0, 0x1FF4EAD0, 0x73FFFFFF, //
+    0x33F4EAD0, 0x1FFFFFFF, 0x73FFFFFF, //
     0x57FFFFFF, 0x24FFFFFF, 0x24FFFFFF, 0x29FFFFFF,
     0x1FFFFFFF, 0x21F2F6FF, 0x21FFFFFF,
     0x47FFFFFF, 0x8CFFFFFF,
   ],
   'headerLettering': [
-    0xFFF4EAD0, 0xFFF4EAD0, 0xFF1A1A18, //
+    0xFFF4EAD0, 0xFFFFFFFF, 0xFF1A1A18, //
     0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
-    0xFFF1F4F7, 0xFFF2F6FF, 0xFFFFFFFF,
+    0xFFF4F5F7, 0xFFF2F6FF, 0xFFFFFFFF,
     0xFF24231B, 0xFF2B1A4A,
   ],
   'ballChain': [
-    0xFF1A1A18, 0xFF77786E, 0xFF1A1A18, //
+    0xFF1A1A18, 0xFF7C7C82, 0xFF1A1A18, //
     0xFF0B1531, 0xFFFFE240, 0xFFC0C5CC, 0xFFFDD023,
-    0xFFFF7F66, 0xFF8E9AB4, 0xFFCFE3D6,
+    0xFF8A909C, 0xFF8E9AB4, 0xFFCFE3D6,
     0xFF24231B, 0xFF2B1A4A,
   ],
 };
@@ -473,7 +474,8 @@ void main() {
       });
     }
 
-    test('the twelve are offered, and Black is the default', () {
+    test("the twelve are offered, and Noir (in Black's stored value, dark) "
+        'is the default', () {
       expect(ThemeCatalog.available, [
         TeamScheme.army,
         TeamScheme.dark,
@@ -505,8 +507,8 @@ void main() {
         TeamScheme.dark: TeamScheme.dark,
         TeamScheme.navy: TeamScheme.navy,
         TeamScheme.graphite: TeamScheme.graphite,
-        // Teal Wave left the app (#105): Graphite is the closest, and
-        // keeps its coral.
+        // Teal Wave left the app (#105) for Graphite, the closest then;
+        // Nightfall has Graphite's place since #151.
         TeamScheme.tealwave: TeamScheme.graphite,
         // Tropic Blue left the app (#106): Sky Blue is the closest, and
         // keeps its white panels under navy lettering.
@@ -545,19 +547,20 @@ void main() {
         expect(c.blueRaspberry.face, p.blue);
         expect(c.bubblegum.face, p.purple);
       }
-      // Your balloon: yellow in Army green (#121), light blue in Graphite
-      // (#121), and Black's blue in Black (#127, the owner's prod color).
+      // Your balloon: yellow in Army green (#121), and the trim's own in
+      // Nightfall (its blue) and Noir (its white), which have Graphite's
+      // and Black's places (#151).
       expect(
         GumdropColors.forScheme(TeamScheme.army).you.face,
         const Color(0xFFF2C230),
       );
       expect(
         GumdropColors.forScheme(TeamScheme.graphite).you.face,
-        const Color(0xFF93CFF5),
+        const Color(0xFF7DB5FF),
       );
       expect(
         GumdropColors.forScheme(TeamScheme.dark).you.face,
-        const Color(0xFF4F93B9),
+        const Color(0xFFF5F5F7),
       );
     });
 
@@ -625,25 +628,20 @@ void main() {
       }
     });
 
-    test("coral, Graphite's, is in place of red in Sky Blue and Royal & "
-        'Yellow (#117); Black, Army green and Graphite have coral trim and '
-        'yellow for red (#121); the other schemes keep their red', () {
+    test('coral, the one Graphite had, is in place of red in Sky Blue and '
+        'True Royal (#117); Army green has coral trim and yellow for red '
+        '(#121), as Black and Graphite did until Noir and Nightfall took '
+        'their places (#151); the other schemes keep their red', () {
       const coral = Color(0xFFF26A50);
       for (final p in [CampPalette.sky, CampPalette.trueRoyal]) {
         expect(p.red, coral);
       }
       // The owner, 2026-11-27: "the app's color scheme with the yellow-coral
       // swap should change as well for black, army green, and graphite". The
-      // trim is Graphite's coral, the logo's; red is the yellow Black and
-      // Army green had as their trim.
-      for (final p in [
-        CampPalette.black,
-        CampPalette.army,
-        CampPalette.graphite,
-      ]) {
-        expect(p.mustard, const Color(0xFFFF7F66));
-        expect(p.red, const Color(0xFFF2C230));
-      }
+      // trim is the logo's coral; red is the yellow Army green had as its
+      // trim. Black and Graphite went with #151.
+      expect(CampPalette.army.mustard, const Color(0xFFFF7F66));
+      expect(CampPalette.army.red, const Color(0xFFF2C230));
       for (final p in [
         CampPalette.light,
         CampPalette.wildcat,
@@ -652,14 +650,68 @@ void main() {
         CampPalette.forest,
         CampPalette.desertTan,
         CampPalette.sugarRush,
+        CampPalette.noir,
+        CampPalette.nightfall,
       ]) {
         expect(p.red, isNot(coral));
       }
     });
 
+    test("Noir is in Black's place and Nightfall in Graphite's, in their "
+        'stored values, with plain headers and no sprinkles (#151)', () {
+      // The owner, 2026-12-03: "Replace two themes in the app. Replace
+      // Graphite with Nightfall, and then replace Black with Noir."
+      const noir = CampPalette.noir;
+      const nightfall = CampPalette.nightfall;
+      expect(SchemeRoles.of(TeamScheme.dark).palette, same(noir));
+      expect(SchemeRoles.of(TeamScheme.graphite).palette, same(nightfall));
+      // So the default and Scoreboard's picks, which were Black's, show
+      // Noir, and Teal Wave's, which were Graphite's, Nightfall.
+      expect(SchemeRoles.of(defaultTeamScheme).palette, same(noir));
+      expect(SchemeRoles.of(TeamScheme.scoreboard).palette, same(noir));
+      expect(SchemeRoles.of(TeamScheme.tealwave).palette, same(nightfall));
+      // Noir: black and white, with white for the trim and your messages,
+      // and a shadow lighter than its page, so panels stand off it.
+      expect(noir.page, const Color(0xFF000000));
+      expect(noir.text, const Color(0xFFFFFFFF));
+      expect(noir.mustard, const Color(0xFFF5F5F7));
+      expect(noir.balloon, noir.mustard);
+      expect(
+        ColorMath.luminance(noir.shadow),
+        greaterThan(ColorMath.luminance(noir.page)),
+      );
+      // Nightfall: charcoal, with one blue for the trim and your messages,
+      // and practices in teal, apart from it.
+      expect(nightfall.page, const Color(0xFF23252A));
+      expect(nightfall.mustard, const Color(0xFF7DB5FF));
+      expect(nightfall.balloon, nightfall.mustard);
+      expect(nightfall.blue, const Color(0xFF4FD1D9));
+      // Games, send and alerts are red in both.
+      expect(noir.red, const Color(0xFFFF6259));
+      expect(nightfall.red, const Color(0xFFFF6259));
+      for (final p in [noir, nightfall]) {
+        expect(p.touches, same(CandyTouches.plainDark));
+        expect(p.touches.plainHeader, isTrue);
+        expect(p.touches.noSprinkles, isTrue);
+        // The editor's colors keep them.
+        expect(
+          p.withColors({CampColor.red: const Color(0xFF123456)}).touches,
+          same(p.touches),
+        );
+      }
+      // They are the two that come without sprinkles.
+      expect(
+        [
+          for (final scheme in bootCampSchemes)
+            if (SchemeRoles.builtIn(scheme).palette.touches.noSprinkles) scheme,
+        ],
+        [TeamScheme.dark, TeamScheme.graphite],
+      );
+    });
+
     test('True Royal has cream trim and blue balloons (#127), its ball chain '
-        'the candy lemon yellow that was its gold (#117), and is the one '
-        'scheme with plain headers', () {
+        'the candy lemon yellow that was its gold (#117), and plain headers, '
+        'as Noir and Nightfall have (#151)', () {
       const p = CampPalette.trueRoyal;
       expect(p.mustard, const Color(0xFFF4EAD0));
       expect(p.balloon, const Color(0xFF4F93B9));
@@ -670,8 +722,10 @@ void main() {
           for (final scheme in bootCampSchemes)
             if (SchemeRoles.builtIn(scheme).palette.touches.plainHeader) scheme,
         ],
-        [TeamScheme.candypop],
+        [TeamScheme.dark, TeamScheme.candypop, TeamScheme.graphite],
       );
+      // True Royal's keep their sprinkles.
+      expect(p.touches.noSprinkles, isFalse);
       // The editor's colors keep it.
       expect(
         p.withColors({CampColor.red: const Color(0xFF123456)}).touches,

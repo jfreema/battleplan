@@ -12,8 +12,9 @@ import 'package:material_ui/material_ui.dart';
 /// with a halftone fading in from the top right, candy sprinkles over it
 /// (#98, [SprinkleLayer], off the clock, the title, and the buttons) unless
 /// the theme editor turned them off for the scheme (in the Super Admin
-/// Panel too), and a 3 px ink line under it. The pattern is our own, drawn here, never a
-/// real one.
+/// Panel too) or the scheme comes without them (Noir and Nightfall, #151),
+/// and a 3 px ink line under it. The pattern is our own, drawn here, never
+/// a real one.
 ///
 /// The team header, Teams, Profile, and every pushed screen's top bar sit
 /// on it; with [top] it reaches up under the status bar.
@@ -129,8 +130,9 @@ class CamoPainter extends CustomPainter {
       canvas.restore();
       return;
     }
-    // A scheme with plain headers (True Royal, #117): the page's color
-    // under the page's dots, with no blotches and no halftone.
+    // A scheme with plain headers (True Royal, #117; Noir and Nightfall,
+    // #151): the page's color under the page's dots, with no blotches and
+    // no halftone.
     if (palette.touches.plainHeader) {
       canvas.drawRect(Offset.zero & size, Paint()..color = palette.page);
       DotGridPainter(color: palette.pageDots).paint(canvas, size);

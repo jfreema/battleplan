@@ -7,9 +7,10 @@ import 'package:material_ui/material_ui.dart';
 /// Gold since #90, Royal & Yellow since #117, and True Royal since #125),
 /// Central Wildcat, and Geaux Tigahs, since #89 Graphite,
 /// Navy Steel, and Forest, since #90 Desert Tan, and since #98 Sugar Rush
-/// (Teal Wave, #89, left in #105, and Tropic Blue, #90, in #106). Every
-/// color the look draws comes from here; `SchemeRoles` and `GumdropColors`
-/// are built from it.
+/// (Teal Wave, #89, left in #105, and Tropic Blue, #90, in #106). Since
+/// #151 Noir is in Black's place and Nightfall in Graphite's. Every color
+/// the look draws comes from here; `SchemeRoles` and `GumdropColors` are
+/// built from it.
 @immutable
 final class CampPalette {
   const new({
@@ -44,15 +45,17 @@ final class CampPalette {
     this.touches = CandyTouches.none,
   });
 
-  /// The scheme's own candy touches past its colors: Sugar Rush's (#98),
-  /// none in the others.
+  /// The scheme's own touches past its colors: Sugar Rush's candy (#98),
+  /// True Royal's plain headers (#117), Noir's and Nightfall's plain
+  /// headers with no sprinkles (#151), and none in the others.
   final CandyTouches touches;
 
   /// Every outline, and the lettering on any bright block.
   final Color ink;
 
   /// The hard offset shadows under panels, buttons and titles: ink, but
-  /// olive drab on Black's page, so panels still stand off it.
+  /// a dark gray on Noir's black page, lighter than the page, so panels
+  /// still stand off it (as Black's olive drab did, #85).
   final Color shadow;
 
   /// The page, under its 8 px grid of [pageDots].
@@ -81,13 +84,14 @@ final class CampPalette {
 
   /// Tags, the current tab's tile, month labels, row badges, starbursts:
   /// mustard, or the scheme's own (Central Wildcat's silver, Geaux Tigahs'
-  /// gold, #86), and in Black, Army green and Graphite coral (#121). The
-  /// name is the role's, from when every scheme's was mustard.
+  /// gold, #86; Noir's white and Nightfall's blue, #151), and in Army green
+  /// coral (#121, as Black and Graphite had). The name is the role's, from
+  /// when every scheme's was mustard.
   final Color mustard;
 
   /// Your own speech balloon and the reaction you added, and the main
-  /// button's face: the trim, or light blue in Black and Graphite, and yellow
-  /// in Army green (#121).
+  /// button's face: the trim, or yellow in Army green (#121) and blue in
+  /// True Royal (#127).
   final Color balloon;
 
   /// Games, warnings, the send and + buttons: red, coral where the trim
@@ -257,8 +261,9 @@ final class CampPalette {
     panelMuted: Color(0xFFD3CCAE),
     // Coral in the mustard's place, and the mustard in red's (#121, owner
     // 2026-11-27: "the app's color scheme with the yellow-coral swap should
-    // change as well for black, army green, and graphite"): Graphite's coral,
-    // which the logo's B and the website's trim are too.
+    // change as well for black, army green, and graphite"): the coral
+    // Graphite had (Nightfall is in its place since #151), which the logo's
+    // B and the website's trim are too.
     mustard: Color(0xFFFF7F66),
     // Your own messages stay yellow (#121, owner 2026-11-27: "make the user's chat messages yellow in the army green theme, light blue in the graphite theme.").
     balloon: Color(0xFFF2C230),
@@ -280,45 +285,53 @@ final class CampPalette {
     ballChain: Color(0xFF1A1A18),
   );
 
-  /// Black: a black page, charcoal panels, cream lettering, night
-  /// camouflage; olive drab shadows, your own balloons blue, coral trim,
-  /// and games, send and alerts yellow (#121). Its ink (outlines and the
-  /// tags' lettering) is the camouflage's charcoal and its balloons the
-  /// scheme's blue since #127 (the owner's theme editor colors in prod,
-  /// made the scheme's own on 2026-11-29: "make the current state of
-  /// production theme colors the default/factory colors"; ink was black
-  /// and balloons light blue, #93CFF5).
-  static const black = CampPalette(
-    ink: Color(0xFF23241F),
-    shadow: Color(0xFF363A28),
-    page: Color(0xFF0D0D0C),
-    pageDots: Color(0x0EF4EAD0),
-    panel: Color(0xFF252522),
-    tabBar: Color(0xFF070707),
-    text: Color(0xFFF4EAD0),
-    muted: Color(0xFFB5B1A2),
-    panelText: Color(0xFFF4EAD0),
-    panelMuted: Color(0xFFB5B1A2),
-    // Coral in the mustard's place, and the mustard in red's (#121): as
-    // Army green.
-    mustard: Color(0xFFFF7F66),
-    balloon: Color(0xFF4F93B9),
-    red: Color(0xFFF2C230),
-    blue: Color(0xFF4F93B9),
-    green: Color(0xFF8DC63F),
-    orange: Color(0xFFF2983A),
-    purple: Color(0xFF9B79C4),
-    unansweredTag: Color(0xFF47473F),
-    answerRow: Color(0xFF1B1B19),
-    toolsRow: Color(0xFF1A1A18),
-    disabledIcon: Color(0xFF64645C),
-    camoGround: Color(0xFF23241F),
-    camoBig: Color(0xFF161713),
-    camoMid: Color(0xFF3A3C33),
-    camoSmall: Color(0xFF070706),
-    headerHalftone: Color(0x1FF4EAD0),
-    headerLettering: Color(0xFFF4EAD0),
-    ballChain: Color(0xFF77786E),
+  /// Noir (#151, owner's go 2026-12-03, with the two side by side in the
+  /// new schemes' preview: "Replace two themes in the app. Replace Graphite
+  /// with Nightfall, and then replace Black with Noir."), in Black's place
+  /// and its stored value, `dark`, so it's the default, as Black was (#85),
+  /// and every pick of Black shows it: a pure black page, near-black
+  /// panels, and white lettering, trim and balloons of your own, so color
+  /// shows only where it means something (a game, a practice, an answer).
+  /// Its shadows are a dark gray, lighter than the page, so panels stand
+  /// off it. Headers with no camouflage and no sprinkles
+  /// ([CandyTouches.plainDark]); the four camouflage colors stay for the
+  /// theme editor's other header patterns. Black's palette (cream
+  /// lettering, coral trim, night camouflage) is gone; an app from before
+  /// #151 still draws it.
+  static const noir = CampPalette(
+    ink: Color(0xFF1E1E20),
+    shadow: Color(0xFF2C2C30),
+    page: Color(0xFF000000),
+    pageDots: Color(0x14FFFFFF),
+    panel: Color(0xFF151516),
+    tabBar: Color(0xFF000000),
+    text: Color(0xFFFFFFFF),
+    muted: Color(0xFFA1A1A6),
+    panelText: Color(0xFFFFFFFF),
+    panelMuted: Color(0xFFA1A1A6),
+    // White for the trim and your own messages: the scheme's black and
+    // white.
+    mustard: Color(0xFFF5F5F7),
+    balloon: Color(0xFFF5F5F7),
+    // Games, send and alerts red again (yellow in Black since #121, when
+    // its trim was coral).
+    red: Color(0xFFFF6259),
+    blue: Color(0xFF62AEFF),
+    green: Color(0xFF5EDC7F),
+    orange: Color(0xFFFFB347),
+    purple: Color(0xFFB692FF),
+    unansweredTag: Color(0xFF38383B),
+    answerRow: Color(0xFF0C0C0D),
+    toolsRow: Color(0xFF0E0E0F),
+    disabledIcon: Color(0xFF5A5A5F),
+    camoGround: Color(0xFF0E0E0F),
+    camoBig: Color(0xFF000000),
+    camoMid: Color(0xFF242426),
+    camoSmall: Color(0xFF050505),
+    headerHalftone: Color(0x1FFFFFFF),
+    headerLettering: Color(0xFFFFFFFF),
+    ballChain: Color(0xFF7C7C82),
+    touches: CandyTouches.plainDark,
   );
 
   /// Light: a sand page, white panels, black lettering for every outline
@@ -374,7 +387,7 @@ final class CampPalette {
     panelMuted: Color(0xFF34476E),
     mustard: Color(0xFFF5C731),
     balloon: Color(0xFFF5C731),
-    // Graphite's coral, in place of red (#117).
+    // The coral Graphite had, in place of red (#117).
     red: Color(0xFFF26A50),
     blue: Color(0xFF4C90E2),
     green: Color(0xFF7CC84E),
@@ -420,7 +433,7 @@ final class CampPalette {
     panelMuted: Color(0xFFC9D3F2),
     mustard: Color(0xFFF4EAD0),
     balloon: Color(0xFF4F93B9),
-    // Graphite's coral, in place of red (#117).
+    // The coral Graphite had, in place of red (#117).
     red: Color(0xFFF26A50),
     blue: Color(0xFF6FC0FF),
     green: Color(0xFF86D04F),
@@ -512,42 +525,48 @@ final class CampPalette {
     ballChain: Color(0xFFFDD023),
   );
 
-  /// Graphite (#89, owner's request 2026-11-23: "add Slate & Coral theme but
-  /// call it "Graphite""; the mockup's style 47): a slate page, panels a
-  /// shade lighter, coral trim, your balloons light blue, and games, send
-  /// and alerts yellow (#121; coral balloons and a deeper coral for games
-  /// before, since a true red clashed with the coral).
-  static const graphite = CampPalette(
-    ink: Color(0xFF070A0D),
-    shadow: Color(0xFF070A0D),
-    page: Color(0xFF2B323B),
-    pageDots: Color(0x0FF1F4F7),
-    panel: Color(0xFF3A434E),
-    tabBar: Color(0xFF1E242B),
-    text: Color(0xFFF1F4F7),
-    muted: Color(0xFFAEB8C4),
-    panelText: Color(0xFFF1F4F7),
-    panelMuted: Color(0xFFAEB8C4),
-    mustard: Color(0xFFFF7F66),
-    // Black's light blue for your own messages (#121).
-    balloon: Color(0xFF93CFF5),
-    // Yellow where it had a deeper coral (#121), as Black and Army green.
-    red: Color(0xFFF2C230),
-    blue: Color(0xFF5AA7F0),
-    green: Color(0xFF8DC63F),
-    orange: Color(0xFFF5A93A),
-    purple: Color(0xFFB49AF0),
-    unansweredTag: Color(0xFF4F5966),
-    answerRow: Color(0xFF2E2A2D),
-    toolsRow: Color(0xFF2F3740),
-    disabledIcon: Color(0xFF6F7A87),
-    camoGround: Color(0xFF333B45),
-    camoBig: Color(0xFF232A32),
-    camoMid: Color(0xFF4A5562),
-    camoSmall: Color(0xFF12161B),
+  /// Nightfall (#151, the same go as Noir's, 2026-12-03: "Replace Graphite
+  /// with Nightfall"), in Graphite's place (#89) and its stored value,
+  /// `graphite`, so every pick of Graphite shows it, and Teal Wave's with
+  /// them (#105): a neutral charcoal page, panels a shade lighter, white
+  /// lettering, and one calm blue for the trim and your own balloons; games,
+  /// send and alerts red, and practices teal, apart from that blue. Headers
+  /// with no camouflage and no sprinkles ([CandyTouches.plainDark]); the
+  /// four camouflage colors stay for the theme editor's other header
+  /// patterns. Graphite's palette (slate and coral) is gone; an app from
+  /// before #151 still draws it.
+  static const nightfall = CampPalette(
+    ink: Color(0xFF0B0C0E),
+    shadow: Color(0xFF0B0C0E),
+    page: Color(0xFF23252A),
+    pageDots: Color(0x0FFFFFFF),
+    panel: Color(0xFF31343A),
+    tabBar: Color(0xFF191A1E),
+    text: Color(0xFFF4F5F7),
+    muted: Color(0xFFA9AEB8),
+    panelText: Color(0xFFF4F5F7),
+    panelMuted: Color(0xFFA9AEB8),
+    // One blue for the trim and your own messages.
+    mustard: Color(0xFF7DB5FF),
+    balloon: Color(0xFF7DB5FF),
+    red: Color(0xFFFF6259),
+    // Teal, so a practice isn't the trim's blue.
+    blue: Color(0xFF4FD1D9),
+    green: Color(0xFF6FD67A),
+    orange: Color(0xFFFFB454),
+    purple: Color(0xFFC98BFF),
+    unansweredTag: Color(0xFF4A4E57),
+    answerRow: Color(0xFF2A2C31),
+    toolsRow: Color(0xFF2B2D33),
+    disabledIcon: Color(0xFF6C717C),
+    camoGround: Color(0xFF2A2C32),
+    camoBig: Color(0xFF1D1F23),
+    camoMid: Color(0xFF3D4048),
+    camoSmall: Color(0xFF121316),
     headerHalftone: Color(0x1FFFFFFF),
-    headerLettering: Color(0xFFF1F4F7),
-    ballChain: Color(0xFFFF7F66),
+    headerLettering: Color(0xFFF4F5F7),
+    ballChain: Color(0xFF8A909C),
+    touches: CandyTouches.plainDark,
   );
 
   /// Navy Steel (#89, "Add Navy Steel theme to the app, as well"; style 39):
@@ -694,9 +713,11 @@ final class CampPalette {
   );
 }
 
-/// A scheme's own candy touches past its colors (#98): Sugar Rush's, none
-/// in the others. They come with the scheme, fixed: the theme editor has
-/// no roles for them, and keeps them whatever colors it sets.
+/// A scheme's own touches past its colors (#98): Sugar Rush's candy, True
+/// Royal's plain headers (#117), Noir's and Nightfall's plain headers with
+/// no sprinkles (#151), and none in the others. They come with the scheme,
+/// fixed: the theme editor has no roles for them, and keeps them whatever
+/// colors it sets.
 @immutable
 final class CandyTouches {
   const new({
@@ -711,6 +732,7 @@ final class CandyTouches {
     this.sprinkleCount,
     this.twinkles,
     this.plainHeader = false,
+    this.noSprinkles = false,
   });
 
   /// None: the other schemes'.
@@ -718,6 +740,10 @@ final class CandyTouches {
 
   /// True Royal's (#117, as Royal & Yellow): plain headers.
   static const trueRoyal = CandyTouches(plainHeader: true);
+
+  /// Noir's and Nightfall's (#151), the plain dark schemes: plain headers,
+  /// as True Royal's, and never the candy sprinkles on them.
+  static const plainDark = CandyTouches(plainHeader: true, noSprinkles: true);
 
   /// Sugar Rush's (mockup 53): a bubblegum drop under outlined titles,
   /// lemon starbursts, panels with corners of 20 on a lavender lip, pill
@@ -784,4 +810,10 @@ final class CandyTouches {
   /// on the headers, just use the lighter royal blue with the texture").
   /// Another header pattern the theme editor picks is still drawn.
   final bool plainHeader;
+
+  /// Whether the headers never have the candy sprinkles (#151: Noir and
+  /// Nightfall, which the owner picked as plain dark schemes, and whose
+  /// previews had none). The scheme's own, as its other touches are: the
+  /// theme editor shows no Sprinkles switch for it.
+  final bool noSprinkles;
 }

@@ -23,8 +23,8 @@ abstract final class Candy {
 
   /// The lip under a candy [face]: its hue kept, its HSL lightness × 0.66
   /// and saturation × 0.85, or lightness × 0.46 under a dark face, which
-  /// would hardly darken otherwise (Black's licorice #252522 takes
-  /// #111110).
+  /// would hardly darken otherwise (the licorice #252522, Black's panels
+  /// until #151, takes #111110).
   static Color lipOf(Color face) {
     final hsl = HSLColor.fromColor(face.withValues(alpha: 1));
     final dark = hsl.lightness < darkBelow;

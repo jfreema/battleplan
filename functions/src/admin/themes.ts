@@ -14,6 +14,7 @@ import { db } from '../shared/admin.js';
 import {
   CAMP_PALETTES,
   CAMP_SEE_THROUGH_OVER,
+  CAMP_THEME_KEYS,
   PLAIN_HEADER_SCHEMES,
   type CampColor,
   Collections,
@@ -60,6 +61,18 @@ export const NEARLY_SAME = 15;
 /** The Boot Camp Mix schemes the editor changes. */
 export const campSchemeValues = Object.keys(CAMP_PALETTES) as [string, ...string[]];
 
+/**
+ * The key config/app.campThemes keeps [scheme]'s entry under: its stored
+ * value, or a key of its own (#151). Noir and Nightfall took Black's and
+ * Graphite's stored values, dark and graphite, so theirs are under noir and
+ * nightfall. What was saved for Black and Graphite stays under dark and
+ * graphite for the apps from before, which still draw those two and read
+ * their entries there; this server never reads or writes them again.
+ */
+export function campThemeKey(scheme: string): string {
+  return CAMP_THEME_KEYS[scheme] ?? scheme;
+}
+
 /** A scheme's changed colors, by token, as '#RRGGBB'. */
 export type CampColors = Partial<Record<CampColor, string>>;
 
@@ -88,7 +101,9 @@ export const SaveCampThemeInput = z.object({
   ),
   // The header's background (#91); camouflage, as every scheme ships, when absent.
   header: z.enum(headerStyleValues).optional(),
-  // Whether the headers have the candy sprinkles (#98); on, as every scheme ships, when absent.
+  // Whether the headers have the candy sprinkles (#98); on when absent, as the
+  // schemes that have them ship. Noir and Nightfall never have them (#151),
+  // whatever is saved, and their editor has no switch.
   sprinkles: z.boolean().optional(),
   // How solid each see-through color is (#135), in percent: 100, solid as
   // every scheme ships, when absent. Only the colors with nothing written
@@ -116,7 +131,7 @@ export async function saveCampTheme(input: SaveCampThemeInput): Promise<{
   const { scheme } = input;
   const colors = input.colors as CampColors;
   const header = input.header !== undefined && input.header !== 'camo' ? input.header : undefined;
-  // Only turned off is kept: on is how every scheme ships.
+  // Only turned off is kept: on is how the schemes that have them ship.
   const noSprinkles = input.sprinkles === false;
   // Only see-through is kept: solid is how every scheme ships.
   const opacity = Object.fromEntries(
@@ -141,27 +156,34 @@ export async function saveCampTheme(input: SaveCampThemeInput): Promise<{
     ...(seeThrough ? { opacity } : {}),
   };
   const ref = db().collection(Collections.config).doc('app');
+  // Under the scheme's own key where it has one (#151).
+  const key = campThemeKey(scheme);
   return db().runTransaction(async (tx) => {
-    const before = (((await tx.get(ref)).get('campThemes') ?? {}) as Record<string, CampThemeEntry | undefined>)[scheme] ?? null;
+    const before = (((await tx.get(ref)).get('campThemes') ?? {}) as Record<string, CampThemeEntry | undefined>)[key] ?? null;
     // The scheme's entry replaced whole, so a color put back to the
     // original goes; the other schemes and settings stay, and a fresh
     // project's config/app is made.
     tx.set(
       ref,
-      { campThemes: { [scheme]: entry }, updatedAt: FieldValue.serverTimestamp() },
-      { mergeFields: [`campThemes.${scheme}`, 'updatedAt'] },
+      { campThemes: { [key]: entry }, updatedAt: FieldValue.serverTimestamp() },
+      { mergeFields: [`campThemes.${key}`, 'updatedAt'] },
     );
     return { before, after: entry };
   });
 }
 
-/** Puts a Boot Camp Mix scheme back as it ships. Returns the entry before. */
+/**
+ * Puts a Boot Camp Mix scheme back as it ships. Returns the entry before.
+ * Noir's and Nightfall's are under their own keys (#151): what was saved for
+ * Black and Graphite under dark and graphite stays, for the apps from before.
+ */
 export async function resetCampTheme(scheme: string): Promise<{ before: CampThemeEntry | null }> {
   const ref = db().collection(Collections.config).doc('app');
+  const key = campThemeKey(scheme);
   const snap = await ref.get();
-  const before = ((snap.get('campThemes') ?? {}) as Record<string, CampThemeEntry | undefined>)[scheme] ?? null;
+  const before = ((snap.get('campThemes') ?? {}) as Record<string, CampThemeEntry | undefined>)[key] ?? null;
   if (snap.exists) {
-    await ref.update({ [`campThemes.${scheme}`]: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
+    await ref.update({ [`campThemes.${key}`]: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
   }
   return { before };
 }
@@ -252,8 +274,9 @@ export function seeThrough(palette: Record<CampColor, string>, opacity: CampOpac
  * camouflage, the tags' ink lettering on the trim, the current tab's trim
  * on the tab bar, games, send and alerts on the page and on panels, your
  * messages on the page, and, in a scheme whose own header is plain (True
- * Royal, #117), the header's lettering on the page, which is what it sits
- * on there. Never refused for what the scheme ships with.
+ * Royal, #117; Noir and Nightfall, #151), the header's lettering on the
+ * page, which is what it sits on there. Never refused for what the scheme
+ * ships with.
  */
 export function unreadableCampParts(scheme: string, colors: CampColors, opacity: CampOpacity = {}): string[] {
   const base = CAMP_PALETTES[scheme];

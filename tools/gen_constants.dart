@@ -172,6 +172,7 @@ String _dart(Map<String, dynamic> json) {
   });
   _dartNotifyKinds(b, json);
   _dartCampSeeThrough(b, json);
+  _dartCampThemeKeys(b, json);
   b
     ..writeln()
     ..writeln(
@@ -223,6 +224,25 @@ void _dartCampSeeThrough(StringBuffer b, Map<String, dynamic> json) {
     )
     ..writeln('const Map<String, String> campSeeThroughOver = {');
   over.forEach((color, under) => b.writeln("  '$color': '$under',"));
+  b.writeln('};');
+}
+
+/// Where `config/app.campThemes` keeps a scheme's theme editor changes when
+/// that isn't under its stored value (#151: Noir and Nightfall, in Black's
+/// and Graphite's stored values), for the app, which reads them.
+void _dartCampThemeKeys(StringBuffer b, Map<String, dynamic> json) {
+  final keys =
+      (json['campThemeKeys'] as Map<String, dynamic>?)?['keys']
+          as Map<String, dynamic>?;
+  if (keys == null) return;
+  b
+    ..writeln()
+    ..writeln(
+      "/// Where config/app.campThemes keeps a scheme's theme editor changes "
+      'when that is not under its stored value (#151), by stored value.',
+    )
+    ..writeln('const Map<String, String> campThemeKeys = {');
+  keys.forEach((scheme, key) => b.writeln("  '$scheme': '$key',"));
   b.writeln('};');
 }
 
@@ -286,6 +306,26 @@ void _tsCampPlainHeaders(StringBuffer b, Map<String, dynamic> json) {
     ..writeln(
       'export const PLAIN_HEADER_SCHEMES: readonly string[] = [$schemes];',
     );
+}
+
+/// Where `config/app.campThemes` keeps a scheme's theme editor changes when
+/// that isn't under its stored value (#151), for the server, which writes
+/// them.
+void _tsCampThemeKeys(StringBuffer b, Map<String, dynamic> json) {
+  final keys =
+      (json['campThemeKeys'] as Map<String, dynamic>?)?['keys']
+          as Map<String, dynamic>?;
+  if (keys == null) return;
+  b
+    ..writeln()
+    ..writeln(
+      "/** Where config/app.campThemes keeps a scheme's theme editor changes when that isn't under its stored value (#151), by stored value. */",
+    )
+    ..writeln(
+      'export const CAMP_THEME_KEYS: Readonly<Record<string, string>> = {',
+    );
+  keys.forEach((scheme, key) => b.writeln("  $scheme: '$key',"));
+  b.writeln('};');
 }
 
 /// Each Boot Camp Mix scheme's colors the theme editor can change, as they
@@ -378,6 +418,7 @@ String _ts(Map<String, dynamic> json) {
   });
   _tsCampPalettes(b, json);
   _tsCampPlainHeaders(b, json);
+  _tsCampThemeKeys(b, json);
   final over =
       (json['campSeeThrough'] as Map<String, dynamic>?)?['over']
           as Map<String, dynamic>?;

@@ -1,12 +1,14 @@
 """Draws the website's camouflage (website/images/camo-*.svg, #94 Camo HQ).
 
 The app's header camouflage (Boot Camp Mix, SPEC §7.4) is a 400 x 140 tile of
-three layers of soft blotches on a ground color. The website's hero and its
+three layers of soft blotches on a ground color. The website's heroes and its
 Playbook band are much bigger, so this draws the same kind of pattern on a
 1600 x 900 tile with the blotches twice the app's size, as the header would
-look at 2x, in two of the app's schemes: Black (the site's own) and Army
-green (the Playbook band). Our own shapes from a seeded random walk, the same
-every run; it copies no issued or trademarked pattern.
+look at 2x, in Army green: the Playbook band's in every scheme, the site's
+default hero's, and the picture tools/make_web_schemes.py recolors for the
+other schemes' heroes. (It drew Black's too, camo-black.svg, until Noir, whose
+headers are plain, took Black's place: #151.) Our own shapes from a seeded
+random walk, the same every run; it copies no issued or trademarked pattern.
 
 Run: python3 tools/make_web_camo.py
 """
@@ -54,5 +56,4 @@ def camo(name, ground, big, mid, small):
     print(name, len(svg), 'bytes')
 
 
-camo('camo-black.svg', '#23241F', '#161713', '#3A3C33', '#070706')
 camo('camo-army.svg', '#3F4722', '#2A3016', '#7F7A48', '#14170B')

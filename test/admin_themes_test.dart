@@ -153,7 +153,7 @@ void main() {
           .widget<CampThemePreview>(find.byType(CampThemePreview))
           .palette
           .panel,
-      CampPalette.black.seeThrough(const {CampColor.panel: 80}).panel,
+      CampPalette.noir.seeThrough(const {CampColor.panel: 80}).panel,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
@@ -206,12 +206,12 @@ void main() {
       size: const Size(1280, 3000),
       config: AppConfig(
         campThemes: {
-          // Prod's Black: two colors the scheme ships with since #127, a
-          // header and no sprinkles.
+          // As prod's Black was after #127: two colors the scheme ships
+          // with, a header and no sprinkles.
           TeamScheme.dark: CampTheme(
             colors: {
-              CampColor.balloon: CampPalette.black.balloon.toARGB32(),
-              CampColor.ink: CampPalette.black.ink.toARGB32(),
+              CampColor.balloon: CampPalette.noir.balloon.toARGB32(),
+              CampColor.ink: CampPalette.noir.ink.toARGB32(),
             },
             header: HeaderStyle.topo,
             sprinkles: false,
@@ -392,7 +392,7 @@ void main() {
     expect(admin.savedCampThemes.single.$1, TeamScheme.dark);
     expect(admin.savedCampThemes.single.$2.colors, {CampColor.red: _coral});
     expect(admin.savedCampThemes.single.$2.header, HeaderStyle.camo);
-    expect(find.textContaining('Everyone using Black sees'), findsOneWidget);
+    expect(find.textContaining('Everyone using Noir sees'), findsOneWidget);
     expect(save(tester).onPressed, isNull);
   });
 
@@ -621,8 +621,11 @@ void main() {
     await open(
       tester,
       path: '/g/a/chat',
+      // Army as the platform's default (#142): Noir, the app's own, comes
+      // without sprinkles (#151), so it has none to turn off.
       config: const AppConfig(
-        campThemes: {TeamScheme.dark: CampTheme(sprinkles: false)},
+        defaultScheme: TeamScheme.army,
+        campThemes: {TeamScheme.army: CampTheme(sprinkles: false)},
       ),
     );
     // The camouflage is there, with nothing strewn over it.
@@ -645,7 +648,60 @@ void main() {
 
   testWidgets("the Super Admin Panel's headers have sprinkles while the "
       "scheme's are on (#100)", (tester) async {
-    await open(tester, path: '/admin');
+    await open(
+      tester,
+      path: '/admin',
+      // A scheme that has them: Noir, the app's own default, has none.
+      config: const AppConfig(defaultScheme: TeamScheme.army),
+    );
     expect(find.byType(SprinkleLayer), findsWidgets);
+  });
+
+  testWidgets('Noir and Nightfall come without sprinkles, in the app and in '
+      'the Super Admin Panel, and the editor has no switch for them (#151)', (
+    tester,
+  ) async {
+    // Noir is the app's own default, so nothing is set here.
+    await open(tester, path: '/g/a/chat');
+    expect(find.byType(SprinkleLayer), findsNothing);
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/teams');
+    await tester.pumpAndSettle();
+    expect(find.byType(SprinkleLayer), findsNothing);
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/admin');
+    await tester.pumpAndSettle();
+    expect(find.byType(SprinkleLayer), findsNothing);
+    // Their own header is named Plain, as True Royal's is (#117).
+    Finder inRow(String text) => find.descendant(
+      of: find.byKey(const ValueKey('header-style')),
+      matching: find.text(text),
+    );
+    for (final scheme in [TeamScheme.dark, TeamScheme.graphite]) {
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go('/admin/themes/${scheme.value}');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sprinkles')), findsNothing);
+      expect(find.text('Sprinkles'), findsNothing);
+      expect(
+        tester
+            .widget<CampThemePreview>(find.byType(CampThemePreview))
+            .sprinkles,
+        isFalse,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(CampThemePreview),
+          matching: find.byType(SprinkleLayer),
+        ),
+        findsNothing,
+      );
+      expect(inRow('Plain'), findsOneWidget);
+      expect(inRow('Camouflage'), findsNothing);
+    }
+    // A scheme with them keeps its switch.
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .go('/admin/themes/army');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sprinkles')), findsOneWidget);
+    expect(inRow('Camouflage'), findsOneWidget);
   });
 }

@@ -14,14 +14,15 @@
    Loaded in every page's <head>, before the page draws, so a scheme picked
    earlier is in place on the first frame: it sets data-scheme on <html>,
    which site.css's generated blocks (tools/make_web_schemes.py) turn into
-   that scheme's colors (no data-scheme is Black, the colors site.css is
-   written in), and points the browser's own color-scheme and theme-color
-   at it. On the landing page it makes the twelve pictures in the color
-   schemes band into buttons that pick one; the default takes the stored
-   pick away. The pick is kept in this browser only (localStorage), never
-   sent anywhere, with the time it was made, and for a day at most: after
-   that it is taken away and the site is the default again. Without this
-   script, or with storage blocked, the site is the default. The
+   that scheme's colors (no data-scheme is Noir, the app's default, in
+   Black's place and its stored value, dark, since #151: the colors
+   site.css is written in), and points the browser's own color-scheme and
+   theme-color at it. On the landing page it makes the twelve pictures in
+   the color schemes band into buttons that pick one; the default takes the
+   stored pick away. The pick is kept in this browser only (localStorage),
+   never sent anywhere, with the time it was made, and for a day at most:
+   after that it is taken away and the site is the default again. Without
+   this script, or with storage blocked, the site is the default. The
    screenshots don't change: they show the app as it is. */
 (function () {
   var KEY = "battleplan-scheme";
@@ -29,8 +30,8 @@
   var KEEP_MS = 24 * 60 * 60 * 1000;
   var SCHEMES = ["dark", "army", "light", "skyblue", "candypop", "graphite", "navy", "darkarmy", "wildcat", "purplegold", "deserttan", "sugarrush"];
   var root = document.documentElement;
-  // The site's default: what the page's own markup says, or Black if it
-  // says nothing (or names a scheme that's gone).
+  // The site's default: what the page's own markup says, or Noir (dark)
+  // if it says nothing (or names a scheme that's gone).
   var DEFAULT = SCHEMES.indexOf(root.getAttribute("data-scheme")) < 0 ? "dark" : root.getAttribute("data-scheme");
 
   // The pick, if one was made in the last day. It's stored as
@@ -63,7 +64,7 @@
     var cs = document.querySelector('meta[name="color-scheme"]');
     var tc = document.querySelector('meta[name="theme-color"]');
     if (cs) cs.setAttribute("content", (css.colorScheme || "dark").trim());
-    if (tc) tc.setAttribute("content", css.getPropertyValue("--band").trim() || "#070707");
+    if (tc) tc.setAttribute("content", css.getPropertyValue("--band").trim() || "#000000");
   }
 
   // Puts the page in [value], or in the default when it isn't a scheme.

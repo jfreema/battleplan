@@ -2,8 +2,8 @@
 """The website's color schemes (#111), from the app's own palettes.
 
 Reads each Boot Camp Mix palette in lib/core/design/camp_palette.dart and
-writes, for every scheme but Black (the website's own :root, written by
-hand):
+writes, for every scheme but Noir (the website's own :root, written by
+hand; Black's until Noir took its place, #151):
 
   * a block of the site's role tokens, `html[data-scheme="<value>"]`, between
     the GENERATED SCHEMES markers at the end of website/site.css, which
@@ -11,18 +11,19 @@ hand):
     names Army green, the site's default (#118), and website/scheme.js
     names the one a visitor tapped, for a day; and
   * website/images/camo-<value>.svg, the heroes' camouflage in the scheme's
-    four camouflage colors: camo-black.svg with its four colors swapped. A
-    scheme whose headers are plain in the app (CandyTouches.plainHeader:
-    True Royal, #117) gets none: its heroes are the page's color under
-    the page's dots, with no halftone.
+    four camouflage colors: camo-army.svg (the Playbook band's, drawn by
+    tools/make_web_camo.py) with its four colors swapped. A scheme whose
+    headers are plain in the app (CandyTouches.plainHeader: True Royal,
+    #117; Noir and Nightfall, #151) gets none: its heroes are the page's
+    color under the page's dots, with no halftone.
 
-It also checks the hand-written :root against the app's Black palette, and
-stops if a color there has fallen out of step.
+It also checks the hand-written :root against the app's Noir palette, token
+by token, and stops if a color there has fallen out of step.
 
 The star is a picture, so it comes in two: burst.svg, mustard, and
 burst-coral.svg, written here from it in the app's coral, SITE_CORAL, for the
-schemes whose trim is that coral: Black, Army green and Graphite, since the
-app's Black and Army green took coral trim and yellow for red (#121, owner
+schemes whose trim is that coral: Army green, alone since Noir and Nightfall
+took Black's and Graphite's places (#151). The three had it from #121 (owner
 2026-11-27: "the app's color scheme with the yellow-coral swap should change
 as well for black, army green, and graphite"). Each scheme's --burst names
 its own.
@@ -46,7 +47,10 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PALETTES = ROOT / "lib/core/design/camp_palette.dart"
 CSS = ROOT / "website/site.css"
-CAMO = ROOT / "website/images/camo-black.svg"
+# The camouflage every other scheme's is made from: Army green's, which the
+# Playbook band shows in every scheme (camo-black.svg until #151, when Noir,
+# whose headers are plain, took Black's place).
+CAMO = ROOT / "website/images/camo-army.svg"
 BURST = ROOT / "website/images/burst.svg"
 BURST_CORAL = ROOT / "website/images/burst-coral.svg"
 BEGIN = "/* ---------- GENERATED SCHEMES (tools/make_web_schemes.py): do not edit by hand ---------- */"
@@ -59,7 +63,7 @@ SCHEMES = [
     ("light", "light", "Light"),
     ("skyblue", "sky", "Sky Blue"),
     ("candypop", "trueRoyal", "True Royal"),
-    ("graphite", "graphite", "Graphite"),
+    ("graphite", "nightfall", "Nightfall"),
     ("navy", "navySteel", "Navy Steel"),
     ("darkarmy", "forest", "Forest"),
     ("wildcat", "wildcat", "Central Wildcats"),
@@ -67,13 +71,21 @@ SCHEMES = [
     ("deserttan", "desertTan", "Desert Tan"),
     ("sugarrush", "sugarRush", "Sugar Rush"),
 ]
-# The coral starburst's color (#121): the app's coral, the trim of Black,
-# Army green and Graphite, and the colour the logo's B is drawn round.
+# The website's own scheme, the one :root is written in: the app's default.
+# Its stored value (what scheme.js calls it), its palette's name, its name.
+ROOT_SCHEME = ("dark", "noir", "Noir")
+# The coral starburst's color (#121): the app's coral, Army green's trim (and
+# Black's and Graphite's until #151), and the colour the logo's B is drawn
+# round.
 SITE_CORAL = (255, 0xFF, 0x7F, 0x66)
 # burst.svg's two colors: the star's mustard face and its lip.
 BURST_COLORS = ["#f2c230", "#a78418"]
-# camo-black.svg's colors: ground, big, mid, small (Black's camouflage).
-BLACK_CAMO = ["#23241F", "#161713", "#3A3C33", "#070706"]
+# The palette's four camouflage colors, in the order camo-army.svg has them:
+# the ground, then the big, mid and small blotches.
+CAMO_FIELDS = ["camoGround", "camoBig", "camoMid", "camoSmall"]
+# What a plain header's hero is drawn with, in place of the camouflage: the
+# page's dots on the page's color, as body has.
+PLAIN_HERO = "{ background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }"
 
 
 def palettes():
@@ -180,7 +192,7 @@ def burst(p):
 def block(value, name, p):
     light_page = lum(p["page"]) > 0.18
     # The trim is the app's mustard role, whatever its color (coral in
-    # Black, Army green and Graphite since #121); the red face its red.
+    # Army green since #121); the red face its red.
     trim, red = p["mustard"], p["red"]
     plain = p["plainHeader"]
     field = p["answerRow"]
@@ -227,38 +239,30 @@ def block(value, name, p):
     ]
     if plain:
         # Plain headers: the page's dots on the page's color, as body has.
-        lines.append(
-            f'html[data-scheme="{value}"] :is(.hero, .feature-hero) '
-            "{ background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }"
-        )
+        lines.append(f'html[data-scheme="{value}"] :is(.hero, .feature-hero) {PLAIN_HERO}')
     return "\n".join(lines)
 
 
-def check_root(black):
-    """The hand-written :root is Black: its colors must be the palette's."""
-    trim, red = black["mustard"], black["red"]
+def check_root(p):
+    """The hand-written :root is the website's own scheme, Noir: every token
+    a generated block would give it must be there with the palette's value,
+    and, its headers being plain, the rule that draws its heroes plain."""
+    value, _, name = ROOT_SCHEME
     css = CSS.read_text()
-    root = css[css.index(":root {"):css.index("}", css.index(":root {"))]
-    want = {
-        "--page": hex6(black["page"]), "--band": hex6(black["tabBar"]), "--text": hex6(black["text"]),
-        "--card": hex6(black["panel"]), "--trim": hex6(trim), "--drop": hex6(black["shadow"]),
-        "--rim": hex6(black["ink"]), "--ink": hex6(black["ink"]),
-        "--trim-text": hex6(readable(trim, [black["page"], black["tabBar"], black["panel"]])),
-        "--red": hex6(red), "--green": hex6(black["green"]), "--orange": hex6(black["orange"]),
-        "--blue": hex6(black["blue"]), "--purple": hex6(black["purple"]),
-        "--red-lip": hex6(lip(red)), "--green-lip": hex6(lip(black["green"])),
-        "--trim-lip": hex6(lip(trim)), "--orange-lip": hex6(lip(black["orange"])),
-        "--purple-lip": hex6(lip(black["purple"])),
-    }
+    root = css[css.index(":root {"):css.index("\n}", css.index(":root {"))]
     wrong = []
-    for token, value in want.items():
-        m = re.search(r"%s: (#[0-9a-fA-F]{6});" % re.escape(token), root)
-        if not m or m.group(1).lower() != value:
-            wrong.append(f"{token} is {m.group(1) if m else 'missing'}, the app's Black has {value}")
-    if burst(black) not in root:
-        wrong.append("--burst is not %s, the star in Black's trim" % burst(black))
+    for line in block(value, name, p).split("\n"):
+        m = re.fullmatch(r"  (--[\w-]+|color-scheme): (.+);", line)
+        if not m:
+            continue
+        token, want = m.groups()
+        got = re.search(r"^  %s: (.+);$" % re.escape(token), root, re.M)
+        if not got or got.group(1).lower() != want.lower():
+            wrong.append(f"{token} is {got.group(1) if got else 'missing'}, the app's {name} has {want}")
+    if p["plainHeader"] and f"html:not([data-scheme]) :is(.hero, .feature-hero) {PLAIN_HERO}" not in css:
+        wrong.append(f"the rule that draws {name}'s heroes plain is missing: html:not([data-scheme]) :is(.hero, .feature-hero) {PLAIN_HERO}")
     if wrong:
-        raise SystemExit("website/site.css :root is out of step with the app's Black scheme:\n  " + "\n  ".join(wrong))
+        raise SystemExit(f"website/site.css :root is out of step with the app's {name} scheme:\n  " + "\n  ".join(wrong))
 
 
 def write_burst():
@@ -276,21 +280,27 @@ def main():
     pal = palettes()
     blocks = [block(v, n, pal[k]) for v, k, n in SCHEMES]
     camo = CAMO.read_text()
-    check_root(pal["black"])
+    fill = r'fill="#[0-9A-Fa-f]{6}"'
+    if len(re.findall(fill, camo)) != len(CAMO_FIELDS):
+        raise SystemExit(f"{CAMO.name} no longer has four colors: the ground and three layers of blotches")
+    check_root(pal[ROOT_SCHEME[1]])
     write_burst()
-    for value, key, _ in SCHEMES:
+    # The website's own scheme too: its headers are plain, so it has none.
+    for value, key, _ in [ROOT_SCHEME] + SCHEMES:
         p = pal[key]
         target = ROOT / f"website/images/camo-{value}.svg"
         if p["plainHeader"]:
             target.unlink(missing_ok=True)
             continue
-        svg = camo
-        for old, field in zip(BLACK_CAMO, ["camoGround", "camoBig", "camoMid", "camoSmall"]):
-            svg = svg.replace(f'fill="{old}"', f'fill="{hex6(p[field]).upper()}"')
-        target.write_text(svg)
+        # The picture's four colors, in order, each swapped for the scheme's
+        # (Army green's own picture comes out as it went in).
+        colors = iter(hex6(p[field]).upper() for field in CAMO_FIELDS)
+        target.write_text(re.sub(fill, lambda _: 'fill="%s"' % next(colors), camo))
+    # camo-black.svg was Black's, and what the others were made from (#151).
+    (ROOT / "website/images/camo-black.svg").unlink(missing_ok=True)
     css = CSS.read_text()
     generated = (
-        BEGIN + "\n/* Every scheme but Black (:root above), from the app's palettes in\n"
+        BEGIN + "\n/* Every scheme but Noir (:root above), from the app's palettes in\n"
         "   lib/core/design/camp_palette.dart. Every page's <html> names Army\n"
         "   green, the site's default (#118); website/scheme.js sets\n"
         "   data-scheme to the one a visitor tapped, for a day (#111). */\n" + "\n".join(blocks) + "\n" + END + "\n"

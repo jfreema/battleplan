@@ -85,7 +85,7 @@ class DefaultSchemeController extends _$DefaultSchemeController {
   }
 }
 
-/// The scheme outside a team: the default ([defaultTeamScheme], Dark)
+/// The scheme outside a team: the default ([defaultTeamScheme], Noir)
 /// signed out, else my default.
 @Riverpod(keepAlive: true)
 TeamScheme appScheme(Ref ref) {
@@ -97,7 +97,7 @@ TeamScheme appScheme(Ref ref) {
   return auth.hasValue && auth.value == null ? defaultTeamScheme : mine;
 }
 
-/// My default ([DefaultSchemeController]), or Black while it's a saved
+/// My default ([DefaultSchemeController]), or Noir while it's a saved
 /// theme that isn't there (deleted, or not loaded yet, #82), as the Boot
 /// Camp Mix scheme it's drawn in (#85: [TeamSchemeLook.look]).
 TeamScheme usableDefault(Ref ref) =>

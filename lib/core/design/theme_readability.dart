@@ -118,10 +118,11 @@ typedef CampPair = ({CampColor fg, CampColor bg, Color fgColor, Color bgColor});
 /// tags' ink lettering on the trim, the current tab's trim tile on the tab
 /// bar, games, send and alerts on the page and on panels, your messages on
 /// the page, and, where the scheme's own header is plain (True Royal,
-/// #117), the header's lettering on the page, which is what it sits on
-/// there. What the app makes read by itself (second lines, colored
-/// words, the lettering on a colored block) isn't checked; the server checks
-/// the same pairs (`unreadableCampParts` in functions/src/admin/themes.ts).
+/// #117; Noir and Nightfall, #151), the header's lettering on the page,
+/// which is what it sits on there. What the app makes read by itself
+/// (second lines, colored words, the lettering on a colored block) isn't
+/// checked; the server checks the same pairs (`unreadableCampParts` in
+/// functions/src/admin/themes.ts).
 List<CampPair> campPairs(CampPalette p) {
   final field = p.panelText != p.text ? CampColor.camoGround : CampColor.panel;
   CampPair pair(CampColor fg, CampColor bg) =>
@@ -137,8 +138,8 @@ List<CampPair> campPairs(CampPalette p) {
     pair(CampColor.red, CampColor.page),
     pair(CampColor.red, CampColor.panel),
     pair(CampColor.balloon, CampColor.page),
-    // A scheme whose own header is plain (True Royal, #117): the
-    // header's lettering sits on the page there.
+    // A scheme whose own header is plain (True Royal, #117; Noir and
+    // Nightfall, #151): the header's lettering sits on the page there.
     if (p.touches.plainHeader) pair(CampColor.headerLettering, CampColor.page),
   ];
 }

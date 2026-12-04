@@ -1,9 +1,10 @@
 /* BattlePlan website (WEB-1, WEB-5). Plain CSS, no build step.
    Camo HQ (#94, owner's pick 2026-11-23) in the Team Shirt lettering (#104,
    owner's pick 2026-11-27): the site drawn the way the app draws Boot Camp
-   Mix. The colors written here (:root) are its default scheme's, Black;
-   every page's <html> asks for Army green, the site's default since #118,
-   and a visitor can tap any of the twelve (#111). Bubbly outlined titles
+   Mix. The colors written here (:root) are its default scheme's, Noir
+   (Black's until Noir took its place, #151); every page's <html> asks for
+   Army green, the site's default since #118, and a visitor can tap any of
+   the twelve (#111). Bubbly outlined titles
    on a hard olive
    shadow, candy push buttons, tags, and dog tags (#98: a face with a shine,
    sat on a lip of its own darker shade), panels with ink outlines and hard
@@ -53,66 +54,71 @@
   font-display: swap;
 }
 
-/* ---------- Color roles (Boot Camp Mix, Black; SPEC §7.4) ----------
-   page / band: the page and the alternate band (the app's tab bar).
-   text / muted: on the page, the band, and panels. card / rim / drop: a
-   panel, its ink outline, and its hard shadow (olive: ink wouldn't show on
-   black). trim: the color of tags, buttons, the star, and links. The
-   bright faces (red, green, ...) carry ink lettering in every place they're
-   used.
-   In Black, Army green and Graphite the trim is coral, the logo's, and the
-   red face is yellow (#121, owner 2026-11-27: "Go ahead make the change from
-   yellow to coral. Where it was previously red change it to yellow.", then
-   "the app's color scheme with the yellow-coral swap should change as well
-   for black, army green, and graphite"). tools/make_web_schemes.py checks
-   these against the app's Black. */
+/* ---------- Color roles (Boot Camp Mix, Noir; SPEC §7.4) ----------
+   page / band: the page and the alternate band (the app's tab bar; in
+   Noir both are black). text / muted: on the page, the band, and panels.
+   card / rim / drop: a panel, its ink outline, and its hard shadow (a
+   lighter gray: ink wouldn't show on black). trim: the color of tags,
+   buttons, the star, and links. The bright faces (red, green, ...) carry
+   ink lettering in every place they're used.
+   Noir took Black's place in the app, and so here (#151, owner 2026-12-03:
+   "Replace Graphite with Nightfall, and then replace Black with Noir."):
+   its trim is white, where Black's was the logo's coral, which Army green
+   alone keeps (#121, owner 2026-11-27: "Go ahead make the change from
+   yellow to coral. Where it was previously red change it to yellow.").
+   tools/make_web_schemes.py checks every color here against the app's
+   Noir. */
 :root {
   color-scheme: dark;
-  --page: #0d0d0c;
-  --band: #070707;
-  --dots: rgba(244, 234, 208, 0.055);
-  --text: #f4ead0;
-  --muted: #b5b1a2;
-  --hairline: rgba(244, 234, 208, 0.14);
-  --outline: rgba(244, 234, 208, 0.3);
-  --field: #1b1b19;
-  --card: #252522;
-  --rim: #23241f;
-  --card-muted: #c9c4b3;
-  --drop: #363a28;
-  --ink: #23241f;
+  --page: #000000;
+  --band: #000000;
+  --dots: rgba(255, 255, 255, 0.078);
+  --text: #ffffff;
+  --muted: #a1a1a6;
+  --hairline: rgba(255, 255, 255, 0.14);
+  --outline: rgba(255, 255, 255, 0.3);
+  --field: #0c0c0d;
+  --card: #151516;
+  --rim: #1e1e20;
+  --card-muted: #a1a1a6;
+  --drop: #2c2c30;
+  --ink: #1e1e20;
   --title: #ffffff;
-  --trim: #ff7f66;
-  --halftone: rgba(244, 234, 208, 0.12);
+  --trim: #f5f5f7;
+  /* No halftone over a plain header (the heroes, below). */
+  --halftone: transparent;
   /* The trim as words: made to read on the page, the band and a panel,
      so a light scheme has it darker and Army green lighter (#111). */
-  --trim-text: #ff7f66;
-  /* The star (.burst) is a picture, so it comes in two: burst-coral.svg
-     where the trim is coral, as here, and burst.svg, mustard, elsewhere. */
-  --burst: url("/images/burst-coral.svg");
+  --trim-text: #f5f5f7;
+  /* The star (.burst) is a picture, so it comes in two: burst.svg,
+     mustard, as here, and burst-coral.svg where the trim is the coral
+     (Army green). */
+  --burst: url("/images/burst.svg");
   /* Words set apart with no outline around them (a bold span, a question,
      a card's title): white here, the scheme's lettering elsewhere. */
   --strong: #ffffff;
   /* Lettering on a panel (a licorice button's): the page's, wherever the
      page's is changed around it, as on a hero. */
-  --card-text: #f4ead0;
+  --card-text: #ffffff;
   /* The name in the header is white on a navy drop: on a light band it's
      turned to black on a pale one. */
   --name-filter: none;
-  /* The heroes: the header's lettering on the camouflage, its ground, and
-     the camouflage itself. */
-  --hero-text: #f4ead0;
-  --hero-ground: #23241f;
-  --camo: url("/images/camo-black.svg");
+  /* The heroes: the header's lettering, the ground under it, and the
+     camouflage. Noir's headers are plain in the app, so it has no
+     camouflage here: its heroes are the page's color under the page's
+     dots (the rule under Heroes, below), as True Royal's and Nightfall's
+     are. A scheme with camouflage names its picture and its ground. */
+  --hero-text: #ffffff;
+  --hero-ground: #000000;
+  --camo: none;
 
-  /* Bright faces, as in the app's Black scheme. Its red one is yellow, the
-     mustard its trim was, since the trim took the coral (#121): the closing
-     slab, a card's first stripe, a disc, an app's badge. */
-  --red: #f2c230;
-  --green: #8dc63f;
-  --orange: #f2983a;
-  --blue: #4f93b9;
-  --purple: #9b79c4;
+  /* Bright faces, as in the app's Noir scheme: the closing slab, a card's
+     first stripe, a disc, an app's badge. */
+  --red: #ff6259;
+  --green: #5edc7f;
+  --orange: #ffb347;
+  --blue: #62aeff;
+  --purple: #b692ff;
   --sky: #93cfec;
   --cant: #ff8a80;
 
@@ -120,13 +126,13 @@
      face worked out as the app does (Candy.lipOf: the same hue, lightness
      x 0.66 and saturation x 0.85, or lightness x 0.46 under a face darker
      than 0.2). A face that isn't listed here carries its lip beside it. */
-  --green-lip: #5c7e2e;
-  --trim-lip: #da3212;
-  --red-lip: #a78418;
-  --orange-lip: #ad6519;
-  --purple-lip: #65468b;
-  --card-lip: #111110;
-  --page-lip: #060606;
+  --green-lip: #2fa04d;
+  --trim-lip: #9a9aab;
+  --red-lip: #d21b11;
+  --orange-lip: #c77b10;
+  --purple-lip: #611ced;
+  --card-lip: #0a0a0a;
+  --page-lip: #000000;
 
   --max: 1160px;
   --gutter: 20px;
@@ -312,7 +318,7 @@ h1 .eyebrow { text-wrap: wrap; }
 }
 .tag[data-s="army"] { background: #474c2b; color: #f4ead0; --lip: #2e311e; }
 .tag[data-s="light"] { background: #f2ebe0; color: #1a1a18; --lip: #bda277; }
-.tag[data-s="dark"] { background: #252522; color: #f4ead0; --lip: #111110; --shine: 0.09; --gloss: 0.25; }
+.tag[data-s="dark"] { background: #151516; color: #ffffff; --lip: #0a0a0a; --shine: 0.09; --gloss: 0.25; }
 .tag[data-s="navy"] { background: #101d3a; color: #f2f6ff; --lip: #090e19; --shine: 0.09; --gloss: 0.25; }
 .tag[data-s="skyblue"] { background: #bcd9f5; color: #0b1531; --lip: #4890d5; }
 
@@ -326,6 +332,11 @@ h1 .eyebrow { text-wrap: wrap; }
   --text: var(--hero-text); --muted: var(--hero-text); --strong: var(--hero-text);
   border-bottom: 3px solid var(--ink);
 }
+/* With no scheme named the site is Noir (:root), whose headers are plain in
+   the app (#151): the page's dots on the page's color, as body has, and as
+   the generated blocks give True Royal and Nightfall.
+   tools/make_web_schemes.py checks this rule is here. */
+html:not([data-scheme]) :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
 .hero::before, .feature-hero::before, .lp-board::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(circle, var(--halftone) 2px, transparent 2.4px) 0 0 / 11px 11px;
@@ -827,7 +838,7 @@ kbd, .ui {
 }
 
 /* ---------- GENERATED SCHEMES (tools/make_web_schemes.py): do not edit by hand ---------- */
-/* Every scheme but Black (:root above), from the app's palettes in
+/* Every scheme but Noir (:root above), from the app's palettes in
    lib/core/design/camp_palette.dart. Every page's <html> names Army
    green, the site's default (#118); website/scheme.js sets
    data-scheme to the one a visitor tapped, for a day (#111). */
@@ -989,44 +1000,45 @@ html[data-scheme="candypop"] {
 }
 html[data-scheme="candypop"] :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
 html[data-scheme="graphite"] {
-  /* Graphite */
+  /* Nightfall */
   color-scheme: dark;
-  --page: #2b323b;
-  --band: #1e242b;
-  --dots: rgba(241, 244, 247, 0.059);
-  --text: #f1f4f7;
-  --muted: #aeb8c4;
-  --hairline: rgba(241, 244, 247, 0.14);
-  --outline: rgba(241, 244, 247, 0.3);
-  --field: #2e2a2d;
-  --card: #3a434e;
-  --rim: #070a0d;
-  --card-muted: #aeb8c4;
-  --drop: #070a0d;
-  --ink: #070a0d;
-  --trim: #ff7f66;
-  --trim-text: #ff8f75;
-  --strong: #f1f4f7;
-  --card-text: #f1f4f7;
+  --page: #23252a;
+  --band: #191a1e;
+  --dots: rgba(255, 255, 255, 0.059);
+  --text: #f4f5f7;
+  --muted: #a9aeb8;
+  --hairline: rgba(244, 245, 247, 0.14);
+  --outline: rgba(244, 245, 247, 0.3);
+  --field: #2a2c31;
+  --card: #31343a;
+  --rim: #0b0c0e;
+  --card-muted: #a9aeb8;
+  --drop: #0b0c0e;
+  --ink: #0b0c0e;
+  --trim: #7db5ff;
+  --trim-text: #7db5ff;
+  --strong: #f4f5f7;
+  --card-text: #f4f5f7;
   --name-filter: none;
-  --halftone: rgba(255, 255, 255, 0.122);
-  --hero-text: #f1f4f7;
-  --hero-ground: #333b45;
-  --camo: url("/images/camo-graphite.svg");
-  --burst: url("/images/burst-coral.svg");
-  --red: #f2c230;
-  --green: #8dc63f;
-  --orange: #f5a93a;
-  --blue: #5aa7f0;
-  --purple: #b49af0;
-  --green-lip: #5c7e2e;
-  --trim-lip: #da3212;
-  --red-lip: #a78418;
-  --orange-lip: #b17217;
-  --purple-lip: #6333d1;
-  --card-lip: #272c32;
-  --page-lip: #1d2126;
+  --halftone: transparent;
+  --hero-text: #f4f5f7;
+  --hero-ground: #23252a;
+  --camo: none;
+  --burst: url("/images/burst.svg");
+  --red: #ff6259;
+  --green: #6fd67a;
+  --orange: #ffb454;
+  --blue: #4fd1d9;
+  --purple: #c98bff;
+  --green-lip: #389e43;
+  --trim-lip: #136fe8;
+  --red-lip: #d21b11;
+  --orange-lip: #cf7c11;
+  --purple-lip: #8918ec;
+  --card-lip: #212226;
+  --page-lip: #101113;
 }
+html[data-scheme="graphite"] :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
 html[data-scheme="navy"] {
   /* Navy Steel */
   color-scheme: dark;
