@@ -34,7 +34,7 @@ Don't pick the Kids category or "made for kids": accounts are for adults, and pl
 
 ## Version information
 
-**What's New in This Version** (1.2, approved by Apple by 2026-11-10; then 1.3, live since 2026-11-11, and 1.4.1, live since 2026-11-13, ROADMAP tasks 375 and 382, each with its What's New below; then 1.4.2, approved by Apple by 2026-11-19 (build 492), which closed it to new builds; then 1.4.3, approved by Apple by 2026-11-21, which closed it too (task 431); then 1.4.4, live by 2026-11-23 (task 452); then 1.4.5, submitted for review on 2026-11-24 with build 570 and live that day, task 463; then 1.4.6, submitted for review on 2026-11-27 with build 581 and live on 2026-11-28, which closed it to new builds, task 476; then 1.4.7, submitted for review on 2026-11-28 with build 600 and live on 2026-11-29, which closed it to new builds, tasks 495 and 496; then 1.4.8, submitted for review on 2026-11-29 with build 612, task 507; then 1.4.9, task 508; 4,000 characters). Version 1.1 went out on 2026-11-05, built on 2026-11-04 from `3d84c33` in Gumdrop Army; its What's New and description are in `git show 85053f7:docs/STORE-LISTING.md`.
+**What's New in This Version** (1.2, approved by Apple by 2026-11-10; then 1.3, live since 2026-11-11, and 1.4.1, live since 2026-11-13, ROADMAP tasks 375 and 382, each with its What's New below; then 1.4.2, approved by Apple by 2026-11-19 (build 492), which closed it to new builds; then 1.4.3, approved by Apple by 2026-11-21, which closed it too (task 431); then 1.4.4, live by 2026-11-23 (task 452); then 1.4.5, submitted for review on 2026-11-24 with build 570 and live that day, task 463; then 1.4.6, submitted for review on 2026-11-27 with build 581 and live on 2026-11-28, which closed it to new builds, task 476; then 1.4.7, submitted for review on 2026-11-28 with build 600 and live on 2026-11-29, which closed it to new builds, tasks 495 and 496; then 1.4.8, submitted for review on 2026-11-29 with build 612, task 507; then 1.4.9, task 508; then 1.5.0, submitted for review on 2026-12-01 with build 632 and approved by 2026-12-04, which closed it to new builds; then 1.5.1, task 534; 4,000 characters). Version 1.1 went out on 2026-11-05, built on 2026-11-04 from `3d84c33` in Gumdrop Army; its What's New and description are in `git show 85053f7:docs/STORE-LISTING.md`.
 
 ```
 A whole new look, Open Field, with five color schemes: Army green, the default, plus Light, Dark, Navy, and Light blue. Everyone picks the scheme they see for each team, and a default for the rest.
@@ -43,6 +43,17 @@ Also new:
 • Dues: track who owes and who's paid for uniforms and team fees, partial payments included, and show everyone how to pay the team. Coaches see who owes what, person by person. People pay each other directly, outside the app
 • Your icon: a photo, or your initials on a color you pick, beside your messages in chat
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
+```
+
+**What's New in 1.5.1** (ROADMAP task 534; the version after 1.5.0, which Apple approved by 2026-12-04, so Release iOS runs 27 and 28 stopped at its version check before building. Everything made since the 1.5.0 build (632, `9556525`) that people see: Black's and Graphite's new looks (tasks 531 and 533, #151) and a place that's only a pin on Google Maps named everywhere (529, #149). The server's fixes (528, #150, and 530, #148) reach everyone with Release to prod, so they aren't listed. The description already says Black and Graphite, as 1.5.0's does):
+
+```
+New looks for two color schemes:
+• Black is pure black with white trim and plain headers
+• Graphite is charcoal with blue trim and plain headers
+
+Also fixed:
+• An event placed with only a pin on Google Maps says "Pinned on Google Maps" on the schedule, the chat card, Add to calendar, and reminders
 ```
 
 **What's New in 1.5.0** (ROADMAP tasks 518 to 521 and 523 to 526; the owner's requests of 2026-12-01, and "Also once done I want it to be version 1.5.0". Everything made since the 1.4.9 build (622, `5ba3a99`) that people see: an event's times on a dial that snaps to five minutes (518, #137, and 525, #144), a team event's title from a list (519, #138), the Place box's past places (520, #139) and places from Google Maps (523, #140, and 526, #145), and sharing a play with another team (521, #141). The platform's default color scheme (522, #142) and the theme editor's See-through slider (516, #135) are for super admins only. 1.4.9 is still Waiting for Review as this is written, and App Store Connect takes no new version while one is in review, so 1.5.0 is made there once 1.4.9 is approved (or taken out of review), with this text and the description below, whose Schedule section says places are found on Google Maps and whose Plays line says a play can go to another team's coach; the review notes and screenshots carry over.)

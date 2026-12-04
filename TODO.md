@@ -244,4 +244,4 @@ Everything asked for on 2026-12-01 (#137 to #142, #144, #145) is in, and the app
 - [x] **Release to prod**: run 93 on `9556525`.
 - [x] **Release Android**, track `production`: run 31 on `05b5bff` built `633 (1.5.0)` (runs 29 and 30 ran GitHub's machine out of memory, fixed in `05b5bff`, ROADMAP task 527). In the Play Console it has the 1.5.0 notes from docs/STORE-LISTING-PLAY.md and was sent for review, full rollout once approved.
 - [x] **iOS**: Apple approved 1.4.9 (622) while it was in review, so it's live. Release iOS run 26 on `9556525` built 632, and version 1.5.0 in App Store Connect, with the What's New and description from docs/STORE-LISTING.md, was submitted for review, released automatically once approved.
-- [ ] Once both are approved: the next release is 1.5.1 (patch numbers again).
+- [x] Apple approved 1.5.0 by 2026-12-04, so Release iOS runs 27 and 28 stopped at the version check; the app is 1.5.1 (ROADMAP task 534), whose What's New is in docs/STORE-LISTING.md.
