@@ -1187,20 +1187,31 @@ class _ContactDialogState extends State<_ContactDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Scrolls when the keyboard leaves it too little room (#158: on a
+    // phone it drew its counters and Stop sharing over each other), with
+    // room between the help and the boxes, no character counts (the limits
+    // are enforced, and the errors say them), and Stop sharing under the
+    // boxes, so Cancel and Save keep one row.
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.contactInfoTitle),
       content: Form(
         key: _form,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(l10n.contactInfoHelp(widget.team)),
+            const SizedBox(height: Space.lg),
             TextFormField(
               controller: _phone,
               autofocus: true,
               keyboardType: TextInputType.phone,
               maxLength: Limits.contactPhoneMax,
-              decoration: InputDecoration(labelText: l10n.contactPhoneLabel),
+              decoration: InputDecoration(
+                labelText: l10n.contactPhoneLabel,
+                counterText: '',
+              ),
               validator: (v) => v == null || v.trim().isEmpty
                   ? null
                   : hasDialableDigits(v) &&
@@ -1208,27 +1219,36 @@ class _ContactDialogState extends State<_ContactDialog> {
                   ? null
                   : l10n.contactPhoneInvalid(Limits.contactPhoneMax),
             ),
+            const SizedBox(height: Space.md),
             TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               maxLength: Limits.contactEmailMax,
-              decoration: InputDecoration(labelText: l10n.contactEmailLabel),
+              decoration: InputDecoration(
+                labelText: l10n.contactEmailLabel,
+                counterText: '',
+              ),
               validator: (v) => v == null || v.trim().isEmpty
                   ? null
                   : looksLikeEmail(v.trim())
                   ? null
                   : l10n.contactEmailInvalid,
             ),
+            if (widget.canStop) ...[
+              const SizedBox(height: Space.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop((phone: null, email: null)),
+                  child: Text(l10n.stopSharingContact),
+                ),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
-        if (widget.canStop)
-          TextButton(
-            onPressed: () =>
-                Navigator.of(context).pop((phone: null, email: null)),
-            child: Text(l10n.stopSharingContact),
-          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),

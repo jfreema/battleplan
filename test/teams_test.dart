@@ -1149,6 +1149,76 @@ void main() {
       expect(members.calls, isEmpty);
     });
 
+    // #158 (owner, 2026-12-05: "In the team when I go to edit the phone
+    // number and click on the phone number box it gets real messy with text
+    // overlapping things"): on a phone with the keyboard up, the dialog ran
+    // out of room and drew its counters and Stop sharing over each other.
+    testWidgets('with the keyboard up on a phone, Contact info scrolls and '
+        'nothing in it overlaps', (tester) async {
+      final members = FakeMemberRepository([...people])
+        ..contacts['y_coach'] = (
+          phone: '2255550100',
+          email: 'coach@example.com',
+        );
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: {'y': testGroup('y', 'Cyclone 12U Black')},
+        memberRepo: members,
+        size: const Size(390, 844),
+      );
+      await go(tester, '/g/y/team');
+      await tester.tap(find.text('Jordan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit my phone and email'));
+      await tester.pumpAndSettle();
+      // The phone's keyboard takes the bottom of the window.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final dialog = find.byType(AlertDialog);
+      // The parts in order down the dialog, none on another, as far as it
+      // scrolls.
+      final parts = [
+        for (final part in [
+          find.textContaining('Everyone on Cyclone 12U Black'),
+          find.widgetWithText(TextFormField, 'Phone'),
+          find.widgetWithText(TextFormField, 'Email'),
+          find.widgetWithText(TextButton, 'Stop sharing'),
+        ])
+          find.descendant(of: dialog, matching: part),
+      ];
+      final scrollable = find.descendant(
+        of: dialog,
+        matching: find.byType(Scrollable),
+      );
+      for (var i = 1; i < parts.length; i++) {
+        await tester.scrollUntilVisible(
+          parts[i],
+          40,
+          scrollable: scrollable.first,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(parts[i]).top,
+          greaterThanOrEqualTo(tester.getRect(parts[i - 1]).bottom),
+          reason: '$i',
+        );
+      }
+      // No character counts ("10/30") to crowd the boxes.
+      expect(find.textContaining('/30'), findsNothing);
+      expect(find.textContaining('/254'), findsNothing);
+      // Cancel and Save share one row, above the keyboard.
+      final cancel = tester.getRect(find.widgetWithText(TextButton, 'Cancel'));
+      final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
+      expect(cancel.center.dy, closeTo(save.center.dy, 1));
+      expect(save.bottom, lessThanOrEqualTo(844 - 336));
+      // Stop sharing still stops.
+      await tester.tap(find.widgetWithText(TextButton, 'Stop sharing'));
+      await tester.pumpAndSettle();
+      expect(members.calls, ['contact coach null null']);
+    });
+
     testWidgets('on an archived team I can only stop sharing', (tester) async {
       final members = FakeMemberRepository([
         people.first.copyWith(contactPhone: '555 0100'),
