@@ -23,7 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Private Messages (CHAT-19, #155): my direct conversations, newest
+/// Messages (CHAT-19, #155): my direct conversations, newest
 /// first, each with the other person's photo and name, the newest message,
 /// when, and how many I haven't read. New message starts one with anyone
 /// on my teams.

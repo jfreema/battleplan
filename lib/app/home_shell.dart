@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The top of the app (SPEC §5.1): Teams at `/teams`, Private Messages at
+/// The top of the app (SPEC §5.1): Teams at `/teams`, Messages at
 /// `/messages` (#155) and Profile at `/profile`, with a bottom bar on
 /// phones or a left rail at 840 px and up, the way a team's tabs are. A
 /// team's back arrow comes back here. A super admin's rail has the Admin
@@ -23,7 +23,7 @@ import 'package:material_ui/material_ui.dart';
 class HomeShell extends ConsumerWidget {
   const new({required this.tab, required this.child, super.key});
 
-  /// 0 for Teams, 1 for Private Messages, 2 for Profile.
+  /// 0 for Teams, 1 for Messages, 2 for Profile.
   final int tab;
   final Widget child;
 
@@ -33,7 +33,7 @@ class HomeShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final superAdmin = watchSuperAdmin(ref);
-    // Private Messages counts the conversations with unread messages, as
+    // Messages counts the conversations with unread messages, as
     // its envelope in the header did (CHAT-19), at the icon's top right as
     // a team's Chat tab counts.
     final unread = ref.watch(directUnreadCountProvider);
@@ -61,7 +61,7 @@ class HomeShell extends ConsumerWidget {
       entry(AppIcons.person, l10n.tabProfile),
     ];
     void select(int i) => context.go(paths[i]);
-    // Back on Private Messages or Profile goes to Teams, the first tab, as
+    // Back on Messages or Profile goes to Teams, the first tab, as
     // Android's bottom bars do (#18); on Teams it leaves the app.
     Widget back(Widget shell) =>
         tab == 0 ? shell : ShellBack(to: paths[0], child: shell);

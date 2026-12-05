@@ -197,13 +197,13 @@ void main() {
   });
 
   // Step 6: the rest of the pages opened on top.
-  testWidgets('Private Messages goes back to the team that opened it, by '
+  testWidgets('Messages goes back to the team that opened it, by '
       'name; on Teams it is a tab, with no back (#155)', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpTeam(tester, scheme: TeamScheme.army);
     await tester.tap(find.byType(MessagesButton));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(PageTitle, 'Private Messages'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Messages'), findsOneWidget);
     // Over the team, as before, not the top's tabs.
     expect(find.byType(HomeShell), findsNothing);
     await tester.tap(find.bySemanticsLabel('Back, Thunder U14'));
@@ -214,14 +214,14 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(OpenFieldTabBar),
-        matching: find.text('Private Messages'),
+        matching: find.text('Messages'),
       ),
     );
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(TopLevelBar),
-        matching: find.text('Private Messages'),
+        matching: find.text('Messages'),
       ),
       findsOneWidget,
     );
@@ -344,7 +344,7 @@ void main() {
           await tester.tap(find.byType(MessagesButton));
           await tester.pumpAndSettle();
         },
-        'Private Messages',
+        'Messages',
       ),
     ]) {
       await open();
@@ -394,7 +394,7 @@ void main() {
             )
             .first,
       );
-      // Private Messages has no conversations here: its empty state.
+      // Messages has no conversations here: its empty state.
       final page = tester.getRect(
         route == '/messages'
             ? find.byType(EmptyState)

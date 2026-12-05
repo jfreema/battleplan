@@ -10,14 +10,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Private Messages in a team's header (CHAT-19), beside the bell: the
+/// Messages in a team's header (CHAT-19), beside the bell: the
 /// envelope with how many conversations have unread messages (muted ones
-/// left out), 1 to 99+. It opens Private Messages over the team, back to
-/// it by name. On Teams, Private Messages is a tab instead (#155).
+/// left out), 1 to 99+. It opens Messages over the team, back to
+/// it by name. On Teams, Messages is a tab instead (#155).
 class MessagesButton extends ConsumerWidget {
   const new({this.backLabel, super.key});
 
-  /// What Private Messages' back label says (#14): the team's name, or
+  /// What Messages' back label says (#14): the team's name, or
   /// null for the chevron alone while it loads.
   final String? backLabel;
 

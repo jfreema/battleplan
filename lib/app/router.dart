@@ -494,7 +494,7 @@ GoRouter router(Ref ref) {
         path: '/notifications',
         builder: (_, _) => const NotificationsScreen(),
       ),
-      // Private Messages: direct conversations (CHAT-19), one of them, and
+      // Messages: direct conversations (CHAT-19), one of them, and
       // one opened at a message from a notification (NOTIF-6) or a search
       // (CHAT-20, `?at=` its time). Siblings rather than children, so
       // opening a conversation from a profile goes back to the profile, and

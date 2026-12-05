@@ -515,7 +515,7 @@ void main() {
         );
 
     testWidgets("on a phone it's in a team's header on every tab, before "
-        'Private Messages, and opens over the team', (tester) async {
+        'Messages, and opens over the team', (tester) async {
       await pump(tester, boss);
       // "Docs" on the phone's tab bar (#64).
       for (final tab in ['Chat', 'Schedule', 'Docs', 'Plays']) {
@@ -525,7 +525,7 @@ void main() {
         expect(button, findsOneWidget, reason: tab);
         expect(
           tester.getCenter(button).dx,
-          lessThan(tester.getCenter(find.byTooltip('Private Messages')).dx),
+          lessThan(tester.getCenter(find.byTooltip('Messages')).dx),
           reason: tab,
         );
         // A 48 px tap target, as the header's other icons.
@@ -554,7 +554,7 @@ void main() {
       expect(path(tester), '/teams');
       final button = find.byTooltip('Super Admin Panel');
       expect(button, findsOneWidget);
-      // Before the bell; Private Messages is a tab here (#155).
+      // Before the bell; Messages is a tab here (#155).
       expect(
         tester.getCenter(button).dx,
         lessThan(tester.getCenter(find.byType(NotificationBell)).dx),

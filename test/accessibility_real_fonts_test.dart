@@ -210,7 +210,7 @@ void main() {
     }
   }
 
-  // #155: Private Messages joined Teams and Profile at the bottom of the
+  // #155: Messages joined Teams and Profile at the bottom of the
   // top, its whole name, which keeps the bar's size on the narrowest phone
   // and steps down with the others at larger text.
   for (final width in [320.0, 390.0]) {
@@ -223,7 +223,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pumpTeam(tester, scheme: TeamScheme.army, size: Size(width, 780));
         await goTo(tester, '/teams');
-        const labels = ['Teams', 'Private Messages', 'Profile'];
+        const labels = ['Teams', 'Messages', 'Profile'];
         Finder label(String text) => find.descendant(
           of: find.byType(OpenFieldTabBar),
           matching: find.text(text),

@@ -146,7 +146,7 @@ class TeamsScreen extends ConsumerWidget {
           children: [
             // The page's name where a team's is, and notifications, which
             // cover every team; before them, the Admin panel for super
-            // admins. Private Messages is a tab beside Teams now (#155).
+            // admins. Messages is a tab beside Teams now (#155).
             TopLevelBar(
               title: l10n.tabTeams,
               // Over the cards' column on a wide screen (#29).

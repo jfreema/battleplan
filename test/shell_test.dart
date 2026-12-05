@@ -1348,7 +1348,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Teams'), findsWidgets);
       expect(find.byType(TopLevelBar), findsOneWidget);
-      // Private Messages is a tab of the top (#155): no back, and Android's
+      // Messages is a tab of the top (#155): no back, and Android's
       // Back goes to Teams, as on Profile.
       await scenes.goTo(tester, '/messages');
       expect(find.byTooltip('Back'), findsNothing);

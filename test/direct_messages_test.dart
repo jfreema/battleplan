@@ -464,32 +464,32 @@ void main() {
         safety: safety,
         size: phoneSize,
       );
-      // On Teams, the top, whose bar has Private Messages (#155).
+      // On Teams, the top, whose bar has Messages (#155).
       router(tester).go('/teams');
       await tester.pumpAndSettle();
       return safety;
     }
 
-    /// Private Messages in the bottom bar on Teams (#155).
+    /// Messages in the bottom bar on Teams (#155).
     Finder messagesTab() => find.descendant(
       of: find.byType(OpenFieldTabBar),
-      matching: find.text('Private Messages'),
+      matching: find.text('Messages'),
     );
 
-    /// The count on Private Messages' tab, if any.
+    /// The count on Messages' tab, if any.
     Finder tabCount(String count) => find.descendant(
       of: find.byType(OpenFieldTabBar),
       matching: find.text(count),
     );
 
-    testWidgets('the Private Messages tab counts unread conversations and '
+    testWidgets('the Messages tab counts unread conversations and '
         'opens them, newest first, with "You:" before mine', (tester) async {
       final handle = tester.ensureSemantics();
       await openMessages(tester);
       // Between Teams and Profile, with the count on its envelope; no
       // envelope in the Teams header any more.
       expect(
-        find.bySemanticsLabel('Private Messages, 1 unread, Tab 2 of 3'),
+        find.bySemanticsLabel('Messages, 1 unread, Tab 2 of 3'),
         findsOneWidget,
       );
       expect(tabCount('1'), findsOneWidget);
@@ -507,13 +507,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(TopLevelBar),
-          matching: find.text('Private Messages'),
+          matching: find.text('Messages'),
         ),
         findsOneWidget,
       );
       expect(find.byType(BackChevron), findsNothing);
       expect(
-        find.bySemanticsLabel('Private Messages, 1 unread, Tab 2 of 3'),
+        find.bySemanticsLabel('Messages, 1 unread, Tab 2 of 3'),
         findsOneWidget,
       );
       expect(find.text('See you at 6'), findsOneWidget);
@@ -555,10 +555,7 @@ void main() {
     testWidgets("a muted conversation doesn't count", (tester) async {
       final handle = tester.ensureSemantics();
       await openMessages(tester, mutedAlex: true);
-      expect(
-        find.bySemanticsLabel('Private Messages, Tab 2 of 3'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Messages, Tab 2 of 3'), findsOneWidget);
       expect(tabCount('1'), findsNothing);
       handle.dispose();
     });
