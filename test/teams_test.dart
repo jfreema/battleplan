@@ -1049,6 +1049,74 @@ void main() {
       expect(find.text('(555) 010-0199'), findsNothing);
     });
 
+    testWidgets("Contact info offers my profile's phone, and a new one "
+        "there is my profile's too (#157)", (tester) async {
+      final members = FakeMemberRepository([...people]);
+      final users = FakeUserRepository()..phone = '225 555 0100';
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: youth,
+        memberRepo: members,
+        users: users,
+      );
+      await go(tester, '/g/y/team');
+      await tester.tap(find.text('Jordan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share my phone and email'));
+      await tester.pumpAndSettle();
+      // The profile's number and the account's email are offered, and the
+      // phone says where it comes from.
+      expect(
+        find.widgetWithText(TextFormField, '225 555 0100'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'The one on your profile. A new number here changes it there and '
+          'on your other teams.',
+        ),
+        findsOneWidget,
+      );
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(members.calls, ['contact coach 225 555 0100 coach@example.com']);
+      expect(users.phone, '225 555 0100');
+
+      // A new number here goes on the profile.
+      await tester.tap(find.text('Edit my phone and email'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Phone'),
+        '225 555 0199',
+      );
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(
+        members.calls.last,
+        'contact coach 225 555 0199 coach@example.com',
+      );
+      expect(users.phone, '225 555 0199');
+
+      // Blank keeps the phone off this team, and the profile's stays.
+      await tester.tap(find.text('Edit my phone and email'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextFormField, 'Phone'), '');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(members.calls.last, 'contact coach null coach@example.com');
+      expect(users.phone, '225 555 0199');
+
+      // So does Stop sharing.
+      await tester.tap(find.text('Edit my phone and email'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stop sharing'));
+      await tester.pumpAndSettle();
+      expect(members.calls.last, 'contact coach null null');
+      expect(users.phone, '225 555 0199');
+    });
+
     testWidgets("someone else's card shows what they share, and nothing to "
         'edit', (tester) async {
       await pumpApp(

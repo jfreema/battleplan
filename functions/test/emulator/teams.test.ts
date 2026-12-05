@@ -1390,6 +1390,59 @@ describe('the icon color on memberships (SET-8)', () => {
   });
 });
 
+describe("a profile's phone number reaches the teams that share one (#157)", () => {
+  const contacts = () => db().collection(Collections.memberContacts);
+  const shared = async (g: string) => (await contacts().doc(`${g}_lee`).get()).data();
+  const userUpdated = (before: object, after: object) =>
+    (onUserUpdated as unknown as { run: (e: object) => Promise<void> }).run({
+      data: {
+        before: { data: () => before },
+        after: { data: () => after, ref: db().collection(Collections.users).doc('lee') },
+      },
+      params: { uid: 'lee' },
+    });
+  const profile = { displayName: 'Lee Kim', photoPath: null };
+  const at = Timestamp.fromMillis(Date.now() - 60_000);
+  beforeEach(async () => {
+    // A phone and an email on open, a phone alone on archived, an email
+    // alone on suspended, and a phone on someone else's.
+    await contacts().doc('open_lee').set({ groupId: 'open', uid: 'lee', phone: '225 555 0100', email: 'lee@example.com', updatedAt: at });
+    await contacts().doc('archived_lee').set({ groupId: 'archived', uid: 'lee', phone: '225 555 0177', email: null, updatedAt: at });
+    await contacts().doc('suspended_lee').set({ groupId: 'suspended', uid: 'lee', phone: null, email: 'lee@example.com', updatedAt: at });
+    await contacts().doc('open_sam').set({ groupId: 'open', uid: 'sam', phone: '225 555 0123', email: null, updatedAt: at });
+  });
+
+  it('a new number replaces every shared phone, and leaves teams sharing only an email alone', async () => {
+    await db().collection(Collections.users).doc('lee').update({ phone: '225 555 0199' });
+    await userUpdated({ ...profile, phone: '225 555 0100' }, { ...profile, phone: '225 555 0199' });
+    expect(await shared('open')).toMatchObject({ phone: '225 555 0199', email: 'lee@example.com' });
+    expect((await shared('open'))!.updatedAt.toMillis()).toBeGreaterThan(at.toMillis());
+    expect(await shared('archived')).toMatchObject({ phone: '225 555 0199', email: null });
+    expect(await shared('suspended')).toMatchObject({ phone: null, email: 'lee@example.com' });
+    expect((await contacts().doc('open_sam').get()).get('phone')).toBe('225 555 0123');
+  });
+
+  it('removing it takes the phone off, and deletes a record left with nothing', async () => {
+    await db().collection(Collections.users).doc('lee').update({ phone: null });
+    await userUpdated({ ...profile, phone: '225 555 0100' }, { ...profile, phone: null });
+    expect(await shared('open')).toMatchObject({ phone: null, email: 'lee@example.com' });
+    expect(await shared('archived')).toBeUndefined();
+    expect(await shared('suspended')).toMatchObject({ phone: null, email: 'lee@example.com' });
+  });
+
+  it('a late run for an older change copies the newest number', async () => {
+    await db().collection(Collections.users).doc('lee').update({ phone: '225 555 0142' });
+    await userUpdated({ ...profile, phone: '225 555 0100' }, { ...profile, phone: '225 555 0199' });
+    expect((await shared('open'))!.phone).toBe('225 555 0142');
+  });
+
+  it("a change to anything else leaves the shared phones as they are", async () => {
+    await db().collection(Collections.users).doc('lee').update({ phone: '225 555 0199', themeMode: 'dark' });
+    await userUpdated({ ...profile, themeMode: 'system' }, { ...profile, themeMode: 'dark' });
+    expect((await shared('open'))!.phone).toBe('225 555 0100');
+  });
+});
+
 describe('the chat says who joined (CHAT-10, #101)', () => {
   const joinLines = async (uid: string) =>
     (await db().collection(Collections.messages).where('systemEvent.actorId', '==', uid).get()).docs

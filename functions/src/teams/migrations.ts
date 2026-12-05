@@ -2,10 +2,11 @@
 // in ops/migrations (ARCH §6.4, #48).
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
+import { profilePhone } from '../accounts/service.js';
 import { audit } from '../audit/service.js';
 import { DELETED_USER_NAME, isNamelessJoinLine, joinedLine, rebuildLastMessagePreview } from '../chat/service.js';
 import { db } from '../shared/admin.js';
-import { Collections } from '../shared/constants.js';
+import { Collections, Limits } from '../shared/constants.js';
 
 /** Teams made before this kept the old default of a reminder the day before (#48). */
 export const REMINDERS_OFF_BEFORE = new Date('2026-11-01T00:00:00-05:00');
@@ -239,4 +240,65 @@ export async function nameOldJoinLines(now = new Date()): Promise<number | null>
   });
   logger.info('join_lines_named', { lines: named.length, nameless: nameless.length });
   return named.length;
+}
+
+/**
+ * #157: people who shared a phone with a team (TEAM-10) before profiles
+ * had one get it on their profile, the one they saved last when they've
+ * shared more than one, so Profile shows the number their teams see.
+ * Profiles with a phone already, accounts that are gone, and a number the
+ * profile's rules wouldn't take (no digit, over 30 characters) are left
+ * alone. Writing it runs onUserUpdated, which puts that number on each of
+ * their teams that shows a phone. It runs once, recorded in
+ * `ops/migrations.profilePhonesFilled`; one audit entry says how many.
+ * Returns how many profiles it filled, or null when it had run before.
+ */
+export async function fillProfilePhones(now = new Date()): Promise<number | null> {
+  if ((await migrations().get()).get('profilePhonesFilled') != null) return null;
+  const claimed = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(migrations());
+    if (snap.get('profilePhonesFilled') != null) return false;
+    tx.set(migrations(), { profilePhonesFilled: { startedAt: Timestamp.fromDate(now) } }, { merge: true });
+    return true;
+  });
+  if (!claimed) return null;
+  // Each person's newest shared phone.
+  const newest = new Map<string, { phone: string; at: number }>();
+  const shared = await db().collection(Collections.memberContacts).where('phone', '!=', null).get();
+  for (const d of shared.docs) {
+    const uid = String(d.get('uid') ?? '');
+    const raw = d.get('phone');
+    const phone = typeof raw === 'string' ? raw.trim() : '';
+    if (!uid || !/[0-9]/.test(phone) || phone.length > Limits.contactPhoneMax) continue;
+    const at = (d.get('updatedAt') as Timestamp | undefined)?.toMillis?.() ?? 0;
+    const seen = newest.get(uid);
+    if (!seen || at > seen.at) newest.set(uid, { phone, at });
+  }
+  const uids = [...newest.keys()];
+  let filled = 0;
+  for (let i = 0; i < uids.length; i += 100) {
+    const profiles = await db().getAll(...uids.slice(i, i + 100).map((uid) => db().collection(Collections.users).doc(uid)));
+    const batch = db().batch();
+    for (const p of profiles) {
+      if (!p.exists || profilePhone(p.data() ?? {}) != null) continue;
+      batch.update(p.ref, { phone: newest.get(p.id)!.phone });
+      filled++;
+    }
+    await batch.commit();
+  }
+  await migrations().set({ profilePhonesFilled: { ranAt: Timestamp.fromDate(now), count: filled } }, { merge: true });
+  await audit({
+    actorId: SYSTEM_ACTOR,
+    action: 'profilePhonesFilled',
+    targetType: 'platform',
+    targetId: 'profilePhonesFilled',
+    after: {
+      profiles: filled,
+      note:
+        `${filled} ${filled === 1 ? 'profile has' : 'profiles have'} the phone number ` +
+        `${filled === 1 ? 'its person' : 'their people'} shared with a team (#157), now that profiles keep one.`,
+    },
+  });
+  logger.info('profile_phones_filled', { profiles: filled, shared: shared.size });
+  return filled;
 }

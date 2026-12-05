@@ -294,6 +294,27 @@ export async function deleteSharedContact(groupId: string, uid: string): Promise
 }
 
 /**
+ * Puts the phone number on someone's profile (#157) on every team they
+ * share a phone with (TEAM-10), so it's one number wherever it shows,
+ * archived teams too. With none on the profile any more, those teams stop
+ * showing a phone, and a record left with neither phone nor email is
+ * deleted, as Stop sharing does. Teams they share only an email with, or
+ * nothing, stay as they are: sharing is still each team's choice. Returns
+ * how many records changed.
+ */
+export async function updateSharedPhones(uid: string, phone: string | null): Promise<number> {
+  let changed = 0;
+  await forEachPage(db().collection(Collections.memberContacts).where('uid', '==', uid), (batch, d) => {
+    const shared = d.get('phone') ?? null;
+    if (shared == null || shared === phone) return;
+    changed++;
+    if (phone == null && d.get('email') == null) batch.delete(d.ref);
+    else batch.update(d.ref, { phone, updatedAt: FieldValue.serverTimestamp() });
+  });
+  return changed;
+}
+
+/**
  * Takes back every member's own color scheme for a team (SET-2, #73): the
  * `colorScheme` each picked in Team settings → Color scheme, so everyone
  * sees the team's default, or with none their own default, until they pick

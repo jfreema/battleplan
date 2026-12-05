@@ -1103,6 +1103,8 @@ class _SharedContact extends ConsumerWidget {
 
   Future<void> _edit(BuildContext context, WidgetRef ref, String team) async {
     final account = ref.read(authUserProvider).value?.email;
+    // The one number on my profile (#157).
+    final profilePhone = ref.read(myProfileProvider).value?.phone;
     final saved = ref
         .read(memberContactProvider(member.groupId, member.uid))
         .value;
@@ -1113,27 +1115,39 @@ class _SharedContact extends ConsumerWidget {
       context: context,
       builder: (_) => _ContactDialog(
         team: team,
-        phone: contact.phone,
-        // Offered from the account when nothing's shared yet.
+        // Offered from the profile and the account when nothing's shared
+        // yet.
+        phone: shares ? contact.phone : profilePhone,
         email: shares ? contact.email : account,
         canStop: shares,
       ),
     );
     if (result == null || !context.mounted) return;
-    await _save(context, ref, result.phone, result.email);
+    await _save(context, ref, result.phone, result.email, toProfile: true);
   }
 
   Future<void> _save(
     BuildContext context,
     WidgetRef ref,
     String? phone,
-    String? email,
-  ) async {
+    String? email, {
+    bool toProfile = false,
+  }) async {
     final l10n = AppLocalizations.of(context);
     try {
       await ref
           .read(memberRepositoryProvider)
           .setContact(member.groupId, member.uid, phone: phone, email: email);
+      // A new number here is the profile's too (#157), and the server
+      // puts it on my other teams that show a phone. Blank leaves the
+      // profile's as it is: this team just doesn't get one.
+      final profile = ref.read(myProfileProvider).value;
+      if (toProfile &&
+          phone != null &&
+          profile != null &&
+          phone != profile.phone) {
+        await ref.read(userRepositoryProvider).setPhone(profile.uid, phone);
+      }
       if (context.mounted) {
         showAppSnackBar(
           context,
@@ -1211,6 +1225,9 @@ class _ContactDialogState extends State<_ContactDialog> {
               decoration: InputDecoration(
                 labelText: l10n.contactPhoneLabel,
                 counterText: '',
+                // One number for every team (#157).
+                helperText: l10n.contactPhoneFromProfile,
+                helperMaxLines: 3,
               ),
               validator: (v) => v == null || v.trim().isEmpty
                   ? null

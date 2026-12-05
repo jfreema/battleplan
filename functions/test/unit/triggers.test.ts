@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { snapshotChanged } from '../../src/accounts/triggers.js';
+import { profilePhone } from '../../src/accounts/service.js';
+import { phoneChanged, snapshotChanged } from '../../src/accounts/triggers.js';
 import {
   announcementPushBody,
   isAnnouncement,
@@ -54,6 +55,28 @@ describe('users trigger early exit', () => {
     expect(snapshotChanged({ ...base, avatarColor: 'blueRaspberry' }, { ...base, avatarColor: 'blueRaspberry' })).toBe(false);
     expect(snapshotChanged({ ...base, avatarColor: 'blueRaspberry' }, { ...base, avatarColor: null })).toBe(true);
     expect(snapshotChanged(undefined, base)).toBe(false);
+  });
+
+  it('runs for the phone number (#157), set, changed, and cleared, and not for the same one', () => {
+    const base = { displayName: 'Sam', photoPath: null, themeMode: 'system' };
+    expect(phoneChanged(base, { ...base, themeMode: 'dark' })).toBe(false);
+    expect(phoneChanged(base, { ...base, phone: '225 555 0100' })).toBe(true);
+    expect(phoneChanged({ ...base, phone: '225 555 0100' }, { ...base, phone: '225 555 0199' })).toBe(true);
+    expect(phoneChanged({ ...base, phone: '225 555 0100' }, { ...base, phone: null })).toBe(true);
+    expect(phoneChanged({ ...base, phone: '225 555 0100' }, { ...base, phone: '225 555 0100' })).toBe(false);
+    // Missing and null are the same: no number.
+    expect(phoneChanged(base, { ...base, phone: null })).toBe(false);
+    expect(phoneChanged(undefined, base)).toBe(false);
+    // A phone change alone doesn't copy the name and photo.
+    expect(snapshotChanged(base, { ...base, phone: '225 555 0100' })).toBe(false);
+  });
+
+  it("reads the profile's phone, trimmed, or null", () => {
+    expect(profilePhone({ phone: ' 225 555 0100 ' })).toBe('225 555 0100');
+    expect(profilePhone({ phone: '  ' })).toBeNull();
+    expect(profilePhone({ phone: null })).toBeNull();
+    expect(profilePhone({})).toBeNull();
+    expect(profilePhone({ phone: 2255550100 })).toBeNull();
   });
 });
 

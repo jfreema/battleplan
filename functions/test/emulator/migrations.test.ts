@@ -2,12 +2,14 @@
 // against the Firestore emulator: only the teams still on the old default
 // change, once, with a record to undo it and one audit entry. And the
 // one-time move of shared contacts off memberships (#45), and the
-// one-time naming of "Someone joined" lines (#101). Run with:
+// one-time naming of "Someone joined" lines (#101), and the one-time
+// filling of profile phones from shared ones (#157). Run with:
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   REMINDERS_OFF_BEFORE,
+  fillProfilePhones,
   moveSharedContacts,
   nameOldJoinLines,
   turnOffOldReminderDefaults,
@@ -186,5 +188,44 @@ describe('"Someone joined" lines say who joined (#101)', () => {
     await db().collection(Collections.users).doc('kai').set({ displayName: 'Kai Lee' });
     expect(await nameOldJoinLines()).toBeNull();
     expect(await textOf('kai1')).toBe('Someone joined');
+  });
+});
+
+describe('profiles get the phone their people shared with a team (#157)', () => {
+  const users = () => db().collection(Collections.users);
+  const contacts = () => db().collection(Collections.memberContacts);
+  const ago = (minutes: number) => Timestamp.fromMillis(Date.now() - minutes * 60_000);
+  const phoneOf = async (uid: string) => (await users().doc(uid).get()).get('phone');
+  beforeEach(async () => {
+    for (const uid of ['sam', 'una', 'lee', 'kai', 'bo']) await users().doc(uid).set({ displayName: uid });
+    // Two numbers: the one saved last wins.
+    await contacts().doc('old_sam').set({ groupId: 'old', uid: 'sam', phone: '225 555 0100', email: null, updatedAt: ago(90) });
+    await contacts().doc('new_sam').set({ groupId: 'new', uid: 'sam', phone: ' 225 555 0111 ', email: null, updatedAt: ago(5) });
+    // Only an email: nothing to fill.
+    await contacts().doc('old_una').set({ groupId: 'old', uid: 'una', phone: null, email: 'una@example.com', updatedAt: ago(5) });
+    // A phone on the profile already stays.
+    await users().doc('lee').update({ phone: '225 555 0199' });
+    await contacts().doc('old_lee').set({ groupId: 'old', uid: 'lee', phone: '225 555 0000', email: null, updatedAt: ago(5) });
+    // A number the profile's rules wouldn't take.
+    await contacts().doc('old_kai').set({ groupId: 'old', uid: 'kai', phone: 'ask me', email: null, updatedAt: ago(5) });
+    // No account any more.
+    await contacts().doc('old_gone').set({ groupId: 'old', uid: 'gone', phone: '225 555 0123', email: null, updatedAt: ago(5) });
+  });
+
+  it('fills each profile without one from its newest shared phone, once, with one audit entry', async () => {
+    expect(await fillProfilePhones(new Date('2026-12-06T10:00:00Z'))).toBe(1);
+    expect(await phoneOf('sam')).toBe('225 555 0111');
+    expect(await phoneOf('una')).toBeUndefined();
+    expect(await phoneOf('lee')).toBe('225 555 0199');
+    expect(await phoneOf('kai')).toBeUndefined();
+    expect((await users().doc('gone').get()).exists).toBe(false);
+    expect((await marker()).profilePhonesFilled).toMatchObject({ count: 1 });
+    const entries = await db().collection(Collections.auditLogs).where('action', '==', 'profilePhonesFilled').get();
+    expect(entries.size).toBe(1);
+    expect(entries.docs[0].get('actorId')).toBe('Battleplan');
+    // A second night does nothing.
+    await contacts().doc('old_bo').set({ groupId: 'old', uid: 'bo', phone: '225 555 0155', email: null, updatedAt: ago(1) });
+    expect(await fillProfilePhones()).toBeNull();
+    expect(await phoneOf('bo')).toBeUndefined();
   });
 });

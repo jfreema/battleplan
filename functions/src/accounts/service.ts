@@ -39,6 +39,11 @@ import {
   type AuthIdentity,
 } from './profile.js';
 
+/** The phone number on a profile (#157), or null for none. */
+export function profilePhone(profile: Record<string, unknown>): string | null {
+  return typeof profile.phone === 'string' && profile.phone.trim() ? profile.phone.trim() : null;
+}
+
 /** Every global notification switch on (NOTIF-4); the server reads a missing key as on. */
 export function defaultNotificationPrefs(): Record<NotificationPref, boolean> {
   return Object.fromEntries(notificationPrefValues.map((k) => [k, true])) as Record<NotificationPref, boolean>;

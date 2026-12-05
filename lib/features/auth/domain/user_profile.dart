@@ -28,6 +28,11 @@ abstract class UserProfile with _$UserProfile {
     /// an IANA ID such as "America/Chicago". Null is Automatic: the
     /// device's zone, which follows them as they travel.
     String? timeZone,
+
+    /// The one phone number on their profile (#157). No team sees it until
+    /// they share it there (TEAM-10); the server keeps it on every team
+    /// they share a phone with. Null: none.
+    String? phone,
     @Default(<String>[]) List<String> signInMethods,
     DateTime? adultConfirmedAt,
     DateTime? acceptedTermsAt,

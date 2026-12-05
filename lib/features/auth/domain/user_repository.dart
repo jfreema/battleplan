@@ -32,6 +32,12 @@ abstract interface class UserRepository {
   /// Automatic, the device's zone.
   Future<void> setTimeZone(String uid, String? zone);
 
+  /// Saves the phone number on their profile (#157); null or blank removes
+  /// it. The server puts it on every team they share a phone with
+  /// (TEAM-10). Throws InvalidInput for one with no digit or over
+  /// [Limits.contactPhoneMax] characters.
+  Future<void> setPhone(String uid, String? phone);
+
   /// Turns one global notification switch on or off for every team
   /// (NOTIF-4). The server reads it before each push.
   Future<void> setNotificationPref(

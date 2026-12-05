@@ -126,6 +126,29 @@ void main() {
       );
     });
 
+    test('saves, reads, and removes the phone number (#157)', () async {
+      await repo.setPhone('u1', '  (225) 555-0100 ');
+      var d = (await db.doc('users/u1').get()).data()!;
+      expect(d['phone'], '(225) 555-0100');
+      expect(userProfileFromFirestore('u1', d).phone, '(225) 555-0100');
+      // Blank removes it.
+      await repo.setPhone('u1', '   ');
+      d = (await db.doc('users/u1').get()).data()!;
+      expect(d.containsKey('phone'), isTrue);
+      expect(d['phone'], isNull);
+      expect(userProfileFromFirestore('u1', d).phone, isNull);
+      expect(userProfileFromFirestore('z', const {'phone': ' '}).phone, isNull);
+      expect(userProfileFromFirestore('z', const {'phone': 42}).phone, isNull);
+      // As the rules: a digit, up to 30 characters.
+      expect(
+        () => repo.setPhone('u1', 'call me'),
+        throwsA(isA<InvalidInput>()),
+      );
+      expect(() => repo.setPhone('u1', '1' * 31), throwsA(isA<InvalidInput>()));
+      await repo.setPhone('u1', '1' * 30);
+      expect((await db.doc('users/u1').get()).data()!['phone'], '1' * 30);
+    });
+
     test('saves and reads the default color scheme and the icon color '
         '(SET-2, SET-8)', () async {
       await repo.setColorScheme('u1', TeamScheme.skyblue);

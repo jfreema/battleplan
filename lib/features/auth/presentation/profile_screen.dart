@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
@@ -17,6 +18,8 @@ import 'package:battleplan/features/auth/domain/user_profile.dart';
 import 'package:battleplan/features/auth/presentation/your_icon_screen.dart'
     show candyName;
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/players/domain/player_details.dart'
+    show hasDialableDigits;
 import 'package:battleplan/features/schedule/application/providers.dart'
     show deviceTimeZoneProvider;
 import 'package:battleplan/features/settings/application/providers.dart';
@@ -26,8 +29,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Profile at `/profile`, the top of the app beside Teams (SPEC §5.1,
-/// SET-1): plain rows for Your icon, Name, Time zone, Settings, the Admin
-/// panel for super admins, and Sign out.
+/// SET-1): plain rows for Your icon, Name, Phone number, Time zone,
+/// Settings, the Admin panel for super admins, and Sign out.
 class ProfileScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -50,6 +53,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           .read(userRepositoryProvider)
           .updateDisplayName(profile.uid, name);
       if (mounted) showAppSnackBar(context, l10n.profileSaved);
+    } on AppFailure {
+      if (mounted) showAppSnackBar(context, l10n.profileSaveFailed);
+    }
+  }
+
+  /// The one phone number on my profile (#157), in a dialog: saved when
+  /// it changed, or removed. No team sees it until I share it there; the
+  /// server keeps it on every team I share a phone with.
+  Future<void> _editPhone(UserProfile profile) async {
+    final l10n = AppLocalizations.of(context);
+    final result = await showCardDialog<({String? phone})>(
+      context: context,
+      builder: (context) => _PhoneDialog(initial: profile.phone),
+    );
+    if (result == null || !mounted || result.phone == profile.phone) return;
+    try {
+      await ref
+          .read(userRepositoryProvider)
+          .setPhone(profile.uid, result.phone);
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          result.phone == null
+              ? l10n.profilePhoneRemoved
+              : l10n.profilePhoneSaved,
+        );
+      }
     } on AppFailure {
       if (mounted) showAppSnackBar(context, l10n.profileSaveFailed);
     }
@@ -133,6 +163,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               subtitle: profile.displayName,
                               onTap: () => unawaited(_editName(profile)),
                             ),
+                            // One number for every team (#157), shared
+                            // with each from your card there.
+                            PageRow(
+                              icon: AppIcons.call,
+                              title: l10n.profilePhone,
+                              subtitle: profile.phone ?? l10n.profilePhoneNone,
+                              onTap: () => unawaited(_editPhone(profile)),
+                            ),
                           ],
                           // The zone every time shows in, wherever I am
                           // (SET-7).
@@ -211,6 +249,97 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Phone number's dialog (#157): the field (a digit, up to 30) with the
+/// help under it, Remove my phone number when there is one, and Cancel and
+/// Save, which waits for a change. Pops the new number, null to remove it.
+/// It scrolls when the keyboard leaves it too little room (#158).
+class _PhoneDialog extends StatefulWidget {
+  const new({required this.initial});
+
+  final String? initial;
+
+  @override
+  State<_PhoneDialog> createState() => _PhoneDialogState();
+}
+
+class _PhoneDialogState extends State<_PhoneDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _phone = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  String? get _value => _phone.text.trim().isEmpty ? null : _phone.text.trim();
+
+  bool get _changed => _value != widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = GumdropColors.of(context);
+    void save() {
+      if (!_changed || !(_form.currentState?.validate() ?? false)) return;
+      Navigator.of(context).pop((phone: _value));
+    }
+
+    return AlertDialog(
+      scrollable: true,
+      title: Text(l10n.profilePhone),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _phone,
+              autofocus: true,
+              keyboardType: TextInputType.phone,
+              maxLength: Limits.contactPhoneMax,
+              style: gumdropFieldText(context),
+              onChanged: (_) => setState(() {}),
+              onFieldSubmitted: (_) => save(),
+              decoration: gumdropField(),
+              validator: (v) => v == null || v.trim().isEmpty
+                  ? null
+                  : hasDialableDigits(v) &&
+                        v.trim().length <= Limits.contactPhoneMax
+                  ? null
+                  : l10n.contactPhoneInvalid(Limits.contactPhoneMax),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.profilePhoneHelp,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: c.textMuted),
+            ),
+            if (widget.initial != null) ...[
+              const SizedBox(height: Space.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop((phone: null)),
+                  child: Text(l10n.profilePhoneRemove),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _changed ? save : null, child: Text(l10n.save)),
+      ],
     );
   }
 }

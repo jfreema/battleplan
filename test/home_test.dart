@@ -285,6 +285,114 @@ void main() {
     expect(auth.currentUser, isNull);
   });
 
+  testWidgets('Profile: one phone number, under Name, added, changed, and '
+      'removed in a dialog (#157)', (tester) async {
+    final users = FakeUserRepository();
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(user: coach),
+      groups: teams,
+      memberships: memberships,
+      users: users,
+    );
+    await openProfile(tester);
+    const none = 'Add it once and share it with any team';
+    expect(find.text('Phone number'), findsOneWidget);
+    expect(find.text(none), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Phone number')).dy,
+      greaterThan(tester.getTopLeft(find.text('Your name')).dy),
+    );
+    await tester.tap(find.text('Phone number'));
+    await tester.pumpAndSettle();
+    // Nothing to remove yet, and nothing to save until it changes.
+    expect(
+      find.textContaining('No team sees it until you share it there'),
+      findsOneWidget,
+    );
+    expect(find.text('Remove my phone number'), findsNothing);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.enterText(find.byType(TextFormField), 'call me');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter a phone number, up to 30 characters'),
+      findsOneWidget,
+    );
+    expect(users.phone, isNull);
+    await tester.enterText(find.byType(TextFormField), ' (225) 555-0100 ');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(users.phone, '(225) 555-0100');
+    expect(find.text('Phone number saved.'), findsOneWidget);
+    expect(find.text('(225) 555-0100'), findsOneWidget);
+    expect(find.text(none), findsNothing);
+
+    // Cancel keeps it.
+    await tester.tap(find.text('Phone number'));
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(TextFormField, '(225) 555-0100'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextFormField), '225 555 0199');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(users.phone, '(225) 555-0100');
+
+    // Remove takes it off.
+    await tester.tap(find.text('Phone number'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove my phone number'));
+    await tester.pumpAndSettle();
+    expect(users.phone, isNull);
+    expect(find.text('Phone number removed.'), findsOneWidget);
+    expect(find.text(none), findsOneWidget);
+  });
+
+  testWidgets("with the keyboard up on a phone, Phone number's dialog "
+      'scrolls and keeps Save in reach (#157)', (tester) async {
+    final users = FakeUserRepository()..phone = '225 555 0100';
+    await pumpApp(
+      tester,
+      size: const Size(390, 844),
+      auth: FakeAuthRepository(user: coach),
+      groups: teams,
+      memberships: memberships,
+      users: users,
+    );
+    await openProfile(tester);
+    await tester.tap(find.text('Phone number'));
+    await tester.pumpAndSettle();
+    // The phone's keyboard takes the bottom of the window.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    final cancel = find.widgetWithText(TextButton, 'Cancel');
+    expect(tester.getRect(save).top, tester.getRect(cancel).top);
+    // Above the keyboard, which leaves 508 points.
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(508));
+    final remove = find.text('Remove my phone number');
+    await tester.scrollUntilVisible(
+      remove,
+      40,
+      scrollable: find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(users.phone, isNull);
+  });
+
   testWidgets('Your icon saves a color, and shows the hashed one as picked '
       'until then (SET-8)', (tester) async {
     final users = FakeUserRepository();

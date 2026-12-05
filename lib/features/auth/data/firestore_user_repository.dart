@@ -81,6 +81,19 @@ class FirestoreUserRepository implements UserRepository {
       _update(uid, {'timeZone': zone});
 
   @override
+  Future<void> setPhone(String uid, String? phone) {
+    final trimmed = phone?.trim() ?? '';
+    if (trimmed.isNotEmpty &&
+        (!RegExp('[0-9]').hasMatch(trimmed) ||
+            trimmed.length > Limits.contactPhoneMax)) {
+      throw const InvalidInput(
+        'A phone number has a digit, up to 30 characters.',
+      );
+    }
+    return _update(uid, {'phone': trimmed.isEmpty ? null : trimmed});
+  }
+
+  @override
   Future<void> setNotificationPref(
     String uid,
     NotificationPref pref, {
@@ -165,6 +178,10 @@ UserProfile userProfileFromFirestore(String uid, Map<String, dynamic> d) =>
       avatarColor: AvatarColor.tryParse(d['avatarColor'] as String?),
       timeZone: switch (d['timeZone']) {
         final String zone when zone.isNotEmpty => zone,
+        _ => null,
+      },
+      phone: switch (d['phone']) {
+        final String phone when phone.trim().isNotEmpty => phone.trim(),
         _ => null,
       },
       signInMethods: [

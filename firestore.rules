@@ -92,7 +92,7 @@ service cloud.firestore {
       // written by Functions only.
       allow update: if signedIn() && uid() == userId
         && onlyChanges(['displayName', 'displayNameLower', 'photoPath', 'themeMode',
-                        'colorScheme', 'avatarColor',
+                        'colorScheme', 'avatarColor', 'phone',
                         'timeZone', 'notificationPrefs', 'updatedAt'])
         && validProfile(incoming(), userId);
       // Created by ensureUserProfile and deleted by deleteAccount (Functions).
@@ -109,6 +109,10 @@ service cloud.firestore {
         // The time zone times show in (SET-7): an IANA ID, or null for the
         // device's.
         && (p.get('timeZone', null) == null || zoneId(p.timeZone))
+        // Their phone number (#157), as a team's shared one: a digit, up to
+        // 30 characters, or null. onUserUpdated copies it to every team
+        // they share a phone with.
+        && contactFieldOk(p.get('phone', null), '.*[0-9].*', 30)
         // The default color scheme (SET-2) and the icon color (SET-8). Keep
         // the lists in step with teamScheme and avatarColor in
         // shared/constants.json (rules_lists.test.ts checks).

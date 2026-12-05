@@ -130,6 +130,20 @@ describe('users: writing', () => {
     }
   });
 
+  it('takes a phone number (#157): a digit, up to 30 characters, or null', async () => {
+    const db = as('alice');
+    for (const phone of ['225 555 0100', '(225) 555-0100', '+1 225 555 0100 ext 12', '911', 'x'.repeat(29) + '1']) {
+      await assertSucceeds(db.doc('users/alice').update({ phone, updatedAt: now() }));
+    }
+    // Other changes still go through with a number on the profile.
+    await assertSucceeds(db.doc('users/alice').update({ displayName: 'Ally', displayNameLower: 'ally', updatedAt: now() }));
+    await assertSucceeds(db.doc('users/alice').update({ phone: null, updatedAt: now() }));
+    for (const bad of ['', 'call me', 'x'.repeat(30) + '1', 2255550100, ['225 555 0100']]) {
+      await assertFails(db.doc('users/alice').update({ phone: bad }));
+    }
+    await assertFails(as('bob').doc('users/alice').update({ phone: '225 555 0100' }));
+  });
+
   it('rejects server-only fields', async () => {
     const db = as('alice');
     await assertFails(db.doc('users/alice').update({ status: 'disabled' }));

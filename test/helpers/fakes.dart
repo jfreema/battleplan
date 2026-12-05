@@ -1091,6 +1091,9 @@ class FakeUserRepository implements UserRepository {
   /// The picked time zone (SET-7); null is Automatic.
   String? timeZone;
 
+  /// The phone number on the profile (#157); null is none.
+  String? phone;
+
   /// The default color scheme (SET-2); null maps from [themeMode].
   TeamScheme? colorScheme;
 
@@ -1136,6 +1139,7 @@ class FakeUserRepository implements UserRepository {
     avatarColor: avatarColor,
     photoPath: photoPath,
     timeZone: timeZone,
+    phone: phone,
     notificationPrefs: {...notificationPrefs},
   );
 
@@ -1182,6 +1186,12 @@ class FakeUserRepository implements UserRepository {
   @override
   Future<void> setTimeZone(String uid, String? zone) async {
     timeZone = zone;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> setPhone(String uid, String? phone) async {
+    this.phone = phone == null || phone.trim().isEmpty ? null : phone.trim();
     _changes.add(null);
   }
 
