@@ -1342,17 +1342,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(headerEyebrow(tester), 'PLAYBOOK');
       expect(backToTeams(), findsOneWidget);
-      // A plain app bar: the notification center, then Messages.
-      for (final (route, back) in [
-        ('/notifications', 'Teams'),
-        ('/messages', 'Teams'),
-      ]) {
-        await scenes.goTo(tester, route);
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
-        expect(find.text(back), findsWidgets, reason: route);
-        expect(find.byType(TopLevelBar), findsOneWidget, reason: route);
-      }
+      // A plain app bar: the notification center.
+      await scenes.goTo(tester, '/notifications');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Teams'), findsWidgets);
+      expect(find.byType(TopLevelBar), findsOneWidget);
+      // Private Messages is a tab of the top (#155): no back, and Android's
+      // Back goes to Teams, as on Profile.
+      await scenes.goTo(tester, '/messages');
+      expect(find.byTooltip('Back'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        GoRouter.of(tester.element(find.byType(Scaffold).first)).state.uri.path,
+        '/teams',
+      );
     });
 
     // #14 step 1 (owner's go 2026-11-16): these opened with no way back,

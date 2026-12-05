@@ -8,7 +8,9 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/linkified_text.dart';
+import 'package:battleplan/features/chat/chat.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/chat/presentation/direct_chat_screen.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -16,6 +18,7 @@ import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/domain/my_team.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/person_screen.dart';
+import 'package:battleplan/features/groups/presentation/shell_parts.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -461,16 +464,58 @@ void main() {
         safety: safety,
         size: phoneSize,
       );
+      // On Teams, the top, whose bar has Private Messages (#155).
+      router(tester).go('/teams');
+      await tester.pumpAndSettle();
       return safety;
     }
 
-    testWidgets('the header button counts unread conversations and opens '
-        'them, newest first, with "You:" before mine', (tester) async {
+    /// Private Messages in the bottom bar on Teams (#155).
+    Finder messagesTab() => find.descendant(
+      of: find.byType(OpenFieldTabBar),
+      matching: find.text('Private Messages'),
+    );
+
+    /// The count on Private Messages' tab, if any.
+    Finder tabCount(String count) => find.descendant(
+      of: find.byType(OpenFieldTabBar),
+      matching: find.text(count),
+    );
+
+    testWidgets('the Private Messages tab counts unread conversations and '
+        'opens them, newest first, with "You:" before mine', (tester) async {
+      final handle = tester.ensureSemantics();
       await openMessages(tester);
-      expect(find.byTooltip('Messages, 1 unread'), findsOneWidget);
-      await tester.tap(find.byTooltip('Messages, 1 unread'));
+      // Between Teams and Profile, with the count on its envelope; no
+      // envelope in the Teams header any more.
+      expect(
+        find.bySemanticsLabel('Private Messages, 1 unread, Tab 2 of 3'),
+        findsOneWidget,
+      );
+      expect(tabCount('1'), findsOneWidget);
+      expect(
+        tester.getCenter(messagesTab()).dx,
+        allOf(
+          greaterThan(tester.getCenter(find.text('Teams').last).dx),
+          lessThan(tester.getCenter(find.text('Profile').last).dx),
+        ),
+      );
+      expect(find.byType(MessagesButton), findsNothing);
+      await tester.tap(messagesTab());
       await tester.pumpAndSettle();
-      expect(find.text('Messages'), findsOneWidget);
+      // The top's bar names it; no back, as on Teams and Profile.
+      expect(
+        find.descendant(
+          of: find.byType(TopLevelBar),
+          matching: find.text('Private Messages'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(BackChevron), findsNothing);
+      expect(
+        find.bySemanticsLabel('Private Messages, 1 unread, Tab 2 of 3'),
+        findsOneWidget,
+      );
       expect(find.text('See you at 6'), findsOneWidget);
       expect(find.text('You: Thanks!'), findsOneWidget);
       expect(
@@ -492,14 +537,30 @@ void main() {
       // Bold unread, SemiBold read (#97).
       expect(weight('Alex Kim'), AppFonts.bold);
       expect(weight('Sam Rivera'), AppFonts.reading);
+      // New message sits above the bar.
+      expect(
+        tester.getBottomLeft(find.text('New message').last).dy,
+        lessThan(tester.getTopLeft(find.byType(OpenFieldTabBar)).dy),
+      );
       await tester.tap(find.text('Alex Kim'));
       await tester.pumpAndSettle();
       expect(find.text('Message Alex Kim…'), findsOneWidget);
+      // Back from the conversation is the tab again.
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(messagesTab(), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets("a muted conversation doesn't count", (tester) async {
+      final handle = tester.ensureSemantics();
       await openMessages(tester, mutedAlex: true);
-      expect(find.byTooltip('Messages'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Private Messages, Tab 2 of 3'),
+        findsOneWidget,
+      );
+      expect(tabCount('1'), findsNothing);
+      handle.dispose();
     });
 
     testWidgets('someone I blocked drops out of Messages (SAFE-2)', (
@@ -512,8 +573,8 @@ void main() {
         name: 'Alex Kim',
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Messages'), findsOneWidget);
-      await tester.tap(find.byTooltip('Messages'));
+      expect(tabCount('1'), findsNothing);
+      await tester.tap(messagesTab());
       await tester.pumpAndSettle();
       expect(find.text('Alex Kim'), findsNothing);
       expect(find.text('Sam Rivera'), findsOneWidget);

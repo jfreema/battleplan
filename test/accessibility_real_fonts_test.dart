@@ -210,6 +210,50 @@ void main() {
     }
   }
 
+  // #155: Private Messages joined Teams and Profile at the bottom of the
+  // top, its whole name, which keeps the bar's size on the narrowest phone
+  // and steps down with the others at larger text.
+  for (final width in [320.0, 390.0]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets("the top's tab labels are whole and apart at "
+          '${width.round()} px with text at ${(scale * 100).round()}%', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpTeam(tester, scheme: TeamScheme.army, size: Size(width, 780));
+        await goTo(tester, '/teams');
+        const labels = ['Teams', 'Private Messages', 'Profile'];
+        Finder label(String text) => find.descendant(
+          of: find.byType(OpenFieldTabBar),
+          matching: find.text(text),
+        );
+        final rects = [for (final l in labels) tester.getRect(label(l))];
+        for (var i = 1; i < rects.length; i++) {
+          expect(
+            rects[i].left - rects[i - 1].right,
+            greaterThanOrEqualTo(2 * OpenFieldTabBar.labelGap - 0.5),
+            reason: '${labels[i - 1]} and ${labels[i]}',
+          );
+        }
+        final scales = {
+          for (final l in labels) tester.widget<Text>(label(l)).textScaler,
+        };
+        expect(scales, hasLength(1));
+        final asked = TextScaler.linear(scale);
+        if (scale == 1) {
+          // Its usual size, even at 320.
+          expect(scales.single!.scale(13), closeTo(asked.scale(13), 0.01));
+        } else {
+          expect(
+            scales.single!.scale(13),
+            lessThanOrEqualTo(asked.scale(13) + 0.01),
+          );
+        }
+      });
+    }
+  }
+
   testWidgets("the phone's bar says Docs; screen readers hear Documents", (
     tester,
   ) async {

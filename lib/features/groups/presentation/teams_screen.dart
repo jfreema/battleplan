@@ -15,7 +15,6 @@ import 'package:battleplan/features/admin/admin.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
-import 'package:battleplan/features/chat/chat.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/my_team.dart';
 import 'package:battleplan/features/groups/presentation/color_scheme_screen.dart';
@@ -145,20 +144,16 @@ class TeamsScreen extends ConsumerWidget {
         bottom: false,
         child: Column(
           children: [
-            // The page's name where a team's is, and the inbox and
-            // notifications, which cover every team; before them, the
-            // Admin panel for super admins.
+            // The page's name where a team's is, and notifications, which
+            // cover every team; before them, the Admin panel for super
+            // admins. Private Messages is a tab beside Teams now (#155).
             TopLevelBar(
               title: l10n.tabTeams,
               // Over the cards' column on a wide screen (#29).
               maxWidth: 560,
               // Good news lives here: the twinkles by its title (#98).
               twinkles: true,
-              actions: const [
-                AdminPanelButton(),
-                MessagesButton(),
-                NotificationBell(),
-              ],
+              actions: const [AdminPanelButton(), NotificationBell()],
             ),
             Expanded(
               child: Align(

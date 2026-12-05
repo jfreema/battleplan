@@ -44,6 +44,8 @@ import 'package:battleplan/features/groups/presentation/color_scheme_screen.dart
 import 'package:battleplan/features/groups/presentation/create_team_screen.dart';
 import 'package:battleplan/features/groups/presentation/email_invites_screen.dart';
 import 'package:battleplan/features/groups/presentation/enter_code_screen.dart';
+import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart'
+    show BackLabel;
 import 'package:battleplan/features/groups/presentation/invite_screen.dart';
 import 'package:battleplan/features/groups/presentation/join_screen.dart';
 import 'package:battleplan/features/groups/presentation/media_screen.dart';
@@ -474,7 +476,7 @@ GoRouter router(Ref ref) {
         path: '/profile',
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const HomeShell(tab: 1, child: ProfileScreen()),
+          child: const HomeShell(tab: 2, child: ProfileScreen()),
         ),
         routes: [
           // My photo, and later my icon's color (SET-1).
@@ -492,13 +494,29 @@ GoRouter router(Ref ref) {
         path: '/notifications',
         builder: (_, _) => const NotificationsScreen(),
       ),
-      // Messages: direct conversations (CHAT-19), one of them, and one
-      // opened at a message from a notification (NOTIF-6) or a search
+      // Private Messages: direct conversations (CHAT-19), one of them, and
+      // one opened at a message from a notification (NOTIF-6) or a search
       // (CHAT-20, `?at=` its time). Siblings rather than children, so
       // opening a conversation from a profile goes back to the profile, and
       // a jump doesn't stack a second copy of it. Search covers the
       // conversation.
-      GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen()),
+      //
+      // The list is a tab of the top, between Teams and Profile (#155),
+      // except from a team's header, whose envelope passes its name as the
+      // back label: there it opens over the team, with Back to it, as it
+      // always has.
+      GoRoute(
+        path: '/messages',
+        pageBuilder: (_, state) => state.extra is BackLabel
+            ? MaterialPage(key: state.pageKey, child: const MessagesScreen())
+            : NoTransitionPage(
+                key: state.pageKey,
+                child: const HomeShell(
+                  tab: 1,
+                  child: MessagesScreen(inTab: true),
+                ),
+              ),
+      ),
       GoRoute(
         path: '/messages/:groupId',
         builder: (_, state) => DirectChatScreen(

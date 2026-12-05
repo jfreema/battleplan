@@ -45,9 +45,11 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152), and on Dues, Unpaid in orange and Past due (537, #153). The description stays as 1.5.1's):
+**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152), on Dues, Unpaid in orange and Past due (537, #153), and Private Messages as a tab (539, #155). The description stays as 1.5.1's):
 
 ```
+Private Messages has its own tab at the bottom, between Teams and Profile, with your unread count on it.
+
 New in assignments:
 • DJ is now an assignment option, next to Snacks, Drinks, and Scorekeeper. Add details like "Warm-up playlist"
 

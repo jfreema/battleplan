@@ -8,6 +8,7 @@ import 'package:battleplan/features/chat/presentation/composer.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/groups/presentation/create_team_screen.dart';
 import 'package:battleplan/features/groups/presentation/shell_parts.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -406,7 +407,7 @@ void main() {
         );
 
     testWidgets("on a phone it's in a team's header on every tab, before "
-        'Messages, and opens over the team', (tester) async {
+        'Private Messages, and opens over the team', (tester) async {
       await pump(tester, boss);
       // "Docs" on the phone's tab bar (#64).
       for (final tab in ['Chat', 'Schedule', 'Docs', 'Plays']) {
@@ -416,7 +417,7 @@ void main() {
         expect(button, findsOneWidget, reason: tab);
         expect(
           tester.getCenter(button).dx,
-          lessThan(tester.getCenter(find.byTooltip('Messages')).dx),
+          lessThan(tester.getCenter(find.byTooltip('Private Messages')).dx),
           reason: tab,
         );
         // A 48 px tap target, as the header's other icons.
@@ -445,9 +446,10 @@ void main() {
       expect(path(tester), '/teams');
       final button = find.byTooltip('Super Admin Panel');
       expect(button, findsOneWidget);
+      // Before the bell; Private Messages is a tab here (#155).
       expect(
         tester.getCenter(button).dx,
-        lessThan(tester.getCenter(find.byTooltip('Messages')).dx),
+        lessThan(tester.getCenter(find.byType(NotificationBell)).dx),
       );
       await tester.tap(button);
       await tester.pumpAndSettle();

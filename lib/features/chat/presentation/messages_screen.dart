@@ -23,18 +23,84 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Messages (CHAT-19): my direct conversations, newest first, each with
-/// the other person's photo and name, the newest message, when, and how
-/// many I haven't read. New message starts one with anyone on my teams.
+/// Private Messages (CHAT-19, #155): my direct conversations, newest
+/// first, each with the other person's photo and name, the newest message,
+/// when, and how many I haven't read. New message starts one with anyone
+/// on my teams.
+///
+/// A tab of the top, between Teams and Profile ([inTab]), with the top's
+/// bar as they have; from a team's header, a page over the team, back to
+/// it by name.
 class MessagesScreen extends ConsumerWidget {
-  const new({super.key});
+  const new({this.inTab = false, super.key});
+
+  /// The top's tab, rather than a page opened over a team.
+  final bool inTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final chats = ref.watch(myDirectChatsProvider);
+    final newMessage = FloatingActionButton.extended(
+      heroTag: null,
+      onPressed: () async {
+        final id = await showNewMessage(context);
+        if (id != null && context.mounted) {
+          unawaited(context.push('/messages/${id.value}'));
+        }
+      },
+      icon: const Icon(AppIcons.newMessage),
+      label: Text(l10n.newMessage),
+    );
+    final body = _Column(
+      child: switch (chats) {
+        AsyncValue(value: final list?) when list.isEmpty => EmptyState(
+          icon: AppIcons.directMessage,
+          message: l10n.messagesEmpty,
+        ),
+        AsyncValue(value: final list?) => ListView.builder(
+          // Plain rows on the page between hairlines (SPEC §7.3), with room
+          // under the last for New message.
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            inTab ? 10 : 0,
+            Space.page,
+            96,
+          ),
+          itemCount: list.length,
+          itemBuilder: (_, i) => PageListRow(
+            index: i,
+            child: _ChatRow(chat: list[i]),
+          ),
+        ),
+        AsyncError() => LoadError(
+          message: l10n.messagesLoadError,
+          // The conversations come from my memberships' stream: read it
+          // again.
+          onRetry: () => ref.invalidate(myDirectMembershipsProvider),
+        ),
+        _ => const SkeletonList(),
+      },
+    );
+    if (inTab) {
+      // Teams' and Profile's frame: the page's name in the top's bar, over
+      // the rows' 560 px column on a wide screen (#29), and no back.
+      return Scaffold(
+        floatingActionButton: newMessage,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              TopLevelBar(title: l10n.messagesTitle, maxWidth: 560),
+              Expanded(child: body),
+            ],
+          ),
+        ),
+      );
+    }
     // The app's frame (#14, 2026-11-16; it had a plain bar), back to the
-    // team whose header opened it, or to Teams.
+    // team whose header opened it.
     return GumdropScaffold(
       // In the 560 px column that Settings and Teams keep to on a wide
       // screen, the title and back row over it, rather than rows stretched
@@ -42,42 +108,8 @@ class MessagesScreen extends ConsumerWidget {
       maxWidth: 560,
       title: l10n.messagesTitle,
       backLabel: backLabelFrom(context, l10n.tabTeams),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () async {
-          final id = await showNewMessage(context);
-          if (id != null && context.mounted) {
-            unawaited(context.push('/messages/${id.value}'));
-          }
-        },
-        icon: const Icon(AppIcons.newMessage),
-        label: Text(l10n.newMessage),
-      ),
-      body: _Column(
-        child: switch (chats) {
-          AsyncValue(value: final list?) when list.isEmpty => EmptyState(
-            icon: AppIcons.directMessage,
-            message: l10n.messagesEmpty,
-          ),
-          AsyncValue(value: final list?) => ListView.builder(
-            // Plain rows on the page between hairlines (SPEC §7.3), with room
-            // under the last for New message.
-            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, 96),
-            itemCount: list.length,
-            itemBuilder: (_, i) => PageListRow(
-              index: i,
-              child: _ChatRow(chat: list[i]),
-            ),
-          ),
-          AsyncError() => LoadError(
-            message: l10n.messagesLoadError,
-            // The conversations come from my memberships' stream: read it
-            // again.
-            onRetry: () => ref.invalidate(myDirectMembershipsProvider),
-          ),
-          _ => const SkeletonList(),
-        },
-      ),
+      floatingActionButton: newMessage,
+      body: body,
     );
   }
 }

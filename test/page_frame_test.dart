@@ -7,15 +7,17 @@
 
 import 'dart:math' as math;
 
+import 'package:battleplan/app/home_shell.dart';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
+import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/team_switcher_button.dart';
 import 'package:battleplan/features/chat/presentation/messages_button.dart';
 import 'package:battleplan/features/groups/groups.dart';
-import 'package:battleplan/features/groups/presentation/teams_screen.dart';
+import 'package:battleplan/features/groups/presentation/shell_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -195,25 +197,36 @@ void main() {
   });
 
   // Step 6: the rest of the pages opened on top.
-  testWidgets('Messages goes back to the team that opened it, by name, or '
-      'to Teams', (tester) async {
+  testWidgets('Private Messages goes back to the team that opened it, by '
+      'name; on Teams it is a tab, with no back (#155)', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpTeam(tester, scheme: TeamScheme.army);
     await tester.tap(find.byType(MessagesButton));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(PageTitle, 'Messages'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Private Messages'), findsOneWidget);
+    // Over the team, as before, not the top's tabs.
+    expect(find.byType(HomeShell), findsNothing);
     await tester.tap(find.bySemanticsLabel('Back, Thunder U14'));
     await tester.pumpAndSettle();
+    expect(find.byType(MessagesButton), findsOneWidget);
     await goTo(tester, '/teams');
+    expect(find.byType(MessagesButton), findsNothing);
     await tester.tap(
       find.descendant(
-        of: find.byType(TeamsScreen),
-        matching: find.byType(MessagesButton),
+        of: find.byType(OpenFieldTabBar),
+        matching: find.text('Private Messages'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(PageTitle, 'Messages'), findsOneWidget);
-    expect(find.bySemanticsLabel('Back, Teams'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TopLevelBar),
+        matching: find.text('Private Messages'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(PageTitle), findsNothing);
+    expect(find.byType(BackChevron), findsNothing);
     handle.dispose();
   });
 
@@ -323,12 +336,18 @@ void main() {
   testWidgets('on a wide screen the back row, the page and its button keep '
       "to the page's column", (tester) async {
     await pumpTeam(tester, scheme: TeamScheme.army, size: wideSize);
-    await goTo(tester, '/teams');
-    for (final (route, title) in [
-      ('/notifications', 'Notifications'),
-      ('/messages', 'Messages'),
+    for (final (open, title) in [
+      (() => pushTo(tester, '/notifications'), 'Notifications'),
+      // From a team's header; on Teams it's a tab (#155).
+      (
+        () async {
+          await tester.tap(find.byType(MessagesButton));
+          await tester.pumpAndSettle();
+        },
+        'Private Messages',
+      ),
     ]) {
-      await pushTo(tester, route);
+      await open();
       final column = tester.getRect(find.widgetWithText(PageTitle, title));
       expect(column.width, 560);
       expect(column.center.dx, closeTo(wideSize.width / 2, 0.01));
@@ -365,7 +384,7 @@ void main() {
   testWidgets("on a wide screen Teams' and Profile's titles and icons keep "
       "to the page's column", (tester) async {
     await pumpTeam(tester, scheme: TeamScheme.army, size: wideSize);
-    for (final route in ['/teams', '/profile']) {
+    for (final route in ['/teams', '/messages', '/profile']) {
       await goTo(tester, route);
       final bar = tester.getRect(
         find
@@ -375,7 +394,12 @@ void main() {
             )
             .first,
       );
-      final page = tester.getRect(find.byType(ListView).first);
+      // Private Messages has no conversations here: its empty state.
+      final page = tester.getRect(
+        route == '/messages'
+            ? find.byType(EmptyState)
+            : find.byType(ListView).first,
+      );
       expect(bar.width, 560, reason: route);
       expect(bar.left, page.left, reason: route);
       expect(bar.right, page.right, reason: route);
