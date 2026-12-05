@@ -45,7 +45,7 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152), on Dues, Unpaid in orange and Past due (537, #153), Messages as a tab (539, #155, its name Messages again in 543, #160), Crop photo's buttons (540, #156), and the phone number on Profile (542, #157). The description stays as 1.5.1's):
+**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152), on Dues, Unpaid in orange and Past due (537, #153), Messages as a tab (539, #155, its name Messages again in 543, #160), Crop photo's buttons (540, #156), the phone number on Profile (542, #157), and Leave Team in Team settings (544, #159). The description stays as 1.5.1's):
 
 ```
 Messages has its own tab at the bottom, between Teams and Profile, with your unread count on it.
@@ -57,6 +57,8 @@ New in Dues:
 • A share that hasn't been paid now says Unpaid, in orange, and a red Past due shows once its due date passes before it's paid in full
 
 Your Profile has a Phone number now. Add it once, share it with any team from your card there, and change it in one place.
+
+Leave Team has moved to Team settings, at the end of Just for you, and opens a page that says what leaving does before you confirm, so it can't be tapped by accident.
 
 Also: when you crop a new profile photo, Use Photo and Discard are big buttons right under it.
 ```

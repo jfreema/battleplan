@@ -48,6 +48,7 @@ import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart'
     show BackLabel;
 import 'package:battleplan/features/groups/presentation/invite_screen.dart';
 import 'package:battleplan/features/groups/presentation/join_screen.dart';
+import 'package:battleplan/features/groups/presentation/leave_team_screen.dart';
 import 'package:battleplan/features/groups/presentation/media_screen.dart';
 import 'package:battleplan/features/groups/presentation/new_season_screen.dart';
 import 'package:battleplan/features/groups/presentation/person_screen.dart';
@@ -952,6 +953,16 @@ GoRouter router(Ref ref) {
             pageBuilder: (_, state) => PanelPage(
               key: state.pageKey,
               child: CalendarLinkScreen(
+                groupId: GroupId(state.pathParameters['groupId']!),
+              ),
+            ),
+          ),
+          // Leave Team, from Team settings' Just for you (TEAM-8, #159).
+          GoRoute(
+            path: 'leave',
+            pageBuilder: (_, state) => PanelPage(
+              key: state.pageKey,
+              child: LeaveTeamScreen(
                 groupId: GroupId(state.pathParameters['groupId']!),
               ),
             ),

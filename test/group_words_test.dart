@@ -148,10 +148,17 @@ void main() {
   });
 
   testWidgets('a member leaves a group, not a team', (tester) async {
-    await open(tester, '/g/a/team', role: MemberRole.member);
-    await tester.tap(find.text('coach').first);
+    await open(tester, '/g/a/info', role: MemberRole.member);
+    expect(find.text('Leave Group'), findsOneWidget);
+    expect(find.text('Leave Team'), findsNothing);
+    await tester.tap(find.text('Leave Group'));
     await tester.pumpAndSettle();
-    expect(find.text('Leave group'), findsOneWidget);
-    expect(find.text('Leave team'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Leave Group'), findsOneWidget);
+    // A group has no players to stop answering for.
+    expect(
+      find.text("You'll come off any assignments you signed up for."),
+      findsOneWidget,
+    );
+    expect(find.textContaining('its players'), findsNothing);
   });
 }

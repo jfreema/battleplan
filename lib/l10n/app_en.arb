@@ -332,8 +332,9 @@
   "groupNotificationsMenu": "Notifications for this group",
   "teamAdmin": "Admin settings",
   "teamAdminHeading": "For admins",
-  "leaveTeamMenu": "Leave team",
-  "leaveGroupMenu": "Leave group",
+  "leaveTeamMenu": "Leave Team",
+  "@leaveTeamMenu": {"description": "The last row of Team settings' Just for you, the page it opens, and that page's red button (#159), named as the owner asked."},
+  "leaveGroupMenu": "Leave Group",
   "settings": "Settings",
   "adminPanel": "Super Admin Panel",
   "signOut": "Sign out",
@@ -714,7 +715,10 @@
       }
     }
   },
-  "leaveTeamBody": "You'll stop getting its messages and notifications. You can rejoin with an invite.",
+  "leaveWhatSee": "You'll stop seeing its chat, schedule, and people, and stop getting its notifications.",
+  "leaveTeamWhatPlayers": "You'll stop answering for its players, and come off any assignments you signed up for.",
+  "leaveGroupWhatSignedUp": "You'll come off any assignments you signed up for.",
+  "leaveWhatRejoin": "Its chat will say you left. You can rejoin with an invite.",
   "ownerMustTransfer": "You own this team. Transfer ownership in Admin settings first, or archive or delete the team.",
   "ownerMustTransferGroup": "You own this group. Transfer ownership in Admin settings first, or archive or delete the group.",
   "ownerActions": "Owner actions",

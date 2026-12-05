@@ -17,8 +17,10 @@ import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/invite.dart';
 import 'package:battleplan/features/groups/domain/media.dart';
 import 'package:battleplan/features/groups/presentation/invite_screen.dart';
+import 'package:battleplan/features/groups/presentation/leave_team_screen.dart';
 import 'package:battleplan/features/groups/presentation/roster_requests.dart';
 import 'package:battleplan/features/groups/presentation/roster_screen.dart';
+import 'package:battleplan/features/groups/presentation/team_settings_screen.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/domain/player_repository.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
@@ -795,15 +797,22 @@ void main() {
     expect(find.text('Open Venmo'), findsNothing);
   });
 
-  /// Opens my own card on the Team tab, where Leave team is (TEAM-8).
-  Future<void> openMyCard(WidgetTester tester) async {
+  /// Opens Leave Team, the last row of Team settings' Just for you, right
+  /// under Calendar link (TEAM-8, #159).
+  Future<void> openLeave(WidgetTester tester) async {
     await openTeamSettings(tester);
-    // Not in Team settings, where a stray tap could leave the team.
-    expect(find.text('Leave team'), findsNothing);
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    await openTeamTab(tester);
-    await tester.tap(find.textContaining('Jordan Coach').first);
+    final leave = find.text('Leave Team');
+    expect(leave, findsOneWidget);
+    final calendar = tester.getRect(find.text('Calendar link'));
+    final row = tester.getRect(leave);
+    expect(row.top, greaterThan(calendar.bottom));
+    expect(row.top - calendar.bottom, lessThan(60));
+    // The admins' rows come after it, under their own heading.
+    final admins = find.text('For admins');
+    if (admins.evaluate().isNotEmpty) {
+      expect(tester.getRect(admins).top, greaterThan(row.bottom));
+    }
+    await tester.tap(leave);
     await tester.pumpAndSettle();
   }
 
@@ -815,12 +824,26 @@ void main() {
           .uri
           .path;
 
-  testWidgets('a member leaves from their own card on the Team tab, and '
-      'goes home, even with the card closed before the server answers', (
-    tester,
-  ) async {
+  testWidgets("my own card has no Leave Team: it's in Team settings "
+      '(#159)', (tester) async {
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(user: coach),
+      groups: {'a': testGroup('a', 'Thunder')},
+      memberships: [testMembership('a', 'coach', name: 'Jordan Coach')],
+    );
+    await openTeamTab(tester);
+    await tester.tap(find.textContaining('Jordan Coach').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(MemberCard), findsOneWidget);
+    expect(find.text('Leave Team'), findsNothing);
+    expect(find.text('Leave team'), findsNothing);
+  });
+
+  testWidgets('a member leaves from the Leave Team page, which says what '
+      'leaving does; Cancel goes back, and Leave Team goes home, the page '
+      'waiting meanwhile', (tester) async {
     final groupRepo = FakeGroupRepository({'a': testGroup('a', 'Thunder')})
-      // Long enough to close the card first.
       ..leaveTakes = const Duration(seconds: 2);
     await pumpApp(
       tester,
@@ -828,29 +851,55 @@ void main() {
       groupRepo: groupRepo,
       memberships: [testMembership('a', 'coach', name: 'Jordan Coach')],
     );
-    await openMyCard(tester);
-    await tester.tap(find.text('Leave team'));
+    await openLeave(tester);
+    expect(find.byType(LeaveTeamScreen), findsOneWidget);
+    expect(find.text('Leave Thunder?'), findsOneWidget);
+    const see =
+        "You'll stop seeing its chat, schedule, and people, and stop "
+        'getting its notifications.';
+    const answer =
+        "You'll stop answering for its players, and come off any "
+        'assignments you signed up for.';
+    const rejoin = 'Its chat will say you left. You can rejoin with an invite.';
+    for (final line in [see, answer, rejoin]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+    // Cancel leaves nothing: back to Team settings.
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Leave team'));
-    // The membership goes before the server answers, and the team behind
-    // the card gives way to "not a member" meanwhile.
+    expect(find.byType(LeaveTeamScreen), findsNothing);
+    expect(find.text('Calendar link'), findsOneWidget);
+    expect(groupRepo.updates, isEmpty);
+
+    await tester.tap(find.text('Leave Team'));
+    await tester.pumpAndSettle();
+    final leave = find.widgetWithText(FilledButton, 'Leave Team');
+    // Red, as every button that can't be undone.
+    final scheme = Theme.of(tester.element(leave)).colorScheme;
+    expect(
+      tester.widget<FilledButton>(leave).style?.backgroundColor?.resolve({}),
+      scheme.error,
+    );
+    await tester.tap(leave);
+    // The membership goes before the server answers; the page stays as it
+    // is, its buttons waiting, rather than saying "not a member".
     for (var frame = 0; frame < 10; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(find.text("You're not a member of this team."), findsOneWidget);
-    expect(find.byType(MemberCard), findsOneWidget);
-    // A tap above the card closes it while the server is still answering.
-    await tester.tapAt(const Offset(200, 8));
-    for (var frame = 0; frame < 30; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(find.byType(MemberCard), findsNothing);
+    expect(find.text('Leave Thunder?'), findsOneWidget);
+    expect(find.text("You're not a member of this team."), findsNothing);
+    expect(tester.widget<FilledButton>(leave).onPressed, isNull);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cancel'))
+          .onPressed,
+      isNull,
+    );
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(groupRepo.updates, ['leave a']);
     // Home, which for someone on no team now is Teams' welcome.
     expect(location(tester), '/welcome');
-    expect(find.text("You're not a member of this team."), findsNothing);
   });
 
   // The card is a sheet on phones and a dialog on wide screens, over the
@@ -859,8 +908,9 @@ void main() {
     ('a phone', const Size(390, 844)),
     ('a wide screen', const Size(1200, 900)),
   ]) {
-    testWidgets('on $screen, leaving one of two teams from my card lands on '
-        'the other, with the card closed', (tester) async {
+    testWidgets('on $screen, leaving one of two teams lands on the other', (
+      tester,
+    ) async {
       final groupRepo = FakeGroupRepository({
         'a': testGroup('a', 'Thunder', lastMessageAt: DateTime(2026, 10)),
         'b': testGroup('b', 'Lightning', lastMessageAt: DateTime(2026, 9)),
@@ -877,25 +927,21 @@ void main() {
       );
       GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/g/a/chat');
       await tester.pumpAndSettle();
-      await openTeamTab(tester);
-      await tester.tap(find.textContaining('Jordan Coach').first);
-      await tester.pumpAndSettle();
-      final leave = find.text('Leave team');
+      await openLeave(tester);
+      final leave = find.widgetWithText(FilledButton, 'Leave Team');
       await tester.ensureVisible(leave);
       await tester.tap(leave);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Leave team'));
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(groupRepo.updates, ['leave a']);
-      // Home is Lightning's chat, in the same team view as before: the
-      // card, about Thunder, closes with the change of team.
+      // Home is Lightning's chat, in the same team view as before.
       expect(location(tester), '/g/b/chat');
-      expect(find.byType(MemberCard), findsNothing);
+      expect(find.text('Leave Thunder?'), findsNothing);
     });
   }
 
-  testWidgets('the owner is told to transfer before leaving', (tester) async {
+  testWidgets('the owner is told to transfer before leaving, with Admin '
+      'settings in place of Leave Team', (tester) async {
     final groupRepo = FakeGroupRepository({'a': testGroup('a', 'Thunder')})
       ..callerIsOwner = true;
     await pumpApp(
@@ -911,12 +957,37 @@ void main() {
         ),
       ],
     );
-    await openMyCard(tester);
-    await tester.tap(find.text('Leave team'));
+    await openLeave(tester);
+    expect(find.text('Leave Thunder?'), findsOneWidget);
+    expect(find.textContaining('Transfer ownership'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Leave Team'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Admin settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Leave team'));
+    expect(find.byType(TeamSettingsScreen), findsOneWidget);
+    expect(groupRepo.updates, isEmpty);
+  });
+
+  testWidgets("if the server says I'm the owner, Leave Team says to transfer "
+      'and stays', (tester) async {
+    final groupRepo = FakeGroupRepository({'a': testGroup('a', 'Thunder')})
+      ..callerIsOwner = true;
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(user: coach),
+      groupRepo: groupRepo,
+      memberships: [testMembership('a', 'coach', name: 'Jordan Coach')],
+    );
+    await openLeave(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Leave Team'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Transfer ownership'), findsOneWidget);
+    expect(find.byType(LeaveTeamScreen), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Leave Team'))
+          .onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('deleting a team needs its exact name', (tester) async {

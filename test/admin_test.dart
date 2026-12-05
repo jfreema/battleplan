@@ -1655,7 +1655,7 @@ void main() {
       }
       expect(find.text('Just for you'), findsNothing);
       expect(find.text('Notifications for this team'), findsNothing);
-      expect(find.text('Leave team'), findsNothing);
+      expect(find.text('Leave Team'), findsNothing);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       // The roster and Invite are on the Team tab, as for its admins.

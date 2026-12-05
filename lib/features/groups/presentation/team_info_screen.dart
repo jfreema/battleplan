@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
@@ -18,11 +19,11 @@ import 'package:material_ui/material_ui.dart';
 /// Team settings at `/g/:groupId/info` (SPEC §5.1), from the gear in the
 /// team's header (it was Team info, from an ⓘ, until the owner's request
 /// of 2026-11-10): the team's card, then **Just for you**, what only
-/// changes the app for me (Notifications for this team, Color scheme, and
-/// Calendar link), and for the team's admins and super admins **For
-/// admins**: Admin settings, Media, Reports, and Import. The roster,
-/// Invite, and Dues are on the Team tab (SPEC §5.3). A super admin viewing
-/// a team they're not on (ADMIN-3) gets the admin rows only.
+/// changes the app for me (Notifications for this team, Color scheme,
+/// Calendar link, and Leave Team), and for the team's admins and super
+/// admins **For admins**: Admin settings, Media, Reports, and Import. The
+/// roster, Invite, and Dues are on the Team tab (SPEC §5.3). A super admin
+/// viewing a team they're not on (ADMIN-3) gets the admin rows only.
 class TeamInfoScreen extends ConsumerWidget {
   const new({required this.groupId, super.key});
 
@@ -106,8 +107,22 @@ class TeamInfoScreen extends ConsumerWidget {
                       AppIcons.calendarLink,
                       l10n.calendarLinkMenu,
                     ),
-                    // Leave team is on your own card on the Team tab, out
-                    // of the way of a stray tap (TEAM-8).
+                    // Last, in red as Delete team is, and on a page of its
+                    // own that asks (TEAM-8, #159): on my own card it was
+                    // too easy to tap.
+                    Builder(
+                      builder: (context) => SettingsRow(
+                        icon: AppIcons.leave,
+                        accent: GumdropColors.of(context).cherry,
+                        title: isGroup
+                            ? l10n.leaveGroupMenu
+                            : l10n.leaveTeamMenu,
+                        titleColor: GumdropColors.of(context).cherry.text,
+                        onTap: () => unawaited(
+                          context.push('/g/${groupId.value}/leave'),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],

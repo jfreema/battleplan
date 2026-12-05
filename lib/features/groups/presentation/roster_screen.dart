@@ -21,7 +21,6 @@ import 'package:battleplan/features/chat/chat.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
-import 'package:battleplan/features/groups/presentation/leave_team.dart';
 import 'package:battleplan/features/groups/presentation/roster_requests.dart';
 import 'package:battleplan/features/groups/presentation/team_card.dart';
 import 'package:battleplan/features/players/application/providers.dart';
@@ -947,26 +946,9 @@ class MemberCard extends ConsumerWidget {
                   );
                 },
               ),
-            // Leaving is here, on my own card, rather than in the team
-            // menu, where it was too easy to tap by mistake (TEAM-8).
-            if (isSelf)
-              ListTile(
-                leading: Icon(
-                  AppIcons.leave,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                title: Text(
-                  hasPlayers ? l10n.leaveTeamMenu : l10n.leaveGroupMenu,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                // Asked over the card. Leaving goes home, and the card
-                // closes with the team's screen, or, when home is another
-                // team, as every team change closes it (TeamShell).
-                onTap: () async {
-                  final group = ref.read(groupProvider(member.groupId)).value;
-                  if (group != null) await leaveTeam(context, ref, group);
-                },
-              ),
+            // Leaving isn't on my own card, where it was too easy to tap:
+            // it's the last row of Team settings' Just for you, on a page
+            // of its own (TEAM-8, #159).
             // Report or block someone else (SAFE-1, SAFE-2).
             if (me != null && member.uid != me!.uid) ...[
               ListTile(
