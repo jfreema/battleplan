@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// panel under that button instead of a dialog, as the team switcher does
 /// (SPEC §5.2). On phones the sheet opens in the nearest navigator (a
 /// tab's own, under a team's header), or with [useRootNavigator] over the
-/// whole app, header and tabs included; the dialog always does.
+/// whole app, tabs included, but stopping below the header, which stays in
+/// view under its shade (#154, [showCardSheet]); the dialog always opens
+/// over the whole app.
 Future<T?> showAdaptiveSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,

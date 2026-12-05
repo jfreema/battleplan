@@ -1503,7 +1503,7 @@ Build these once in `core/` and reuse them everywhere:
 - Skeleton loaders (no spinners for lists): placeholder rows for lists, and for grids placeholder tiles in the grid's own columns, as Saved plays and Team photos load (#25)
 - Snackbar
 - Confirm dialog (destructive actions in red, with the verb on the button: "Delete message")
-- Bottom sheet on phones, dialog or popover on wide screens
+- Bottom sheet on phones, dialog or popover on wide screens. A tall sheet stops below the header of the screen it opens from, so the header and its back stay in view under the sheet's shade, even for one over the whole app, tabs included, like a person's card (#154, owner: "Its cool that the user profile card can be swiped down but i dont like how it hides the header board that makes it more obvious how to back out"); a tap there closes it, as a swipe down does. Never under half the window.
 
 Sheets, dialogs, menus, snack bars, inputs, buttons, chips, and switches take their look from the app theme, so every screen the Boot Camp Mix mockups don't draw (Docs, Team, profile, sign-in, dialogs, sheets) follows the same rules on today's layout and wording; dialogs and sheets are panels.
 

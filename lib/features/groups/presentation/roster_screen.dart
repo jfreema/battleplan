@@ -649,9 +649,10 @@ class _MemberRow extends StatelessWidget {
       title: Text(member.displayName),
       subtitle: details.isEmpty ? null : Text(details.join(' · ')),
       trailing: badge == null ? null : InfoTag(text: badge),
-      // Over the whole app, header and tabs included, as it was when the
-      // roster was a page of its own: the card has room for every row,
-      // and the header's switcher can't change the team under it.
+      // Over the whole app, tabs included, as it was when the roster was a
+      // page of its own: the card has room for every row, and the header's
+      // switcher, in view above it under its shade (#154), can't change
+      // the team under it: a tap there closes the card.
       onTap: () => showAdaptiveSheet<void>(
         context,
         useRootNavigator: true,

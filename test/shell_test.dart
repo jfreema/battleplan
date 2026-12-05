@@ -297,12 +297,38 @@ void main() {
       expect(find.text('Zed Adams'), findsOneWidget);
     });
 
-    testWidgets("on a phone, a person's card covers the header too, so the "
-        "switcher can't change the team under it", (tester) async {
-      await pumpTwoTeams(tester, size: const Size(390, 844));
+    testWidgets("on a phone, a person's card stops below the header, which "
+        'stays in view (#154), and a tap there closes it, so the switcher '
+        "can't change the team under it", (tester) async {
+      // Short enough that the coach's view of the card is taller than the
+      // room under the header.
+      await pumpTwoTeams(tester, size: const Size(390, 560));
       await openTeamTab(tester);
+      await tester.enterText(find.byType(TextField), 'Sam');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sam Rivera'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sam Rivera'));
       await tester.pumpAndSettle();
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      final header = tester.getRect(find.byType(TeamSwitcherButton));
+      final back = tester.getRect(find.byType(BackChevron).first);
+      expect(sheet.top, greaterThanOrEqualTo(header.bottom));
+      expect(sheet.top, greaterThanOrEqualTo(back.bottom));
+      // As tall as it can be there: right under the header.
+      expect(sheet.top - header.bottom, lessThan(40));
+      // Its last row is a scroll away.
+      await tester.scrollUntilVisible(
+        find.text('Remove from team'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(MemberCard),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Remove from team').hitTestable(), findsOneWidget);
       await tester.tapAt(tester.getCenter(find.byType(TeamSwitcherButton)));
       await tester.pumpAndSettle();
       // The tap closes the card instead of opening the switcher.
