@@ -34,6 +34,8 @@ abstract final class Symbols {
       IconData(0xe5d8, fontFamily: 'MaterialSymbolsRounded');
   static const IconData assignment_ind_rounded =
       IconData(0xe85e, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData backup_rounded =
+      IconData(0xe864, fontFamily: 'MaterialSymbolsRounded');
   static const IconData block_rounded =
       IconData(0xf08c, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData cake_rounded =
@@ -222,6 +224,8 @@ abstract final class Symbols {
       IconData(0xef7a, fontFamily: 'MaterialSymbolsRounded');
   static const IconData send_rounded =
       IconData(0xe163, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
+  static const IconData settings_backup_restore_rounded =
+      IconData(0xe8ba, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData settings_rounded =
       IconData(0xe8b8, fontFamily: 'MaterialSymbolsRounded');
   static const IconData share_rounded =

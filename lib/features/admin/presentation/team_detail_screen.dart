@@ -276,6 +276,13 @@ class _Actions extends ConsumerWidget {
                 group.isArchived ? l10n.restoreTeam : l10n.archiveTeam,
               ),
             ),
+            // Its backups, to back it up now or restore it (ADMIN-11).
+            OutlinedButton.icon(
+              onPressed: () =>
+                  unawaited(context.push('/admin/teams/${id.value}/backups')),
+              icon: const Icon(AppIcons.backup),
+              label: Text(l10n.adminBackups),
+            ),
             OutlinedButton.icon(
               onPressed: () => unawaited(suspend()),
               icon: const Icon(AppIcons.suspend),

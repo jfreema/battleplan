@@ -32,6 +32,7 @@ enum AdminSection {
   reports('/admin/reports'),
   audit('/admin/audit'),
   themes('/admin/themes'),
+  backups('/admin/backups'),
   settings('/admin/settings');
 
   new(this.path);
@@ -69,6 +70,7 @@ class AdminScaffold extends StatelessWidget {
     AdminSection.reports => AppIcons.report,
     AdminSection.audit => AppIcons.history,
     AdminSection.themes => AppIcons.colorScheme,
+    AdminSection.backups => AppIcons.backup,
     AdminSection.settings => AppIcons.tune,
   };
 
@@ -199,6 +201,7 @@ String adminSectionLabel(AppLocalizations l10n, AdminSection s) => switch (s) {
   AdminSection.reports => l10n.reportsTitle,
   AdminSection.audit => l10n.adminAuditLog,
   AdminSection.themes => l10n.adminThemes,
+  AdminSection.backups => l10n.adminBackups,
   AdminSection.settings => l10n.adminSettings,
 };
 
@@ -226,6 +229,14 @@ String adminFailureText(AppLocalizations l10n, Object failure) =>
         'no-room' => l10n.adminThemesFull(customSchemes.length),
         'theme-needs-name' => l10n.adminThemeNameError,
         'unreadable-theme' => l10n.adminThemeUnreadable,
+        // Backups (ADMIN-11, #162).
+        'backups-not-set-up' => l10n.adminBackupsNotSetUpError,
+        'restore-running' => l10n.adminRestoreRunning,
+        'team-being-deleted' => l10n.adminTeamBeingDeleted,
+        'no-people' => l10n.adminRestoreNoPeople,
+        'bad-name' => l10n.adminRestoreBadName,
+        'restore-incomplete' => l10n.adminRestoreIncomplete,
+        'bad-backup' => l10n.adminBackupUnreadable,
         _ => l10n.errorAdminAction,
       },
       _ => l10n.errorAdminAction,

@@ -1,6 +1,7 @@
 // Chat triggers (ARCH §6.4 trigger map): react to messages clients write.
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import type { Timestamp } from 'firebase-admin/firestore';
+import { restoreWrite } from '../backups/mark.js';
 import { touchParticipants } from '../teams/direct.js';
 import { syncSearchWords } from './search.js';
 import {
@@ -27,8 +28,9 @@ export const onMessageCreated = onDocumentCreated('messages/{messageId}', async 
   const created = event.data?.data();
   // Imported history (IMPORT-9) carries its own quotes and words and
   // notifies no one; importMessages moves the team's last message and
-  // masks it itself.
-  if (!created || created.imported) return;
+  // masks it itself. A restored message (#162) is old news: its quote,
+  // words, and the team's last message come back with the backup.
+  if (!created || created.imported || restoreWrite(undefined, created)) return;
   const messageId = event.params.messageId;
   const data = await filterMessageLanguage(messageId, created);
   await syncSearchWords(messageId, data);

@@ -104,6 +104,12 @@ abstract final class AppIcons {
   static const IconData profile = Symbols.account_circle_rounded;
   static const IconData colorScheme = Symbols.palette_rounded;
   static const IconData history = Symbols.history_rounded;
+
+  /// The Super Admin Panel's Backups, and backing a team up (#162).
+  static const IconData backup = Symbols.backup_rounded;
+
+  /// Restoring a team from one of its backups (#162).
+  static const IconData restoreBackup = Symbols.settings_backup_restore_rounded;
   static const IconData tune = Symbols.tune_rounded;
   static const IconData back = Symbols.arrow_back_rounded;
   static const IconData suspend = Symbols.pause_circle_rounded;

@@ -7,6 +7,7 @@ import { postRenamedLine, renamedLine } from '../chat/service.js';
 import { addStorageBytes, enforceUploadLimit, groupIdFromPath, updateStorageAlert } from './storage.js';
 import { runDailyCleanup } from './cleanup.js';
 import { pruneAvatars } from '../accounts/service.js';
+import { RESTORE_MARK, restoreWrite } from '../backups/mark.js';
 import { resendApiKey } from '../email/service.js';
 import { finishTeamDeletions as finishDeletions, sweepOrphanTeamFiles } from './service.js';
 
@@ -36,6 +37,9 @@ export const sweepTeamFiles = onSchedule(
  * profile photos (SAFE-5).
  */
 export const onGroupFileAdded = onObjectFinalized(async (event) => {
+  // A file a restore put back (#162) is counted by the restore, which
+  // recounts the team when it's done, and was within the limit once.
+  if (event.data.metadata?.[RESTORE_MARK]) return;
   const size = Number(event.data.size ?? 0);
   const groupId = groupIdFromPath(event.data.name);
   if (groupId) await addStorageBytes(groupId, size);
@@ -77,6 +81,8 @@ export const dailyCleanup = onSchedule(
  * every other update (the last-message preview, storage totals).
  */
 export const onGroupUpdated = onDocumentUpdatedWithAuthContext('groups/{groupId}', async (event) => {
+  // A restore (#162) puts the name back as it was, saying nothing.
+  if (restoreWrite(event.data?.before.data(), event.data?.after.data())) return;
   const before = event.data?.before.get('name');
   const after = event.data?.after.get('name');
   if (renamedLine(before, after, null) === null) return;

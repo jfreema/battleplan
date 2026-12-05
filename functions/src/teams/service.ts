@@ -543,7 +543,7 @@ export async function deleteGroupNamed(
 }
 
 /** Every team-owned collection, for deleting a team (TEAM-9). */
-const TEAM_COLLECTIONS = [
+export const TEAM_COLLECTIONS = [
   Collections.messages,
   Collections.polls,
   Collections.pollVotes,

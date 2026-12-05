@@ -619,6 +619,17 @@ GoRouter router(Ref ref) {
                     groupId: GroupId(state.pathParameters['groupId']!),
                   ),
                 ),
+                routes: [
+                  // The team's backups, from its page (ADMIN-11, #162).
+                  GoRoute(
+                    path: 'backups',
+                    builder: (_, state) => _AdminPanel(
+                      () => admin_panel.AdminTeamBackupsScreen(
+                        groupId: GroupId(state.pathParameters['groupId']!),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -650,6 +661,25 @@ GoRouter router(Ref ref) {
                 groupId: state.uri.queryParameters['group'],
               ),
             ),
+          ),
+          // Team backups (ADMIN-11, #162): every backed-up team, then one
+          // team's backups in an environment, to back up or restore.
+          GoRoute(
+            path: 'backups',
+            builder: (_, _) =>
+                _AdminPanel(() => admin_panel.AdminBackupsScreen()),
+            routes: [
+              GoRoute(
+                path: ':env/:groupId',
+                builder: (_, state) => _AdminPanel(
+                  () => admin_panel.AdminTeamBackupsScreen(
+                    env: state.pathParameters['env'],
+                    groupId: GroupId(state.pathParameters['groupId']!),
+                    deleted: state.uri.queryParameters['deleted'] == '1',
+                  ),
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: 'settings',

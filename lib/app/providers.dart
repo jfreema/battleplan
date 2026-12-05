@@ -21,8 +21,10 @@ import 'package:battleplan/core/services/photo_picker.dart';
 import 'package:battleplan/core/services/remote_config.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/version.dart';
+import 'package:battleplan/features/admin/application/backup_providers.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/data/functions_admin_repository.dart';
+import 'package:battleplan/features/admin/data/functions_backup_repository.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/data/firebase_auth_repository.dart';
 import 'package:battleplan/features/auth/data/firestore_user_repository.dart';
@@ -186,6 +188,9 @@ List<Override> buildOverrides({
   ),
   adminRepositoryProvider.overrideWithValue(
     FunctionsAdminRepository(firestore, functions),
+  ),
+  backupRepositoryProvider.overrideWithValue(
+    FunctionsBackupRepository(functions),
   ),
   authRepositoryProvider.overrideWithValue(
     FirebaseAuthRepository(

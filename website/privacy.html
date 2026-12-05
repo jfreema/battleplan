@@ -148,6 +148,7 @@
         <li><strong>Apple:</strong> push notifications to iPhones (Apple Push Notification service), and Sign in with Apple if you use it.</li>
         <li><strong>Google sign-in</strong>, if you use it.</li>
         <li><strong>Resend:</strong> sends BattlePlan's emails, such as setup links, invites, security notices, and the notices to the people who run BattlePlan described above.</li>
+        <li><strong>Amazon Web Services (Amazon S3):</strong> stores encrypted backups of each team, so a team that's deleted or damaged by mistake can be put back. Each backup is deleted within 7 days.</li>
         <li><strong>Google reCAPTCHA</strong> in the web app, which checks that requests come from a real browser and not a bot (see <a href="#cookies">Cookies and browser storage</a>).</li>
         <li><strong>Google's place search</strong> (Google Maps Platform): when someone making an event types in the Place box, the app asks Google for matching places. Google gets the words typed and, as with any request, the device's internet address, which it uses to put nearby places first. We keep only the ID of a place someone picks, so the event's directions open it in Google Maps. Read <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
       </ul>
@@ -172,7 +173,7 @@
       </ul>
 
       <h2 id="location">Where your data is stored</h2>
-      <p>BattlePlan's database, files, and server functions run on Google Cloud in the United States (the us-central1, Iowa, region). Some of our providers, such as Google for analytics and crash reports and Resend for email, may process data in other places. If you use BattlePlan from outside the United States, your information is transferred to and stored in the United States.</p>
+      <p>BattlePlan's database, files, and server functions run on Google Cloud in the United States (the us-central1, Iowa, region), and its encrypted team backups are stored with Amazon Web Services in the United States. Some of our providers, such as Google for analytics and crash reports and Resend for email, may process data in other places. If you use BattlePlan from outside the United States, your information is transferred to and stored in the United States.</p>
 
       <h2 id="retention">How long we keep it</h2>
       <ul>
@@ -181,6 +182,7 @@
         <li><strong>Dues:</strong> until a team admin deletes the due, or the team is deleted. If you delete your account, your own share in a group stays for its admins, shown from "Deleted user", and payment handles you saved under How to pay are removed.</li>
         <li><strong>Direct messages:</strong> until their sender deletes them. If you delete your account, the other person keeps the conversation, with your messages shown from "Deleted user"; a conversation neither person is left in is deleted.</li>
         <li><strong>Deleted items</strong> are erased from our database and file storage right away, and from our backups within 7 days. A deleted message leaves only a "This message was deleted" placeholder, with no text or photos. The one exception is a report: see Reports below.</li>
+        <li><strong>Backups:</strong> each team is backed up every night, encrypted, and each backup is deleted within 7 days, including a deleted team's. If the people who run BattlePlan put a team back from a backup, for example after it was deleted or damaged by mistake, the team returns to how it was then, so something deleted after that backup can come back. A deleted account never comes back: what its owner wrote still shows as "Deleted user".</li>
         <li><strong>Player details:</strong> until someone who can edit them removes them, or the player or the team is deleted. Removing a guardian or deleting a linked account doesn't delete them, because they belong to the player.</li>
         <li><strong>Dues:</strong> until a team admin deletes the due, or the team is deleted. How to pay stays until an admin or coach changes it, or the team is deleted. If you delete your account, your own shares of a due (in a group, or from before a group became a team) stay for its admins, shown from "Deleted user", a player's shares stay with the player, payments you recorded as an admin stay on the team's record, shown as recorded by a former member, and a team's or group's How to pay is removed if you were the last to save it.</li>
         <li><strong>Archived teams</strong> are kept, read-only, until the owner restores or deletes them.</li>

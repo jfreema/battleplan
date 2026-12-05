@@ -4,6 +4,7 @@ import 'package:battleplan/core/env.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/version.dart';
 import 'package:battleplan/core/widgets/team_switcher_button.dart';
+import 'package:battleplan/features/admin/application/backup_providers.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'fake_backups.dart';
 import 'fakes.dart';
 
 /// Pumps the whole app (router, theme, shell) on fake repositories.
@@ -65,6 +67,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeSharer? sharer,
   FakeLinkOpener? linkOpener,
   FakeAdminRepository? admin,
+  FakeBackupRepository? backups,
   FakeImportRepository? importRepo,
   FakePlayRepository? playRepo,
   AppBuild build = const AppBuild(version: '1.0.0', number: '1', commit: ''),
@@ -165,6 +168,9 @@ Future<FakeLocalPrefs> pumpApp(
         linkOpenerProvider.overrideWithValue(linkOpener ?? FakeLinkOpener()),
         adminRepositoryProvider.overrideWithValue(
           admin ?? FakeAdminRepository(),
+        ),
+        backupRepositoryProvider.overrideWithValue(
+          backups ?? FakeBackupRepository(),
         ),
         // PDFium doesn't run in tests; a stand-in names the file.
         pdfViewProvider.overrideWithValue(

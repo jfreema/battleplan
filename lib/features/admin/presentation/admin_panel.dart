@@ -5,6 +5,7 @@ library;
 
 export 'admin_reports_screen.dart' show AdminReportsScreen;
 export 'audit_screen.dart' show AdminAuditScreen;
+export 'backups_screen.dart' show AdminBackupsScreen, AdminTeamBackupsScreen;
 export 'dashboard_screen.dart' show AdminDashboardScreen;
 export 'platform_settings_screen.dart' show PlatformSettingsScreen;
 export 'team_detail_screen.dart' show AdminTeamScreen;

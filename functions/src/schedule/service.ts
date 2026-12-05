@@ -10,6 +10,7 @@ import { searchWords } from '../chat/search_words.js';
 import { chunk, trySend } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
+import { restoreWrite } from '../backups/mark.js';
 import { deleteEventAssignments } from './assignments.js';
 import { placeLabel, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
@@ -746,7 +747,8 @@ export async function repostEventToChat(
 // ---- The events trigger ---------------------------------------------------
 
 /** Fields whose change alone needs no follow-up: Functions write them. */
-const QUIET_FIELDS = new Set(['rsvpCounts', 'staffCounts', 'nextReminderAt', 'messageId', 'updatedAt']);
+// `restoring`: a restore taking its mark off (#162).
+const QUIET_FIELDS = new Set(['rsvpCounts', 'staffCounts', 'nextReminderAt', 'messageId', 'updatedAt', 'restoring']);
 
 function sameValue(a: unknown, b: unknown): boolean {
   if (a instanceof Timestamp || b instanceof Timestamp) {
@@ -843,7 +845,10 @@ export async function followUpEventWrite(
   const groupId = String(after.groupId);
   const view = eventView(after);
   const updates: Record<string, unknown> = {};
-  if (!before) {
+  // A restore (#162) puts back what was: nobody is told, and the card is
+  // in the backup's chat already. Its reminder time is still worked out.
+  const restored = restoreWrite(before, after);
+  if (!before && !restored) {
     const author = String(after.createdBy ?? '');
     // Opt-in: a missing postToChat posts nothing, as an unchecked box.
     if (after.postToChat === true && !after.messageId && author) {
@@ -867,12 +872,12 @@ export async function followUpEventWrite(
         dedupeKey: `${eventId}_created`,
       }));
     }
-  } else {
+  } else if (before) {
     const was = eventView(before);
     if (was.startMs !== view.startMs && after.startAt instanceof Timestamp) {
       await refreshRsvpStartTimes(new Map([[eventId, after.startAt]]));
     }
-    const line = eventChangedBody(was, view);
+    const line = restored ? null : eventChangedBody(was, view);
     if (line) {
       const canceledBy = typeof after.canceledBy === 'string' && view.canceled && !was.canceled ? after.canceledBy : null;
       await notifyEventAudience({

@@ -1114,7 +1114,7 @@ This is for platform operators (super admins) to manage every team and user.
 - **It's called the Super Admin Panel** (owner's request 2026-11-18, #67: it was the "Admin panel", easy to mix up with a team's own admins and Team settings): on Profile's row, the header's button and the rail's link (which wraps, "Super Admin / Panel"), its menu's heading, Leave the Super Admin Panel, Back to the Super Admin Panel, what screen readers hear, and the alert emails' Open in the Super Admin Panel.
 - Only super admins see it, at `/admin`, one tap from where they usually are (owner's request 2026-11-07: "make admin panel easier to get to with fewer steps to get there"; §5.1): the **Super Admin Panel** button in the Teams header and a team's header on phones, **Super Admin Panel** at the foot of the rail on wide screens, and the Super Admin Panel row on Profile. Viewing a team they aren't on (ADMIN-3), the phone header has no button, since the banner has **Back to the Super Admin Panel**. It opens over the page they were on, so Back returns there. **Back is at the top left of every page of the panel**, as everywhere in the app (owner's request 2026-11-18, #68: on phones the menu sat there, and the way out was an icon at the top right): to the page before (a team's or a person's page goes to its list, a section to the Dashboard), or, with none, out of the panel to the team and tab they were last on, or Teams, heard as "Leave the Super Admin Panel". On phones the menu is at the top right, on every page, and its sections slide in from that side.
 - It's designed for a desktop browser but works on phones, where tables become lists.
-- **Its sections** (Dashboard, Teams, Users, Reports, Audit log, Platform settings) are a rail on wide screens and a menu (☰) on phones. Every section has the menu, also when the panel opened over another page, so any section is two taps from any other; a team's or a person's page in the panel, and a person's or a team's audit entries opened from it, have Back instead. On the dashboard, the Users, Teams, and Open reports totals open their lists.
+- **Its sections** (Dashboard, Teams, Users, Reports, Audit log, Themes, Backups, Platform settings) are a rail on wide screens and a menu (☰) on phones. Every section has the menu, also when the panel opened over another page, so any section is two taps from any other; a team's or a person's page in the panel, and a person's or a team's audit entries opened from it, have Back instead. On the dashboard, the Users, Teams, and Open reports totals open their lists.
 - It's loaded separately, so regular users never download it. The buttons that lead to it are part of the app, not the panel.
 
 **Requirements**
@@ -1203,6 +1203,19 @@ This is for platform operators (super admins) to manage every team and user.
   - **Save** changes the scheme for everyone using it at once, live, everywhere but the Super Admin Panel, which keeps the colors as the app ships, so a change can always be put back. **Put back as it ships** asks "Put Sky Blue back as it ships?" first. Leaving with changes asks "Leave without saving?". Each save and reset is audited (ADMIN-8).
   - The first editor's colors (#82, `config/app.themes`) were Open Field's, so they're left as they were and no longer drawn; a pick of a theme saved then reads as Light or Black (SET-2).
 
+- **ADMIN-11 · Phase 2 · Team backups** (#162, owner's request 2026-12-05: "Can you create a process to backup team settings, events, messages, and plays where if a team gets deleted or corrupted, I can restore the entire team from a point in time? id like that to be a super admin feature and to be able to use S3 or Wasabi."; then "The backup restore process should be able to restore to a team in place without requiring anyone to rejoin and it should also be able to restore to a brand new team, and even to a different environment"):
+  - **What's backed up:** every team and group, each on its own: its settings, people, players and their details and guardians, schedule, RSVPs, assignments, chat, polls and votes, plays, documents, dues and payments, invites and calendar links, with its photos and files. Direct messages, notifications, and reports aren't.
+  - **When and where:** every night at 2 AM Central, and whenever a super admin asks, to an S3-compatible bucket outside Google: Amazon S3 (recommended) or Wasabi, set up once per environment with `tools/setup_backups.sh`. Every backup is encrypted, and each is deleted before it's 7 days old (LEGAL-6), a deleted team's too. Until the bucket is set up, the page says "Backups aren't set up yet." and nothing is backed up.
+  - **Backups**, a section of the Super Admin Panel: where backups go (provider, bucket, how long they're kept), the last nightly run ("Last nightly run: Dec 5, 2026 2:00 AM · 42 teams backed up · 1 failed"), **Back up every team now**, and every team with backups, newest first, searchable by name, each with its last backup and **Deleted** once it's gone. When the bucket holds another environment's backups too, a picker shows them ("These are another environment's backups. Restoring one makes the team here, with its people matched by their email."). A team's page in the panel has **Backups** too.
+  - **A team's backups:** **Back up now** ("Backed up."), and each backup with its time, why it was taken (Nightly, Back up now, Just before a restore), its size, and what it holds ("12 people · 340 messages · 25 events · 8 plays · 30 photos and files"), with **Restore**.
+  - **Restore** asks "Restore Thunder?" with two choices:
+    - **Put the team back as it was:** the same team, so everyone stays in and nobody rejoins. Anything added since the backup is taken away and anything deleted since comes back. People who joined since stay; people who left since stay out unless **Bring back people who left since** is checked; accounts deleted since never come back, and what they wrote says "Deleted user". A team that's here keeps its invite links. A deleted team comes back where it was, with everyone who was in it. The team as it is now is backed up first, so a restore can be undone.
+    - **Restore as a new team:** a separate team beside the original, named "Thunder (restored)" to start (up to 50 characters), with its people in it straight away and its own copy of every file; no invite links until its admins make them.
+    - From another environment either way, people are matched by email, and anyone with no account here gets one that signs in with that email (no email is sent).
+    - The team's name must be typed to confirm. A wait that can't be closed says "Restoring. This can take a few minutes, so keep this page open.", then "Thunder is restored" says what came back and who's in or out ("2 people who left since stayed out."), with **Open team**.
+  - A restore sends no notifications, posts nothing in chat, and doesn't count toward storage warnings. Only one restore of a team runs at a time. Backups made by hand, restores, and refused restores are audited (ADMIN-8).
+  - Restoring a prod team into dev puts real people's data in dev, so it's for recovering from losing prod, not for testing.
+
 ### 6.12 Safety and moderation (SAFE)
 
 The App Store requires these for apps with user-generated content (guideline 1.2), and they matter more once anyone can create a team.
@@ -1278,7 +1291,7 @@ The App Store requires these for apps with user-generated content (guideline 1.2
 - **LEGAL-5 · Phase 6 · Facebook data deletion.** Facebook's data-deletion URL comes back with Facebook sign-in in Phase 6 (Q16).
 - **LEGAL-6 · MVP · Retention.**
   - Content stays until its author, an admin, or the team's deletion removes it.
-  - Deleted content is erased from the database immediately and from backups within 7 days. No backup, in Google Cloud or off-site, is kept longer than 7 days (ARCH §6.12).
+  - Deleted content is erased from the database immediately and from backups within 7 days. No backup, in Google Cloud or off-site (team backups, ADMIN-11), is kept longer than 7 days (ARCH §6.12).
 - **LEGAL-7 · Phase 2 · GDPR and EU.** Done in Phase 2, after the web go-live (§9):
   - the Privacy Policy's EU sections: who the controller is, the lawful basis for each use, people's rights (access, correction, erasure, portability, objection), how to complain to a data protection authority, and transfers to the US under each provider's data processing terms;
   - **Download my data** in Settings → Account, a file with the person's profile, memberships, messages, RSVPs, and player links, plus the details of the players they're linked to (PLAYER-12);
@@ -1538,7 +1551,7 @@ Sheets, dialogs, menus, snack bars, inputs, buttons, chips, and switches take th
 | Area | Requirement |
 |---|---|
 | **Speed** | Signed-in launch to content in **< 2 s** on a mid-range phone. Web first load **< 4 s** on broadband; repeat visits **< 2 s**. A cached chat opens in **< 0.5 s**. Scrolling stays at 60 fps with photos. Messages reach open devices in **~1 s**; push notifications in **≤ 5 s** typically. |
-| **Reliability** | Nothing is lost on flaky connections (offline queue). Server functions are safe to retry. Point-in-time recovery, daily backups, and an encrypted off-site copy, none kept longer than 7 days (ARCH §6.12). |
+| **Reliability** | Nothing is lost on flaky connections (offline queue). Server functions are safe to retry. Point-in-time recovery, daily backups, and encrypted team backups outside Google (ADMIN-11), none kept longer than 7 days (ARCH §6.12). |
 | **Security** | Deny-by-default rules, tested for every collection and role. App Check enforced (from Phase 2). Secrets in Secret Manager. HTTPS only. No message content or personal data in logs or analytics. |
 | **Team isolation** | A member of one team can **never** read or change another team's data. Covered by automated rules tests. |
 | **Scale** | Meets the ARCH §2 targets without design changes. |
@@ -1701,7 +1714,7 @@ Decided 2026-10-12, at the owner's request (ARCH D60). The first go-live is the 
 ### Phase 2 · GDPR and EU, backup and restore, security hardening
 
 - [ ] GDPR and EU readiness (LEGAL-7).
-- [ ] Backup and restore (ARCH §6.12), with a restore drill from the off-site copy.
+- [ ] Backup and restore (ARCH §6.12): team backups and restores built (ADMIN-11, #162); the bucket set up in dev and prod, and a restore drill from it.
 - [ ] App Check enforced on the web; a security review; security headers; prod locked down; DMARC enforced.
 
 ### Phase 3 · Sign in with Apple
@@ -1771,7 +1784,7 @@ When to buy or set up each item is in [TODO.md](../TODO.md). Purchases happen ju
 **Phase 2 · GDPR, backups, security**
 
 - [ ] The Privacy Policy's EU sections, Download my data, and the providers' data processing terms (LEGAL-7).
-- [ ] The off-site backup copy in Cloudflare R2 and a restore drill that worked (ARCH §6.12).
+- [ ] Team backups set up in dev and prod (`tools/setup_backups.sh`, ADMIN-11) and a restore drill that worked (ARCH §6.12).
 - [ ] App Check enforced on the web; DMARC at `p=reject`.
 
 **Phase 3 · Sign in with Apple**

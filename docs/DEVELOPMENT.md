@@ -50,6 +50,15 @@ Everything runs against the Firebase Emulator Suite under the project ID `demo-b
 
 Dev builds show a small **EMU** (emulators) or **DEV** ribbon in the corner. Prod builds show nothing.
 
+**Team backups on the emulators** (#162, ARCH §6.12). The emulators have no Secret Manager, so the Super Admin Panel's Backups page says they aren't set up. To try them, give the Functions emulator the secret's JSON in `BACKUPS_CONFIG`, pointing at a bucket of your own or a local S3-compatible server (MinIO's `http://127.0.0.1:9000` works, with `"pathStyle": true`); the key is any 32 random bytes in base64 (`openssl rand -base64 32`):
+
+```sh
+export BACKUPS_CONFIG='{"provider":"MinIO","endpoint":"http://127.0.0.1:9000","region":"us-east-1","bucket":"bp-backups","accessKeyId":"minioadmin","secretAccessKey":"minioadmin","pathStyle":true,"encryptionKey":"<base64 key>"}'
+firebase emulators:start --project demo-battleplan
+```
+
+The server's tests use a bucket in memory instead (`functions/test/emulator/backups.test.ts`).
+
 The web app gets the engine's fallback fonts (Roboto, the emoji, and Noto for other scripts) from its own site, not Google's (ARCH §5.5). `tools/build_hosting.sh` downloads them into the build; for `flutter run -d chrome`, which serves `web/`, run this once or emoji show as boxes (the files are git-ignored):
 
 ```sh

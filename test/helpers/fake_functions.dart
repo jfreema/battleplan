@@ -8,15 +8,15 @@ typedef CallableHandler = Object? Function(Object? data);
 /// call and answers from [handlers].
 ///
 /// The server's callables that run one of several ops, `{op, data}`
-/// (#54: the Super Admin Panel's `admin` and the invites' `invites`), are
-/// recorded and answered as the op, `admin.dashboard`, with the op's own
-/// data, so a test reads like a call to that op. [sent] keeps what was
+/// (#54: the Super Admin Panel's `admin` and `backups`, and the invites'
+/// `invites`), are recorded and answered as the op, `admin.dashboard`,
+/// with the op's own data, so a test reads like a call to that op. [sent] keeps what was
 /// really sent.
 class FakeFunctions implements FirebaseFunctions {
   new([Map<String, CallableHandler>? handlers]) : handlers = handlers ?? {};
 
   /// The callables that take `{op, data}`.
-  static const opCallables = {'admin', 'invites'};
+  static const opCallables = {'admin', 'backups', 'invites'};
 
   final Map<String, CallableHandler> handlers;
 

@@ -54,7 +54,7 @@ Everything else: not collected. These match the manifest's `NSPrivacyCollectedDa
 - **Does your app collect or share any of the required user data types?** Yes.
 - **Is all of the user data collected by your app encrypted in transit?** Yes (HTTPS only).
 - **Do you provide a way for users to request that their data is deleted?** Yes: in the app (Settings → Delete account) and at `https://getbattleplan.app/delete-account`.
-- **Shared with third parties:** none. Google (Firebase), Apple, and Resend process data for BattlePlan as service providers, which Play doesn't count as sharing.
+- **Shared with third parties:** none. Google (Firebase), Apple, Resend, and Amazon Web Services (encrypted team backups in Amazon S3, #162) process data for BattlePlan as service providers, which Play doesn't count as sharing. Nothing in the forms changes for the backups: they hold the same data, encrypted, for 7 days.
 - **Processed ephemerally:** no.
 
 | Play category: type | Collected | Optional? | Purposes |

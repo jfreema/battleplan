@@ -15,6 +15,7 @@ Team chat and scheduling for sports teams, free for every team and with no ads. 
 - **New seasons:** a team's owner starts the next season as a new team, bringing the players, parents, coaches, and anyone else they choose, who are on it at once with nothing to accept; the old season is archived with its chat, photos, and schedule.
 - **Sign-in:** Continue with Google or Apple; an email and password, or an emailed link, for whoever needs one.
 - **Color schemes:** one look, Boot Camp Mix (rounded, friendly lettering with stencil only on tags and stamps, ink outlines, glossy candy buttons, tags and dog tags on their lips, camouflage headers with candy sprinkles), in twelve schemes: Black (the default), Army green, Light, Sky Blue, True Royal, Central Wildcats, Geaux Tigahs, Graphite, Navy Steel, Forest, Desert Tan, and Sugar Rush. A team's admins set its default, or System default, and can reset everyone to it; each person can pick their own for a team or group, and a default for the rest. Picks of the older schemes show in the closest of the twelve. Super admins can change any scheme's colors and header background (camouflage, digital, topo map, playbook, hazard stripes, or halftone) in the Super Admin Panel's theme editor.
+- **Team backups:** every team is backed up each night, encrypted, to an Amazon S3 or Wasabi bucket and kept a week; from the Super Admin Panel a super admin can put a team back as it was (nobody rejoins), restore it as a new team, or bring it over from another environment.
 - **Import:** bring a team over from GroupMe (messages, photos, files, and events) or TeamSnap (schedule, players, and files), and schedules from TeamReach, GameChanger, or Google Calendar.
 
 ## Sites
@@ -28,7 +29,7 @@ Every push to `main` deploys what it changed to dev once CI passes, server funct
 
 ## Built with
 
-Flutter (web, iOS, and Android from one codebase) and Firebase: Authentication, Firestore, Cloud Functions in TypeScript, Storage, and Hosting. The website in `website/` is plain HTML and CSS with one small script (tap a color scheme on the landing page and the whole site takes it for a day), in the app's Boot Camp Mix look, Army green unless you pick another (Camo HQ). The app bundles its fonts, Lilita One, Lato and Big Shoulders Stencil, and the website serves the same ones itself, as the web app serves its fonts for emoji and other scripts: never from Google Fonts.
+Flutter (web, iOS, and Android from one codebase) and Firebase: Authentication, Firestore, Cloud Functions in TypeScript, Storage, and Hosting, with team backups in an S3-compatible bucket. The website in `website/` is plain HTML and CSS with one small script (tap a color scheme on the landing page and the whole site takes it for a day), in the app's Boot Camp Mix look, Army green unless you pick another (Camo HQ). The app bundles its fonts, Lilita One, Lato and Big Shoulders Stencil, and the website serves the same ones itself, as the web app serves its fonts for emoji and other scripts: never from Google Fonts.
 
 ## Docs
 

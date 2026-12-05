@@ -9,6 +9,7 @@ import { db, storage } from '../shared/admin.js';
 import { Collections } from '../shared/constants.js';
 import { DELETED_USER_NAME } from '../chat/service.js';
 import { removeTargetNotifications, trySend } from '../notify/service.js';
+import { restoreWrite } from '../backups/mark.js';
 
 const DAY_MS = 86_400_000;
 
@@ -34,7 +35,8 @@ export function documentFolder(groupId: string, docId: string): string {
  * starts on.
  */
 export function notifiesTeam(data: DocumentData | undefined): boolean {
-  return data !== undefined && data.notifyTeam !== false;
+  // A restored document (#162) was announced when it was first added.
+  return data !== undefined && data.notifyTeam !== false && !restoreWrite(undefined, data);
 }
 
 /** "New document: Fall roster.pdf", or "New link: League site" (DOC-6, NOTIF-5). */

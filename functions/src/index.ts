@@ -12,6 +12,7 @@ export {
 export { onUserUpdated } from './accounts/triggers.js';
 export { auditDocumentDeleted, auditEventDeleted } from './audit/triggers.js';
 export { admin } from './admin/handlers.js';
+export { backups, backupTeams } from './backups/handlers.js';
 export { importDocuments, importEvents, importMessages } from './imports/handlers.js';
 export { calendarFeed, setCalendarLink } from './calendar/handlers.js';
 export { answerPage, emailRsvpReminder } from './answers/handlers.js';
