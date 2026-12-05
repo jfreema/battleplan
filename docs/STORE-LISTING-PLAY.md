@@ -167,6 +167,19 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.2** (ROADMAP tasks 529, 531, 533, 535, 537, 539 and 540, 542 to 544; 465 characters. Android never had a 1.5.1 in production: Release Android run 34 left `Build 642` (1.5.1) as a draft that was never sent, and 1.5.2 goes to production in its place (owner, 2026-12-05: "also release it to the google play store"). So these notes carry 1.5.1's Black and Graphite looks too, as 1.5.0's carried 1.4.9's; the pin-only place fix (529) is left out for room. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New for each):
+
+```
+Messages has its own tab at the bottom, between Teams and Profile, with your unread count on it.
+
+• New looks for Black (pure black, white trim) and Graphite (charcoal, blue trim)
+• DJ is an assignment option
+• Dues say Unpaid in orange, and Past due once the due date passes
+• Add a phone number to your Profile once and share it with any team
+• Leave Team is in Team settings, on a page that asks first
+• Bigger Use Photo and Discard buttons when you crop a photo
+```
+
 **1.5.0** (ROADMAP tasks 508, 513, 515, 518 to 521 and 523 to 526; 406 characters. Android never had a 1.4.9: Release Android run 29 stopped when GitHub's runner shut down, and the owner then asked for everything made on 2026-12-01 to go out together as 1.5.0. So these notes carry 1.4.9's True Royal, quieter schedule cards and smaller download too, as 1.4.8's carried 1.4.7's; [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New for each):
 
 ```
