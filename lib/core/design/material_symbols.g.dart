@@ -122,6 +122,8 @@ abstract final class Symbols {
       IconData(0xea21, fontFamily: 'MaterialSymbolsRounded');
   static const IconData groups_rounded =
       IconData(0xf233, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData headphones_rounded =
+      IconData(0xf01f, fontFamily: 'MaterialSymbolsRounded');
   static const IconData help_rounded =
       IconData(0xe8fd, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData history_rounded =

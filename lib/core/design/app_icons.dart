@@ -162,6 +162,7 @@ abstract final class AppIcons {
   static const IconData snacks = Symbols.cookie_rounded;
   static const IconData drinks = Symbols.water_full_rounded;
   static const IconData scorekeeper = Symbols.scoreboard_rounded;
+  static const IconData dj = Symbols.headphones_rounded;
   static const IconData assignmentOther = Symbols.task_alt_rounded;
 
   /// RSVP answers (SCHED-4).

@@ -985,16 +985,17 @@ service cloud.firestore {
       return p.groupId == g && p.get('status', 'active') == 'active';
     }
 
-    // Assignments (SCHED-15): tasks on an event, such as snacks, drinks, or
-    // scorekeeper, or an admin's own ('other', named by its label), each
-    // with at most one person. Everyone on the team reads them. The team's
-    // admins, and super admins (§3), add, change, and remove tasks and put
-    // anyone on the team on one; any member takes an open task (volunteers)
-    // or gives up their own. The app writes them directly; Functions delete
-    // them with their event and their team, and open the ones a person had
-    // when they leave the team, are removed from it, or delete their
-    // account. Archived teams are read-only (TEAM-9). Rules can't count, so
-    // the cap of tasks per event (Limits.assignmentsPerEventMax) is the app's.
+    // Assignments (SCHED-15): tasks on an event, such as snacks, drinks,
+    // scorekeeper, or DJ (#152), or an admin's own ('other', named by its
+    // label), each with at most one person. Everyone on the team reads them.
+    // The team's admins, and super admins (§3), add, change, and remove tasks
+    // and put anyone on the team on one; any member takes an open task
+    // (volunteers) or gives up their own. The app writes them directly;
+    // Functions delete them with their event and their team, and open the
+    // ones a person had when they leave the team, are removed from it, or
+    // delete their account. Archived teams are read-only (TEAM-9). Rules
+    // can't count, so the cap of tasks per event
+    // (Limits.assignmentsPerEventMax) is the app's.
     match /assignments/{assignmentId} {
       allow get: if canRead(resource.data.groupId);
       allow list: if boundedQuery() && canRead(resource.data.groupId);
@@ -1025,7 +1026,7 @@ service cloud.firestore {
       let fields = ['groupId', 'eventId', 'kind', 'label', 'assigneeUid', 'assignedBy',
                     'createdBy', 'createdAt', 'updatedAt'];
       return a.keys().hasAll(fields) && a.keys().hasOnly(fields)
-        && a.kind in ['snacks', 'drinks', 'scorekeeper', 'other']
+        && a.kind in ['snacks', 'drinks', 'scorekeeper', 'dj', 'other']
         && ((a.label == null && a.kind != 'other')
             || (a.label is string && a.label.trim().size() > 0 && a.label.size() <= 40));
     }

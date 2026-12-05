@@ -160,6 +160,27 @@ void main() {
     );
   });
 
+  test('a DJ task is stored as dj and reads back as one (#152)', () async {
+    await repo.add(event, kind: AssignmentKind.dj, by: coach);
+    final x = (await db.collection(Collections.assignments).get()).docs.single
+        .data();
+    expect(x['kind'], 'dj');
+    expect(x['label'], isNull);
+    expect((await current()).single.kind, AssignmentKind.dj);
+  });
+
+  test("a kind this app doesn't know reads as Other, as DJ does in an app "
+      'from before #152', () {
+    final a = assignmentFromFirestore('x', const {
+      'groupId': 'g1',
+      'eventId': 'e1',
+      'kind': 'karaoke',
+      'label': 'Warm-up playlist',
+    });
+    expect(a.kind, AssignmentKind.other);
+    expect(a.label, 'Warm-up playlist');
+  });
+
   test('reads a sparse document with defaults', () {
     final a = assignmentFromFirestore('x', const {});
     expect(a.kind, AssignmentKind.other);

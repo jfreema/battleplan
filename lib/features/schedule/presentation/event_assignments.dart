@@ -36,6 +36,7 @@ String assignmentKindName(AppLocalizations l10n, AssignmentKind kind) =>
       AssignmentKind.snacks => l10n.assignmentKindSnacks,
       AssignmentKind.drinks => l10n.assignmentKindDrinks,
       AssignmentKind.scorekeeper => l10n.assignmentKindScorekeeper,
+      AssignmentKind.dj => l10n.assignmentKindDj,
       AssignmentKind.other => l10n.assignmentKindOther,
     };
 
@@ -52,6 +53,7 @@ IconData _kindIcon(AssignmentKind kind) => switch (kind) {
   AssignmentKind.snacks => AppIcons.snacks,
   AssignmentKind.drinks => AppIcons.drinks,
   AssignmentKind.scorekeeper => AppIcons.scorekeeper,
+  AssignmentKind.dj => AppIcons.dj,
   AssignmentKind.other => AppIcons.assignmentOther,
 };
 
@@ -60,6 +62,7 @@ GumdropAccent _kindAccent(GumdropColors c, AssignmentKind kind) =>
       AssignmentKind.snacks => c.tangerine,
       AssignmentKind.drinks => c.blueRaspberry,
       AssignmentKind.scorekeeper => c.grape,
+      AssignmentKind.dj => c.bubblegum,
       AssignmentKind.other => c.mint,
     };
 

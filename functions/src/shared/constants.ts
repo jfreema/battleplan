@@ -248,7 +248,7 @@ export type ParticipantType = (typeof participantTypeValues)[number];
 export const rsvpStatusValues = ['going', 'maybe', 'not_going'] as const;
 export type RsvpStatus = (typeof rsvpStatusValues)[number];
 
-export const assignmentKindValues = ['snacks', 'drinks', 'scorekeeper', 'other'] as const;
+export const assignmentKindValues = ['snacks', 'drinks', 'scorekeeper', 'dj', 'other'] as const;
 export type AssignmentKind = (typeof assignmentKindValues)[number];
 
 export const documentKindValues = ['file', 'link'] as const;

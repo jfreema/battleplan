@@ -129,6 +129,9 @@ describe('adding tasks (SCHED-15)', () => {
     await assertSucceeds(add(as('carol'), task('carol')));
     await assertSucceeds(add(as('alice'), task('alice', { kind: 'other', label: 'Field setup' })));
     await assertSucceeds(add(root(), task('root', { kind: 'scorekeeper' })));
+    // DJ (#152), with or without details.
+    await assertSucceeds(add(as('carol'), task('carol', { kind: 'dj' })));
+    await assertSucceeds(add(as('carol'), task('carol', { kind: 'dj', label: 'Warm-up playlist' })));
     // Members don't, not even for themselves.
     await assertFails(add(as('bob'), task('bob')));
     await assertFails(add(as('bob'), task('bob', { assigneeUid: 'bob', assignedBy: 'bob' })));
@@ -248,6 +251,8 @@ describe('admins managing tasks (SCHED-15)', () => {
     await assertSucceeds(change(as('alice'), 'a2', { kind: 'other', label: 'Water and ice' }));
     expect(await storedTask('a2')).toMatchObject({ kind: 'other', label: 'Water and ice', assigneeUid: 'dan', assignedBy: 'dan' });
     await assertSucceeds(change(as('carol'), 'a3', { kind: 'scorekeeper', label: null }));
+    await assertSucceeds(change(as('carol'), 'a3', { kind: 'dj', label: null }));
+    expect(await storedTask('a3')).toMatchObject({ kind: 'dj', label: null, assigneeUid: 'bob', assignedBy: 'carol' });
     for (const [id, changes] of [
       ['a1', { kind: 'other' }],
       ['a2', { label: null }],

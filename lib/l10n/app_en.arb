@@ -1657,6 +1657,8 @@
   "assignmentKindSnacks": "Snacks",
   "assignmentKindDrinks": "Drinks",
   "assignmentKindScorekeeper": "Scorekeeper",
+  "assignmentKindDj": "DJ",
+  "@assignmentKindDj": {"description": "An assignment on an event: the person who plays the music (a disc jockey)."},
   "assignmentKindOther": "Other",
   "assignmentOpen": "Open",
   "assignmentYou": "You",

@@ -5,8 +5,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'assignment.freezed.dart';
 
 /// A task on an event (`assignments/{id}`, SCHED-15): snacks, drinks,
-/// scorekeeper, or the admin's own ([AssignmentKind.other], with a
-/// [label]). It has at most one person: someone who volunteered for it,
+/// scorekeeper, DJ (#152), or the admin's own ([AssignmentKind.other], with
+/// a [label]). It has at most one person: someone who volunteered for it,
 /// or whom an admin assigned.
 @freezed
 abstract class Assignment with _$Assignment {

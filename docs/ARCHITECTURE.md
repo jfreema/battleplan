@@ -716,7 +716,7 @@ rsvps/{eventId}_{participantId}                         # exactly one per event 
 
 assignments/{auto}                                      # a task on an event (SCHED-15), at most 20 an event
   groupId, eventId                                      # the event's team
-  kind: 'snacks' | 'drinks' | 'scorekeeper' | 'other', label (1-40, or null; required for 'other')
+  kind: 'snacks' | 'drinks' | 'scorekeeper' | 'dj' | 'other', label (1-40, or null; required for 'other')  # 'dj' since #152; an app from before reads a kind it doesn't know as 'other'
   assigneeUid (or null: open), assignedBy (the person themselves when they volunteered, or the admin; null when open)
   createdBy, createdAt, updatedAt
 

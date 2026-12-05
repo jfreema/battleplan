@@ -600,6 +600,7 @@ enum AssignmentKind {
   snacks('snacks'),
   drinks('drinks'),
   scorekeeper('scorekeeper'),
+  dj('dj'),
   other('other');
 
   const AssignmentKind(this.value);

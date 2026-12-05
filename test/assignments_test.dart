@@ -264,6 +264,55 @@ void main() {
     expect(find.text('Assigned to Jo Park'), findsOneWidget);
   });
 
+  testWidgets('DJ is a task of its own, between Scorekeeper and Other, with '
+      'its own icon and color (#152)', (tester) async {
+    final repo = FakeAssignmentRepository();
+    await openEvent(tester, assignments: repo);
+    await openList(tester);
+    await tester.tap(find.text('Add assignment'));
+    await tester.pumpAndSettle();
+    // The five, in this order: the four there were, with DJ before Other.
+    expect(
+      [
+        for (final c in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)))
+          (c.label as Text).data,
+      ],
+      ['Snacks', 'Drinks', 'Scorekeeper', 'DJ', 'Other'],
+    );
+    // Like Snacks it needs no name, only optional details.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'DJ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Details (optional)'), findsOneWidget);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repo.assignments.single.kind, AssignmentKind.dj);
+    expect(repo.assignments.single.label, isNull);
+    expect(find.text('DJ'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    // Headphones on bubblegum, a color no other kind has.
+    final disc = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(AppIcons.dj),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final c = GumdropColors.of(tester.element(find.text('DJ')));
+    expect((disc.decoration! as BoxDecoration).color, c.bubblegum.face);
+
+    // With details, it reads like the others: "DJ · Warm-up playlist".
+    await menu(tester, 'DJ', 'Edit');
+    await tester.enterText(find.byType(TextField), 'Warm-up playlist');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(repo.assignments.single.kind, AssignmentKind.dj);
+    expect(repo.assignments.single.label, 'Warm-up playlist');
+    expect(find.text('DJ · Warm-up playlist'), findsOneWidget);
+  });
+
   testWidgets('an event takes up to 20 assignments', (tester) async {
     final repo = FakeAssignmentRepository([
       for (var i = 0; i < Limits.assignmentsPerEventMax; i++)
