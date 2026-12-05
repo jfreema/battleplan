@@ -45,11 +45,14 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152). The description stays as 1.5.1's):
+**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152), and on Dues, Unpaid in orange and Past due (537, #153). The description stays as 1.5.1's):
 
 ```
 New in assignments:
 • DJ is now an assignment option, next to Snacks, Drinks, and Scorekeeper. Add details like "Warm-up playlist"
+
+New in Dues:
+• A share that hasn't been paid now says Unpaid, in orange, and a red Past due shows once its due date passes before it's paid in full
 ```
 
 **What's New in 1.5.1** (ROADMAP task 534; the version after 1.5.0, which Apple approved by 2026-12-04, so Release iOS runs 27 and 28 stopped at its version check before building. Everything made since the 1.5.0 build (632, `9556525`) that people see: Black's and Graphite's new looks (tasks 531 and 533, #151) and a place that's only a pin on Google Maps named everywhere (529, #149). The server's fixes (528, #150, and 530, #148) reach everyone with Release to prod, so they aren't listed. The description already says Black and Graphite, as 1.5.0's does):

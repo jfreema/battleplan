@@ -536,10 +536,13 @@ void main() {
           hasTapAction: true,
         ),
       );
-      // And on Who owes what, with the due's name.
+      // And on Who owes what, with the due's name, and Past due last once
+      // its date is over (#153).
       await goTo(tester, '/g/a/dues/people');
       expect(
-        find.bySemanticsLabel(r'Ava #12, Tournament fee, $20 left of $30'),
+        find.bySemanticsLabel(
+          r'Ava #12, Tournament fee, $20 left of $30, Past due',
+        ),
         findsOneWidget,
       );
       expect(

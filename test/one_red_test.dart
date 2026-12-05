@@ -65,8 +65,9 @@ Iterable<BoxDecoration> _filled(Finder of, Color color, WidgetTester tester) =>
 void main() {
   group("the red is for warnings, and Can't go is its own", () {
     for (final scheme in bootCampSchemes) {
-      testWidgets("${scheme.value}: Canceled and Owes take the red, Can't "
-          'go the salmon, each lettered to read', (tester) async {
+      testWidgets('${scheme.value}: Canceled takes the red, Past due '
+          "cherry, Can't go the salmon, Unpaid tangerine and Partly paid "
+          'lemon (#153), each lettered to read', (tester) async {
         final c = GumdropColors.forScheme(scheme);
         await _pumpThemed(
           tester,
@@ -80,7 +81,9 @@ void main() {
                 compact: true,
               ),
               CanceledBadge(),
+              DuePastDuePill(),
               DueStatePill(state: DueShareState.owes),
+              DueStatePill(state: DueShareState.partlyPaid),
               DueStatePill(state: DueShareState.paid),
             ],
           ),
@@ -90,8 +93,46 @@ void main() {
         expect(c.cantGo.face, CampPalette.cantGo);
         expect(_textColor(tester, "Can't go"), c.inkOn(c.cantGo));
         expect(_textColor(tester, 'Canceled'), c.inkOn(c.cherry));
-        expect(_textColor(tester, 'Owes'), c.inkOn(c.cherry));
-        // Other candies keep the ink.
+        // Past due is cherry in every scheme, even where the warnings
+        // aren't red (#153).
+        expect(_textColor(tester, 'Past due'), CandyFaces.cherryInk);
+        expect(
+          _filled(find.byType(DuePastDuePill), CandyFaces.cherry, tester),
+          isNotEmpty,
+        );
+        expect(
+          GumdropColors.reads(CandyFaces.cherryInk, CandyFaces.cherry),
+          isTrue,
+        );
+        // Unpaid and Partly paid are their own, the same in every scheme,
+        // and never the red.
+        expect(
+          _filled(
+            find.byWidgetPredicate(
+              (w) => w is DueStatePill && w.state == DueShareState.owes,
+            ),
+            CandyFaces.tangerine,
+            tester,
+          ),
+          isNotEmpty,
+        );
+        expect(
+          _filled(
+            find.byWidgetPredicate(
+              (w) => w is DueStatePill && w.state == DueShareState.partlyPaid,
+            ),
+            CandyFaces.lemon,
+            tester,
+          ),
+          isNotEmpty,
+        );
+        expect(CandyFaces.tangerine, isNot(CandyFaces.cherry));
+        expect(CandyFaces.lemon, isNot(CandyFaces.cherry));
+        // Other candies keep the ink, and it reads on them.
+        expect(_textColor(tester, 'Unpaid'), c.ink);
+        expect(_textColor(tester, 'Partly paid'), c.ink);
+        expect(GumdropColors.reads(c.ink, CandyFaces.tangerine), isTrue);
+        expect(GumdropColors.reads(c.ink, CandyFaces.lemon), isTrue);
         expect(_textColor(tester, 'Paid'), c.ink);
         expect(
           _filled(find.byType(CanceledBadge), c.cherry.face, tester),

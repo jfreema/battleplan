@@ -493,8 +493,10 @@ class _MyDues extends ConsumerWidget {
 
 /// One share, on the page (DUES-2): what it's for (and for whom), where it
 /// stands ("$20 of $45 paid · $25 left"), when it's due, the due's note,
-/// and a pill saying Owes, Partly paid, Paid, or Waived. Screen readers
-/// hear one sentence: "Uniform fee, for Luke #7, $25 left of $45". Admins
+/// and a pill saying Unpaid, Partly paid, Paid, or Waived, with Past due
+/// under it once the date is over with something still owed (#153).
+/// Screen readers hear one sentence: "Uniform fee, for Luke #7, $25 left
+/// of $45, Due Nov 30, Past due". Admins
 /// tap it to record a payment; whoever owes it, to see its payments.
 class _ChargeRow extends StatelessWidget {
   const new({
@@ -517,10 +519,7 @@ class _ChargeRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
     final mine = !admin;
-    final owed = charge.owedCents > 0;
-    final dueLine = charge.dueOn != null && owed
-        ? dueDateLine(l10n, charge.dueOn!, owed: true)
-        : null;
+    final dueLine = shareDueLine(l10n, charge);
     final sub = [
       [
         if (showName && mine) l10n.duesFor(charge.participantName),
@@ -536,6 +535,7 @@ class _ChargeRow extends StatelessWidget {
       if (!mine) charge.participantName,
       shareSpoken(l10n, charge),
       ?dueLine,
+      if (charge.pastDue(DateTime.now())) l10n.duesStatusPastDue,
       if (mine && charge.note.isNotEmpty) charge.note,
     ].join(', ');
     return PageRow(
@@ -552,7 +552,7 @@ class _ChargeRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Gives way first at large text, so the chevron stays.
-                Flexible(child: DueStatePill(state: charge.state)),
+                Flexible(child: DueSharePills(charge: charge)),
                 const SizedBox(width: 6),
                 Icon(
                   AppIcons.chevronRight,
@@ -562,7 +562,7 @@ class _ChargeRow extends StatelessWidget {
                 ),
               ],
             )
-          : DueStatePill(state: charge.state),
+          : DueSharePills(charge: charge),
       leading: Icon(
         charge.paid ? AppIcons.going : AppIcons.payments,
         size: 22,
@@ -1416,7 +1416,10 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
               if (!_isEdit) ...[
                 const SizedBox(height: 16),
                 SectionLabel(l10n.duesWho),
-                const SizedBox(height: 6),
+                // Who's on it, not who sees it (#153, owner: "make sure
+                // that if i check "everyone who owes it sees this" doesn't
+                // mean they can see what other people owe as well").
+                DuesQuiet(l10n.duesWhoPrivate),
                 if (everyone == null && (everyoneAsync?.failed ?? false))
                   DuesLoadError(
                     inline: true,

@@ -53,8 +53,8 @@ abstract class DuePayment with _$DuePayment {
   }) = _DuePayment;
 }
 
-/// Where a share stands (DUES-2), as everyone sees it: owes all of it,
-/// partly paid, paid in full, or waived.
+/// Where a share stands (DUES-2), as everyone sees it: owes all of it
+/// (Unpaid, #153), partly paid, paid in full, or waived.
 enum DueShareState { owes, partlyPaid, paid, waived }
 
 /// One person's share of a [Due] (DUES-2): a player on a team, or a member
@@ -112,6 +112,13 @@ abstract class DueCharge with _$DueCharge {
 
   /// Owed, with some of it paid.
   bool get partlyPaid => status == DueStatus.owed && paidCents > 0;
+
+  /// Past due (#153): its date is over, with something still owed, all of
+  /// it or the rest.
+  bool pastDue(DateTime today) {
+    final on = dueOn;
+    return owedCents > 0 && on != null && duePassed(on, today);
+  }
 
   DueShareState get state => switch (status) {
     DueStatus.paid => DueShareState.paid,

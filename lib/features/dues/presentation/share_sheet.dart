@@ -234,6 +234,8 @@ class _ShareSheet extends ConsumerWidget {
                           l10n.duesFor(charge.participantName),
                         shareLine(l10n, charge),
                         shareStateName(l10n, charge.state),
+                        if (charge.pastDue(DateTime.now()))
+                          l10n.duesStatusPastDue,
                       ].join(' · '),
                       style: duesMuted(c),
                     ),

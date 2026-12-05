@@ -2,6 +2,7 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
+import 'package:battleplan/core/design/schemes.dart' show CandyFaces;
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
@@ -31,12 +32,20 @@ String duesDay(AppLocalizations l10n, String day) {
   return d == null ? day : DateFormat.MMMd(l10n.localeName).format(d);
 }
 
-/// "Due Nov 30", or "Overdue since Nov 30" once the day has passed with
-/// something still [owed] (DUES-2).
+/// A due's date (DUES-2): "Due Nov 30", or "Past due since Nov 30" once
+/// the day has passed with something still [owed] by anyone on it (#153).
 String dueDateLine(AppLocalizations l10n, String dueOn, {required bool owed}) =>
     owed && duePassed(dueOn, DateTime.now())
-    ? l10n.duesOverdue(duesDay(l10n, dueOn))
+    ? l10n.duesPastDueSince(duesDay(l10n, dueOn))
     : l10n.duesDueOn(duesDay(l10n, dueOn));
+
+/// A share's date while something's left on it, "Due Nov 30", whether or
+/// not it has passed: its Past due pill says that (#153). Null once it's
+/// paid or waived, or with no date.
+String? shareDueLine(AppLocalizations l10n, DueCharge c) => switch (c.dueOn) {
+  final on? when c.owedCents > 0 => l10n.duesDueOn(duesDay(l10n, on)),
+  _ => null,
+};
 
 /// Whether I see and change every due on [groupId] (DUES-4): its admins,
 /// and super admins.
@@ -64,8 +73,8 @@ class DuesLoadError extends StatelessWidget {
       LoadError(onRetry: onRetry, inline: inline);
 }
 
-/// A share's state in a word or two (DUES-2): Owes, Partly paid, Paid, or
-/// Waived.
+/// A share's state in a word or two (DUES-2): Unpaid (#153), Partly paid,
+/// Paid, or Waived.
 String shareStateName(AppLocalizations l10n, DueShareState s) => switch (s) {
   DueShareState.owes => l10n.duesStatusOwed,
   DueShareState.partlyPaid => l10n.duesStatusPartly,
@@ -93,12 +102,12 @@ String shareLine(AppLocalizations l10n, DueCharge c) {
   };
 }
 
-/// The same in words, for a screen reader's sentence: "owes $45", "$25
+/// The same in words, for a screen reader's sentence: "$45 unpaid", "$25
 /// left of $45", "$45 paid", "Waived".
 String shareSpoken(AppLocalizations l10n, DueCharge c) {
   String d(int cents) => formatDues(l10n, cents);
   return switch (c.state) {
-    DueShareState.owes => l10n.duesOwesAmount(d(c.amountCents)),
+    DueShareState.owes => l10n.duesUnpaidAmount(d(c.amountCents)),
     DueShareState.partlyPaid => l10n.duesLeftOf(
       d(c.owedCents),
       d(c.amountCents),
@@ -140,8 +149,11 @@ class DuesQuiet extends StatelessWidget {
   );
 }
 
-/// A share's state as a pill (DUES-2): Paid in mint, Partly paid in lemon,
-/// Owes in coral, Waived quiet.
+/// A share's state as a pill (DUES-2): Paid in the scheme's green; Partly
+/// paid lemon and Unpaid tangerine, the same in every scheme, so the two
+/// never look alike and neither looks like Past due's red
+/// ([DuePastDuePill], #153, owner: "make the Unpaid bubble orange");
+/// Waived quiet.
 class DueStatePill extends StatelessWidget {
   const new({required this.state, super.key});
 
@@ -153,23 +165,75 @@ class DueStatePill extends StatelessWidget {
     final c = GumdropColors.of(context);
     final (face, text) = switch (state) {
       DueShareState.paid => (c.mint.face, c.ink),
-      DueShareState.partlyPaid => (c.lemon.face, c.ink),
-      DueShareState.owes => (c.cherry.face, c.inkOn(c.cherry)),
+      DueShareState.partlyPaid => (CandyFaces.lemon, c.ink),
+      DueShareState.owes => (CandyFaces.tangerine, c.ink),
       DueShareState.waived => (null, c.textMutedOnPage),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: face,
-        borderRadius: BorderRadius.circular(12),
-        border: face == null ? Border.all(color: c.outline, width: 1.5) : null,
-      ),
-      child: Text(
-        shareStateName(l10n, state),
-        // The plain face's Black at 12 (Team Shirt, #104).
-        style: GumdropStyle.of(context)
-            .label(TextStyle(fontSize: 12, height: 16 / 12, color: text)),
-      ),
+    return _Pill(text: shareStateName(l10n, state), face: face, color: text);
+  }
+}
+
+/// A pill: [text] on [face], or with no face, in an outline.
+class _Pill extends StatelessWidget {
+  const new({required this.text, required this.face, required this.color});
+
+  final String text;
+  final Color? face;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: face,
+      borderRadius: BorderRadius.circular(12),
+      border: face == null
+          ? Border.all(color: GumdropColors.of(context).outline, width: 1.5)
+          : null,
+    ),
+    child: Text(
+      text,
+      // The plain face's Black at 12 (Team Shirt, #104).
+      style: GumdropStyle.of(context)
+          .label(TextStyle(fontSize: 12, height: 16 / 12, color: color)),
+    ),
+  );
+}
+
+/// Past due as a pill (#153): a share whose date is over with something
+/// still owed, under its state. Cherry, lettered white, in every scheme,
+/// even where the scheme's warnings aren't red (Army green's are yellow,
+/// Geaux Tigahs' purple), so it's always the red asked for (owner: "Add
+/// another red bubble with "past due"") and never near Partly paid's
+/// lemon.
+class DuePastDuePill extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => _Pill(
+    text: AppLocalizations.of(context).duesStatusPastDue,
+    face: CandyFaces.cherry,
+    color: CandyFaces.cherryInk,
+  );
+}
+
+/// A share's pills (DUES-2): its state, and under it Past due once its
+/// date is over with something still owed (#153, owner: "Add another red
+/// bubble with "past due" when the deadline passes and the payment isn't
+/// paid in full yet").
+class DueSharePills extends StatelessWidget {
+  const new({required this.charge, super.key});
+
+  final DueCharge charge;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = DueStatePill(state: charge.state);
+    if (!charge.pastDue(DateTime.now())) return state;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [state, const SizedBox(height: 4), const DuePastDuePill()],
     );
   }
 }

@@ -154,7 +154,8 @@ List<Event> get sceneEvents => [
 /// The scene's dues (DUES-1, DUES-2): the uniform fee, Noah's paid in one
 /// payment, Mia's marked paid before payments were recorded, Leo's $20 of
 /// $45, and Ava's owed; and a tournament fee with a note for everyone who
-/// owes it, Mia's paid, Ava's $10 of $30, and Leo's owed. And how to pay.
+/// owes it, its date over (Past due, #153), Mia's paid, Ava's $10 of $30,
+/// and Leo's owed. And how to pay.
 FakeDuesRepository sceneDues() {
   final repo = FakeDuesRepository()
     ..payments = const DuesPayments(
@@ -176,7 +177,7 @@ FakeDuesRepository sceneDues() {
         groupId: _team,
         title: 'Tournament fee',
         amountCents: 3000,
-        dueOn: '2030-10-20',
+        dueOn: '2026-10-20',
         note: 'Fall classic entry.',
       ),
     ]);
@@ -207,7 +208,7 @@ FakeDuesRepository sceneDues() {
       'd1',
       'Tournament fee',
       3000,
-      '2030-10-20',
+      '2026-10-20',
       'Fall classic entry.',
       [
         ('mia', DueStatus.paid, [pay(3000)]),

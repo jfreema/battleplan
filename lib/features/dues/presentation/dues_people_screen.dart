@@ -165,21 +165,21 @@ class _Person extends StatelessWidget {
                 title: share.title,
                 subtitle: [
                   shareLine(l10n, share),
-                  if (share.dueOn case final on? when share.owedCents > 0)
-                    dueDateLine(l10n, on, owed: true),
+                  ?shareDueLine(l10n, share),
                 ].join(' · '),
                 subtitleMaxLines: null,
                 semanticsLabel: [
                   person.name,
                   share.title,
                   shareSpoken(l10n, share),
+                  if (share.pastDue(DateTime.now())) l10n.duesStatusPastDue,
                 ].join(', '),
                 leading: Icon(
                   share.paid ? AppIcons.going : AppIcons.payments,
                   size: 22,
                   color: share.paid ? c.successOnPage : c.textOnPage,
                 ),
-                trailing: DueStatePill(state: share.state),
+                trailing: DueSharePills(charge: share),
                 // Back here, to Who owes what.
                 onTap: () => unawaited(
                   context.push(

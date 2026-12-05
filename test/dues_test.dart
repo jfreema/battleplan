@@ -291,7 +291,7 @@ void main() {
           r'$20 of $45 paid · rest waived',
         );
         expect(shareLine(l10n, c(status: DueStatus.waived)), r'$45');
-        expect(shareSpoken(l10n, c()), r'owes $45');
+        expect(shareSpoken(l10n, c()), r'$45 unpaid');
         expect(shareSpoken(l10n, c(paid: [2000])), r'$25 left of $45');
         expect(shareSpoken(l10n, c(status: DueStatus.paid)), r'$45 paid');
         expect(
@@ -300,6 +300,7 @@ void main() {
         );
         expect(shareSpoken(l10n, c(status: DueStatus.waived)), 'Waived');
         expect(shareStateName(l10n, DueShareState.partlyPaid), 'Partly paid');
+        expect(shareStateName(l10n, DueShareState.owes), 'Unpaid');
       });
     });
 
@@ -331,6 +332,45 @@ void main() {
       expect(duePassed('2026-11-06', today), isFalse);
       expect(duePassed('2026-12-01', today), isFalse);
       expect(duePassed('soon', today), isFalse);
+    });
+
+    test('a share is past due once its day is over with something still '
+        'owed, all of it or the rest (#153)', () {
+      final today = DateTime(2026, 11, 6, 9);
+      DueCharge on(String? day, {DueStatus status = DueStatus.owed}) =>
+          DueCharge(
+            id: 'd0_emma',
+            groupId: const GroupId('a'),
+            dueId: 'd0',
+            title: 'Uniform fee',
+            amountCents: 4500,
+            participantType: ParticipantType.player,
+            participantId: 'emma',
+            participantName: 'Emma #7',
+            dueOn: day,
+            status: status,
+          );
+      DueCharge partlyOn(String day) => on(day).copyWith(
+        payments: const [
+          DuePayment(id: 'p', amountCents: 2000, paidOn: '2026-11-01'),
+        ],
+        recordedCents: 2000,
+      );
+      expect(on('2026-11-05').pastDue(today), isTrue);
+      expect(partlyOn('2026-11-05').pastDue(today), isTrue);
+      expect(on('2026-11-06').pastDue(today), isFalse);
+      expect(partlyOn('2026-12-01').pastDue(today), isFalse);
+      expect(on(null).pastDue(today), isFalse);
+      expect(on('2026-11-05', status: DueStatus.paid).pastDue(today), isFalse);
+      expect(
+        on('2026-11-05', status: DueStatus.waived).pastDue(today),
+        isFalse,
+      );
+      // Paid in full by payments, though still marked owed: nothing left.
+      expect(
+        on('2026-11-05').copyWith(recordedCents: 4500).pastDue(today),
+        isFalse,
+      );
     });
 
     test('amounts parse with either decimal mark, and nothing else', () {
@@ -1053,7 +1093,7 @@ void main() {
       await go(tester, '/g/a/dues/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
-      expect(find.text(r'$45 · Owes'), findsOneWidget);
+      expect(find.text(r'$45 · Unpaid'), findsOneWidget);
       // Only what it can change to.
       expect(find.text('Mark not paid'), findsNothing);
       expect(find.text('Undo waive'), findsNothing);
@@ -1111,7 +1151,14 @@ void main() {
       await go(tester, '/g/a/dues/new');
       expect(find.text('Like "Uniform fee"'), findsOneWidget);
       expect(find.text(r'Like $45'), findsOneWidget);
-      expect(find.text('Everyone who owes it sees this.'), findsOneWidget);
+      expect(find.text('Each person who owes it sees this.'), findsOneWidget);
+      // Checking people charges them; it shows nobody anyone else's (#153).
+      expect(
+        find.text(
+          "Each person sees only their own share. Only admins see everyone's.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('trying again after a lost reply sends the same request', (
@@ -1223,9 +1270,9 @@ void main() {
       expect(order, [...order]..sort());
     });
 
-    testWidgets('a date that has passed reads as overdue while owed', (
-      tester,
-    ) async {
+    testWidgets('a date that has passed reads as past due while owed, and '
+        'each share still owed says Past due (#153)', (tester) async {
+      final handle = tester.ensureSemantics();
       final dues = FakeDuesRepository()
         ..dues.add(uniforms.copyWith(dueOn: '2020-01-15'))
         ..charges.addAll([
@@ -1237,9 +1284,38 @@ void main() {
         ]);
       await pumpCoach(tester, dues);
       await go(tester, '/g/a/dues');
-      expect(find.text('Overdue since Jan 15'), findsOneWidget);
+      expect(find.text('Past due since Jan 15'), findsOneWidget);
       await go(tester, '/g/a/dues/d0');
-      expect(find.textContaining('Overdue since Jan 15'), findsNWidgets(2));
+      expect(find.text(r'$45 · Past due since Jan 15'), findsOneWidget);
+      // Emma's row has its date, and Past due under Unpaid; Liam paid.
+      expect(find.text(r'$45 · Due Jan 15'), findsOneWidget);
+      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Past due'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Past due')).dy,
+        greaterThan(tester.getTopLeft(find.text('Unpaid')).dy),
+      );
+      expect(
+        find.bySemanticsLabel(r'Emma #7, $45 unpaid, Due Jan 15, Past due'),
+        findsOneWidget,
+      );
+      // Its sheet says so too.
+      await tester.tap(find.text('Emma #7'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$45 · Unpaid · Past due'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets("a date that hasn't passed has no Past due", (tester) async {
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms.copyWith(dueOn: '2099-01-15'))
+        ..charges.add(share('emma', 'Emma #7').copyWith(dueOn: '2099-01-15'));
+      await pumpCoach(tester, dues);
+      await go(tester, '/g/a/dues/d0');
+      // The due's line, and Emma's.
+      expect(find.text(r'$45 · Due Jan 15'), findsNWidgets(2));
+      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Past due'), findsNothing);
     });
 
     testWidgets('a long title shows in full', (tester) async {
@@ -1544,7 +1620,7 @@ void main() {
       await tester.tap(find.text('Mark not paid'));
       await tester.pumpAndSettle();
       expect(dues.calls, ['status d0_emma owed']);
-      expect(find.text('Owes'), findsOneWidget);
+      expect(find.text('Unpaid'), findsOneWidget);
     });
 
     testWidgets("an archived team's payments can be seen, not changed", (
@@ -1845,9 +1921,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(r'Liam #9, Photos, owes $15'),
+        find.bySemanticsLabel(r'Liam #9, Photos, $15 unpaid'),
         findsOneWidget,
       );
+      expect(find.text('Past due'), findsNothing);
       // A tap opens the due, to record a payment, and comes back here.
       await tester.tap(find.text(r'$20 of $45 paid · $25 left'));
       await tester.pumpAndSettle();
@@ -1872,6 +1949,25 @@ void main() {
       await go(tester, '/g/a/dues/people');
       expect(find.text('Nothing left'), findsOneWidget);
       expect(find.text(r'$45 of $45 paid'), findsOneWidget);
+    });
+
+    testWidgets('a share still owed after its date says Past due (#153)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms.copyWith(dueOn: '2020-01-15'))
+        ..charges.add(share('emma', 'Emma #7').copyWith(dueOn: '2020-01-15'));
+      await pumpCoach(tester, dues);
+      await go(tester, '/g/a/dues/people');
+      expect(find.text(r'$45 · Due Jan 15'), findsOneWidget);
+      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Past due'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(r'Emma #7, Uniform fee, $45 unpaid, Past due'),
+        findsOneWidget,
+      );
+      handle.dispose();
     });
 
     testWidgets('with no dues, it says so', (tester) async {
@@ -1964,6 +2060,56 @@ void main() {
   });
 
   group('what you owe (DUES-2)', () {
+    testWidgets('a guardian sees Unpaid and Partly paid, and Past due under '
+        'each once its date is over (#153)', (tester) async {
+      final handle = tester.ensureSemantics();
+      final dues = FakeDuesRepository()
+        ..charges.addAll([
+          share('emma', 'Emma #7').copyWith(
+            dueOn: '2020-01-16',
+            payments: const [
+              DuePayment(id: 'pay-0', amountCents: 2500, paidOn: '2020-01-02'),
+            ],
+            recordedCents: 2500,
+          ),
+          share('emma', 'Emma #7', due: 'd1').copyWith(
+            title: 'Fall ball',
+            amountCents: 9000,
+            dueOn: '2020-01-18',
+          ),
+          share('emma', 'Emma #7', due: 'd2').copyWith(
+            title: 'Photos',
+            dueOn: '2020-01-18',
+            status: DueStatus.paid,
+          ),
+          share(
+            'emma',
+            'Emma #7',
+            due: 'd3',
+          ).copyWith(title: 'Snacks', dueOn: '2099-01-18'),
+        ]);
+      await pumpDues(tester, dues, playerRepo: linkedToEmma());
+      await go(tester, '/g/a/dues');
+      expect(find.text('Partly paid'), findsOneWidget);
+      expect(find.text('Unpaid'), findsNWidgets(2));
+      // The two whose dates are over, not the one paid or the one to come.
+      expect(find.text('Past due'), findsNWidgets(2));
+      expect(
+        find.text(r'$25 of $45 paid · $20 left · Due Jan 16'),
+        findsOneWidget,
+      );
+      expect(find.text(r'$90 · Due Jan 18'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(r'Fall ball, $90 unpaid, Due Jan 18, Past due'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(r'Snacks, $45 unpaid, Due Jan 18'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
     testWidgets("after a group became a team, a member's own shares from "
         'before still show, with whose each is', (tester) async {
       final dues = FakeDuesRepository()
