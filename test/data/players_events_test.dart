@@ -9,6 +9,7 @@ import 'package:battleplan/features/players/domain/player_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_event_repository.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -904,7 +905,19 @@ void main() {
         'callables (SCHED-8, SCHED-14)', () async {
       final repo = FirestoreEventRepository(db, functions);
       await repo.repostToChat(const EventId('e1'));
-      expect(functions.lastData('repostEvent'), {'eventId': 'e1'});
+      expect(functions.lastData('repostEvent'), {
+        'eventId': 'e1',
+        'audience': 'everyone',
+      });
+      // Only whoever hasn't RSVP'd (#161).
+      await repo.repostToChat(
+        const EventId('e1'),
+        audience: ReminderAudience.unanswered,
+      );
+      expect(functions.lastData('repostEvent'), {
+        'eventId': 'e1',
+        'audience': 'unanswered',
+      });
 
       functions.handlers['emailRsvpReminder'] = (_) => {
         'people': 3,
@@ -958,6 +971,22 @@ void main() {
           throwsA(type),
         );
       }
+      // Answers closed before only whoever hasn't RSVP'd were reminded,
+      // with the server's reason (#161).
+      functions.fail('repostEvent', 'failed-precondition', 'deadline-passed');
+      await expectLater(
+        repo.repostToChat(
+          const EventId('e1'),
+          audience: ReminderAudience.unanswered,
+        ),
+        throwsA(
+          isA<InvalidInput>().having(
+            (e) => e.message,
+            'message',
+            'deadline-passed',
+          ),
+        ),
+      );
       for (final (code, type) in [
         ('permission-denied', isA<PermissionDenied>()),
         ('not-found', isA<NotFound>()),

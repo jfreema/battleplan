@@ -39,6 +39,7 @@ import 'package:battleplan/features/players/players.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/rsvp_repository.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -123,7 +124,14 @@ class EventDetailsScreen extends ConsumerWidget {
             }
           }
         case _Action.repost:
-          await _repostToChat(context, ref, event);
+          await _repostToChat(
+            context,
+            ref,
+            event,
+            group,
+            me,
+            superAdmin: superAdmin,
+          );
         case _Action.emailRsvp:
           await _emailRsvpReminder(context, ref, event);
       }
@@ -292,31 +300,142 @@ Future<void> _emailRsvpReminder(
 }
 
 /// Posts [event] in the chat again as a reminder, after asking (SCHED-8).
+/// While it still takes answers, the question is who gets a notification
+/// (#161): only people who haven't RSVP'd, picked first, or everyone
+/// except Can't go. After that, or on a team with no players to answer,
+/// it's everyone except Can't go.
 Future<void> _repostToChat(
   BuildContext context,
   WidgetRef ref,
   Event event,
-) async {
+  Group group,
+  Membership? me, {
+  required bool superAdmin,
+}) async {
   final l10n = AppLocalizations.of(context);
-  final ok = await showConfirmDialog(
-    context,
-    title: l10n.eventRepostTitle,
-    message: l10n.eventRepostBody,
-    confirmLabel: l10n.eventRepostConfirm,
-    cancelLabel: l10n.cancel,
-  );
-  if (!ok || !context.mounted) return;
+  final tally = _unanswered(ref, event, group);
+  final ReminderAudience? audience;
+  if (canRemindUnanswered(event, group, me, superAdmin: superAdmin) &&
+      (tally == null || tally.total > 0)) {
+    audience = await _askReminderAudience(
+      context,
+      unanswered: tally?.open,
+      isTeam: group.hasPlayers,
+    );
+  } else {
+    final ok = await showConfirmDialog(
+      context,
+      title: l10n.eventRepostTitle,
+      message: l10n.eventRepostBody,
+      confirmLabel: l10n.eventRepostConfirm,
+      cancelLabel: l10n.cancel,
+    );
+    audience = ok ? ReminderAudience.everyone : null;
+  }
+  if (audience == null || !context.mounted) return;
   try {
-    await ref.read(eventRepositoryProvider).repostToChat(event.id);
+    await ref
+        .read(eventRepositoryProvider)
+        .repostToChat(event.id, audience: audience);
     if (context.mounted) showAppSnackBar(context, l10n.eventReposted);
   } on AppFailure catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(context, switch (e) {
       RateLimited() => l10n.eventRepostTooSoon,
       PermissionDenied() => l10n.notAllowed,
+      // Answers closed while the question was up.
+      InvalidInput(
+        message: 'no-rsvps' || 'event-started' || 'deadline-passed',
+      ) =>
+        l10n.eventRsvpRefused,
       _ => l10n.eventRepostFailed,
     });
   }
+}
+
+/// Who can answer [event] and how many haven't ([unansweredOf]), once its
+/// answers, roster, and players are in; null before.
+({int open, int total})? _unanswered(WidgetRef ref, Event event, Group group) {
+  final isTeam = group.hasPlayers;
+  final rsvps = ref.read(eventRsvpsProvider(group.id, event.id)).value;
+  final roster = ref.read(rosterProvider(group.id)).value;
+  final players = isTeam
+      ? ref.read(playersProvider(group.id)).value
+      : const <Player>[];
+  if (rsvps == null || roster == null || players == null) return null;
+  return unansweredOf(rsvps, roster, players, isTeam: isTeam);
+}
+
+/// Who a reminder posted in the chat notifies (SCHED-8, #161): "Only
+/// people who haven't RSVP'd", picked first, under it how many
+/// [unanswered] there are (players on a team, [isTeam], people in a
+/// group), or "Everyone except Can't go". With everyone answered, the
+/// first is off and the second picked. Null when canceled.
+Future<ReminderAudience?> _askReminderAudience(
+  BuildContext context, {
+  required int? unanswered,
+  required bool isTeam,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final allAnswered = unanswered == 0;
+  var audience = allAnswered
+      ? ReminderAudience.everyone
+      : ReminderAudience.unanswered;
+  return showCardDialog<ReminderAudience>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(l10n.eventRepostTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.eventRepostWho),
+              const SizedBox(height: Space.sm),
+              RadioGroup<ReminderAudience>(
+                groupValue: audience,
+                onChanged: (a) => setState(() => audience = a ?? audience),
+                child: Column(
+                  children: [
+                    RadioListTile<ReminderAudience>(
+                      contentPadding: EdgeInsets.zero,
+                      value: ReminderAudience.unanswered,
+                      enabled: !allAnswered,
+                      title: Text(l10n.eventRepostUnanswered),
+                      subtitle: switch (unanswered) {
+                        null => null,
+                        0 => Text(l10n.eventRepostAllAnswered),
+                        final n when isTeam => Text(
+                          l10n.eventRepostUnansweredPlayers(n),
+                        ),
+                        final n => Text(l10n.eventRepostUnansweredPeople(n)),
+                      },
+                    ),
+                    RadioListTile<ReminderAudience>(
+                      contentPadding: EdgeInsets.zero,
+                      value: ReminderAudience.everyone,
+                      title: Text(l10n.eventRepostEveryone),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(audience),
+            child: Text(l10n.eventRepostConfirm),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Details extends ConsumerWidget {

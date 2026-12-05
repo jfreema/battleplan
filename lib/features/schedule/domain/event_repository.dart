@@ -75,10 +75,15 @@ abstract interface class EventRepository {
   Future<void> deleteEvent(Event event);
 
   /// Posts the event in the team's chat again as a reminder, with its
-  /// RSVPs, and reminds everyone but Not going (SCHED-8). Team admins and
-  /// the event's creator, once an hour per event (a rate-limit failure
-  /// sooner).
-  Future<void> repostToChat(EventId eventId);
+  /// RSVPs, and reminds [audience] (SCHED-8): everyone but Not going, or
+  /// only whoever hasn't RSVP'd, told that they haven't, which needs the
+  /// event still taking answers (an invalid-input failure once they're
+  /// closed). Team admins and the event's creator, once an hour per event
+  /// (a rate-limit failure sooner).
+  Future<void> repostToChat(
+    EventId eventId, {
+    ReminderAudience audience = ReminderAudience.everyone,
+  });
 
   /// "Email people who haven't RSVP'd" (SCHED-14): emails everyone linked
   /// to a player with no answer, with a link for each answer. Team admins
@@ -136,3 +141,15 @@ typedef RsvpEmailCount = ({
   int failed,
   int skipped,
 });
+
+/// Who "Post a reminder in chat" notifies (SCHED-8, #161): only whoever
+/// hasn't RSVP'd, or everyone but Can't go.
+enum ReminderAudience {
+  unanswered('unanswered'),
+  everyone('everyone');
+
+  new(this.value);
+
+  /// The string the `repostEvent` callable takes.
+  final String value;
+}

@@ -60,10 +60,11 @@ bool canRepost(
     !event.isCanceled &&
     event.endAt.isAfter(now ?? DateTime.now());
 
-/// "Email people who haven't RSVP'd" (SCHED-14): whoever may post a
-/// reminder ([canRepost]), on an event that takes RSVPs, hasn't started,
-/// and is before its deadline, as emailRsvpReminder checks too.
-bool canEmailRsvpReminder(
+/// Posting a reminder for only whoever hasn't RSVP'd (SCHED-8, #161):
+/// whoever may post a reminder ([canRepost]), on an event that takes
+/// RSVPs, hasn't started, and is before its deadline, as repostEvent
+/// checks too.
+bool canRemindUnanswered(
   Event event,
   Group group,
   Membership? me, {
@@ -71,13 +72,25 @@ bool canEmailRsvpReminder(
   DateTime? now,
 }) {
   final at = now ?? DateTime.now();
-  // It emails players' people, so not in a basic group yet (TEAM-14).
-  return group.hasPlayers &&
-      canRepost(event, group, me, superAdmin: superAdmin, now: at) &&
+  return canRepost(event, group, me, superAdmin: superAdmin, now: at) &&
       event.takesRsvps &&
       event.startAt.isAfter(at) &&
       !event.deadlinePassedAt(at);
 }
+
+/// "Email people who haven't RSVP'd" (SCHED-14): when a reminder for only
+/// them may be posted ([canRemindUnanswered]), on a team, as
+/// emailRsvpReminder checks too.
+bool canEmailRsvpReminder(
+  Event event,
+  Group group,
+  Membership? me, {
+  bool superAdmin = false,
+  DateTime? now,
+}) =>
+    // It emails players' people, so not in a basic group yet (TEAM-14).
+    group.hasPlayers &&
+    canRemindUnanswered(event, group, me, superAdmin: superAdmin, now: now);
 
 /// Whether [me] may answer on [event] at [now]: RSVPs on, not canceled,
 /// an active team, and before the deadline unless an admin (SCHED-5).
@@ -169,6 +182,23 @@ Participant playerParticipant(Player p) => Participant(
 /// The answer [participantId] gave, if any.
 Rsvp? answerOf(Iterable<Rsvp> rsvps, String participantId) =>
     rsvps.where((r) => r.participantId == participantId).firstOrNull;
+
+/// Who can answer an event (`total`): on a team ([isTeam]), its active
+/// players; in a group, its members. And how many of them haven't yet
+/// (`open`), going by its [rsvps] (SCHED-8).
+({int open, int total}) unansweredOf(
+  Iterable<Rsvp> rsvps,
+  List<Membership> roster,
+  List<Player> players, {
+  required bool isTeam,
+}) {
+  final everyone = eventParticipants(roster, players, isTeam: isTeam);
+  final counted = isTeam ? everyone.main : everyone.staff;
+  return (
+    open: counted.where((p) => answerOf(rsvps, p.id) == null).length,
+    total: counted.length,
+  );
+}
 
 /// Whether an admin's answer for [uid] is about themselves or someone
 /// else, for "Set RSVP for a member or player" (SCHED-4).

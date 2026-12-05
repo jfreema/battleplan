@@ -42,6 +42,7 @@ import {
   seriesSummary,
   statusesOf,
   timeOrPlaceChanged,
+  unansweredBody,
   type EventView,
 } from '../../src/schedule/service.js';
 
@@ -242,6 +243,25 @@ describe('notification wording (NOTIF-5)', () => {
     expect(reminderBody(view({ location: null }), noon, ['Emma', 'Liam'])).toBe('Emma, Liam: Practice today at 6:00 PM');
     // 11 PM Monday in Chicago is already Tuesday in UTC; the day follows the event zone.
     expect(reminderBody(view(), Date.parse('2026-10-13T04:00:00Z'))).toContain('tomorrow');
+  });
+
+  it("tells whoever hasn't RSVP'd that they haven't yet, naming a guardian's players (SCHED-8, #161)", () => {
+    const noon = Date.parse('2026-10-13T17:00:00Z');
+    expect(unansweredBody(view(), noon - 86_400_000)).toBe("You haven't RSVP'd yet: Practice tomorrow at 6:00 PM · Riverside Park");
+    expect(unansweredBody(view({ location: null }), noon, ['Emma'])).toBe("Emma hasn't RSVP'd yet: Practice today at 6:00 PM");
+    expect(unansweredBody(view(), noon, ['Emma', 'Liam'])).toBe(
+      "Emma and Liam haven't RSVP'd yet: Practice today at 6:00 PM · Riverside Park",
+    );
+    // A player who is also a guardian.
+    expect(unansweredBody(view(), noon, ['You', 'Emma'])).toBe(
+      "You and Emma haven't RSVP'd yet: Practice today at 6:00 PM · Riverside Park",
+    );
+    expect(unansweredBody(view(), noon - 3 * 86_400_000, ['You', 'Emma', 'Liam'])).toBe(
+      "You, Emma, and Liam haven't RSVP'd yet: Practice on Tue, Oct 13 at 6:00 PM · Riverside Park",
+    );
+    expect(unansweredBody(view({ allDay: true, startDate: '2026-10-14' }), noon)).toBe(
+      "You haven't RSVP'd yet: Practice tomorrow · Riverside Park",
+    );
   });
 
   it('sums up a series (SCHED-3)', () => {
@@ -660,6 +680,64 @@ describe('who hears about an event (SCHED-6, SCHED-8, PLAYER-7, Q14)', () => {
   it('names both players with no answers yet, alphabetically', () => {
     const out = audienceOf({ members, links, playerNames, statuses: new Map(), mode: 'reminder' });
     expect(out.get('maria')).toEqual(['Emma', 'Liam']);
+  });
+
+  it("'unanswered' on a team: only the people of players with no answer, named per player (SCHED-8, #161)", () => {
+    // Emma said Maybe and Ava Not going; Liam hasn't answered. The coach's
+    // own answer doesn't count on a team (PLAYER-6).
+    const statuses = statusesOf(
+      [
+        { participantId: 'emma', participantType: 'player', status: 'maybe' },
+        { participantId: 'ava', participantType: 'player', status: 'not_going' },
+        { participantId: 'coach', participantType: 'member', status: 'going' },
+      ],
+      'team',
+    );
+    expect(sorted(audienceOf({ members, links, playerNames, statuses, mode: 'unanswered' }))).toEqual({ maria: ['Liam'] });
+    // Nobody has answered: each guardian for their players, and still not
+    // the coach or the aunt, who answer for nobody.
+    expect(sorted(audienceOf({ members, links, playerNames, statuses: new Map(), mode: 'unanswered' }))).toEqual({
+      dan: ['Ava'],
+      maria: ['Emma', 'Liam'],
+    });
+    const everyone = new Map([['emma', 'going'], ['liam', 'not_going'], ['ava', 'maybe']]);
+    expect(audienceOf({ members, links, playerNames, statuses: everyone, mode: 'unanswered' }).size).toBe(0);
+  });
+
+  it("'unanswered': a player hears plainly, \"You\" beside their players, and a coach for a player they guard", () => {
+    const more = [
+      ...links,
+      { uid: 'aunt', playerId: 'zoe', relation: 'self' },
+      { uid: 'dan', playerId: 'dad', relation: 'self' },
+      { uid: 'coach', playerId: 'liam' },
+    ];
+    const names = new Map([...playerNames, ['zoe', 'Zoe'], ['dad', 'Dan']]);
+    const statuses = new Map([['emma', 'going']]);
+    expect(sorted(audienceOf({ members, links: more, playerNames: names, statuses, mode: 'unanswered' }))).toEqual({
+      aunt: [],
+      coach: ['Liam'],
+      dan: ['You', 'Ava'],
+      maria: ['Liam'],
+    });
+    // Once Zoe and Dan's own player answer, only Ava is left for Dan.
+    const later = new Map([...statuses, ['zoe', 'not_going'], ['dad', 'going']]);
+    const out = audienceOf({ members, links: more, playerNames: names, statuses: later, mode: 'unanswered' });
+    expect(out.has('aunt')).toBe(false);
+    expect(out.get('dan')).toEqual(['Ava']);
+  });
+
+  it("'unanswered' in a group: the members with no answer of their own (TEAM-14)", () => {
+    const statuses = statusesOf(
+      [
+        { participantId: 'coach', participantType: 'member', status: 'going' },
+        { participantId: 'aunt', participantType: 'member', status: 'not_going' },
+      ],
+      'group',
+    );
+    const input = { members, links: [], playerNames: new Map<string, string>(), statuses, mode: 'unanswered' as const };
+    expect(sorted(audienceOf({ ...input, group: true }))).toEqual({ dan: [], maria: [] });
+    // On a team the same members hear nothing: only players answer there.
+    expect(audienceOf(input).size).toBe(0);
   });
 });
 

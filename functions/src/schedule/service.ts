@@ -284,6 +284,13 @@ export function relativeDay(e: EventView, nowMs: number): string {
   return `on ${eventDay(e)}`;
 }
 
+/** What a reminder says of the event: "Practice today at 6:00 PM · Riverside Park". */
+function reminderLine(e: EventView, nowMs: number): string {
+  const time = e.allDay ? '' : ` at ${timeLabel(e.startMs, e.timeZone)}`;
+  const place = locationLabel(e.location);
+  return `${e.title} ${relativeDay(e, nowMs)}${time}${place ? ` · ${place}` : ''}`;
+}
+
 /**
  * A reminder (SCHED-8): "Reminder: Practice today at 6:00 PM · Riverside
  * Park". A guardian's names their players instead (PLAYER-7): "Emma,
@@ -291,10 +298,20 @@ export function relativeDay(e: EventView, nowMs: number): string {
  * player gets the plain reminder.
  */
 export function reminderBody(e: EventView, nowMs: number, playerNames: string[] = []): string {
-  const time = e.allDay ? '' : ` at ${timeLabel(e.startMs, e.timeZone)}`;
-  const place = locationLabel(e.location);
-  const core = `${e.title} ${relativeDay(e, nowMs)}${time}${place ? ` · ${place}` : ''}`;
-  return withPlayers(playerNames, core, 'Reminder: ');
+  return withPlayers(playerNames, reminderLine(e, nowMs), 'Reminder: ');
+}
+
+/**
+ * A reminder posted for whoever hasn't RSVP'd (SCHED-8), which tells them
+ * so: "You haven't RSVP'd yet: Practice tomorrow at 6:00 PM · Riverside
+ * Park". A guardian's names their players (PLAYER-7): "Emma hasn't RSVP'd
+ * yet: …", "Emma and Liam haven't …", and "You and Emma haven't …" for a
+ * player who is also a guardian.
+ */
+export function unansweredBody(e: EventView, nowMs: number, playerNames: string[] = []): string {
+  const who = playerNames.length ? andList(playerNames) : 'You';
+  const one = playerNames.length === 1 && playerNames[0] !== 'You';
+  return `${who} ${one ? "hasn't" : "haven't"} RSVP'd yet: ${reminderLine(e, nowMs)}`;
 }
 
 /** "Emma, Liam: …" for a guardian (PLAYER-7), else [prefix] + the line. */
@@ -302,12 +319,16 @@ export function withPlayers(playerNames: string[], line: string, prefix = ''): s
   return playerNames.length ? `${playerNames.join(', ')}: ${line}` : `${prefix}${line}`;
 }
 
+/** "Emma", "Emma and Liam", "You, Emma, and Liam". */
+export function andList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`;
+}
+
 /** "Tue and Thu", "Mon, Wed, and Fri". */
 function weekdaysPhrase(weekdays: number[]): string {
-  const names = [...new Set(weekdays)].sort((a, b) => a - b).map(weekdayName);
-  if (names.length <= 1) return names[0] ?? '';
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+  return andList([...new Set(weekdays)].sort((a, b) => a - b).map(weekdayName));
 }
 
 /** The times a series template sets. */
@@ -433,8 +454,13 @@ export interface AudienceInput {
   playerNames: Map<string, string>;
   /** Each participant's answer, by participant ID. */
   statuses: Map<string, string>;
-  /** 'change': the team minus Not going. 'reminder': only those taking part. */
-  mode: 'change' | 'reminder';
+  /**
+   * 'change': the team minus Not going. 'reminder': only those taking
+   * part. 'unanswered': only whoever hasn't RSVP'd (SCHED-8).
+   */
+  mode: 'change' | 'reminder' | 'unanswered';
+  /** A basic group (kind 'group'), where everyone answers for themselves; unset, a team. */
+  group?: boolean;
 }
 
 /**
@@ -462,12 +488,20 @@ export function statusesOf(
  * player go by their own answer, and no answer counts: on a team they
  * have none ([statusesOf]), so they always hear; in a group, a member who
  * said Not going doesn't. Linked members all of whose players said Not
- * going hear nothing, unless they're coaches. [mode] is kept for callers;
- * both modes pick the same people.
+ * going hear nothing, unless they're coaches. 'change' and 'reminder'
+ * pick the same people.
+ *
+ * 'unanswered' (SCHED-8) picks only whoever hasn't RSVP'd. On a team,
+ * that's the members linked to players with no answer, named the same
+ * way, and nobody for themselves, since only players answer there
+ * (PLAYER-6): coaches and unlinked members hear nothing. In a group,
+ * it's the members with no answer of their own.
  */
 export function audienceOf(a: AudienceInput): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const live = (id: string) => a.statuses.get(id) !== 'not_going';
+  const unanswered = a.mode === 'unanswered';
+  // Whose turn it still is: no answer yet, or else anything but Not going.
+  const counts = unanswered ? (id: string) => !a.statuses.has(id) : (id: string) => a.statuses.get(id) !== 'not_going';
   const linksOf = new Map<string, { playerId: string; self: boolean }[]>();
   for (const l of a.links) {
     if (!a.playerNames.has(l.playerId)) continue;
@@ -475,15 +509,15 @@ export function audienceOf(a: AudienceInput): Map<string, string[]> {
   }
   for (const m of a.members) {
     const links = linksOf.get(m.uid) ?? [];
-    const liveLinks = links.filter((l) => live(l.playerId));
-    const self = liveLinks.some((l) => l.self);
-    const names = liveLinks
+    const counted = links.filter((l) => counts(l.playerId));
+    const self = counted.some((l) => l.self);
+    const names = counted
       .filter((l) => !l.self)
       .map((l) => a.playerNames.get(l.playerId)!)
       .sort((x, y) => x.localeCompare(y));
     if (names.length) out.set(m.uid, self ? ['You', ...names] : names);
     else if (self) out.set(m.uid, []);
-    else if ((m.coach || !links.length) && live(m.uid)) out.set(m.uid, []);
+    else if (counts(m.uid) && (unanswered ? a.group === true : m.coach || !links.length)) out.set(m.uid, []);
   }
   return out;
 }
@@ -512,6 +546,7 @@ export async function eventAudience(
   ]);
   return audienceOf({
     mode,
+    group: group.get('kind') === 'group',
     members: members.docs.map((d) => ({
       uid: String(d.get('uid')),
       // Set by the team's admins; unset, the owner coaches (TEAM-3).
@@ -640,17 +675,24 @@ export async function postEventCard(card: {
   }
 }
 
+/** Who a reminder posted by hand notifies (SCHED-8). */
+export type RepostAudience = 'everyone' | 'unanswered';
+
 /**
  * Posts an event in the team's chat again, as a reminder by hand (SCHED-8):
  * a new card, marked as a reminder, with the event's live RSVPs, from
- * [caller]. Everyone but Not going hears about it, as with the scheduled
- * reminders. Team admins (super admins too) and the event's creator, on an
- * open team, for an event that isn't canceled or over; once an hour per
- * event, so a team isn't flooded.
+ * [caller]. [audience] says who hears about it: 'everyone' but Not going,
+ * as with the scheduled reminders, or only whoever hasn't RSVP'd
+ * ('unanswered'), told that they haven't, which needs an event still
+ * taking answers: RSVPs on, not started, and before its deadline. Team
+ * admins (super admins too) and the event's creator, on an open team, for
+ * an event that isn't canceled or over; once an hour per event, so a team
+ * isn't flooded.
  */
 export async function repostEventToChat(
   eventId: string,
   caller: { uid: string; superAdmin: boolean },
+  audience: RepostAudience = 'everyone',
   nowMs = Date.now(),
 ): Promise<{ messageId: string }> {
   const snap = await db().collection(Collections.events).doc(eventId).get();
@@ -668,6 +710,15 @@ export async function repostEventToChat(
   const view = eventView(data);
   if (view.canceled) throw new HttpsError('failed-precondition', 'event-canceled');
   if (view.endMs <= nowMs) throw new HttpsError('failed-precondition', 'event-over');
+  const unanswered = audience === 'unanswered';
+  if (unanswered) {
+    // As "Email people who haven't RSVP'd" asks (SCHED-14), before the
+    // hour's one reminder is used.
+    const deadlineMs = msOf(data.rsvpDeadline);
+    if (data.rsvpEnabled === false) throw new HttpsError('failed-precondition', 'no-rsvps');
+    if (view.startMs <= nowMs) throw new HttpsError('failed-precondition', 'event-started');
+    if (deadlineMs && deadlineMs <= nowMs) throw new HttpsError('failed-precondition', 'deadline-passed');
+  }
   await consumeRateLimit(eventId, 'eventRepost', 1, 'hour');
   const messageId = db().collection(Collections.messages).doc().id;
   await postEventCard({
@@ -684,8 +735,8 @@ export async function repostEventToChat(
     groupId,
     eventId,
     event: view,
-    mode: 'reminder',
-    line: (names) => reminderBody(view, nowMs, names),
+    mode: unanswered ? 'unanswered' : 'reminder',
+    line: (names) => (unanswered ? unansweredBody(view, nowMs, names) : reminderBody(view, nowMs, names)),
     actor: { uid: caller.uid, name: String(member.get('displayName') ?? '') },
     dedupeKey: `${eventId}_repost_${messageId}`,
   });

@@ -2812,10 +2812,18 @@ class FakeEventRepository implements EventRepository {
   /// Makes a reminder fail as the hourly limit does.
   bool repostLimited = false;
 
+  /// Makes a reminder fail as the server does once answers close, with
+  /// its reason ('deadline-passed', #161).
+  String? repostRefused;
+
   @override
-  Future<void> repostToChat(EventId eventId) async {
+  Future<void> repostToChat(
+    EventId eventId, {
+    ReminderAudience audience = ReminderAudience.everyone,
+  }) async {
     if (repostLimited) throw const RateLimited('Slow down, try again later.');
-    calls.add('repost ${eventId.value}');
+    if (repostRefused case final why?) throw InvalidInput(why);
+    calls.add('repost ${eventId.value} ${audience.value}');
   }
 
   /// What emailRsvpReminder counts and sends (SCHED-14).

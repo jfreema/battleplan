@@ -21,6 +21,7 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -2581,9 +2582,12 @@ void main() {
       await openDetails(tester, 'Practice');
       await menu(tester, 'Post a reminder in chat');
       expect(find.text('Post a reminder in chat?'), findsOneWidget);
+      // A team with no players yet has nobody to answer: no choice, the
+      // reminder goes to everyone but Can't go.
+      expect(find.byType(RadioListTile<ReminderAudience>), findsNothing);
       await tester.tap(find.text('Post reminder'));
       await tester.pumpAndSettle();
-      expect(rsvps.events.calls, contains('repost e1'));
+      expect(rsvps.events.calls, contains('repost e1 everyone'));
       expect(find.text('Reminder posted in chat'), findsOneWidget);
       // Again within the hour: it says so.
       rsvps.events.repostLimited = true;
@@ -2597,6 +2601,175 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    group("who a reminder notifies: only who hasn't RSVP'd, or everyone "
+        "but Can't go (#161)", () {
+      const onlyUnanswered = "Only people who haven't RSVP'd";
+      const everyone = "Everyone except Can't go";
+      final choices = find.byType(RadioGroup<ReminderAudience>);
+      ReminderAudience? picked(WidgetTester tester) =>
+          tester.widget<RadioGroup<ReminderAudience>>(choices).groupValue;
+      RadioListTile<ReminderAudience> tile(WidgetTester tester, String t) =>
+          tester.widget(
+            find.widgetWithText(RadioListTile<ReminderAudience>, t),
+          );
+
+      /// Emma, Liam, and Ava on team a.
+      FakePlayerRepository three() => FakePlayerRepository([
+        for (final (id, name) in [
+          ('p1', 'Emma Rivera'),
+          ('p2', 'Liam Rivera'),
+          ('p3', 'Ava Lee'),
+        ])
+          Player(
+            id: PlayerId(id),
+            groupId: const GroupId('a'),
+            displayName: name,
+          ),
+      ]);
+      Rsvp answer(String id, {ParticipantType type = ParticipantType.player}) =>
+          Rsvp(
+            eventId: const EventId('e1'),
+            groupId: const GroupId('a'),
+            participantType: type,
+            participantId: id,
+            participantName: id,
+            status: RsvpStatus.going,
+          );
+
+      /// The event's page, for an admin, with [answered] answers in.
+      Future<FakeRsvpRepository> open(
+        WidgetTester tester, {
+        List<Rsvp> answered = const [],
+        bool basicGroup = false,
+        DateTime? rsvpDeadline,
+      }) async {
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          players: basicGroup ? null : three(),
+          basicGroup: basicGroup,
+          events: [event('e1', rsvpDeadline: rsvpDeadline)],
+          tapSchedule: false,
+        );
+        rsvps.rsvps.addAll(answered);
+        await tester.tap(find.text('Schedule'));
+        await tester.pumpAndSettle();
+        await openDetails(tester, 'Practice');
+        await menu(tester, 'Post a reminder in chat');
+        return rsvps;
+      }
+
+      testWidgets("asks, with only who hasn't RSVP'd picked and counted, and "
+          'reminds only them', (tester) async {
+        final rsvps = await open(tester, answered: [answer('p1')]);
+        expect(find.text('Post a reminder in chat?'), findsOneWidget);
+        expect(
+          find.text(
+            'This event goes in the team chat with its RSVPs. Who should get '
+            'a notification?',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(onlyUnanswered), findsOneWidget);
+        expect(find.text("2 players haven't answered"), findsOneWidget);
+        expect(find.text(everyone), findsOneWidget);
+        expect(picked(tester), ReminderAudience.unanswered);
+        // The choices come first, in that order.
+        expect(
+          tester.getTopLeft(find.text(onlyUnanswered)).dy,
+          lessThan(tester.getTopLeft(find.text(everyone)).dy),
+        );
+        await tester.tap(find.text('Post reminder'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, contains('repost e1 unanswered'));
+        expect(find.text('Reminder posted in chat'), findsOneWidget);
+      });
+
+      testWidgets("Everyone except Can't go reminds everyone, as before", (
+        tester,
+      ) async {
+        final rsvps = await open(tester, answered: [answer('p1')]);
+        await tester.tap(find.text(everyone));
+        await tester.pumpAndSettle();
+        expect(picked(tester), ReminderAudience.everyone);
+        await tester.tap(find.text('Post reminder'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, contains('repost e1 everyone'));
+        expect(rsvps.events.calls, isNot(contains('repost e1 unanswered')));
+      });
+
+      testWidgets('with everyone answered, only everyone can be picked', (
+        tester,
+      ) async {
+        final rsvps = await open(
+          tester,
+          answered: [answer('p1'), answer('p2'), answer('p3')],
+        );
+        expect(find.text('Everyone has answered'), findsOneWidget);
+        expect(tile(tester, onlyUnanswered).enabled, isFalse);
+        expect(picked(tester), ReminderAudience.everyone);
+        await tester.tap(find.text(onlyUnanswered));
+        await tester.pumpAndSettle();
+        expect(picked(tester), ReminderAudience.everyone);
+        await tester.tap(find.text('Post reminder'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, contains('repost e1 everyone'));
+      });
+
+      testWidgets('in a group it counts people, each answering for '
+          'themselves (TEAM-14)', (tester) async {
+        final rsvps = await open(
+          tester,
+          basicGroup: true,
+          answered: [answer('coach', type: ParticipantType.member)],
+        );
+        // Sam hasn't answered.
+        expect(find.text("1 person hasn't answered"), findsOneWidget);
+        expect(picked(tester), ReminderAudience.unanswered);
+        await tester.tap(find.text('Post reminder'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, contains('repost e1 unanswered'));
+      });
+
+      testWidgets('once answers close, it asks only whether to post, for '
+          "everyone but Can't go", (tester) async {
+        final rsvps = await open(
+          tester,
+          rsvpDeadline: DateTime.now().subtract(const Duration(hours: 1)),
+        );
+        expect(find.text('Post a reminder in chat?'), findsOneWidget);
+        expect(
+          find.text(
+            'This event goes in the team chat with its RSVPs, and everyone '
+            "who hasn't said Can't go gets a reminder.",
+          ),
+          findsOneWidget,
+        );
+        expect(choices, findsNothing);
+        await tester.tap(find.text('Post reminder'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.calls, contains('repost e1 everyone'));
+      });
+
+      testWidgets('Cancel posts nothing, and answers closing meanwhile say '
+          'so', (tester) async {
+        final rsvps = await open(tester);
+        expect(find.text("3 players haven't answered"), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(choices, findsNothing);
+        expect(
+          rsvps.events.calls.where((c) => c.startsWith('repost')),
+          isEmpty,
+        );
+        rsvps.events.repostRefused = 'deadline-passed';
+        await menu(tester, 'Post a reminder in chat');
+        await tester.tap(find.text('Post reminder'));
+        await tester.pumpAndSettle();
+        expect(find.text('RSVPs are closed for this event.'), findsOneWidget);
+      });
     });
 
     testWidgets('no reminder for a canceled event', (tester) async {

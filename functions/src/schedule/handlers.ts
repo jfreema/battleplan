@@ -20,15 +20,19 @@ export const saveEventSeries = onCall(async (request) => {
   return saveSeries(input, { uid, superAdmin: request.auth?.token.superAdmin === true });
 });
 
-const RepostEventInput = z.object({ eventId: z.string().min(1).max(128) });
+const RepostEventInput = z.object({
+  eventId: z.string().min(1).max(128),
+  // Apps from before #161 send no audience: everyone but Not going, as then.
+  audience: z.enum(['everyone', 'unanswered']).default('everyone'),
+});
 
 /**
  * Posts an event in the chat again as a reminder, with its RSVPs, and
- * reminds everyone but Not going (SCHED-8): team admins and the event's
- * creator, once an hour per event.
+ * reminds everyone but Not going, or only whoever hasn't RSVP'd (SCHED-8):
+ * team admins and the event's creator, once an hour per event.
  */
 export const repostEvent = onCall(async (request) => {
   const uid = requireAuth(request);
   const input = parse(RepostEventInput, request.data);
-  return repostEventToChat(input.eventId, { uid, superAdmin: request.auth?.token.superAdmin === true });
+  return repostEventToChat(input.eventId, { uid, superAdmin: request.auth?.token.superAdmin === true }, input.audience);
 });

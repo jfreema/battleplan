@@ -250,10 +250,14 @@ class FirestoreEventRepository implements EventRepository {
       _write(() => _events.doc(event.id.value).delete());
 
   @override
-  Future<void> repostToChat(EventId eventId) async {
+  Future<void> repostToChat(
+    EventId eventId, {
+    ReminderAudience audience = ReminderAudience.everyone,
+  }) async {
     try {
       await _functions.httpsCallable('repostEvent').call<Object?>({
         'eventId': eventId.value,
+        'audience': audience.value,
       });
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);
@@ -261,6 +265,9 @@ class FirestoreEventRepository implements EventRepository {
         'permission-denied' => PermissionDenied(message),
         'not-found' => NotFound(message),
         'resource-exhausted' => RateLimited(message),
+        // Canceled, over, or no longer taking answers ('no-rsvps',
+        // 'event-started', 'deadline-passed').
+        'failed-precondition' => InvalidInput(message),
         'unavailable' || 'deadline-exceeded' => Offline(message),
         _ => UnknownFailure('${e.code}: $message'),
       };

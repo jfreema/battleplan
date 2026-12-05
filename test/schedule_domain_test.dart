@@ -979,6 +979,87 @@ void main() {
       );
     });
 
+    test("a reminder for only who hasn't RSVP'd: while the event takes "
+        'answers, in a group too (SCHED-8, #161)', () {
+      final now = DateTime.utc(2026, 10, 20, 12);
+      final event = Event(
+        id: const EventId('e1'),
+        groupId: const GroupId('a'),
+        type: EventType.practice,
+        title: 'Practice',
+        startAt: DateTime.utc(2026, 10, 20, 17),
+        endAt: DateTime.utc(2026, 10, 20, 18),
+        timeZone: 'America/New_York',
+        createdBy: 'sam',
+      );
+      final admin = member('lee', role: MemberRole.admin);
+      bool can(Event e, {Group on = group, Membership? me, DateTime? at}) =>
+          canRemindUnanswered(e, on, me ?? admin, now: at ?? now);
+      expect(can(event), isTrue);
+      expect(can(event, me: member('sam')), isTrue);
+      expect(can(event, me: member('kim')), isFalse);
+      // In a basic group too, unlike the RSVP email (TEAM-14).
+      final basic = group.copyWith(kind: GroupKind.group);
+      expect(can(event, on: basic), isTrue);
+      expect(canEmailRsvpReminder(event, basic, admin, now: now), isFalse);
+      expect(canEmailRsvpReminder(event, group, admin, now: now), isTrue);
+      // Not with RSVPs off, once it has started, or past its deadline,
+      // while a reminder for everyone still goes until it's over.
+      expect(can(event.copyWith(rsvpEnabled: false)), isFalse);
+      final started = DateTime.utc(2026, 10, 20, 17, 30);
+      expect(can(event, at: started), isFalse);
+      expect(canRepost(event, group, admin, now: started), isTrue);
+      final closed = event.copyWith(
+        rsvpDeadline: DateTime.utc(2026, 10, 20, 11),
+      );
+      expect(can(closed), isFalse);
+      expect(can(closed, at: DateTime.utc(2026, 10, 20, 10)), isTrue);
+      expect(can(event.copyWith(canceledAt: now)), isFalse);
+    });
+
+    test("who hasn't answered: active players on a team, members in a "
+        'group (SCHED-8, #161)', () {
+      const players = [
+        Player(id: PlayerId('p1'), groupId: GroupId('a'), displayName: 'Emma'),
+        Player(id: PlayerId('p2'), groupId: GroupId('a'), displayName: 'Liam'),
+        Player(
+          id: PlayerId('p3'),
+          groupId: GroupId('a'),
+          displayName: 'Noah',
+          status: PlayerStatus.pending,
+        ),
+      ];
+      final roster = [member('coach'), member('maria'), member('sam')];
+      Rsvp answer(String id, ParticipantType type) => Rsvp(
+        eventId: const EventId('e1'),
+        groupId: const GroupId('a'),
+        participantType: type,
+        participantId: id,
+        participantName: id,
+        status: RsvpStatus.notGoing,
+      );
+      final rsvps = [
+        answer('p1', ParticipantType.player),
+        // An adult's own answer, as from before RSVPs were players only.
+        answer('maria', ParticipantType.member),
+      ];
+      // On a team: Liam hasn't; pending Noah isn't counted (PLAYER-4).
+      expect(unansweredOf(rsvps, roster, players, isTeam: true), (
+        open: 1,
+        total: 2,
+      ));
+      // In a group: Coach and Sam haven't.
+      expect(unansweredOf(rsvps, roster, const [], isTeam: false), (
+        open: 2,
+        total: 3,
+      ));
+      // A team with no players has nobody to answer.
+      expect(unansweredOf(rsvps, roster, const [], isTeam: true), (
+        open: 0,
+        total: 0,
+      ));
+    });
+
     test('members manage their own events, even once members may no longer '
         'make them (§3 "own only")', () {
       final event = Event(

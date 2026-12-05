@@ -917,6 +917,50 @@ describe('event cards in chat (CHAT-11)', () => {
 describe('a reminder posted by hand (SCHED-8)', () => {
   const repost = (uid: string, eventId: string, token: object = {}) =>
     repostEvent.run(call(uid, { eventId }, token) as unknown as Parameters<typeof repostEvent.run>[0]);
+  const remind = (uid: string, eventId: string, audience: string) =>
+    repostEvent.run(call(uid, { eventId, audience }) as unknown as Parameters<typeof repostEvent.run>[0]);
+
+  it("reminds only the people of players who haven't RSVP'd when asked, telling them so (#161)", async () => {
+    await writeEvent('e1', oneOff(3 * DAY, { groupId: Y, createdBy: 'coach' }));
+    await rsvp('e1', 'emma', 'going', 'player', Y);
+    // An adult's own answer doesn't count on a team (PLAYER-6).
+    await rsvp('e1', 'aunt', 'going', 'member', Y);
+    const { messageId } = await remind('coach', 'e1', 'unanswered');
+    const card = (await db().collection(Collections.messages).doc(messageId).get()).data();
+    expect(card).toMatchObject({ type: 'event', eventId: 'e1', reminder: true, authorId: 'coach' });
+    const key = `e1_repost_${messageId}`;
+    // Maria for Liam, Dan for Ava; not the aunt, who answers for nobody.
+    expect(await centerFor(key)).toEqual(['dan', 'maria']);
+    expect(await body(key, 'maria')).toMatch(/^Liam hasn't RSVP'd yet: Practice on \w{3}, \w{3} \d+ at .+ · Riverside Park$/);
+    expect(await body(key, 'dan')).toMatch(/^Ava hasn't RSVP'd yet: Practice on /);
+  });
+
+  it("in a group, reminds the members who haven't answered, and everyone still works (TEAM-14)", async () => {
+    await db().collection(Collections.groups).doc(G).update({ kind: 'group' });
+    await writeEvent('e1', oneOff(3 * DAY));
+    await writeEvent('e2', oneOff(3 * DAY));
+    await rsvp('e1', 'pat', 'maybe');
+    await rsvp('e2', 'pat', 'not_going');
+    const first = await remind('alex', 'e1', 'unanswered');
+    const key = `e1_repost_${first.messageId}`;
+    expect(await centerFor(key)).toEqual(['lee', 'sam']);
+    expect(await body(key, 'sam')).toMatch(/^You haven't RSVP'd yet: Practice on \w{3}, \w{3} \d+ at .+ · Riverside Park$/);
+    const second = await remind('alex', 'e2', 'everyone');
+    expect(await centerFor(`e2_repost_${second.messageId}`)).toEqual(['lee', 'sam']);
+    expect(await body(`e2_repost_${second.messageId}`, 'sam')).toMatch(/^Reminder: Practice /);
+  });
+
+  it("asks for only who hasn't RSVP'd while answers are open, before the hour's reminder is used", async () => {
+    await writeEvent('off', oneOff(3 * DAY, { rsvpEnabled: false }));
+    await writeEvent('started', oneOff(-30 * 60_000));
+    await writeEvent('closed', oneOff(3 * DAY, { rsvpDeadline: Timestamp.fromMillis(Date.now() - 60_000) }));
+    for (const [id, why] of [['off', 'no-rsvps'], ['started', 'event-started'], ['closed', 'deadline-passed']]) {
+      await expect(remind('alex', id, 'unanswered')).rejects.toMatchObject({ code: 'failed-precondition', message: why });
+      // Everyone is still offered, and the refusal didn't use up the hour.
+      await remind('alex', id, 'everyone');
+    }
+    await expect(remind('alex', 'off', 'nobody')).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
 
   it("posts the event again as a reminder card, and reminds everyone, a member's own old Not going on a team included", async () => {
     await writeEvent('e1', oneOff(3 * DAY));
