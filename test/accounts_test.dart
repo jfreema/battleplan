@@ -486,35 +486,70 @@ void main() {
       await tester.tap(find.text('Add photo'));
       await _openCrop(tester);
       expect(find.text('Crop photo'), findsOneWidget);
-      await tester.tap(find.text('Use photo'));
+      // #156: the slider right under the photo, then Discard and Use Photo
+      // side by side under it, and nothing in the header's corner.
+      final photo = tester.getRect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is CustomPaint && '${w.painter.runtimeType}' == '_CropPainter',
+        ),
+      );
+      final slider = tester.getRect(find.byType(Slider));
+      final discard = tester.getRect(
+        find.widgetWithText(OutlinedButton, 'Discard'),
+      );
+      final use = tester.getRect(
+        find.widgetWithText(FilledButton, 'Use Photo'),
+      );
+      expect(slider.top - photo.bottom, lessThan(24));
+      expect(discard.top, greaterThan(slider.bottom));
+      expect(use.top, discard.top);
+      expect(use.left, greaterThan(discard.right));
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(TextButton),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text('Use Photo'));
       await _realWork(tester);
       await tester.pumpAndSettle();
       expect(users.photosUploaded, 1);
       expect(find.text('Crop photo'), findsNothing);
     });
 
-    testWidgets('cancelling the crop uploads nothing', (tester) async {
-      final users = FakeUserRepository();
-      final picker = FakePhotoPicker()
-        ..profilePhoto = await tester.runAsync(_photo);
-      await pumpApp(
+    for (final (how, way) in [
+      ('Discard', find.text('Discard')),
+      ("the header's close", find.byType(CloseButton)),
+    ]) {
+      testWidgets('$how goes back to Your icon and uploads nothing', (
         tester,
-        auth: FakeAuthRepository(user: coach),
-        users: users,
-        photoPicker: picker,
-      );
-      // On Profile, beside Teams (SET-1).
-      await tester.tap(find.text('Profile'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Your icon'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add a photo'));
-      await _openCrop(tester);
-      expect(find.text('Crop photo'), findsOneWidget);
-      await tester.tap(find.byType(CloseButton));
-      await tester.pumpAndSettle();
-      expect(users.photosUploaded, 0);
-    });
+      ) async {
+        final users = FakeUserRepository();
+        final picker = FakePhotoPicker()
+          ..profilePhoto = await tester.runAsync(_photo);
+        await pumpApp(
+          tester,
+          auth: FakeAuthRepository(user: coach),
+          users: users,
+          photoPicker: picker,
+        );
+        // On Profile (SET-1).
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Your icon'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add a photo'));
+        await _openCrop(tester);
+        expect(find.text('Crop photo'), findsOneWidget);
+        await tester.tap(way);
+        await tester.pumpAndSettle();
+        expect(users.photosUploaded, 0);
+        expect(find.text('Crop photo'), findsNothing);
+        expect(find.text('Add a photo'), findsOneWidget);
+      });
+    }
   });
 }
 

@@ -82,6 +82,11 @@ Future<Uint8List> renderCrop(ui.Image image, Rect source, int size) async {
 
 /// The crop step itself (SET-1). Drag to move, pinch or use the slider to
 /// zoom; the circle shows what others will see.
+///
+/// The slider sits right under the photo, and under it **Discard** and
+/// **Use Photo**, the page's own buttons (#156, owner's request
+/// 2026-12-05: Use photo was small text in the header's corner, on the
+/// camouflage). Discard, as the header's ✕, goes back with nothing saved.
 class CropPhotoScreen extends StatefulWidget {
   const new({required this.bytes, super.key});
 
@@ -178,62 +183,98 @@ class _CropPhotoScreenState extends State<CropPhotoScreen> {
     final l10n = AppLocalizations.of(context);
     final image = _image;
     return Scaffold(
-      appBar: CampAppBar(
-        title: Text(l10n.cropPhotoTitle),
-        actions: [
-          TextButton(
-            onPressed: image == null || _saving
-                ? null
-                : () => unawaited(_save()),
-            child: Text(l10n.cropPhotoUse),
-          ),
-        ],
-      ),
+      appBar: CampAppBar(title: Text(l10n.cropPhotoTitle)),
       body: SafeArea(
         child: _failed
             ? Center(child: Text(l10n.cropPhotoFailed))
             : image == null
             ? const Center(child: CircularProgressIndicator())
-            : Padding(
-                padding: const EdgeInsets.all(Space.lg),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final side = math.min<double>(
-                            math.min(
-                              constraints.maxWidth,
-                              constraints.maxHeight,
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  // The photo as big as the window leaves once the slider,
+                  // the help and the buttons are under it, up to 420.
+                  final side = math
+                      .min<double>(
+                        math.min(
+                          constraints.maxWidth - 2 * Space.lg,
+                          constraints.maxHeight - _controlsHeight(context),
+                        ),
+                        420,
+                      )
+                      .clamp(160, 420)
+                      .toDouble();
+                  _layout(side);
+                  return Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(Space.lg),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: math.max(side, 320),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _cropArea(image, side),
+                            const SizedBox(height: Space.sm),
+                            Slider(
+                              value: _zoom,
+                              min: 1,
+                              max: maxCropZoom,
+                              label: l10n.cropPhotoZoom,
+                              semanticFormatterCallback: (_) =>
+                                  l10n.cropPhotoZoom,
+                              onChanged: (z) => _zoomTo(
+                                z,
+                                Offset(_viewport / 2, _viewport / 2),
+                              ),
                             ),
-                            420,
-                          );
-                          _layout(side);
-                          return Center(child: _cropArea(image, side));
-                        },
+                            Text(
+                              l10n.cropPhotoHelp,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: Space.xl),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: _saving
+                                        ? null
+                                        : () => Navigator.of(context).pop(),
+                                    child: Text(l10n.cropPhotoDiscard),
+                                  ),
+                                ),
+                                const SizedBox(width: Space.md),
+                                Expanded(
+                                  child: FilledButton(
+                                    onPressed: _saving
+                                        ? null
+                                        : () => unawaited(_save()),
+                                    child: Text(l10n.cropPhotoUse),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: Space.md),
-                    Text(
-                      l10n.cropPhotoHelp,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Slider(
-                      value: _zoom,
-                      min: 1,
-                      max: maxCropZoom,
-                      label: l10n.cropPhotoZoom,
-                      semanticFormatterCallback: (_) => l10n.cropPhotoZoom,
-                      onChanged: (z) =>
-                          _zoomTo(z, Offset(_viewport / 2, _viewport / 2)),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
       ),
     );
   }
+
+  /// About how tall the slider, the help and the buttons are under the
+  /// photo, with the page's padding, at this text size.
+  double _controlsHeight(BuildContext context) =>
+      2 * Space.lg +
+      Space.sm +
+      48 +
+      MediaQuery.textScalerOf(context).scale(2 * 20) +
+      Space.xl +
+      MediaQuery.textScalerOf(context).scale(56);
 
   Widget _cropArea(ui.Image image, double side) => Semantics(
     label: AppLocalizations.of(context).cropPhotoHelp,
