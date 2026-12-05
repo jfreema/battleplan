@@ -34,7 +34,7 @@ Don't pick the Kids category or "made for kids": accounts are for adults, and pl
 
 ## Version information
 
-**What's New in This Version** (1.2, approved by Apple by 2026-11-10; then 1.3, live since 2026-11-11, and 1.4.1, live since 2026-11-13, ROADMAP tasks 375 and 382, each with its What's New below; then 1.4.2, approved by Apple by 2026-11-19 (build 492), which closed it to new builds; then 1.4.3, approved by Apple by 2026-11-21, which closed it too (task 431); then 1.4.4, live by 2026-11-23 (task 452); then 1.4.5, submitted for review on 2026-11-24 with build 570 and live that day, task 463; then 1.4.6, submitted for review on 2026-11-27 with build 581 and live on 2026-11-28, which closed it to new builds, task 476; then 1.4.7, submitted for review on 2026-11-28 with build 600 and live on 2026-11-29, which closed it to new builds, tasks 495 and 496; then 1.4.8, submitted for review on 2026-11-29 with build 612, task 507; then 1.4.9, task 508; then 1.5.0, submitted for review on 2026-12-01 with build 632 and approved by 2026-12-04, which closed it to new builds; then 1.5.1, task 534; 4,000 characters). Version 1.1 went out on 2026-11-05, built on 2026-11-04 from `3d84c33` in Gumdrop Army; its What's New and description are in `git show 85053f7:docs/STORE-LISTING.md`.
+**What's New in This Version** (1.2, approved by Apple by 2026-11-10; then 1.3, live since 2026-11-11, and 1.4.1, live since 2026-11-13, ROADMAP tasks 375 and 382, each with its What's New below; then 1.4.2, approved by Apple by 2026-11-19 (build 492), which closed it to new builds; then 1.4.3, approved by Apple by 2026-11-21, which closed it too (task 431); then 1.4.4, live by 2026-11-23 (task 452); then 1.4.5, submitted for review on 2026-11-24 with build 570 and live that day, task 463; then 1.4.6, submitted for review on 2026-11-27 with build 581 and live on 2026-11-28, which closed it to new builds, task 476; then 1.4.7, submitted for review on 2026-11-28 with build 600 and live on 2026-11-29, which closed it to new builds, tasks 495 and 496; then 1.4.8, submitted for review on 2026-11-29 with build 612, task 507; then 1.4.9, task 508; then 1.5.0, submitted for review on 2026-12-01 with build 632 and approved by 2026-12-04, which closed it to new builds; then 1.5.1, built as 641 from `b259bd2` and live on 2026-12-05, which closed it to new builds, task 534; then 1.5.2, task 536; 4,000 characters). Version 1.1 went out on 2026-11-05, built on 2026-11-04 from `3d84c33` in Gumdrop Army; its What's New and description are in `git show 85053f7:docs/STORE-LISTING.md`.
 
 ```
 A whole new look, Open Field, with five color schemes: Army green, the default, plus Light, Dark, Navy, and Light blue. Everyone picks the scheme they see for each team, and a default for the rest.
@@ -43,6 +43,13 @@ Also new:
 • Dues: track who owes and who's paid for uniforms and team fees, partial payments included, and show everyone how to pay the team. Coaches see who owes what, person by person. People pay each other directly, outside the app
 • Your icon: a photo, or your initials on a color you pick, beside your messages in chat
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
+```
+
+**What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152). The description stays as 1.5.1's):
+
+```
+New in assignments:
+• DJ is now an assignment option, next to Snacks, Drinks, and Scorekeeper. Add details like "Warm-up playlist"
 ```
 
 **What's New in 1.5.1** (ROADMAP task 534; the version after 1.5.0, which Apple approved by 2026-12-04, so Release iOS runs 27 and 28 stopped at its version check before building. Everything made since the 1.5.0 build (632, `9556525`) that people see: Black's and Graphite's new looks (tasks 531 and 533, #151) and a place that's only a pin on Google Maps named everywhere (529, #149). The server's fixes (528, #150, and 530, #148) reach everyone with Release to prod, so they aren't listed. The description already says Black and Graphite, as 1.5.0's does):
