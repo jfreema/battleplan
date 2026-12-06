@@ -139,12 +139,13 @@ List<Participant> participantsFor({
   ];
 }
 
-/// A player as someone to answer for (PLAYER-6).
+/// A player as someone to answer for (PLAYER-6), shown in an event's
+/// lists with their last name's initial, "Emma R. #7" (#173).
 Participant playerParticipant(Player p) => Participant(
   type: ParticipantType.player,
   id: p.id.value,
   name: p.displayName,
-  label: p.label,
+  label: p.eventLabel,
 );
 
 /// Everyone who can be answered for on an event (SCHED-4, PLAYER-6). On

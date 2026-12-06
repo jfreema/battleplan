@@ -50,7 +50,30 @@ abstract class Player with _$Player {
   String get label => jerseyNumber == null || jerseyNumber!.isEmpty
       ? firstName
       : '$firstName #$jerseyNumber';
+
+  /// "Emma R." from "Emma Rodriguez" (#173): the first name and the last
+  /// name's initial, so two Emmas on a team can be told apart. A one-word
+  /// name stays as it is, and a suffix (Jr., III) is skipped.
+  String get firstAndInitial {
+    final words = displayName.trim().split(RegExp(r'\s+'));
+    final rest = [
+      for (final w in words.skip(1))
+        if (!_suffixes.contains(w.toLowerCase().replaceAll('.', ''))) w,
+    ];
+    if (rest.isEmpty) return words.first;
+    final initial = String.fromCharCode(rest.last.runes.first).toUpperCase();
+    return '${words.first} $initial.';
+  }
+
+  /// "Emma R. #7", or "Emma R." without a number: a player in an event's
+  /// lists, Who's going and the players an admin answers for (#173).
+  String get eventLabel => jerseyNumber == null || jerseyNumber!.isEmpty
+      ? firstAndInitial
+      : '$firstAndInitial #$jerseyNumber';
 }
+
+/// Words after a last name that aren't it ("Jr."), for [Player.firstAndInitial].
+const _suffixes = {'jr', 'sr', 'ii', 'iii', 'iv', 'v'};
 
 /// A member linked to a player (`playerGuardians`, "player links"): as the
 /// player (`self`) or as a parent or guardian. Old links without a

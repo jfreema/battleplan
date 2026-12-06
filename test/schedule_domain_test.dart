@@ -1051,6 +1051,46 @@ void main() {
     });
   });
 
+  group("a player's last-name initial in an event's lists (#173)", () {
+    Player player(String name, [String? number]) => Player(
+      id: const PlayerId('p1'),
+      groupId: const GroupId('a'),
+      displayName: name,
+      jerseyNumber: number,
+    );
+
+    test("the first name, the last name's initial and the number", () {
+      expect(player('Easton Lewis', '5').eventLabel, 'Easton L. #5');
+      expect(player('Easton Lewis').eventLabel, 'Easton L.');
+      expect(player('Easton Lewis', '').eventLabel, 'Easton L.');
+      // The last word's initial, upper-cased, whatever comes between.
+      expect(player('Mary Ann  smith ', '12').eventLabel, 'Mary S. #12');
+      expect(player("Liam O'Neil").firstAndInitial, 'Liam O.');
+      expect(player('Ana Smith-Jones').firstAndInitial, 'Ana S.');
+      expect(player('Zoë Ålund').firstAndInitial, 'Zoë Å.');
+      // The roster's own label is unchanged (PLAYER-8).
+      expect(player('Easton Lewis', '5').label, 'Easton #5');
+    });
+
+    test('a one-word name as it is, and a suffix skipped', () {
+      expect(player('Easton', '5').eventLabel, 'Easton #5');
+      expect(player('  Easton ').firstAndInitial, 'Easton');
+      expect(player('Mike Smith Jr.').firstAndInitial, 'Mike S.');
+      expect(player('Mike Smith jr').firstAndInitial, 'Mike S.');
+      expect(player('Henry Ford III', '3').eventLabel, 'Henry F. #3');
+      expect(player('Max Jr').firstAndInitial, 'Max');
+    });
+
+    test('two players with one first name are told apart', () {
+      final a = playerParticipant(player('Easton Lewis', '5'));
+      final b = playerParticipant(player('Easton Moore', '11'));
+      expect(a.shownName, 'Easton L. #5');
+      expect(b.shownName, 'Easton M. #11');
+      // Their answer rows still say just the first name.
+      expect(a.firstName, 'Easton');
+    });
+  });
+
   group('who may do what (Q12, PLAYER-6, Q14)', () {
     test('everyone on an event: the active players on a team, everyone in '
         'a group (SCHED-4, PLAYER-6)', () {
@@ -1344,7 +1384,7 @@ void main() {
         players: players,
         links: links,
       );
-      expect(parent.map((p) => p.shownName), ['Emma #7']);
+      expect(parent.map((p) => p.shownName), ['Emma R. #7']);
       expect(parent.single.isMe, isFalse);
       expect(parent.single.firstName, 'Emma');
       // A coach, admin, or owner guardian too: no answer of their own.

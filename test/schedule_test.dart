@@ -2880,7 +2880,7 @@ void main() {
       // One row per player, and no All my players row (PLAYER-11).
       expect(find.byType(SegmentedButton<RsvpStatus>), findsNWidgets(2));
       expect(find.text('All my players'), findsNothing);
-      expect(find.text('Emma #7'), findsWidgets);
+      expect(find.text('Emma R. #7'), findsWidgets);
       await tester.tap(find.text('Going').first);
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.participantId, 'p1');
@@ -4278,6 +4278,54 @@ void main() {
   });
 
   group('review fixes', () {
+    testWidgets('two players with one first name are told apart by their '
+        "last name's initial in Who's going and RSVP for a player (#173)", (
+      tester,
+    ) async {
+      final players = FakePlayerRepository(const [
+        Player(
+          id: PlayerId('p1'),
+          groupId: GroupId('a'),
+          displayName: 'Easton Lewis',
+          jerseyNumber: '5',
+        ),
+        Player(
+          id: PlayerId('p2'),
+          groupId: GroupId('a'),
+          displayName: 'Easton Moore',
+          jerseyNumber: '11',
+        ),
+        Player(id: PlayerId('p3'), groupId: GroupId('a'), displayName: 'Ava'),
+      ]);
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        players: players,
+        events: [event('e1')],
+      );
+      await openDetails(tester, 'Practice');
+      expect(find.text('NO REPLY · 3'), findsOneWidget);
+      for (final name in ['Easton L. #5', 'Easton M. #11', 'Ava']) {
+        await tester.ensureVisible(find.text(name));
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      // Each dog tag has both initials.
+      expect(find.text('EL'), findsOneWidget);
+      expect(find.text('EM'), findsOneWidget);
+      // Picking one to answer for names them the same way.
+      await tester.ensureVisible(find.text('RSVP for a player'));
+      await tester.tap(find.text('RSVP for a player'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Easton M. #11').last);
+      await tester.pumpAndSettle();
+      expect(find.text('RSVP for Easton M. #11'), findsOneWidget);
+      await tester.tap(find.text('Going').last);
+      await tester.pumpAndSettle();
+      expect(rsvps.rsvps.single.participantId, 'p2');
+      // What's saved is still the player's whole name.
+      expect(rsvps.rsvps.single.participantName, 'Easton Moore');
+    });
+
     testWidgets('admins set answers for players only on a team; nobody '
         'else is listed (SCHED-4, PLAYER-6)', (tester) async {
       final players = FakePlayerRepository(const [
@@ -4300,8 +4348,8 @@ void main() {
       expect(find.text('Pat Kim'), findsNothing);
       expect(find.text('NO REPLY · 1'), findsWidgets);
       // A player's row sets their answer.
-      await tester.ensureVisible(find.text('Emma'));
-      await tester.tap(find.text('Emma'));
+      await tester.ensureVisible(find.text('Emma R.'));
+      await tester.tap(find.text('Emma R.'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Going').last);
       await tester.pumpAndSettle();
@@ -4318,7 +4366,7 @@ void main() {
       await tester.tap(find.text('RSVP for a player'));
       await tester.pumpAndSettle();
       expect(find.text('Pat Kim'), findsNothing);
-      await tester.tap(find.text('Emma').last);
+      await tester.tap(find.text('Emma R.').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text("Can't go").last);
       await tester.pumpAndSettle();

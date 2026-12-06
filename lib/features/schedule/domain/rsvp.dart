@@ -42,7 +42,7 @@ abstract class Participant with _$Participant {
     /// The member's display name, or the player's.
     required String name,
 
-    /// "Emma #7" for a player (PLAYER-8).
+    /// "Emma R. #7" for a player (PLAYER-8, #173).
     String? label,
 
     /// The signed-in member is this player ("I am this player").

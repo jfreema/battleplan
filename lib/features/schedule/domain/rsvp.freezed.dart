@@ -316,7 +316,7 @@ as bool,
 mixin _$Participant {
 
  ParticipantType get type; String get id;/// The member's display name, or the player's.
- String get name;/// "Emma #7" for a player (PLAYER-8).
+ String get name;/// "Emma R. #7" for a player (PLAYER-8, #173).
  String? get label;/// The signed-in member is this player ("I am this player").
  bool get isMe;
 /// Create a copy of Participant
@@ -526,7 +526,7 @@ class _Participant extends Participant {
 @override final  String id;
 /// The member's display name, or the player's.
 @override final  String name;
-/// "Emma #7" for a player (PLAYER-8).
+/// "Emma R. #7" for a player (PLAYER-8, #173).
 @override final  String? label;
 /// The signed-in member is this player ("I am this player").
 @override@JsonKey() final  bool isMe;
