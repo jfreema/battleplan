@@ -63,6 +63,38 @@ void main() {
     }
   });
 
+  // Find places near me (#164) asks Android for approximate location only,
+  // and location is optional (#168): the permission alone makes Google Play
+  // require location hardware, and 1.5.4 dropped 8 devices without it.
+  test('Android asks for approximate location only, and needs no location '
+      'hardware to install', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    expect(
+      manifest,
+      contains(
+        '<uses-permission '
+        'android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+      ),
+    );
+    expect(manifest, isNot(contains('ACCESS_FINE_LOCATION')));
+    expect(manifest, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
+    for (final feature in [
+      'android.hardware.location',
+      'android.hardware.location.network',
+      'android.hardware.location.gps',
+    ]) {
+      expect(
+        manifest,
+        contains(
+          '<uses-feature android:name="$feature" android:required="false" />',
+        ),
+        reason: feature,
+      );
+    }
+  });
+
   // Store checklist 1.10: only exempt encryption (HTTPS), declared in the
   // app so App Store Connect doesn't hold each build for the question.
   test('iOS declares no non-exempt encryption', () {

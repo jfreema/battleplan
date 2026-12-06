@@ -87,7 +87,8 @@ void main() {
       geo.permission = permission;
       expect(await location.access(), access, reason: '$permission');
     }
-    // Location switched off for the whole device.
+    // Location switched off for the whole device, or a device with none
+    // (#168): Android installs the app on those too.
     geo
       ..permission = LocationPermission.whileInUse
       ..serviceOn = false;

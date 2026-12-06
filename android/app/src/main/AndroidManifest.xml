@@ -37,6 +37,20 @@
          the phone roughly is, once someone taps it, to put what's close
          first. Approximate only; the precise permission is never asked. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Location is optional (#168, owner 2026-12-06: "fix it"). The
+         permission alone makes Google Play require location hardware, and
+         1.5.4 dropped 8 devices without it. Those install the app again;
+         with no location there, the place search doesn't offer Find places
+         near me and searches as before. -->
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.network"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
