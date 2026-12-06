@@ -94,6 +94,7 @@ void main() {
     await tester.tap(find.text('Create a Team'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Hawks');
+    await pickSport(tester, 'Soccer');
     tester.semantics.tap(find.semantics.byLabel('No color'));
     await tester.pump();
     expect(

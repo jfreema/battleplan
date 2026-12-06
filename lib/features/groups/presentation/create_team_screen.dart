@@ -60,8 +60,9 @@ class _CreateTeamScreenState extends ConsumerState<CreateTeamScreen> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   GroupKind get _kind => widget.kind;
-  // Baseball is the default; any sport can be picked.
-  Sport _sport = Sport.baseball;
+  // None until one is picked (#21): it used to start on Baseball, and a
+  // coach who missed the box got a baseball diamond in Plays.
+  Sport? _sport;
   // Optional (TEAM-1): null is no color.
   int? _color = teamColorValues.first;
   Uint8List? _logo;
@@ -184,7 +185,8 @@ class _CreateTeamScreenState extends ConsumerState<CreateTeamScreen> {
           .createGroup(
             name: _name.text.trim(),
             kind: _kind,
-            sport: _kind == GroupKind.group ? Sport.other : _sport,
+            // The form has checked a team's was picked.
+            sport: _kind == GroupKind.group ? Sport.other : _sport!,
             timeZone: _timeZone ?? 'America/Chicago',
             color: _color == null ? null : _hex(_color!),
             description: _description.text.trim(),
@@ -317,6 +319,18 @@ class _CreateTeamScreenState extends ConsumerState<CreateTeamScreen> {
                                 isExpanded: true,
                                 style: field?.copyWith(color: card.textPrimary),
                                 decoration: gumdropField(),
+                                // "Choose a sport" until one is (#21).
+                                hint: Text(
+                                  l10n.sportChoose,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: field?.copyWith(color: card.textMuted),
+                                ),
+                                validator: (s) =>
+                                    s == null ? l10n.sportRequired : null,
+                                // Picking one takes "Choose your team's
+                                // sport." away at once.
+                                autovalidateMode:
+                                    AutovalidateMode.onUserInteraction,
                                 icon: Icon(
                                   AppIcons.expand,
                                   size: 24,
@@ -335,8 +349,7 @@ class _CreateTeamScreenState extends ConsumerState<CreateTeamScreen> {
                                       ),
                                     ),
                                 ],
-                                onChanged: (s) =>
-                                    setState(() => _sport = s ?? _sport),
+                                onChanged: (s) => setState(() => _sport = s),
                               ),
                             ),
                           ],

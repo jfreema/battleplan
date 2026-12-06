@@ -81,6 +81,11 @@ void main() {
       'a Team, before typing anything', (tester) async {
     await open(tester, FakeAuthRepository(user: pat));
     expect(find.text(welcomeLine), findsOneWidget);
+    // Over the Create buttons, which it's about, not between a parent and
+    // Join (#21).
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top(welcomeLine), greaterThan(top('Join a Team or Group')));
+    expect(top(welcomeLine), lessThan(top('Create a Team')));
     await openCreate(tester);
     expect(find.text(notice), findsOneWidget);
     expect(
@@ -163,6 +168,7 @@ void main() {
     final groups = await open(tester, auth);
     await openCreate(tester);
     await tester.enterText(find.byType(TextFormField).first, 'Hornets');
+    await pickSport(tester, 'Soccer');
     await tapCreate(tester);
     // It asked the server first.
     expect(auth.reloads, 1);
@@ -201,6 +207,7 @@ void main() {
     final groups = await open(tester, auth);
     await openCreate(tester);
     await tester.enterText(find.byType(TextFormField).first, 'Hornets');
+    await pickSport(tester, 'Soccer');
     await tapCreate(tester);
     await tester.enterText(find.byType(TextFormField).first, 'Hornets U12');
     auth.linkOpened = true;

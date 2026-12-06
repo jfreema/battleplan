@@ -86,6 +86,13 @@ void main() {
         await pumpChat(tester, scheme: scheme);
         await goTo(tester, route);
       },
+    // A new account's welcome (SPEC §5.1, #21): Join a Team or Group in
+    // coral, then Create a Team and Create a Group with their lines, and
+    // the quiet Default color scheme.
+    'welcome': (WidgetTester tester, {required TeamScheme scheme}) async {
+      await goldenScreens['welcome']!(tester, scheme: scheme);
+      expect(find.text('Join a Team or Group'), findsOneWidget);
+    },
     // Teams' own rows, which Your schedule's cards (SCHED-2) push below
     // a phone's fold: Join, Create, and the default color scheme, scrolled
     // to as a person would.

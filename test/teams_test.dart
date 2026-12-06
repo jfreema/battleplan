@@ -79,6 +79,7 @@ void main() {
       await tester.tap(find.text('Create a Team'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Thunder');
+      await pickSport(tester, 'Soccer');
       await tester.tap(find.text('Add logo'));
       await tester.pumpAndSettle();
       expect(find.text('Change logo'), findsOneWidget);
@@ -89,10 +90,43 @@ void main() {
       await tester.tap(create);
       await tester.pumpAndSettle();
       expect(groupRepo.created, ['Thunder']);
+      expect(groupRepo.groups.values.single.sport, Sport.soccer);
       // There's no team type to pick (TEAM-1).
       expect(find.text('Team type'), findsNothing);
       expect(groupRepo.createdColors, [null]);
       expect(groupRepo.logosUploaded, 1);
+    });
+
+    testWidgets('the sport starts at Choose a sport, and Create asks for '
+        'one (#21)', (tester) async {
+      final groupRepo = FakeGroupRepository({});
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groupRepo: groupRepo,
+      );
+      await tester.tap(find.text('Create a Team'));
+      await tester.pumpAndSettle();
+      // Not Baseball any more: a coach who missed the box got a baseball
+      // diamond in Plays.
+      expect(find.text('Choose a sport'), findsOneWidget);
+      expect(find.text('Baseball'), findsNothing);
+      await tester.enterText(find.byType(TextFormField).first, 'Hawks');
+      final create = find.widgetWithText(FilledButton, 'Create a Team');
+      await tester.ensureVisible(create);
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(groupRepo.created, isEmpty);
+      const required = "Choose your team's sport.";
+      expect(find.text(required), findsOneWidget);
+      // Picking one takes the error away at once.
+      await pickSport(tester, 'Volleyball');
+      expect(find.text(required), findsNothing);
+      await tester.ensureVisible(create);
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(groupRepo.created, ['Hawks']);
+      expect(groupRepo.groups.values.single.sport, Sport.volleyball);
     });
 
     testWidgets('a color by default, and no logo unless one is added', (
@@ -107,6 +141,7 @@ void main() {
       await tester.tap(find.text('Create a Team'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Hawks');
+      await pickSport(tester, 'Hockey');
       final create = find.widgetWithText(FilledButton, 'Create a Team');
       await tester.ensureVisible(create);
       await tester.tap(create);
@@ -126,6 +161,7 @@ void main() {
       await tester.tap(find.text('Create a Team'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Hawks');
+      await pickSport(tester, 'Hockey');
       final create = find.widgetWithText(FilledButton, 'Create a Team');
       await tester.ensureVisible(create);
       await tester.tap(create);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
+import 'package:battleplan/core/design/gumdrop_buttons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/schemes.dart';
@@ -10,6 +11,7 @@ import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
+import 'package:battleplan/core/widgets/scheme_swatch.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/features/admin/admin.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -58,25 +60,22 @@ class TeamsScreen extends ConsumerWidget {
 
     // Join and Create go back here, to Teams (#14).
     final back = BackLabel(l10n.tabTeams);
+    void join() => unawaited(context.push('/join', extra: back));
+    void create(GroupKind kind) =>
+        unawaited(context.push(createPath(kind), extra: back));
     final joinOrCreate = PageRows(
       children: [
-        PageRow(
-          icon: AppIcons.qr,
-          title: l10n.joinTeam,
-          onTap: () => unawaited(context.push('/join', extra: back)),
-        ),
+        PageRow(icon: AppIcons.qr, title: l10n.joinTeam, onTap: join),
         PageRow(
           icon: AppIcons.add,
           title: l10n.createTeam,
-          onTap: () =>
-              unawaited(context.push(createPath(GroupKind.team), extra: back)),
+          onTap: () => create(GroupKind.team),
         ),
         // A basic group (TEAM-14), below teams.
         PageRow(
           icon: AppIcons.group,
           title: l10n.createGroupTitle,
-          onTap: () =>
-              unawaited(context.push(createPath(GroupKind.group), extra: back)),
+          onTap: () => create(GroupKind.group),
         ),
       ],
     );
@@ -84,12 +83,13 @@ class TeamsScreen extends ConsumerWidget {
     // My default color scheme (SET-2): Teams, Profile, and every team with
     // neither my pick nor a team default.
     final defaultScheme = ref.watch(defaultSchemeControllerProvider);
+    void openScheme() => unawaited(context.push('/teams/scheme'));
     final schemeSection = _SchemeSection(
       child: SchemeRow(
         scheme: defaultScheme,
         title: l10n.defaultColorScheme,
         subtitle: l10n.defaultColorSchemeSubtitle(defaultScheme.label(l10n)),
-        onTap: () => unawaited(context.push('/teams/scheme')),
+        onTap: openScheme,
       ),
     );
 
@@ -99,8 +99,9 @@ class TeamsScreen extends ConsumerWidget {
     } else if (mine.isEmpty) {
       final user = ref.watch(authUserProvider).value;
       body = _Welcome(
-        joinOrCreate: joinOrCreate,
-        schemes: schemeSection,
+        onJoin: join,
+        onCreate: create,
+        scheme: _QuietSchemeRow(scheme: defaultScheme, onTap: openScheme),
         // Creating needs a verified email; joining doesn't (#33).
         verifyEmail: needsVerifiedEmail(user) ? user!.email : null,
       );
@@ -467,17 +468,26 @@ class _RequestsButton extends StatelessWidget {
   }
 }
 
-/// No team yet (SPEC §5.1): what the app is for, then Join a team and
-/// Create a team.
+/// No team yet (SPEC §5.1): what the app is for, then a clear first step
+/// (#21). Most new accounts are parents a coach invited, so **Join a Team
+/// or Group** is the one main button, in coral, with "Got a link or code
+/// from your coach? Start here." under it; **Create a Team** and **Create a
+/// Group** follow as outlined buttons, each with a line on what it's for,
+/// so a coach can tell a team from a group before picking; and the Default
+/// color scheme sits quietly at the foot.
 class _Welcome extends StatelessWidget {
   const new({
-    required this.joinOrCreate,
-    required this.schemes,
+    required this.onJoin,
+    required this.onCreate,
+    required this.scheme,
     this.verifyEmail,
   });
 
-  final Widget joinOrCreate;
-  final Widget schemes;
+  final VoidCallback onJoin;
+  final void Function(GroupKind kind) onCreate;
+
+  /// The Default color scheme's quiet row.
+  final Widget scheme;
 
   /// The email to verify before creating a team, while it isn't (#33).
   final String? verifyEmail;
@@ -509,8 +519,20 @@ class _Welcome extends StatelessWidget {
               color: c.textMutedOnPage,
             ),
           ),
+          const SizedBox(height: Space.xl),
+          _Choice(
+            button: FilledButton.icon(
+              style: GumdropButtons.of(context).accent(c.coral, height: 56),
+              onPressed: onJoin,
+              icon: const Icon(AppIcons.qr),
+              label: Text(l10n.joinTeam),
+            ),
+            line: l10n.welcomeJoinLine,
+          ),
+          const SizedBox(height: Space.xl),
+          // Over the Create buttons, which it's about: joining doesn't need
+          // it (#33), so it no longer sits between a parent and Join (#21).
           if (verifyEmail case final email?) ...[
-            const SizedBox(height: Space.sm),
             Text(
               l10n.welcomeVerifyEmail(email),
               textAlign: TextAlign.center,
@@ -520,11 +542,142 @@ class _Welcome extends StatelessWidget {
                 color: c.textMutedOnPage,
               ),
             ),
+            const SizedBox(height: Space.md),
           ],
-          const SizedBox(height: Space.xl),
-          joinOrCreate,
-          schemes,
+          _Choice(
+            button: OutlinedButton.icon(
+              onPressed: () => onCreate(GroupKind.team),
+              icon: const Icon(AppIcons.add),
+              label: Text(l10n.createTeam),
+            ),
+            line: l10n.welcomeTeamLine,
+          ),
+          const SizedBox(height: Space.lg),
+          // A basic group (TEAM-14), below teams.
+          _Choice(
+            button: OutlinedButton.icon(
+              onPressed: () => onCreate(GroupKind.group),
+              icon: const Icon(AppIcons.group),
+              label: Text(l10n.createGroupTitle),
+            ),
+            line: l10n.welcomeGroupLine,
+          ),
+          const SizedBox(height: Space.xxl),
+          scheme,
         ],
+      ),
+    );
+  }
+}
+
+/// One of the welcome's buttons with its line under it, centered and
+/// muted (#21). Screen readers hear them as one button: "Create a Team,
+/// For a sports team: players, parents, and Plays."
+class _Choice extends StatelessWidget {
+  const new({required this.button, required this.line});
+
+  final Widget button;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          button,
+          const SizedBox(height: Space.sm),
+          // Its own node, so it's read after the button's name, not
+          // before it.
+          Semantics(
+            container: true,
+            child: Text(
+              line,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 14,
+                height: 19 / 14,
+                fontWeight: AppFonts.reading,
+                color: c.textMutedOnPage,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Default color scheme on the welcome (SET-2, #21), kept but quiet:
+/// no section label or hairlines, a small swatch, and the scheme's name in
+/// muted text, so nothing competes with Join. It opens the same page as
+/// the rows' Default color scheme.
+class _QuietSchemeRow extends StatelessWidget {
+  const new({required this.scheme, required this.onTap});
+
+  final TeamScheme scheme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = GumdropColors.of(context);
+    final name = scheme.label(l10n);
+    final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontSize: 14,
+      height: 19 / 14,
+      fontWeight: AppFonts.reading,
+      color: c.textMutedOnPage,
+    );
+    return Center(
+      child: Semantics(
+        button: true,
+        label: '${l10n.defaultColorScheme}, $name',
+        excludeSemantics: true,
+        child: FocusRingInk(
+          onTap: onTap,
+          radius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // The rows' swatch, at half its size.
+                  SizedBox(
+                    width: 32,
+                    height: 22,
+                    child: FittedBox(child: SchemeSwatch(scheme)),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: l10n.defaultColorScheme,
+                            style: const TextStyle(fontWeight: AppFonts.bold),
+                          ),
+                          TextSpan(text: ' · $name'),
+                        ],
+                      ),
+                      style: muted,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    weight: 700,
+                    color: c.textMutedOnPage,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

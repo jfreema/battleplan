@@ -262,11 +262,14 @@ void main() {
     expect(groupRepo.updates, isEmpty);
     await tester.tap(make);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Baseball').last);
+    // No sport until one is picked, and no Make it a team till then (#21).
+    final convert = find.widgetWithText(FilledButton, 'Make it a team');
+    expect(tester.widget<FilledButton>(convert).onPressed, isNull);
+    await tester.tap(find.text('Choose a sport'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Soccer').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Make it a team'));
+    await tester.tap(convert);
     await tester.pumpAndSettle();
     expect(groupRepo.updates, ['convert soccer']);
     expect(find.text('Book club is a team now.'), findsOneWidget);

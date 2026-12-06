@@ -193,6 +193,17 @@ Future<void> openEmailSignIn(WidgetTester tester, {String query = ''}) async {
   await tester.pumpAndSettle();
 }
 
+/// On Create a Team, picks [sport] in the Sport box, which starts at
+/// "Choose a sport" (#21).
+Future<void> pickSport(WidgetTester tester, String sport) async {
+  await tester.ensureVisible(find.text('Choose a sport'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Choose a sport'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(sport).last);
+  await tester.pumpAndSettle();
+}
+
 /// The team header's arrow back to Teams, by what it says: "Back to
 /// Teams", and ", news in your other teams" while its dot shows (#13).
 Finder backToTeams() => find.byTooltip(RegExp('^Back to Teams'));

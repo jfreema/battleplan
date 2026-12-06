@@ -441,6 +441,7 @@ void main() {
     expect(find.text('TIME ZONE'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Thunder U14');
     await tester.pumpAndSettle();
+    await pickSport(tester, 'Basketball');
     final create = find.widgetWithText(FilledButton, 'Create a Team');
     await tester.ensureVisible(create);
     await tester.tap(create);

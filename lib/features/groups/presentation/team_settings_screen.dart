@@ -300,11 +300,12 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
     );
   }
 
-  /// Makes this basic group a team (TEAM-14), with the sport picked here.
-  /// It can't be undone, so it says what changes first.
+  /// Makes this basic group a team (TEAM-14), with the sport picked here,
+  /// which starts at "Choose a sport" (#21). It can't be undone, so it says
+  /// what changes first.
   Future<void> _convert(Group group) async {
     final l10n = AppLocalizations.of(context);
-    var sport = Sport.baseball;
+    Sport? sport;
     final ok = await showCardDialog<bool>(
       context: context,
       builder: (dialog) => StatefulBuilder(
@@ -320,6 +321,7 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                 initialValue: sport,
                 isExpanded: true,
                 decoration: InputDecoration(labelText: l10n.sportLabel),
+                hint: Text(l10n.sportChoose, overflow: TextOverflow.ellipsis),
                 items: [
                   for (final s in Sport.values)
                     DropdownMenuItem(
@@ -330,7 +332,7 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                       ),
                     ),
                 ],
-                onChanged: (s) => setDialog(() => sport = s ?? sport),
+                onChanged: (s) => setDialog(() => sport = s),
               ),
             ],
           ),
@@ -339,17 +341,21 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
               onPressed: () => Navigator.of(dialog).pop(false),
               child: Text(l10n.cancel),
             ),
+            // Once a sport is picked.
             FilledButton(
-              onPressed: () => Navigator.of(dialog).pop(true),
+              onPressed: sport == null
+                  ? null
+                  : () => Navigator.of(dialog).pop(true),
               child: Text(l10n.convertToTeam),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || !mounted) return;
+    final picked = sport;
+    if (ok != true || picked == null || !mounted) return;
     try {
-      await ref.read(groupRepositoryProvider).convertToTeam(group.id, sport);
+      await ref.read(groupRepositoryProvider).convertToTeam(group.id, picked);
       if (mounted) showAppSnackBar(context, l10n.convertedToTeam(group.name));
     } on AppFailure catch (e) {
       if (!mounted) return;

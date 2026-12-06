@@ -3,10 +3,12 @@
 // Team settings and the Team tab in place of the team and account menus.
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/presentation/composer.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/groups/presentation/create_team_screen.dart';
+import 'package:battleplan/features/groups/presentation/enter_code_screen.dart';
 import 'package:battleplan/features/groups/presentation/shell_parts.dart';
 import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -176,6 +178,74 @@ void main() {
     await tester.tap(find.text('Create a Team'));
     await tester.pumpAndSettle();
     expect(find.byType(CreateTeamScreen), findsOneWidget);
+  });
+
+  testWidgets("the welcome's first step is Join, the one coral button, then "
+      'Create a Team and Create a Group, each with its line, and the color '
+      'scheme, quietly (#21)', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(tester, auth: FakeAuthRepository(user: coach));
+    const joinLine = 'Got a link or code from your coach? Start here.';
+    const teamLine = 'For a sports team: players, parents, and Plays.';
+    const groupLine = 'No players: everyone answers for themselves.';
+    Finder button<T extends Widget>(String label) =>
+        find.ancestor(of: find.text(label), matching: find.bySubtype<T>());
+    final join = button<FilledButton>('Join a Team or Group');
+    final team = button<OutlinedButton>('Create a Team');
+    final group = button<OutlinedButton>('Create a Group');
+    // Join is the only filled button, in the scheme's coral.
+    expect(find.bySubtype<FilledButton>(), findsOneWidget);
+    expect(join, findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(join).style?.backgroundColor?.resolve({}),
+      GumdropColors.of(tester.element(join)).coral.face,
+    );
+    expect(team, findsOneWidget);
+    expect(group, findsOneWidget);
+    // In this order, each button with its line under it.
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    final order = [
+      join,
+      find.text(joinLine),
+      team,
+      find.text(teamLine),
+      group,
+      find.text(groupLine),
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i]), greaterThan(top(order[i - 1])), reason: '$i');
+    }
+    // Screen readers hear each button with its line.
+    expect(
+      tester.getSemantics(find.text('Join a Team or Group')),
+      isSemantics(
+        label: 'Join a Team or Group\n$joinLine',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Create a Group')),
+      isSemantics(label: 'Create a Group\n$groupLine', isButton: true),
+    );
+    // The Default color scheme under them, with no Color scheme heading.
+    expect(find.text('Color scheme'), findsNothing);
+    final scheme = find.bySemanticsLabel('Default color scheme, Black');
+    expect(scheme, findsOneWidget);
+    expect(top(scheme), greaterThan(top(find.text(groupLine))));
+    await tester.tap(scheme);
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(PageTitle, 'Default color scheme'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Join opens the code box.
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.byType(EnterCodeScreen), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets("Team settings takes the team menu's place, and the account "
