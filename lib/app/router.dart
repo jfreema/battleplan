@@ -423,14 +423,20 @@ GoRouter router(Ref ref) {
         path: '/welcome',
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const HomeShell(tab: 0, child: TeamsScreen()),
+          child: HomeShell(
+            tab: 0,
+            child: TeamsScreen(appBuild: ref.read(appBuildProvider)),
+          ),
         ),
       ),
       GoRoute(
         path: '/teams',
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const HomeShell(tab: 0, child: TeamsScreen()),
+          child: HomeShell(
+            tab: 0,
+            child: TeamsScreen(appBuild: ref.read(appBuildProvider)),
+          ),
         ),
         routes: [
           // My default color scheme (SET-2).

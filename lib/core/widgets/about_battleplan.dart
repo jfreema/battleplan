@@ -30,8 +30,9 @@ const venmoHandle = '@Jared-D-Freeman';
 final venmoUrl = Uri.https('venmo.com', '/u/Jared-D-Freeman');
 const venmoCardAsset = 'assets/about/venmo.png';
 
-/// About BattlePlan, at the end of Team settings (TEAM-5): the version and
-/// build, who made it, that it's free and he volunteers, and Buy Jared a
+/// About BattlePlan, at the foot of Teams (#167), where everyone finds it,
+/// and at the end of Admin settings (TEAM-5): the version and build, who
+/// made it, that it's free and he volunteers, and Buy Jared a
 /// coffee, which shows his Venmo, on the web only: the App Store allows a
 /// link to pay outside it only in the US, and the app is listed in Canada
 /// too; Google Play generally wants its own billing for tips outside the

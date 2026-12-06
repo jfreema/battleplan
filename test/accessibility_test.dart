@@ -135,6 +135,14 @@ void main() {
           await scrollToTeamsRows(tester);
           expect(find.text('Join a Team or Group'), findsOneWidget);
         },
+    // About BattlePlan, last on Teams (#167): the version and build, who
+    // made it, and that it's free.
+    'teams, About': (WidgetTester tester, {required TeamScheme scheme}) async {
+      await pumpChat(tester, scheme: scheme);
+      await goTo(tester, '/teams');
+      await scrollToTeamsAbout(tester);
+      expect(find.text('Developed by Jared Freeman').hitTestable(), findsOne);
+    },
     // Your schedule's page, from See all on Teams (SCHED-2).
     'your schedule': (WidgetTester tester, {required TeamScheme scheme}) async {
       await pumpChat(tester, scheme: scheme);

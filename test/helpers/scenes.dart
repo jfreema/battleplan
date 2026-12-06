@@ -8,6 +8,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/env.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/time_zones.dart';
+import 'package:battleplan/core/widgets/about_battleplan.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
@@ -588,21 +589,33 @@ Future<void> goTo(WidgetTester tester, String path) async {
   await tester.pumpAndSettle();
 }
 
+/// Teams' own list: a wide screen's rail scrolls too.
+Finder get _teamsList => find
+    .descendant(of: find.byType(TeamsScreen), matching: find.byType(Scrollable))
+    .first;
+
 /// On Teams, scrolls down to its rows under Your schedule (SCHED-2): See
 /// all, Join, Create, and the default color scheme, which the cards push
 /// below a phone's fold, so a test that looks only at what's on screen
-/// still sees them.
+/// still sees them. Join comes to the top of what shows, or as near as
+/// the list goes: on a phone that's the end of the page, with About
+/// BattlePlan (#167) in sight too; at twice the text About is further
+/// down, at [scrollToTeamsAbout].
 Future<void> scrollToTeamsRows(WidgetTester tester) async {
   await tester.scrollUntilVisible(
-    find.text('Default color scheme'),
+    find.text('Join a Team or Group'),
     200,
-    // Teams' own list: a wide screen's rail scrolls too.
-    scrollable: find
-        .descendant(
-          of: find.byType(TeamsScreen),
-          matching: find.byType(Scrollable),
-        )
-        .first,
+    scrollable: _teamsList,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// On Teams, scrolls to About BattlePlan, the last thing on it (#167).
+Future<void> scrollToTeamsAbout(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byType(AboutBattleplan),
+    200,
+    scrollable: _teamsList,
   );
   await tester.pumpAndSettle();
 }
@@ -786,7 +799,8 @@ goldenScreens = {
     await goTo(tester, '/teams');
   },
   // Teams scrolled to its rows, which Your schedule's cards (SCHED-2) push
-  // below the fold: See all, Join, Create, and the default color scheme.
+  // below the fold: See all, Join, Create, the default color scheme, and
+  // About BattlePlan last (#167).
   'teams_rows': (tester, {required scheme}) async {
     await pumpTeam(tester, scheme: scheme);
     await goTo(tester, '/teams');

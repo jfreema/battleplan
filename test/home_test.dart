@@ -4,13 +4,17 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
+import 'package:battleplan/core/version.dart';
+import 'package:battleplan/core/widgets/about_battleplan.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/presentation/composer.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/groups/presentation/create_team_screen.dart';
 import 'package:battleplan/features/groups/presentation/enter_code_screen.dart';
 import 'package:battleplan/features/groups/presentation/shell_parts.dart';
+import 'package:battleplan/features/groups/presentation/teams_screen.dart';
 import 'package:battleplan/features/notifications/notifications.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -700,6 +704,133 @@ void main() {
           expect(find.byIcon(AppIcons.admin), findsNothing, reason: at);
         }
       }
+    });
+  });
+
+  group('About BattlePlan at the foot of Teams (#167)', () {
+    // A parent: on the team, and not one of its admins, so Admin settings,
+    // where About was, isn't theirs to open.
+    Future<void> pumpParent(
+      WidgetTester tester, {
+      AppBuild build = const AppBuild(
+        version: '1.5.4',
+        number: '659',
+        commit: '',
+      ),
+      FakeLinkOpener? links,
+    }) async {
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: {'b': testGroup('b', 'Cyclone')},
+        memberships: [testMembership('b', 'coach')],
+        linkOpener: links,
+        build: build,
+        // A phone, where it's under the fold.
+        size: const Size(400, 800),
+      );
+      await go(tester, '/teams');
+      await tester.scrollUntilVisible(
+        find.byType(AboutBattleplan),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(TeamsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('someone who is no admin finds the version and build, who '
+        "made it, and that it's free, last on the page", (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpParent(tester);
+      expect(
+        tester.getSemantics(find.text('About')),
+        isSemantics(label: 'About', isHeader: true, isButton: false),
+      );
+      expect(find.text('Version 1.5.4 (build 659)'), findsOneWidget);
+      expect(find.text('Developed by Jared Freeman'), findsOneWidget);
+      expect(
+        find.text(
+          "BattlePlan is free. Jared builds it as a volunteer and doesn't "
+          'charge for it.',
+        ),
+        findsOneWidget,
+      );
+      // Under the default color scheme, and nothing after it.
+      expect(
+        tester.getTopLeft(find.text('About')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Default color scheme')).dy),
+      );
+      final list = tester.widget<ListView>(
+        find.descendant(
+          of: find.byType(TeamsScreen),
+          matching: find.byType(ListView),
+        ),
+      );
+      final last =
+          (list.childrenDelegate as SliverChildListDelegate).children.last;
+      expect(
+        find.descendant(
+          of: find.byWidget(last),
+          matching: find.byType(AboutBattleplan),
+        ),
+        findsOneWidget,
+      );
+      // The phones' apps leave Buy Jared a coffee out (store checklist 5.8).
+      expect(find.text('Buy Jared a coffee'), findsNothing);
+      handle.dispose();
+    });
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+      testWidgets('the ${platform.name} app has it without Buy Jared a '
+          'coffee', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        await pumpParent(tester);
+        expect(find.text('Version 1.5.4 (build 659)'), findsOneWidget);
+        expect(find.text('Buy Jared a coffee'), findsNothing);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    testWidgets('on the web, Buy Jared a coffee shows his Venmo, and a build '
+        'with no number says only its version', (tester) async {
+      debugShowsBuyCoffee = true;
+      addTearDown(() => debugShowsBuyCoffee = null);
+      final links = FakeLinkOpener();
+      await pumpParent(
+        tester,
+        build: const AppBuild(version: '1.5.4', number: '', commit: ''),
+        links: links,
+      );
+      expect(find.text('Version 1.5.4'), findsOneWidget);
+      final coffee = find.text('Buy Jared a coffee');
+      await tester.ensureVisible(coffee);
+      await tester.pumpAndSettle();
+      await tester.tap(coffee);
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.semanticLabel == "Jared Freeman's Venmo code, @Jared-D-Freeman",
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Open Venmo'));
+      await tester.pumpAndSettle();
+      expect(links.opened, [Uri.parse('https://venmo.com/u/Jared-D-Freeman')]);
+    });
+
+    testWidgets('the welcome, with no team yet, keeps to its one step: no '
+        'About there', (tester) async {
+      await pumpApp(tester, auth: FakeAuthRepository(user: coach));
+      expect(find.text('Welcome to BattlePlan'), findsOneWidget);
+      expect(find.byType(AboutBattleplan), findsNothing);
+      expect(find.text('About'), findsNothing);
     });
   });
 

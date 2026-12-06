@@ -10,6 +10,8 @@ import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/version.dart';
+import 'package:battleplan/core/widgets/about_battleplan.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/scheme_swatch.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
@@ -33,11 +35,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// Teams at `/teams`, the top of the app (SPEC §5.1): every team I'm on as
 /// a card, with its last message and unread count, then Your schedule
-/// (what's next across them, SCHED-2), then Join a team and Create a team.
-/// With no team yet, it welcomes me and offers those two. A team's back
-/// arrow comes here.
+/// (what's next across them, SCHED-2), then Join a team and Create a team,
+/// my default color scheme, and About BattlePlan last (#167). With no team
+/// yet, it welcomes me and offers those two. A team's back arrow comes here.
 class TeamsScreen extends ConsumerWidget {
-  const new({super.key});
+  const new({required this.appBuild, super.key});
+
+  /// Which build this is, for About at the foot of the page (#167).
+  final AppBuild appBuild;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,6 +140,9 @@ class TeamsScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: schemeSection,
           ),
+          // About BattlePlan, last (#167): Admin settings has it too, but
+          // only a team's admins can open those.
+          _AboutSection(appBuild: appBuild),
         ],
       );
     }
@@ -681,6 +689,33 @@ class _QuietSchemeRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// About BattlePlan at the foot of Teams (#167): its label, then the card
+/// Admin settings ends with: the version and build, who made it, that it's
+/// free, and Buy Jared a coffee on the web.
+class _AboutSection extends StatelessWidget {
+  const new({required this.appBuild});
+
+  final AppBuild appBuild;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    // In line with the rows and the color scheme over it.
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        SectionLabel(AppLocalizations.of(context).about),
+        const SizedBox(height: 10),
+        SettingsPanel(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: AboutBattleplan(appBuild: appBuild),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The Color scheme section under the rows: its caps label, then the
