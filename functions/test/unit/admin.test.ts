@@ -26,7 +26,18 @@ import {
   UpdatePlayerInput,
   UpdateUserInput,
 } from '../../src/admin/inputs.js';
-import { sortAuditRows, sortTeamRows, sortUserRows, type AuditRow, type TeamRow, type UserRow } from '../../src/admin/service.js';
+import {
+  appSeenOf,
+  appsOf,
+  appSortKey,
+  countVersions,
+  sortAuditRows,
+  sortTeamRows,
+  sortUserRows,
+  type AuditRow,
+  type TeamRow,
+  type UserRow,
+} from '../../src/admin/service.js';
 import { accountSetupEmail, passwordResetEmail } from '../../src/email/templates.js';
 import { Limits } from '../../src/shared/constants.js';
 
@@ -79,7 +90,12 @@ describe('list inputs (ADMIN-2, ADMIN-4, ADMIN-5)', () => {
     expect(ok(ListTeamsInput, { status: 'deleted' })).toBe(false);
     expect(ok(ListUsersInput, { filter: 'owner' })).toBe(false);
     expect(ok(ListUsersInput, { filter: 'superAdmin' })).toBe(true);
-    for (const sort of ['name', 'email', 'status', 'joined', 'lastActive']) {
+    // The app they opened last (#169).
+    for (const filter of ['ios', 'android', 'web']) {
+      expect(ok(ListUsersInput, { filter })).toBe(true);
+    }
+    expect(ok(ListUsersInput, { filter: 'windows' })).toBe(false);
+    for (const sort of ['name', 'email', 'status', 'joined', 'lastActive', 'app']) {
       expect(ok(ListUsersInput, { sort, direction: 'asc' })).toBe(true);
     }
     expect(ok(ListUsersInput, { sort: 'createdAt' })).toBe(false);
@@ -336,6 +352,7 @@ describe('sorting the users list (ADMIN-4)', () => {
     disabled: false,
     createdAt: null,
     lastActiveAt: null,
+    app: null,
     ...extra,
   });
   const ids = (rows: UserRow[]) => rows.map((r) => r.uid);
@@ -357,6 +374,90 @@ describe('sorting the users list (ADMIN-4)', () => {
     expect(ids(sortUserRows(rows, 'status', 'asc'))).toEqual(['bob', 'cat', 'al', 'dee']);
     expect(ids(sortUserRows(rows, 'status', 'desc'))).toEqual(['dee', 'al', 'bob', 'cat']);
     expect(ids(rows)).toEqual(['dee', 'al', 'cat', 'bob']);
+  });
+
+  it('sorts by App as it reads: Android, iOS, then Web, versions and builds as numbers (#169)', () => {
+    const app = (platform: 'ios' | 'android' | 'web', version: string, build = '') => ({ platform, version, build, at: null });
+    const rows = [
+      row('web', { app: app('web', '1.5.4', '662') }),
+      row('ios10', { app: app('ios', '1.5.10', '700') }),
+      row('none'),
+      row('ios9', { app: app('ios', '1.5.9', '690') }),
+      row('droid', { app: app('android', '1.5.4', '661') }),
+      row('ios9old', { app: app('ios', '1.5.9', '89') }),
+    ];
+    expect(ids(sortUserRows(rows, 'app', 'asc'))).toEqual(['droid', 'ios9old', 'ios9', 'ios10', 'web', 'none']);
+    expect(ids(sortUserRows(rows, 'app', 'desc'))).toEqual(['web', 'ios10', 'ios9', 'ios9old', 'droid', 'none']);
+    // "1.5" is "1.5.0", and a build with no number comes first.
+    expect(appSortKey(app('ios', '1.5'))).toBe(appSortKey(app('ios', '1.5.0')));
+    expect(appSortKey(app('ios', '1.5.0'))! < appSortKey(app('ios', '1.5.0', '1'))!).toBe(true);
+    expect(appSortKey(null)).toBeNull();
+  });
+});
+
+describe('the apps people use (#169)', () => {
+  const at = (iso: string) => Timestamp.fromDate(new Date(iso));
+  const entry = (platform: string, version: string, build: string, when: string) => ({
+    id: 'x',
+    platform,
+    version,
+    build,
+    at: at(when),
+  });
+
+  it("reads an app, and nothing that isn't one", () => {
+    expect(appSeenOf(entry('ios', '1.5.4', '661', '2026-12-06T12:00:00Z'))).toEqual({
+      platform: 'ios',
+      version: '1.5.4',
+      build: '661',
+      at: '2026-12-06T12:00:00.000Z',
+    });
+    expect(appSeenOf({ platform: 'web', version: '1.5.4' })).toEqual({ platform: 'web', version: '1.5.4', build: '', at: null });
+    for (const bad of [null, 'ios', 3, {}, { platform: 'windows', version: '1' }, { platform: 'ios' }, { platform: 'ios', version: '' }]) {
+      expect(appSeenOf(bad)).toBeNull();
+    }
+  });
+
+  it("lists a person's phones and browsers, the last opened first, without their keys", () => {
+    const apps = appsOf({
+      a1: entry('ios', '1.5.2', '652', '2026-11-01T00:00:00Z'),
+      b2: entry('web', '1.5.4', '662', '2026-12-05T00:00:00Z'),
+      c3: 'junk',
+      d4: entry('android', '1.5.4', '661', '2026-12-01T00:00:00Z'),
+    });
+    expect(apps.map((a) => `${a.platform} ${a.build}`)).toEqual(['web 662', 'android 661', 'ios 652']);
+    expect(JSON.stringify(apps)).not.toContain('a1');
+    expect(appsOf(undefined)).toEqual([]);
+    expect(appsOf('apps')).toEqual([]);
+  });
+
+  it('counts each person once for each version they opened since the day it looks back to', () => {
+    const since = new Date('2026-11-06T12:00:00Z');
+    const people = [
+      // Two iPhones on the same build count once; the iPad on an older one counts too.
+      {
+        p1: entry('ios', '1.5.4', '661', '2026-12-06T10:00:00Z'),
+        p2: entry('ios', '1.5.4', '661', '2026-12-01T10:00:00Z'),
+        p3: entry('ios', '1.5.2', '652', '2026-11-20T10:00:00Z'),
+      },
+      {
+        q1: entry('ios', '1.5.4', '661', '2026-12-05T10:00:00Z'),
+        // Opened before the 30 days: not counted.
+        q2: entry('android', '1.5.0', '633', '2026-11-01T10:00:00Z'),
+        q3: entry('web', '1.5.4', '662', '2026-12-04T10:00:00Z'),
+      },
+      { r1: entry('android', '1.5.10', '700', '2026-12-06T09:00:00Z'), r2: entry('android', '1.5.9', '690', '2026-12-02T09:00:00Z') },
+      undefined,
+      { s1: 'junk' },
+    ];
+    expect(countVersions(people, since)).toEqual([
+      { platform: 'android', version: '1.5.10', build: '700', people: 1 },
+      { platform: 'android', version: '1.5.9', build: '690', people: 1 },
+      { platform: 'ios', version: '1.5.4', build: '661', people: 2 },
+      { platform: 'ios', version: '1.5.2', build: '652', people: 1 },
+      { platform: 'web', version: '1.5.4', build: '662', people: 1 },
+    ]);
+    expect(countVersions([], since)).toEqual([]);
   });
 });
 

@@ -283,6 +283,35 @@ Future<bool> confirmAndRun(
   return await runAdminAction(context, action, done: done);
 }
 
+/// "iOS", "Android", "Web": the platform an app runs on (#169).
+String platformName(AppLocalizations l10n, DevicePlatform platform) =>
+    switch (platform) {
+      DevicePlatform.ios => l10n.adminPlatformIos,
+      DevicePlatform.android => l10n.adminPlatformAndroid,
+      DevicePlatform.web => l10n.adminPlatformWeb,
+    };
+
+/// "iOS 1.5.4 (661)", or "Web 1.5.4" for a build with no number: an app
+/// someone opened (#169).
+String appVersionLabel(
+  AppLocalizations l10n, {
+  required DevicePlatform platform,
+  required String version,
+  required String build,
+}) => build.isEmpty
+    ? l10n.adminAppVersionNoBuild(platformName(l10n, platform), version)
+    : l10n.adminAppVersion(platformName(l10n, platform), version, build);
+
+/// [app]'s label, or a dash when no app has said (#169).
+String appSeenLabel(AppLocalizations l10n, AdminAppSeen? app) => app == null
+    ? '—'
+    : appVersionLabel(
+        l10n,
+        platform: app.platform,
+        version: app.version,
+        build: app.build,
+      );
+
 /// "Oct 6, 2026", or a dash for no date; in the viewer's [zone] (SET-7).
 String adminDate(AppLocalizations l10n, DateTime? d, {String? zone}) =>
     d == null

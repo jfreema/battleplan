@@ -1,5 +1,6 @@
 import 'package:battleplan/app/app.dart';
 import 'package:battleplan/app/app_services.dart';
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/env.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/version.dart';
@@ -105,6 +106,12 @@ Future<FakeLocalPrefs> pumpApp(
         appEnvProvider.overrideWithValue(env),
         appVersionProvider.overrideWithValue('1.0.0'),
         appBuildProvider.overrideWithValue(build),
+        // As FakePushRepository says, an Android phone (#169).
+        thisAppProvider.overrideWithValue((
+          platform: DevicePlatform.android,
+          version: build.version,
+          build: build.number,
+        )),
         playRepositoryProvider.overrideWithValue(
           playRepo ?? FakePlayRepository(),
         ),

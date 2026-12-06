@@ -82,6 +82,21 @@ async function person(
   });
 }
 
+/**
+ * The apps [uid] opened (#169), each `platform version build daysAgo`, the
+ * first the latest, as the app writes them.
+ */
+async function opened(uid: string, ...apps: string[]): Promise<void> {
+  const entries = apps.map((a, i) => {
+    const [platform, version, build, daysAgo] = a.split(' ');
+    return { id: `${uid}-${i}`.padEnd(20, '0'), platform, version, build, at: ago(Number(daysAgo)) };
+  });
+  await users().doc(uid).update({
+    app: entries[0],
+    apps: Object.fromEntries(entries.map((e) => [e.id, e])),
+  });
+}
+
 /** A team with [extra] fields, its status following its dates as Functions keep it. */
 async function team(id: string, name: string, extra: object = {}): Promise<void> {
   const data = {
@@ -232,8 +247,25 @@ describe('dashboard (ADMIN-1)', () => {
       placeLookupsMax: 30,
       placeSearches: null,
       placeSearchesMax: 30,
+      // No app has said which it is (#169).
+      versions: [],
     });
     expect((await db().collection(Collections.auditLogs).get()).size).toBe(0);
+  });
+
+  it('counts the people on each version of each app in the last 30 days (#169)', async () => {
+    await opened('pat', 'ios 1.5.4 661 0', 'web 1.5.4 662 3', 'ios 1.5.2 652 10');
+    await opened('sam', 'ios 1.5.4 661 1', 'android 1.5.0 633 40');
+    await opened('lee', 'android 1.5.4 661 2');
+    // Opened only before the 30 days.
+    await opened('root', 'web 1.5.2 650 31');
+    const { versions } = await asRoot<{ versions: unknown[] }>(adminOp('dashboard'));
+    expect(versions).toEqual([
+      { platform: 'android', version: '1.5.4', build: '661', people: 1 },
+      { platform: 'ios', version: '1.5.4', build: '661', people: 2 },
+      { platform: 'ios', version: '1.5.2', build: '652', people: 1 },
+      { platform: 'web', version: '1.5.4', build: '662', people: 1 },
+    ]);
   });
 });
 
@@ -711,6 +743,31 @@ describe('users (ADMIN-4)', () => {
     expect(uids(await list({ query: 'Pat@Ex' }))).toEqual(['pat']);
     expect(uids(await list({ query: 'l', filter: 'added' }))).toEqual(['lee']);
     expect((await list({ query: 'sam' })).nextCursor).toBeNull();
+  });
+
+  it('shows the app each person opened last, and sorts and filters by it (#169)', async () => {
+    await opened('pat', 'ios 1.5.4 661 0', 'web 1.5.4 662 3');
+    await opened('sam', 'android 1.5.2 652 1');
+    const pat = (await list({ query: 'pat' })).rows[0] as unknown as { app: unknown };
+    expect(pat.app).toEqual({ platform: 'ios', version: '1.5.4', build: '661', at: expect.any(String) });
+    const lee = (await list({ query: 'lee' })).rows[0] as unknown as { app: unknown };
+    expect(lee.app).toBeNull();
+    expect(uids(await list({ filter: 'ios' }))).toEqual(['pat']);
+    expect(uids(await list({ filter: 'android' }))).toEqual(['sam']);
+    // Pat's browser isn't the app they opened last.
+    expect(uids(await list({ filter: 'web' }))).toEqual([]);
+    expect(uids(await list({ filter: 'android', query: 'sa' }))).toEqual(['sam']);
+    // Android, iOS, then nobody's, by name, either way.
+    expect(uids(await list({ sort: 'app' }))).toEqual(['sam', 'pat', 'lee', 'root']);
+    expect(uids(await list({ sort: 'app', direction: 'desc' }))).toEqual(['pat', 'sam', 'lee', 'root']);
+  });
+
+  it("lists each phone or browser a person opened the app on, the last first, without the install's key (#169)", async () => {
+    await opened('pat', 'ios 1.5.4 661 0', 'web 1.5.4 662 3', 'ios 1.5.2 652 10');
+    const pat = await asRoot<{ apps: { platform: string; build: string; at: string }[] }>(adminOp('getUser'), { uid: 'pat' });
+    expect(pat.apps.map((a) => `${a.platform} ${a.build}`)).toEqual(['ios 661', 'web 662', 'ios 652']);
+    expect(Object.keys(pat.apps[0]).sort()).toEqual(['at', 'build', 'platform', 'version']);
+    expect((await asRoot<{ apps: unknown[] }>(adminOp('getUser'), { uid: 'lee' })).apps).toEqual([]);
   });
 
   it('shows one person in full', async () => {

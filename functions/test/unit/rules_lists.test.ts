@@ -120,6 +120,8 @@ const TABLE: Entry[] = [
   { file: F, subject: 'p.colorScheme', from: 'enums.teamScheme', values: () => en('teamScheme') },
   { file: F, subject: 'p.avatarColor', from: 'enums.avatarColor', values: () => en('avatarColor') },
   { file: F, subject: 'd.platform', from: 'enums.devicePlatform', values: () => en('devicePlatform') },
+  // The app they last opened (#169).
+  { file: F, subject: 'a.platform', from: 'enums.devicePlatform', values: () => en('devicePlatform') },
 
   // The team: its default scheme, where new members' notifications start,
   // its chat look, its sport and its color.

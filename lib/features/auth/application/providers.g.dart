@@ -54,6 +54,55 @@ final class AuthRepositoryProvider
 
 String _$authRepositoryHash() => r'916c16ea1b05261e6453c56554da2d5a2f00ae47';
 
+/// Which app this is (#169): its platform, version and build. Overridden
+/// in app/providers.dart, since features can't import app/ (ARCH §5.2).
+
+@ProviderFor(thisApp)
+final thisAppProvider = ThisAppProvider._();
+
+/// Which app this is (#169): its platform, version and build. Overridden
+/// in app/providers.dart, since features can't import app/ (ARCH §5.2).
+
+final class ThisAppProvider
+    extends $FunctionalProvider<AppRelease, AppRelease, AppRelease>
+    with $Provider<AppRelease> {
+  /// Which app this is (#169): its platform, version and build. Overridden
+  /// in app/providers.dart, since features can't import app/ (ARCH §5.2).
+  ThisAppProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'thisAppProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$thisAppHash();
+
+  @$internal
+  @override
+  $ProviderElement<AppRelease> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  AppRelease create(Ref ref) {
+    return thisApp(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AppRelease value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AppRelease>(value),
+    );
+  }
+}
+
+String _$thisAppHash() => r'460c3d4f2f4e3ee0fd91f469d4e5a3c3602a7bcf';
+
 /// The signed-in user, or null. The router and most screens watch this.
 
 @ProviderFor(authUser)

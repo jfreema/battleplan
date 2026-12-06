@@ -6,6 +6,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/scheme_defaults.dart';
 import 'package:battleplan/features/auth/data/firestore_user_repository.dart';
+import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
@@ -203,6 +204,90 @@ void main() {
           (await db.doc('users/u1').get()).data()!['photoPath'] as String;
       expect(second, isNot(first));
       expect(await repo.photoUrl('users/u1/avatar/missing.jpg'), isNull);
+    });
+
+    group('saving which app opened (#169)', () {
+      const app = (
+        platform: DevicePlatform.ios,
+        version: '1.5.4',
+        build: '661',
+      );
+      String key(int i) => '${'0' * 19}$i';
+
+      test("as the latest and as its install's entry, nothing else", () async {
+        await repo.recordAppOpen('u1', id: key(1), app: app);
+        final d = (await db.doc('users/u1').get()).data()!;
+        final latest = d['app'] as Map<String, dynamic>;
+        expect(latest, containsPair('id', key(1)));
+        expect(latest, containsPair('platform', 'ios'));
+        expect(latest, containsPair('version', '1.5.4'));
+        expect(latest, containsPair('build', '661'));
+        expect(latest['at'], isA<Timestamp>());
+        final apps = d['apps'] as Map<String, dynamic>;
+        expect(apps.keys, [key(1)]);
+        // The same, but for the time, which the server sets alike for both
+        // (the fake sets each its own).
+        Map<String, dynamic> untimed(Object? m) =>
+            Map.of(m! as Map<String, dynamic>)..remove('at');
+        final entry = apps[key(1)] as Map<String, dynamic>;
+        expect(untimed(entry), untimed(latest));
+        expect(entry['at'], isA<Timestamp>());
+        // A write of its own: the profile's own fields stay as they were.
+        expect(d.containsKey('updatedAt'), isFalse);
+        expect(d['displayName'], 'Alex Kim');
+        // Another phone, on an older build.
+        await repo.recordAppOpen(
+          'u1',
+          id: key(2),
+          app: (platform: DevicePlatform.android, version: '1.5.2', build: ''),
+        );
+        final again = (await db.doc('users/u1').get()).data()!;
+        final appsAgain = again['apps'] as Map<String, dynamic>;
+        expect(appsAgain.keys.toSet(), {key(1), key(2)});
+        expect(again['app'], containsPair('platform', 'android'));
+        expect(appsAgain[key(1)], entry);
+      });
+
+      test('deletes the one opened longest ago past $appsKeptMax', () async {
+        await db.doc('users/u1').update({
+          'apps': {
+            for (var i = 0; i < appsKeptMax; i++)
+              key(i): {
+                'id': key(i),
+                'at': Timestamp.fromDate(DateTime.utc(2026, 11, 20 - i)),
+              },
+          },
+        });
+        // The same phone again keeps them all.
+        await repo.recordAppOpen('u1', id: key(3), app: app);
+        var apps = (await db.doc('users/u1').get()).data()!['apps'] as Map;
+        expect(apps, hasLength(appsKeptMax));
+        // A new one takes the place of the oldest, key 9.
+        await repo.recordAppOpen('u1', id: 'a' * 20, app: app);
+        apps = (await db.doc('users/u1').get()).data()!['apps'] as Map;
+        expect(apps, hasLength(appsKeptMax));
+        expect(apps.keys, isNot(contains(key(9))));
+        expect(apps.keys, contains('a' * 20));
+      });
+
+      test('maps refusals to failures', () async {
+        for (final (code, type) in [
+          ('permission-denied', isA<PermissionDenied>()),
+          ('unavailable', isA<Offline>()),
+          ('aborted', isA<UnknownFailure>()),
+        ]) {
+          final db = FakeFirebaseFirestore();
+          final repo = FirestoreUserRepository(db, functions, storage);
+          await db.doc('users/u1').set({'displayName': 'Alex Kim'});
+          whenCalling(Invocation.method(#update, null))
+              .on(db.doc('users/u1'))
+              .thenThrow(_fs(code));
+          await expectLater(
+            repo.recordAppOpen('u1', id: key(1), app: app),
+            throwsA(type),
+          );
+        }
+      });
     });
 
     test('removes the photo, so the icon shows initials (SET-8)', () async {

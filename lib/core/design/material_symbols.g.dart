@@ -80,6 +80,8 @@ abstract final class Symbols {
       IconData(0xe92e, fontFamily: 'MaterialSymbolsRounded');
   static const IconData description_rounded =
       IconData(0xe873, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData devices_rounded =
+      IconData(0xe326, fontFamily: 'MaterialSymbolsRounded');
   static const IconData directions_rounded =
       IconData(0xe52e, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData directions_run_rounded =
@@ -194,6 +196,10 @@ abstract final class Symbols {
       IconData(0xea4d, fontFamily: 'MaterialSymbolsRounded');
   static const IconData person_rounded =
       IconData(0xf0d3, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData phone_android_rounded =
+      IconData(0xf2db, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData phone_iphone_rounded =
+      IconData(0xf2da, fontFamily: 'MaterialSymbolsRounded');
   static const IconData photo_camera_rounded =
       IconData(0xe412, fontFamily: 'MaterialSymbolsRounded');
   static const IconData photo_library_rounded =
@@ -296,4 +302,6 @@ abstract final class Symbols {
       IconData(0xf083, fontFamily: 'MaterialSymbolsRounded');
   static const IconData water_full_rounded =
       IconData(0xf6d6, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData web_rounded =
+      IconData(0xe681, fontFamily: 'MaterialSymbolsRounded');
 }

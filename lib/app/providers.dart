@@ -98,6 +98,11 @@ List<Override> buildOverrides({
   appEnvProvider.overrideWithValue(env),
   appVersionProvider.overrideWithValue(build.version),
   appBuildProvider.overrideWithValue(build),
+  thisAppProvider.overrideWithValue((
+    platform: currentDevicePlatform(),
+    version: build.version,
+    build: build.number,
+  )),
   analyticsProvider.overrideWithValue(analytics),
   crashReporterProvider.overrideWithValue(crashReporter),
   remoteConfigProvider.overrideWithValue(remoteConfig),

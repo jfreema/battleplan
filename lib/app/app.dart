@@ -7,6 +7,7 @@ import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/admin.dart';
 import 'package:battleplan/features/admin/application/providers.dart'
     show campThemesProvider, themeOverridesProvider;
+import 'package:battleplan/features/auth/application/app_open_recorder.dart';
 import 'package:battleplan/features/auth/application/session_service.dart';
 import 'package:battleplan/features/auth/presentation/verify_email_banner.dart';
 import 'package:battleplan/features/notifications/application/push_registration.dart';
@@ -34,6 +35,9 @@ class BattleplanApp extends ConsumerWidget {
       ..watch(pushHandlerProvider)
       // Signs out when this account's sessions were ended elsewhere (AUTH-9).
       ..watch(sessionRevocationWatcherProvider)
+      // Which app and version this is, on the profile for the Super Admin
+      // Panel (#169).
+      ..watch(appOpenRecorderProvider)
       // This device's copy of my team schemes, for a cold start (SET-2).
       ..watch(teamSchemeCacheProvider);
     final banner = ref.watch(appEnvProvider).bannerLabel;

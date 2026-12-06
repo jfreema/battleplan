@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/scheme_defaults.dart';
+import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/settings/domain/local_prefs_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,6 +25,7 @@ class SharedPrefsRepository implements LocalPrefsRepository {
   static const _prePromptKey = 'pushPrePromptShown';
   static const _deviceKey = 'deviceRegistration';
   static const _passwordSetKey = 'passwordSetUids';
+  static const _appOpenKey = 'appOpenRecord';
 
   /// Every key this repository uses. The cache in bootstrap only loads
   /// these, so stray keys from other code are never read.
@@ -38,6 +40,7 @@ class SharedPrefsRepository implements LocalPrefsRepository {
     _prePromptKey,
     _deviceKey,
     _passwordSetKey,
+    _appOpenKey,
   };
 
   static const _idAlphabet =
@@ -182,4 +185,37 @@ class SharedPrefsRepository implements LocalPrefsRepository {
             'at': value.at.millisecondsSinceEpoch,
           }),
         );
+
+  @override
+  AppOpenRecord? get appOpenRecord {
+    final raw = _prefs.getString(_appOpenKey);
+    if (raw == null) return null;
+    try {
+      final d = jsonDecode(raw) as Map<String, dynamic>;
+      final signedInAt = d['signedInAt'] as num?;
+      return (
+        uid: d['uid'] as String,
+        version: d['version'] as String,
+        build: d['build'] as String,
+        at: DateTime.fromMillisecondsSinceEpoch((d['at'] as num).toInt()),
+        signedInAt: signedInAt == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(signedInAt.toInt()),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setAppOpenRecord(AppOpenRecord value) => _prefs.setString(
+    _appOpenKey,
+    jsonEncode({
+      'uid': value.uid,
+      'version': value.version,
+      'build': value.build,
+      'at': value.at.millisecondsSinceEpoch,
+      'signedInAt': value.signedInAt?.millisecondsSinceEpoch,
+    }),
+  );
 }

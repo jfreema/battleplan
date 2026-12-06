@@ -102,6 +102,18 @@ class FunctionsAdminRepository implements AdminRepository {
           ? _int(r['placeSearches'])
           : null,
       placeSearchesMax: _int(r['placeSearchesMax']),
+      versions: r['versions'] is List
+          ? [
+              for (final v in _list(r['versions']))
+                if (_platform(_map(v)['platform']) case final platform?)
+                  AdminVersionCount(
+                    platform: platform,
+                    version: _str(_map(v)['version']),
+                    build: _str(_map(v)['build']),
+                    people: _int(_map(v)['people']),
+                  ),
+            ]
+          : null,
     );
   }
 
@@ -308,6 +320,7 @@ class FunctionsAdminRepository implements AdminRepository {
                 MemberRole.member,
           ),
       ],
+      apps: [for (final a in _list(r['apps'])) ?_appSeen(a)],
     );
   }
 
@@ -572,7 +585,25 @@ AdminUserRow _userRow(Map<String, dynamic> r) => AdminUserRow(
   superAdmin: r['superAdmin'] == true,
   createdAt: _date(r['createdAt']),
   lastActiveAt: _date(r['lastActiveAt']),
+  app: _appSeen(r['app']),
 );
+
+/// An app someone opened (#169), or null when [v] isn't one.
+AdminAppSeen? _appSeen(Object? v) {
+  final a = _map(v);
+  final platform = _platform(a['platform']);
+  final version = _str(a['version']);
+  if (platform == null || version.isEmpty) return null;
+  return AdminAppSeen(
+    platform: platform,
+    version: version,
+    build: _str(a['build']),
+    at: _date(a['at']),
+  );
+}
+
+DevicePlatform? _platform(Object? v) =>
+    v is String ? DevicePlatform.tryParse(v) : null;
 
 Membership _member(GroupId id, Map<String, dynamic> m) => Membership(
   groupId: id,

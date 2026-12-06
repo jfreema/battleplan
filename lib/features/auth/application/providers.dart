@@ -1,3 +1,4 @@
+import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/auth/domain/auth_repository.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/auth/domain/user_profile.dart';
@@ -9,6 +10,12 @@ part 'providers.g.dart';
 /// Overridden in app/providers.dart.
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) =>
+    throw UnimplementedError('Wired in app/providers.dart');
+
+/// Which app this is (#169): its platform, version and build. Overridden
+/// in app/providers.dart, since features can't import app/ (ARCH §5.2).
+@Riverpod(keepAlive: true)
+AppRelease thisApp(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
 
 /// The signed-in user, or null. The router and most screens watch this.

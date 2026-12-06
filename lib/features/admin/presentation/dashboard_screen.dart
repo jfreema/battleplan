@@ -7,6 +7,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/team_theme.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
@@ -25,7 +26,8 @@ import 'package:material_ui/material_ui.dart';
 /// is a card across the page in the look of the team cards on Teams (#66,
 /// owner's request 2026-11-18): its icon on a badge of its color, the
 /// label over a muted line saying what it counts, and the number at the
-/// end. One column on a phone, two or three on wider screens.
+/// end. One column on a phone, two or three on wider screens. Under them,
+/// Versions in use (#169).
 class AdminDashboardScreen extends ConsumerWidget {
   const new({super.key});
 
@@ -176,6 +178,9 @@ class AdminDashboardScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            // A server from before it sends none: no card.
+            if (value.versions case final versions?)
+              _Versions(versions: versions),
           ],
         ),
         AsyncError() => LoadError(
@@ -183,6 +188,65 @@ class AdminDashboardScreen extends ConsumerWidget {
         ),
         _ => const Center(child: CircularProgressIndicator()),
       },
+    );
+  }
+}
+
+/// Versions in use (#169): how many people opened each version of each
+/// app in the last 30 days, Android, iOS, then Web, each newest first, so
+/// it shows when an old version is gone.
+class _Versions extends StatelessWidget {
+  const new({required this.versions});
+
+  final List<AdminVersionCount> versions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AdminSectionCard(
+      title: l10n.adminVersionsInUse,
+      trailing: const Icon(AppIcons.versions),
+      children: [
+        Text(l10n.adminVersionsNote),
+        if (versions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.md),
+            child: Text(l10n.adminVersionsNone),
+          ),
+        const SizedBox(height: Space.sm),
+        // The count at the row's end, or under the version when they don't
+        // fit side by side (large text on a phone); heard together.
+        for (final v in versions)
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.sm),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(AppIcons.appOn(v.platform)),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: Space.md,
+                      children: [
+                        Text(
+                          appVersionLabel(
+                            l10n,
+                            platform: v.platform,
+                            version: v.version,
+                            build: v.build,
+                          ),
+                        ),
+                        Text(l10n.adminVersionPeople(v.people)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

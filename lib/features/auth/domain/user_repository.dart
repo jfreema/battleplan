@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/auth/domain/user_profile.dart';
 
 /// Owns `users` (ARCH §5.2). Profiles are created and their protected
@@ -56,4 +57,14 @@ abstract interface class UserRepository {
 
   /// A URL to show a stored photo, or null if it can't be loaded.
   Future<String?> photoUrl(String path);
+
+  /// Saves on the profile that [app] opened just now on the install whose
+  /// key is [id] (#169): as the app they opened last, and as that install's
+  /// entry among their phones and browsers, deleting the ones opened
+  /// longest ago past [appsKeptMax]. Read only by them and super admins.
+  Future<void> recordAppOpen(
+    String uid, {
+    required String id,
+    required AppRelease app,
+  });
 }

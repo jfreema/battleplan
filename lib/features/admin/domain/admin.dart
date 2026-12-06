@@ -59,7 +59,40 @@ abstract class AdminTotals with _$AdminTotals {
     /// be read.
     int? placeSearches,
     @Default(0) int placeSearchesMax,
+
+    /// Each version of each app people opened in the last 30 days, and how
+    /// many (#169): Android, iOS, then Web, each newest first. Null from a
+    /// server before it.
+    List<AdminVersionCount>? versions,
   }) = _AdminTotals;
+}
+
+/// An app someone opened (#169): its platform, version and build, and
+/// when.
+@freezed
+abstract class AdminAppSeen with _$AdminAppSeen {
+  const factory({
+    required DevicePlatform platform,
+
+    /// "1.5.4"
+    required String version,
+
+    /// "661", or blank for a build that has none.
+    @Default('') String build,
+    DateTime? at,
+  }) = _AdminAppSeen;
+}
+
+/// One version of one app, and how many people opened it in the last 30
+/// days (#169), each person once however many phones they have on it.
+@freezed
+abstract class AdminVersionCount with _$AdminVersionCount {
+  const factory({
+    required DevicePlatform platform,
+    required String version,
+    @Default('') String build,
+    @Default(0) int people,
+  }) = _AdminVersionCount;
 }
 
 /// The teams list's columns, in the table's order, each of which it sorts
@@ -174,8 +207,9 @@ abstract class AdminTeamDetail with _$AdminTeamDetail {
 }
 
 /// The users list's filters (ADMIN-4). "Added" is an account someone
-/// added by email that hasn't signed in yet.
-enum AdminUserFilter { added, active, disabled, superAdmin }
+/// added by email that hasn't signed in yet; iOS, Android and Web, the app
+/// they opened last (#169).
+enum AdminUserFilter { added, active, disabled, superAdmin, ios, android, web }
 
 /// The users list's columns, each of which it sorts by (ADMIN-4).
 enum AdminUserSort {
@@ -183,10 +217,14 @@ enum AdminUserSort {
   email,
   status,
   joined,
-  lastActive;
+  lastActive,
 
-  /// Which way a column sorts when first picked: A to Z for text and
-  /// status, newest first for dates.
+  /// The app they opened last (#169): Android, iOS, then Web, and each by
+  /// version and build.
+  app;
+
+  /// Which way a column sorts when first picked: A to Z for text, status
+  /// and the app, newest first for dates.
   bool get ascendingFirst => this != joined && this != lastActive;
 }
 
@@ -214,6 +252,9 @@ abstract class AdminUserRow with _$AdminUserRow {
     @Default(false) bool superAdmin,
     DateTime? createdAt,
     DateTime? lastActiveAt,
+
+    /// The app they opened last (#169); null until an app has said.
+    AdminAppSeen? app,
   }) = _AdminUserRow;
 }
 
@@ -227,7 +268,8 @@ abstract class AdminUserTeam with _$AdminUserTeam {
   }) = _AdminUserTeam;
 }
 
-/// ADMIN-4 details: the profile, how they sign in, and their teams.
+/// ADMIN-4 details: the profile, how they sign in, their teams, and each
+/// phone or browser they've opened the app on (#169), the last first.
 @freezed
 abstract class AdminUserDetail with _$AdminUserDetail {
   const factory({
@@ -236,6 +278,7 @@ abstract class AdminUserDetail with _$AdminUserDetail {
     /// `password`, `google.com`, `apple.com`.
     @Default(<String>[]) List<String> signInMethods,
     @Default(<AdminUserTeam>[]) List<AdminUserTeam> teams,
+    @Default(<AdminAppSeen>[]) List<AdminAppSeen> apps,
   }) = _AdminUserDetail;
 }
 

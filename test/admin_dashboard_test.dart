@@ -34,6 +34,7 @@ void main() {
     int? searches = 57,
     int lookups = 41,
     int placesMax = 320,
+    List<AdminVersionCount>? versions = sampleVersions,
   }) async {
     await pumpApp(
       tester,
@@ -52,6 +53,7 @@ void main() {
           placeSearchesMax: placesMax,
           placeLookups: lookups,
           placeLookupsMax: placesMax == 0 ? 0 : 322,
+          versions: versions,
         ),
       ),
       size: size,
@@ -257,4 +259,112 @@ void main() {
       expect(find.text('Open reports'), findsOneWidget);
     });
   });
+
+  group('Versions in use (#169)', () {
+    testWidgets('how many people opened each version of each app lately, '
+        'under the totals, in the order the server sends', (tester) async {
+      // Wide enough for the test font, whose letters are all as wide as tall.
+      await open(tester, size: const Size(700, 2400));
+      expect(find.text('Versions in use'), findsOneWidget);
+      expect(
+        find.text(
+          'Phones, tablets and browsers that opened BattlePlan in the last '
+          '30 days, each person once for each version. Older versions '
+          "don't say which they are, so they aren't counted.",
+        ),
+        findsOneWidget,
+      );
+      final rows = [
+        ('Android 1.5.4 (661)', '7 people'),
+        ('iOS 1.5.4 (661)', '12 people'),
+        ('iOS 1.5.2 (652)', '1 person'),
+        ('Web 1.5.4 (662)', '20 people'),
+      ];
+      final handle = tester.ensureSemantics();
+      double? above;
+      for (final (label, people) in rows) {
+        final version = tester.getRect(find.text(label));
+        final count = tester.getRect(find.text(people));
+        // On the same line, the count at its end.
+        expect(count.center.dy, closeTo(version.center.dy, 1), reason: label);
+        expect(count.left, greaterThan(version.right), reason: label);
+        // Heard as one.
+        expect(find.bySemanticsLabel('$label\n$people'), findsOneWidget);
+        if (above != null) {
+          expect(version.top, greaterThan(above), reason: label);
+        }
+        above = version.top;
+      }
+      handle.dispose();
+      expect(
+        tester.getRect(find.text('Versions in use')).top,
+        greaterThan(card(tester, 'Open reports').bottom),
+      );
+    });
+
+    testWidgets('none in the last 30 days says so', (tester) async {
+      await open(tester, size: const Size(390, 2400), versions: const []);
+      expect(find.text('Versions in use'), findsOneWidget);
+      expect(
+        find.text('No app has said which it is in the last 30 days.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a server from before it has no card', (tester) async {
+      await open(tester, size: const Size(390, 2400), versions: null);
+      expect(find.text('Versions in use'), findsNothing);
+      expect(find.text('Open reports'), findsOneWidget);
+    });
+
+    testWidgets('reads well at twice the text on a narrow phone', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, size: const Size(320, 1600));
+      await tester.scrollUntilVisible(
+        find.text('20 people'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+      // The count goes under the version when they don't fit side by side.
+      expect(
+        tester.getRect(find.text('20 people')).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text('Web 1.5.4 (662)')).bottom - 1,
+        ),
+      );
+    });
+  });
 }
+
+/// Versions in use as the server sends them (#169): Android, iOS, then
+/// Web, each newest first.
+const sampleVersions = [
+  AdminVersionCount(
+    platform: DevicePlatform.android,
+    version: '1.5.4',
+    build: '661',
+    people: 7,
+  ),
+  AdminVersionCount(
+    platform: DevicePlatform.ios,
+    version: '1.5.4',
+    build: '661',
+    people: 12,
+  ),
+  AdminVersionCount(
+    platform: DevicePlatform.ios,
+    version: '1.5.2',
+    build: '652',
+    people: 1,
+  ),
+  AdminVersionCount(
+    platform: DevicePlatform.web,
+    version: '1.5.4',
+    build: '662',
+    people: 20,
+  ),
+];

@@ -947,6 +947,37 @@ void main() {
           });
       expect((await open()).deviceRegistration, isNull);
     });
+
+    test('keeps when this install last saved which app it is (#169), and '
+        'ignores a corrupt one', () async {
+      final repo = await open();
+      expect(repo.appOpenRecord, isNull);
+      final at = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+      final signedInAt = DateTime.fromMillisecondsSinceEpoch(1690000000000);
+      final record = (
+        uid: 'u1',
+        version: '1.5.4',
+        build: '661',
+        at: at,
+        signedInAt: signedInAt,
+      );
+      await repo.setAppOpenRecord(record);
+      expect((await open()).appOpenRecord, record);
+      // No sign-in time (an ID token without one).
+      await repo.setAppOpenRecord((
+        uid: 'u1',
+        version: '1.5.4',
+        build: '',
+        at: at,
+        signedInAt: null,
+      ));
+      expect(repo.appOpenRecord?.signedInAt, isNull);
+      expect(repo.appOpenRecord?.build, '');
+
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({'appOpenRecord': '{"x":1}'});
+      expect((await open()).appOpenRecord, isNull);
+    });
   });
 
   group('PrefsChatQueueStore', () {

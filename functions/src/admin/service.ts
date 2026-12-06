@@ -12,7 +12,7 @@ import { isUsable } from '../invites/service.js';
 import { playerStatusOf, relationOf } from '../players/roster.js';
 import { auth, db } from '../shared/admin.js';
 import { applyDefaultQuota, defaultQuotaMbOf } from '../teams/storage.js';
-import { Collections, Limits } from '../shared/constants.js';
+import { Collections, devicePlatformValues, Limits, type DevicePlatform } from '../shared/constants.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
 import { placeUseToday } from '../schedule/place_usage.js';
@@ -88,6 +88,8 @@ export interface DashboardTotals {
   placeLookupsMax: number;
   placeSearches: number | null;
   placeSearchesMax: number;
+  /** Each version of each app people opened in the last 30 days, and how many people (#169). */
+  versions: VersionInUse[];
 }
 
 /**
@@ -95,14 +97,16 @@ export interface DashboardTotals {
  * nothing is scanned: about one read per 1,000 entries (ARCH §6.2). "This
  * week" and "active" mean the last 7 days; an active team has had a message
  * in that time. Direct conversations (CHAT-19) are groups too, counted
- * apart and taken off the teams; their messages and storage count.
+ * apart and taken off the teams; their messages and storage count. The
+ * versions in use (#169) read one profile for each person who opened the
+ * app in the last 30 days, its apps alone.
  */
 export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch): Promise<DashboardTotals> {
   const weekAgo = Timestamp.fromMillis(now - 7 * DAY_MS);
   const count = async (q: Query) => (await q.count().get()).data().count;
   const groups = db().collection(Collections.groups);
   const direct = groups.where('kind', '==', 'direct');
-  const [users, groupCount, newGroups, activeGroups, chats, newChats, activeChats, messages, openReports, storage, emails, places] =
+  const [users, groupCount, newGroups, activeGroups, chats, newChats, activeChats, messages, openReports, storage, emails, places, versions] =
     await Promise.all([
       count(db().collection(Collections.users)),
       count(groups),
@@ -116,6 +120,7 @@ export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch)
       groups.aggregate({ bytes: AggregateField.sum('storageBytes') }).get(),
       emailsToday(new Date(now)),
       placeUseToday(fetcher, new Date(now)),
+      versionsInUse(now),
     ]);
   return {
     users,
@@ -132,7 +137,112 @@ export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch)
     placeLookupsMax: places.lookupsMax,
     placeSearches: places.searches,
     placeSearchesMax: places.searchesMax,
+    versions,
   };
+}
+
+// ---- The apps people use (#169) --------------------------------------------
+
+/** An app someone opened: users.app, the latest, or an entry of users.apps. */
+export interface AppSeen {
+  platform: DevicePlatform;
+  /** "1.5.4" */
+  version: string;
+  /** "661", or blank for a build that has none. */
+  build: string;
+  /** When, ISO 8601. */
+  at: string | null;
+}
+
+/** [value] as an app someone opened, or null when it isn't one. */
+export function appSeenOf(value: unknown): AppSeen | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const platform = devicePlatformValues.find((p) => p === v.platform);
+  if (!platform || typeof v.version !== 'string' || !v.version) return null;
+  return { platform, version: v.version, build: typeof v.build === 'string' ? v.build : '', at: iso(v.at) };
+}
+
+/** Each phone or browser in users.apps, the last opened first. The keys, hashes of install IDs, stay behind. */
+export function appsOf(value: unknown): AppSeen[] {
+  if (!value || typeof value !== 'object') return [];
+  const at = (a: AppSeen) => a.at ?? '';
+  return Object.values(value as Record<string, unknown>)
+    .map(appSeenOf)
+    .filter((a): a is AppSeen => a !== null)
+    .sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0));
+}
+
+/** Where a platform falls when sorting by App: as the names read, Android, iOS, then Web. */
+const PLATFORM_ORDER: Record<DevicePlatform, number> = { android: 0, ios: 1, web: 2 };
+
+/**
+ * An app as it sorts: by platform, then by version and build as numbers
+ * ("1.5.10" after "1.5.9"), each part padded to a fixed width so the text
+ * sorts the same; null for none.
+ */
+export function appSortKey(app: Pick<AppSeen, 'platform' | 'version' | 'build'> | null): string | null {
+  if (!app) return null;
+  const parts = app.version.split('.').map((p) => p.padStart(6, '0'));
+  while (parts.length < 4) parts.push('0'.repeat(6));
+  return `${PLATFORM_ORDER[app.platform]}${parts.join('')}${app.build.padStart(10, '0')}`;
+}
+
+/** One version of one app, and how many people opened it (#169). */
+export interface VersionInUse {
+  platform: DevicePlatform;
+  version: string;
+  build: string;
+  people: number;
+}
+
+/** The Dashboard's Versions in use looks back this many days (#169). */
+export const VERSIONS_DAYS = 30;
+
+/** The most people it reads: past this many, those who opened the app last. */
+export const VERSIONS_READ_MAX = 5000;
+
+/**
+ * How many people opened each version of each app since [since]: each
+ * person once for each platform, version and build among their phones and
+ * browsers. Android, iOS, then Web, each newest first.
+ */
+export function countVersions(appsOfEach: unknown[], since: Date): VersionInUse[] {
+  const cutoff = since.toISOString();
+  const counts = new Map<string, VersionInUse>();
+  for (const apps of appsOfEach) {
+    const mine = new Set<string>();
+    for (const app of appsOf(apps)) {
+      const key = `${app.platform} ${app.version} ${app.build}`;
+      if (!app.at || app.at < cutoff || mine.has(key)) continue;
+      mine.add(key);
+      const entry = counts.get(key) ?? { platform: app.platform, version: app.version, build: app.build, people: 0 };
+      entry.people += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => {
+    const platform = PLATFORM_ORDER[a.platform] - PLATFORM_ORDER[b.platform];
+    if (platform) return platform;
+    const [ka, kb] = [appSortKey(a)!, appSortKey(b)!];
+    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  });
+}
+
+/** The versions in use (#169): one read for each person who opened the app in the last VERSIONS_DAYS days. */
+async function versionsInUse(now: number): Promise<VersionInUse[]> {
+  const since = new Date(now - VERSIONS_DAYS * DAY_MS);
+  const snap = await db()
+    .collection(Collections.users)
+    .where('app.at', '>=', Timestamp.fromDate(since))
+    .orderBy('app.at', 'desc')
+    .limit(VERSIONS_READ_MAX)
+    .select('apps')
+    .get();
+  return countVersions(
+    snap.docs.map((d) => d.get('apps')),
+    since,
+  );
 }
 
 // ---- Teams (ADMIN-2, ADMIN-3) ------------------------------------------------
@@ -411,6 +521,8 @@ export interface UserRow {
   disabled: boolean;
   createdAt: string | null;
   lastActiveAt: string | null;
+  /** The app they opened last (#169), or null before any has said. */
+  app: AppSeen | null;
 }
 
 /** Firebase Auth's record for each of [uids] (100 per call), by uid. */
@@ -445,6 +557,7 @@ function userRow(
     disabled: user?.disabled ?? p.status === 'disabled',
     createdAt: iso(p.createdAt) ?? (user ? new Date(user.metadata.creationTime).toISOString() : null),
     lastActiveAt: lastActive(user, p),
+    app: appSeenOf(p.app),
   };
 }
 
@@ -473,6 +586,8 @@ export function sortUserRows(rows: UserRow[], sort: UserSort, direction: 'asc' |
         return row.createdAt;
       case 'lastActive':
         return row.lastActiveAt;
+      case 'app':
+        return appSortKey(row.app);
     }
   };
   return sortByKey(
@@ -485,8 +600,8 @@ export function sortUserRows(rows: UserRow[], sort: UserSort, direction: 'asc' |
 
 /**
  * A page of people (ADMIN-4), optionally filtered by Added, Active,
- * Disabled, or Super admin, and sorted by any column either way (newest
- * joined first by default). A search matches the start of the name or the
+ * Disabled, Super admin, or the app they opened last (#169), and sorted by
+ * any column either way (newest joined first by default). A search matches the start of the name or the
  * email and returns up to [limit] matches, sorted the same way, without
  * paging (ARCH §6.2 admin search). Newest joined first pages straight from
  * Firestore; any other order sorts everyone the filter matches (up to
@@ -533,7 +648,8 @@ export async function listUsers(input: {
 
 /**
  * One person in full (ADMIN-4): the list row plus how they sign in, whether
- * their email is verified, and their teams with roles.
+ * their email is verified, their teams with roles, and each phone or
+ * browser they've opened the app on (#169).
  */
 export async function getUser(uid: string) {
   const [profile, user] = await Promise.all([
@@ -572,6 +688,7 @@ export async function getUser(uid: string) {
         joinedAt: iso(m.get('joinedAt')),
       };
     }),
+    apps: appsOf(p.apps),
   };
 }
 

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/url_cache.dart';
+import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/auth/domain/user_profile.dart';
 import 'package:battleplan/features/auth/domain/user_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -134,6 +135,47 @@ class FirestoreUserRepository implements UserRepository {
     await _update(uid, {'photoPath': null});
     if (previous != null) {
       await _storage.ref(previous).delete().catchError((Object _) {});
+    }
+  }
+
+  /// Reads the profile's entries first, to know which are the oldest. A
+  /// write of its own, without updatedAt, which the rules allow apart from
+  /// the profile's fields (appOpenOk).
+  @override
+  Future<void> recordAppOpen(
+    String uid, {
+    required String id,
+    required AppRelease app,
+  }) async {
+    try {
+      final apps = (await _doc(uid).get()).data()?['apps'];
+      final seen = <String, DateTime?>{
+        if (apps is Map)
+          for (final e in apps.entries)
+            '${e.key}': switch (e.value) {
+              {'at': final Timestamp at} => at.toDate(),
+              _ => null,
+            },
+      };
+      final opened = {
+        'id': id,
+        'platform': app.platform.value,
+        'version': app.version,
+        'build': app.build,
+        'at': FieldValue.serverTimestamp(),
+      };
+      await _doc(uid).update(<Object, Object?>{
+        'app': opened,
+        FieldPath(['apps', id]): opened,
+        for (final old in appOpensToDrop(seen, keep: id))
+          FieldPath(['apps', old]): FieldValue.delete(),
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        'unavailable' => Offline(e.code),
+        _ => UnknownFailure(e.code),
+      };
     }
   }
 

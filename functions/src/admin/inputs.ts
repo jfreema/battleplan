@@ -151,19 +151,25 @@ export const UpdateGroupInput = z
 
 // ---- Users (ADMIN-4) ---------------------------------------------------------
 
-export const userFilterValues = ['added', 'active', 'disabled', 'superAdmin'] as const;
+export const userFilterValues = ['added', 'active', 'disabled', 'superAdmin', 'ios', 'android', 'web'] as const;
 export type UserFilter = (typeof userFilterValues)[number];
 
-/** The users field and value each filter matches ("Added" = an added account that hasn't signed in). */
+/**
+ * The users field and value each filter matches ("Added" = an added
+ * account that hasn't signed in), and the app they opened last (#169).
+ */
 export const USER_FILTER: Record<UserFilter, [field: string, value: string | boolean]> = {
   added: ['status', 'provisioned'],
   active: ['status', 'active'],
   disabled: ['status', 'disabled'],
   superAdmin: ['superAdmin', true],
+  ios: ['app.platform', 'ios'],
+  android: ['app.platform', 'android'],
+  web: ['app.platform', 'web'],
 };
 
-/** The users list's columns, each of which it can be sorted by (ADMIN-4). */
-export const userSortValues = ['name', 'email', 'status', 'joined', 'lastActive'] as const;
+/** The users list's columns, each of which it can be sorted by (ADMIN-4), App the last (#169). */
+export const userSortValues = ['name', 'email', 'status', 'joined', 'lastActive', 'app'] as const;
 export type UserSort = (typeof userSortValues)[number];
 
 export const ListUsersInput = z.object({

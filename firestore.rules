@@ -95,7 +95,44 @@ service cloud.firestore {
                         'colorScheme', 'avatarColor', 'phone',
                         'timeZone', 'notificationPrefs', 'updatedAt'])
         && validProfile(incoming(), userId);
+      // Which app they opened, its version and build, and when (#169,
+      // ADMIN-4): the app writes it on start and on return, at most daily,
+      // and only they and super admins read it. A write of its own, so it
+      // changes nothing else and needs no updatedAt.
+      allow update: if signedIn() && uid() == userId
+        && onlyChanges(['app', 'apps'])
+        && appOpenOk(incoming());
       // Created by ensureUserProfile and deleted by deleteAccount (Functions).
+    }
+
+    // The app someone opened (#169): `app` is the latest, and `apps` keeps
+    // one entry for each phone or browser, under a one-way hash of its
+    // install ID (never the ID itself, which the devices rules keep
+    // secret), at most 10; the app deletes the oldest past that. A write
+    // sets `app` and the same entry for its own install, timed now, and
+    // may delete others' entries but not change them.
+    function appOpenOk(p) {
+      let a = p.app;
+      let apps = p.get('apps', null);
+      let d = apps.diff(resource.data.get('apps', {}));
+      return validAppOpen(a)
+        && apps is map && apps.size() <= 10
+        && d.addedKeys().union(d.changedKeys()) == [a.id].toSet()
+        && apps[a.id] == a;
+    }
+
+    // The platform, as the devices docs name it; the version from pubspec
+    // ("1.5.4"); the build number ("661", or blank for a build that has
+    // none).
+    function validAppOpen(a) {
+      return a is map
+        && a.keys().hasOnly(['id', 'platform', 'version', 'build', 'at'])
+        && a.keys().hasAll(['id', 'platform', 'version', 'build', 'at'])
+        && a.id is string && a.id.matches('[0-9a-f]{20}')
+        && a.platform in ['ios', 'android', 'web']
+        && a.version is string && a.version.matches('[0-9]{1,4}([.][0-9]{1,4}){0,3}')
+        && a.build is string && a.build.matches('[0-9]{0,9}')
+        && a.at == request.time;
     }
 
     function validProfile(p, userId) {

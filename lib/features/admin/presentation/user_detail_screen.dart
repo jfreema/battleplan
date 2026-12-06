@@ -24,7 +24,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ADMIN-4 at `/admin/users/:uid`: the person's profile, status, sign-in
-/// methods, teams and roles, joined date, and last active, with every
+/// methods, teams and roles, joined date, last active, and each phone or
+/// browser they've opened the app on with its version (#169), with every
 /// action: edit name, add to a team, password reset, sign out everywhere,
 /// disable or enable, super admin, and delete. Each one that takes
 /// something away asks first (ADMIN-8). Nobody sees or sets a password.
@@ -62,6 +63,7 @@ class AdminUserScreen extends ConsumerWidget {
             _Profile(detail: value),
             _Actions(detail: value, onChanged: () => _refresh(ref)),
             _Teams(detail: value),
+            _Apps(detail: value),
           ],
         ),
         AsyncError() => EmptyState(
@@ -433,6 +435,37 @@ class _Teams extends StatelessWidget {
             trailing: const Icon(AppIcons.chevronRight),
             onTap: () =>
                 unawaited(context.push('/admin/teams/${t.groupId.value}')),
+          ),
+      ],
+    );
+  }
+}
+
+/// Each phone, tablet or browser they've opened the app on, its version
+/// and build, and when they last did (#169), the last first.
+class _Apps extends StatelessWidget {
+  const new({required this.detail});
+
+  final AdminUserDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AdminSectionCard(
+      title: l10n.adminApps,
+      trailing: Text('${detail.apps.length}'),
+      children: [
+        Text(detail.apps.isEmpty ? l10n.adminNoApps : l10n.adminAppsNote),
+        for (final app in detail.apps)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(AppIcons.appOn(app.platform)),
+            title: Text(appSeenLabel(l10n, app)),
+            subtitle: Text(
+              l10n.adminAppLastOpened(
+                adminDateTime(l10n, app.at, zone: ViewerZone.of(context)),
+              ),
+            ),
           ),
       ],
     );

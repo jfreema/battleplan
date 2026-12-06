@@ -1,4 +1,5 @@
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/features/auth/domain/app_open.dart';
 
 /// The last `devices` doc this install wrote: for whom, with which token,
 /// and when (NOTIF-10).
@@ -68,4 +69,10 @@ abstract interface class LocalPrefsRepository {
   DeviceRegistration? get deviceRegistration;
 
   Future<void> setDeviceRegistration(DeviceRegistration? value);
+
+  /// When this install last saved which app it is on someone's profile
+  /// (#169), so it saves again at most daily on start.
+  AppOpenRecord? get appOpenRecord;
+
+  Future<void> setAppOpenRecord(AppOpenRecord value);
 }

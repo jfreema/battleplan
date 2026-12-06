@@ -60,6 +60,44 @@ void main() {
     expect(t.placeSearchesMax, 0);
     expect(t.placeLookupsMax, 0);
     expect(t.placeSearches, isNull);
+    // Nor versions in use (#169).
+    expect(t.versions, isNull);
+  });
+
+  test('reads the versions in use (#169)', () async {
+    functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
+      'versions': [
+        {
+          'platform': 'android',
+          'version': '1.5.4',
+          'build': '661',
+          'people': 3,
+        },
+        {'platform': 'web', 'version': '1.5.4', 'build': '', 'people': 2.0},
+        // One the app doesn't know is left out.
+        {'platform': 'windows', 'version': '1.0', 'build': '1', 'people': 1},
+        'junk',
+      ],
+    };
+    var t = await repo.totals();
+    expect(t.versions, const [
+      AdminVersionCount(
+        platform: DevicePlatform.android,
+        version: '1.5.4',
+        build: '661',
+        people: 3,
+      ),
+      AdminVersionCount(
+        platform: DevicePlatform.web,
+        version: '1.5.4',
+        people: 2,
+      ),
+    ]);
+    functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
+      'versions': <Object?>[],
+    };
+    t = await repo.totals();
+    expect(t.versions, isEmpty);
   });
 
   test("reads today's place searches and address lookups (#166)", () async {
@@ -305,6 +343,12 @@ void main() {
           'email': 'a@example.com',
           'status': 'disabled',
           'superAdmin': true,
+          'app': {
+            'platform': 'ios',
+            'version': '1.5.4',
+            'build': '661',
+            'at': '2026-12-06T15:00:00.000Z',
+          },
         },
       ],
     };
@@ -330,7 +374,30 @@ void main() {
     });
     expect(users.items.single.status, UserStatus.disabled);
     expect(users.items.single.superAdmin, isTrue);
+    // The app they opened last (#169).
+    expect(
+      users.items.single.app,
+      AdminAppSeen(
+        platform: DevicePlatform.ios,
+        version: '1.5.4',
+        build: '661',
+        at: DateTime.utc(2026, 12, 6, 15).toLocal(),
+      ),
+    );
     expect(users.next, isNull);
+    await repo.listUsers(
+      const AdminUserQuery(
+        filter: AdminUserFilter.android,
+        sort: AdminUserSort.app,
+        ascending: true,
+      ),
+    );
+    expect(functions.lastData('admin.listUsers'), {
+      'filter': 'android',
+      'sort': 'app',
+      'direction': 'asc',
+      'limit': adminPageSize,
+    });
 
     functions.handlers['admin.getUser'] = (_) => {
       'user': {'displayName': 'Alex', 'email': 'a@example.com'},
@@ -339,14 +406,37 @@ void main() {
         {'groupId': 'g1', 'groupName': 'Thunder', 'role': 'admin'},
         {'groupId': 'g2', 'name': 'Hawks'},
       ],
+      // Each phone or browser (#169), the last first; a broken one left out.
+      'apps': [
+        {
+          'platform': 'android',
+          'version': '1.5.2',
+          'build': '652',
+          'at': '2026-12-05T15:00:00.000Z',
+        },
+        {'platform': 'web', 'version': '1.5.4'},
+        {'platform': 'ios'},
+        null,
+      ],
     };
     final detail = await repo.user(_u);
     expect(detail.user.uid, _u);
     expect(detail.signInMethods, ['password']);
     expect(detail.teams.first.name, 'Thunder');
     expect(detail.teams.last.role, MemberRole.member);
+    expect(detail.apps, [
+      AdminAppSeen(
+        platform: DevicePlatform.android,
+        version: '1.5.2',
+        build: '652',
+        at: DateTime.utc(2026, 12, 5, 15).toLocal(),
+      ),
+      const AdminAppSeen(platform: DevicePlatform.web, version: '1.5.4'),
+    ]);
+    expect(detail.user.app, isNull);
     functions.handlers['admin.getUser'] = (_) => {'displayName': 'Flat'};
     expect((await repo.user(_u)).user.displayName, 'Flat');
+    expect((await repo.user(_u)).apps, isEmpty);
 
     functions.handlers['admin.createUser'] = (_) => {'uid': 'new1'};
     expect(

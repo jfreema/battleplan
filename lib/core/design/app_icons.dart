@@ -70,6 +70,17 @@ abstract final class AppIcons {
   static const IconData addedToTeam = Symbols.group_add_rounded;
   static const IconData family = Symbols.family_restroom_rounded;
   static const IconData storage = Symbols.storage_rounded;
+
+  /// The app someone opened (#169), on the Super Admin Panel: an iPhone or
+  /// iPad, an Android phone or tablet, or a browser.
+  static IconData appOn(DevicePlatform platform) => switch (platform) {
+    DevicePlatform.ios => Symbols.phone_iphone_rounded,
+    DevicePlatform.android => Symbols.phone_android_rounded,
+    DevicePlatform.web => Symbols.web_rounded,
+  };
+
+  /// Versions in use (#169), on the Super Admin Panel's dashboard.
+  static const IconData versions = Symbols.devices_rounded;
   static const IconData media = Symbols.perm_media_rounded;
   static const IconData file = Symbols.insert_drive_file_rounded;
   static const IconData poll = Symbols.poll_rounded;

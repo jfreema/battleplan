@@ -9,7 +9,7 @@ import {
 import firebase from 'firebase/compat/app';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { defaultNotificationPrefs } from '../../src/accounts/service.js';
 import {
   avatarColorValues,
@@ -170,6 +170,91 @@ describe('users: writing', () => {
     await assertFails(as('alice').doc('users/bob').update({ themeMode: 'dark' }));
     await assertFails(as('carol').doc('users/carol').set(profile('Carol')));
     await assertFails(as('alice').doc('users/alice').delete());
+  });
+});
+
+describe('users: the app they opened (#169)', () => {
+  const PHONE = '0123456789abcdef0123';
+  const BROWSER = 'fedcba9876543210fedc';
+  const opened = (id: string, extra: object = {}) => ({
+    id,
+    platform: 'ios',
+    version: '1.5.4',
+    build: '661',
+    at: now(),
+    ...extra,
+  });
+  /** The write the app makes: the latest, and the same as this install's entry. */
+  const record = (db: firebase.firestore.Firestore, id: string, extra: object = {}, others: object = {}) =>
+    db.doc('users/alice').update({ app: opened(id, extra), [`apps.${id}`]: opened(id, extra), ...others });
+
+  it('lets people record their own app, one entry for each phone or browser', async () => {
+    const db = as('alice');
+    await assertSucceeds(record(db, PHONE));
+    await assertSucceeds(record(db, BROWSER, { platform: 'web', build: '662' }));
+    // The same phone again, on a new build.
+    await assertSucceeds(record(db, PHONE, { version: '1.5.5', build: '670' }));
+    // A build with no number (a local one), and other versions.
+    await assertSucceeds(record(db, PHONE, { platform: 'android', build: '' }));
+    for (const version of ['2', '1.5', '10.20.30.40']) {
+      await assertSucceeds(record(db, PHONE, { version }));
+    }
+    let snap: firebase.firestore.DocumentData | undefined;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      snap = (await ctx.firestore().doc('users/alice').get()).data();
+    });
+    expect(Object.keys(snap?.apps ?? {}).sort()).toEqual([BROWSER, PHONE].sort());
+    expect(snap?.app).toMatchObject({ id: PHONE, platform: 'ios', version: '10.20.30.40', build: '661' });
+    expect(snap?.apps[BROWSER]).toMatchObject({ platform: 'web', build: '662' });
+  });
+
+  it('keeps at most 10, deleting the oldest to add another', async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `${'0'.repeat(19)}${i}`);
+    for (const id of ids) await assertSucceeds(record(as('alice'), id));
+    const eleventh = 'a'.repeat(20);
+    await assertFails(record(as('alice'), eleventh));
+    await assertSucceeds(
+      record(as('alice'), eleventh, {}, { [`apps.${ids[0]}`]: firebase.firestore.FieldValue.delete() }),
+    );
+  });
+
+  it('refuses anything else', async () => {
+    const db = as('alice');
+    await assertSucceeds(record(db, PHONE));
+    // Someone else's profile.
+    await assertFails(record(as('bob'), PHONE));
+    // The latest without its entry, or the entry without the latest, or the two different.
+    await assertFails(db.doc('users/alice').update({ app: opened(PHONE) }));
+    await assertFails(db.doc('users/alice').update({ [`apps.${PHONE}`]: opened(PHONE) }));
+    await assertFails(db.doc('users/alice').update({ app: opened(PHONE), [`apps.${PHONE}`]: opened(PHONE, { build: '1' }) }));
+    await assertFails(db.doc('users/alice').update({ app: opened(PHONE), [`apps.${BROWSER}`]: opened(BROWSER) }));
+    // Changing another phone's entry.
+    await assertSucceeds(record(db, BROWSER, { platform: 'web' }));
+    await assertFails(record(db, PHONE, {}, { [`apps.${BROWSER}`]: opened(BROWSER, { version: '9.9.9' }) }));
+    // Bad values, a time that isn't now, missing or extra keys.
+    for (const bad of [
+      { platform: 'windows' },
+      { version: '' },
+      { version: '1.5.4-beta' },
+      { version: '1.2.3.4.5' },
+      { version: 154 },
+      { build: '66a' },
+      { build: '1234567890' },
+      { build: 661 },
+      { at: firebase.firestore.Timestamp.fromMillis(0) },
+      { extra: true },
+    ]) {
+      await assertFails(record(db, PHONE, bad));
+    }
+    for (const id of ['short', 'ABCDEF0123456789ABCD', `${PHONE}0`, 'installId-from-devices']) {
+      await assertFails(record(db, id));
+    }
+    const noBuild: Record<string, unknown> = opened(PHONE);
+    delete noBuild.build;
+    await assertFails(db.doc('users/alice').update({ app: noBuild, [`apps.${PHONE}`]: noBuild }));
+    // With a profile change, which goes on its own.
+    await assertFails(record(db, PHONE, {}, { displayName: 'Ally', displayNameLower: 'ally' }));
+    await assertFails(record(db, PHONE, {}, { updatedAt: now() }));
   });
 });
 

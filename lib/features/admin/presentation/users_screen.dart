@@ -21,10 +21,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ADMIN-4 at `/admin/users`: everyone, searchable by name or email,
-/// filtered by Added, Active, Disabled, or Super admin, and sorted by any
-/// column either way (owner's request 2026-11-14), with Create user. A
-/// table on wide screens, whose column headers sort it; a list on phones,
-/// with a Sort by menu.
+/// filtered by Added, Active, Disabled, Super admin, or the app they opened
+/// last (iOS, Android, Web, #169), and sorted by any column either way
+/// (owner's request 2026-11-14), with Create user. A table on wide screens,
+/// whose column headers sort it, its last column the app they opened last;
+/// a list on phones, with a Sort by menu.
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -204,6 +205,7 @@ String _sortLabel(AppLocalizations l10n, AdminUserSort s) => switch (s) {
   AdminUserSort.status => l10n.adminColStatus,
   AdminUserSort.joined => l10n.adminColJoined,
   AdminUserSort.lastActive => l10n.adminColLastActive,
+  AdminUserSort.app => l10n.adminColApp,
 };
 
 String _filterLabel(AppLocalizations l10n, AdminUserFilter? f) => switch (f) {
@@ -212,6 +214,9 @@ String _filterLabel(AppLocalizations l10n, AdminUserFilter? f) => switch (f) {
   AdminUserFilter.active => l10n.adminStatusActive,
   AdminUserFilter.disabled => l10n.adminStatusDisabled,
   AdminUserFilter.superAdmin => l10n.adminSuperAdmin,
+  AdminUserFilter.ios => l10n.adminPlatformIos,
+  AdminUserFilter.android => l10n.adminPlatformAndroid,
+  AdminUserFilter.web => l10n.adminPlatformWeb,
 };
 
 /// The users as a table; tapping a column's heading sorts by it, and
@@ -290,6 +295,7 @@ class _UsersTable extends StatelessWidget {
                     ),
                   ),
                 ),
+                DataCell(Text(appSeenLabel(l10n, u.app))),
               ],
             ),
         ],
@@ -323,7 +329,14 @@ class _UserTile extends StatelessWidget {
           if (likelyPlayTestAccount(user.email)) const PlayTestTag(),
         ],
       ),
-      subtitle: Text(user.email ?? ''),
+      // The email, and the app they opened last (#169).
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(user.email ?? ''),
+          if (user.app case final app?) Text(appSeenLabel(l10n, app)),
+        ],
+      ),
       trailing: UserStatusChip(status: user.status),
       onTap: onTap,
     );

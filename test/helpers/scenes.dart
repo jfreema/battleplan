@@ -577,6 +577,33 @@ Future<void> pumpTeam(
         placeSearchesMax: 320,
         placeLookups: 41,
         placeLookupsMax: 322,
+        // Versions in use (#169): the last 30 days' apps.
+        versions: [
+          AdminVersionCount(
+            platform: DevicePlatform.android,
+            version: '1.5.4',
+            build: '661',
+            people: 412,
+          ),
+          AdminVersionCount(
+            platform: DevicePlatform.android,
+            version: '1.5.2',
+            build: '652',
+            people: 38,
+          ),
+          AdminVersionCount(
+            platform: DevicePlatform.ios,
+            version: '1.5.4',
+            build: '661',
+            people: 527,
+          ),
+          AdminVersionCount(
+            platform: DevicePlatform.web,
+            version: '1.5.4',
+            build: '661',
+            people: 96,
+          ),
+        ],
       ),
     ),
     size: size,

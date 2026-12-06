@@ -15,6 +15,7 @@ import 'package:battleplan/core/services/photo_saver.dart';
 import 'package:battleplan/core/services/sharer.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
+import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/auth/domain/auth_repository.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/auth/domain/user_profile.dart';
@@ -1010,6 +1011,13 @@ class FakeLocalPrefs implements LocalPrefsRepository {
   @override
   Future<void> setDeviceRegistration(DeviceRegistration? value) async =>
       deviceRegistration = value;
+
+  @override
+  AppOpenRecord? appOpenRecord;
+
+  @override
+  Future<void> setAppOpenRecord(AppOpenRecord value) async =>
+      appOpenRecord = value;
 }
 
 Group testGroup(String id, String name, {DateTime? lastMessageAt}) => Group(
@@ -1227,6 +1235,24 @@ class FakeUserRepository implements UserRepository {
     needsSetup = false;
     profileMissing = false;
     _changes.add(null);
+  }
+
+  /// Each app open saved on the profile (#169), oldest first: whose, the
+  /// install's key, and the app.
+  final List<({String uid, String id, AppRelease app})> appOpens = [];
+
+  /// Saving an app open fails with this, as an offline or refused write
+  /// would.
+  Exception? appOpenError;
+
+  @override
+  Future<void> recordAppOpen(
+    String uid, {
+    required String id,
+    required AppRelease app,
+  }) async {
+    if (appOpenError case final error?) throw error;
+    appOpens.add((uid: uid, id: id, app: app));
   }
 }
 
@@ -3831,6 +3857,9 @@ class FakeAdminRepository implements AdminRepository {
       AdminUserFilter.active => u.status == UserStatus.active,
       AdminUserFilter.disabled => u.status == UserStatus.disabled,
       AdminUserFilter.superAdmin => u.superAdmin,
+      AdminUserFilter.ios => u.app?.platform == DevicePlatform.ios,
+      AdminUserFilter.android => u.app?.platform == DevicePlatform.android,
+      AdminUserFilter.web => u.app?.platform == DevicePlatform.web,
     };
     // Sorted as adminListUsers sorts: missing values last, ties by name.
     Comparable<Object>? key(AdminUserRow u) => switch (query.sort) {
@@ -3843,6 +3872,24 @@ class FakeAdminRepository implements AdminRepository {
       },
       AdminUserSort.joined => u.createdAt?.millisecondsSinceEpoch,
       AdminUserSort.lastActive => u.lastActiveAt?.millisecondsSinceEpoch,
+      // Android, iOS, then Web, and versions and builds as numbers (#169).
+      AdminUserSort.app => switch (u.app) {
+        null => null,
+        final app => [
+          const {
+            DevicePlatform.android: '0',
+            DevicePlatform.ios: '1',
+            DevicePlatform.web: '2',
+          }[app.platform]!,
+          ...[
+            ...app.version.split('.'),
+            '0',
+            '0',
+            '0',
+          ].take(4).map((p) => p.padLeft(6, '0')),
+          app.build.padLeft(10, '0'),
+        ].join(),
+      },
     };
     int compare(AdminUserRow a, AdminUserRow b) {
       final byKey = _byKey(key(a), key(b), ascending: query.ascending);

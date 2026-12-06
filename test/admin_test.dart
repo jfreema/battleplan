@@ -1141,6 +1141,170 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    group('the app each person opened last (#169)', () {
+      AdminAppSeen app(
+        DevicePlatform platform,
+        String version, [
+        String build = '',
+        Duration age = const Duration(hours: 2),
+      ]) => AdminAppSeen(
+        platform: platform,
+        version: version,
+        build: build,
+        at: now.subtract(age),
+      );
+
+      /// Bea on iOS, Sam on Android, Dan on the web, and Ann on none.
+      FakeAdminRepository withApps() {
+        final admin = people();
+        admin.users
+          ..[0] = admin.users[0].copyWith(
+            app: app(DevicePlatform.ios, '1.5.4', '661'),
+          )
+          ..[1] = admin.users[1].copyWith(
+            app: app(DevicePlatform.android, '1.5.2', '652'),
+          )
+          ..[3] = admin.users[3].copyWith(
+            app: app(DevicePlatform.web, '1.5.4'),
+          );
+        return admin;
+      }
+
+      List<String> names(WidgetTester tester) => [
+        for (final row in tester.widget<DataTable>(find.byType(DataTable)).rows)
+          ((row.cells.first.child as Row).children.first as Text).data!,
+      ];
+
+      testWidgets('in the table, the last column, which sorts by it', (
+        tester,
+      ) async {
+        await open(tester, '/admin/users', admin: withApps());
+        final table = tester.widget<DataTable>(find.byType(DataTable));
+        expect(
+          (table.columns.last.label as Text).data,
+          'App',
+          reason: 'the last column',
+        );
+        expect(find.text('iOS 1.5.4 (661)'), findsOneWidget);
+        expect(find.text('Android 1.5.2 (652)'), findsOneWidget);
+        // A build with no number says only its version; no app, a dash.
+        expect(find.text('Web 1.5.4'), findsOneWidget);
+        await tapHeading(tester, 'App');
+        // Android, iOS, then Web, and nobody's last.
+        expect(names(tester), [
+          'Sam Rivera',
+          'Bea Boss',
+          'Dan Disabled',
+          'Ann Added',
+        ]);
+        final sorted = tester.widget<DataTable>(find.byType(DataTable));
+        expect((sorted.sortColumnIndex, sorted.sortAscending), (5, true));
+        await tapHeading(tester, 'App');
+        expect(names(tester), [
+          'Dan Disabled',
+          'Bea Boss',
+          'Sam Rivera',
+          'Ann Added',
+        ]);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('filters to iOS, Android or Web', (tester) async {
+        final admin = withApps();
+        await open(tester, '/admin/users', admin: admin);
+        for (final (chip, name) in [
+          ('iOS', 'Bea Boss'),
+          ('Android', 'Sam Rivera'),
+          ('Web', 'Dan Disabled'),
+        ]) {
+          await tester.tap(find.widgetWithText(ChoiceChip, chip));
+          await tester.pumpAndSettle();
+          expect(names(tester), [name], reason: chip);
+        }
+        await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+        await tester.pumpAndSettle();
+        expect(names(tester), hasLength(4));
+      });
+
+      testWidgets('on a phone, under the email', (tester) async {
+        await open(
+          tester,
+          '/admin/users',
+          admin: withApps(),
+          size: const Size(390, 844),
+        );
+        final tile = find.ancestor(
+          of: find.text('sam@example.com'),
+          matching: find.byType(ListTile),
+        );
+        expect(
+          find.descendant(of: tile, matching: find.text('Android 1.5.2 (652)')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getRect(find.text('Android 1.5.2 (652)')).top,
+          greaterThan(tester.getRect(find.text('sam@example.com')).bottom - 1),
+        );
+        // Ann has none: no line for it.
+        expect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text('ann@example.com'),
+              matching: find.byType(ListTile),
+            ),
+            matching: find.text('—'),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets("a person's details list each phone or browser, the last "
+          'first', (tester) async {
+        final admin = withApps();
+        admin.userDetails['sam'] = AdminUserDetail(
+          user: admin.users[1],
+          apps: [
+            app(DevicePlatform.android, '1.5.2', '652'),
+            app(DevicePlatform.web, '1.5.4', '662', const Duration(days: 3)),
+          ],
+        );
+        await open(tester, '/admin/users/sam', admin: admin, size: tall);
+        expect(find.text('Apps'), findsOneWidget);
+        expect(
+          find.text(
+            "Each phone, tablet or browser they've opened BattlePlan on, "
+            'the last first.',
+          ),
+          findsOneWidget,
+        );
+        final android = find.text('Android 1.5.2 (652)');
+        final web = find.text('Web 1.5.4 (662)');
+        expect(android, findsOneWidget);
+        expect(web, findsOneWidget);
+        expect(
+          tester.getRect(web).top,
+          greaterThan(tester.getRect(android).bottom),
+        );
+        expect(find.textContaining('Last opened '), findsNWidgets(2));
+        expect(
+          find.descendant(
+            of: find.ancestor(of: web, matching: find.byType(ListTile)),
+            matching: find.byIcon(AppIcons.appOn(DevicePlatform.web)),
+          ),
+          findsOneWidget,
+        );
+        // Ann has none yet.
+        await open(tester, '/admin/users/ann', admin: admin, size: tall);
+        expect(
+          find.text(
+            "No app recorded yet. Older versions of BattlePlan don't say "
+            'which they are.',
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
     testWidgets('create a user with a team and role', (tester) async {
       final admin = people();
       await open(tester, '/admin/users', admin: admin);
