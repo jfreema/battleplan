@@ -12,6 +12,11 @@ dependencies:
   cloud_firestore: ^6.10.2
   cloud_functions: ^6.5.1
   crypto: ^3.0.7
+  # The emoji panel's list (#170, ARCH D101): only the package's emoji,
+  # their names and search words, and its check of which ones an Android
+  # phone can draw. Its own picker isn't used: it's built on
+  # package:flutter/material.dart, not material_ui (D30).
+  emoji_picker_flutter: ^4.5.4
   file_picker: ^13.1.0
   firebase_analytics: ^12.6.1
   firebase_app_check: ^0.4.9

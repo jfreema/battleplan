@@ -18,6 +18,7 @@ import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/gumdrop_icon_button.dart';
 import 'package:battleplan/core/widgets/plays_icon.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/tab_bar_cover.dart';
 import 'package:battleplan/core/widgets/team_switcher_button.dart';
 import 'package:battleplan/features/admin/admin.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
@@ -432,29 +433,37 @@ class _TeamShellState extends ConsumerState<TeamShell> {
         ),
       );
     } else {
+      final onChat = navigationShell.currentIndex == teamTabs.indexOf('chat');
       shell = CallbackShortcuts(
         bindings: shortcuts,
-        child: Scaffold(
-          body: SafeArea(
-            top: false,
-            bottom: false,
-            child: Column(
-              children: [
-                // The header on the camouflage, up under the status bar
-                // (#85).
-                CampHeader(child: header),
-                banner,
-                Expanded(child: body),
-              ],
+        // The chat's emoji panel stands where the keyboard was, over the
+        // tabs as the keyboard is (#170): the bar is left out meanwhile,
+        // on the Chat tab only.
+        child: TabBarCover(
+          builder: (context, {required covered}) => Scaffold(
+            body: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                children: [
+                  // The header on the camouflage, up under the status bar
+                  // (#85).
+                  CampHeader(child: header),
+                  banner,
+                  Expanded(child: body),
+                ],
+              ),
             ),
-          ),
-          bottomNavigationBar: OpenFieldTabBar(
-            tabs: tabs,
-            selectedIndex: selected,
-            onSelect: (i) => _openBranch(
-              branches[i],
-              restart: branches[i] == navigationShell.currentIndex,
-            ),
+            bottomNavigationBar: covered && onChat
+                ? null
+                : OpenFieldTabBar(
+                    tabs: tabs,
+                    selectedIndex: selected,
+                    onSelect: (i) => _openBranch(
+                      branches[i],
+                      restart: branches[i] == navigationShell.currentIndex,
+                    ),
+                  ),
           ),
         ),
       );

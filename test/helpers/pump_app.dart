@@ -8,7 +8,9 @@ import 'package:battleplan/core/widgets/team_switcher_button.dart';
 import 'package:battleplan/features/admin/application/backup_providers.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
+import 'package:battleplan/features/chat/application/emoji.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
+import 'package:battleplan/features/chat/domain/emoji.dart';
 import 'package:battleplan/features/documents/application/providers.dart';
 import 'package:battleplan/features/documents/presentation/document_screen.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
@@ -73,6 +75,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeBackupRepository? backups,
   FakeImportRepository? importRepo,
   FakePlayRepository? playRepo,
+  EmojiRepository? emojis,
   AppBuild build = const AppBuild(version: '1.0.0', number: '1', commit: ''),
   Size size = const Size(400, 1600),
   List<Override> overrides = const [],
@@ -136,6 +139,10 @@ Future<FakeLocalPrefs> pumpApp(
         if (photoDrops != null)
           photoDropsProvider.overrideWithValue(photoDrops),
         messageRepositoryProvider.overrideWithValue(messages),
+        // A short emoji list unless a test brings the real one (#170).
+        emojiRepositoryProvider.overrideWithValue(
+          emojis ?? FakeEmojiRepository(),
+        ),
         pollRepositoryProvider.overrideWithValue(polls),
         inviteRepositoryProvider.overrideWithValue(
           invites ?? FakeInviteRepository(),

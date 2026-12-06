@@ -20,6 +20,7 @@ import 'package:battleplan/features/auth/domain/auth_repository.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/auth/domain/user_profile.dart';
 import 'package:battleplan/features/auth/domain/user_repository.dart';
+import 'package:battleplan/features/chat/domain/emoji.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/chat/domain/message_repository.dart';
 import 'package:battleplan/features/chat/domain/search_words.dart';
@@ -1018,6 +1019,71 @@ class FakeLocalPrefs implements LocalPrefsRepository {
   @override
   Future<void> setAppOpenRecord(AppOpenRecord value) async =>
       appOpenRecord = value;
+
+  @override
+  List<String> recentEmojis = const [];
+
+  @override
+  Future<void> setRecentEmojis(List<String> value) async =>
+      recentEmojis = List.of(value);
+}
+
+/// A short emoji list for the panel (#170): a few in each group, so a
+/// test knows what's there.
+final testEmojiCatalog = EmojiCatalog({
+  EmojiCategory.smileys: [
+    EmojiEntry.of('😀', 'Grinning Face', ['happy', 'smile']),
+    EmojiEntry.of('😂', 'Face With Tears of Joy', ['laugh', 'lol']),
+    EmojiEntry.of('👍', 'Thumbs Up', ['+1', 'yes']),
+  ],
+  EmojiCategory.animals: [
+    EmojiEntry.of('🐶', 'Dog Face', ['pet', 'puppy']),
+    EmojiEntry.of('🔥', 'Fire', ['flame', 'hot']),
+  ],
+  EmojiCategory.food: [
+    EmojiEntry.of('🍕', 'Pizza', ['slice']),
+    EmojiEntry.of('🍎', 'Red Apple', ['fruit']),
+  ],
+  EmojiCategory.activities: [
+    EmojiEntry.of('⚽', 'Soccer Ball', ['football']),
+    EmojiEntry.of('🏀', 'Basketball', ['ball', 'hoop']),
+    EmojiEntry.of('⚾', 'Baseball', ['ball']),
+    EmojiEntry.of('🏆', 'Trophy', ['prize', 'win']),
+    EmojiEntry.of('🎉', 'Party Popper', ['celebrate']),
+  ],
+  EmojiCategory.travel: [
+    EmojiEntry.of('🚒', 'Fire Engine', ['truck']),
+    EmojiEntry.of('🚗', 'Automobile', ['car']),
+  ],
+  EmojiCategory.objects: [
+    EmojiEntry.of('💡', 'Light Bulb', ['idea']),
+    EmojiEntry.of('🧯', 'Fire Extinguisher', ['quench']),
+  ],
+  EmojiCategory.symbols: [
+    EmojiEntry.of('❤️', 'Red Heart', ['love']),
+    EmojiEntry.of('💯', 'Hundred Points', ['100', 'score']),
+  ],
+  EmojiCategory.flags: [
+    EmojiEntry.of('🏁', 'Chequered Flag', ['finish', 'race']),
+    EmojiEntry.of('🇺🇸', 'Flag: United States', ['usa']),
+  ],
+});
+
+/// Where the emoji panel's list comes from, in memory (#170):
+/// [testEmojiCatalog] unless a test brings its own.
+class FakeEmojiRepository implements EmojiRepository {
+  new({EmojiCatalog? catalog}) : catalog = catalog ?? testEmojiCatalog;
+
+  final EmojiCatalog catalog;
+
+  /// How many times the list was asked for.
+  int loads = 0;
+
+  @override
+  Future<EmojiCatalog> load() async {
+    loads++;
+    return catalog;
+  }
 }
 
 Group testGroup(String id, String name, {DateTime? lastMessageAt}) => Group(

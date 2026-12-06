@@ -75,4 +75,11 @@ abstract interface class LocalPrefsRepository {
   AppOpenRecord? get appOpenRecord;
 
   Future<void> setAppOpenRecord(AppOpenRecord value);
+
+  /// The emoji last picked in the chat box's panel on this device, the
+  /// latest first (#170): the device's, as a keyboard's own are, and never
+  /// sent anywhere.
+  List<String> get recentEmojis;
+
+  Future<void> setRecentEmojis(List<String> value);
 }

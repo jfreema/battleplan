@@ -107,6 +107,20 @@ abstract final class AppIcons {
   static const IconData openExternal = Symbols.open_in_new_rounded;
   static const IconData coffee = Symbols.coffee_rounded;
   static const IconData search = Symbols.search_rounded;
+
+  /// The message box's smiley, which opens the emoji panel (#170), and the
+  /// keyboard it turns into while the panel is in the keyboard's place.
+  static const IconData emoji = Symbols.mood_rounded;
+  static const IconData keyboard = Symbols.keyboard_rounded;
+
+  /// The emoji panel's groups on its bar (#170); smileys are [emoji].
+  static const IconData emojiAnimals = Symbols.pets_rounded;
+  static const IconData emojiFood = Symbols.restaurant_rounded;
+  static const IconData emojiActivities = Symbols.sports_soccer_rounded;
+  static const IconData emojiTravel = Symbols.directions_car_rounded;
+  static const IconData emojiObjects = Symbols.lightbulb_rounded;
+  static const IconData emojiSymbols = Symbols.emoji_symbols_rounded;
+  static const IconData emojiFlags = Symbols.flag_rounded;
   static const IconData sort = Symbols.sort_rounded;
   static const IconData info = Symbols.info_rounded;
   static const IconData warning = Symbols.warning_rounded;

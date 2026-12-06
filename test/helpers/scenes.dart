@@ -11,6 +11,7 @@ import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/about_battleplan.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
+import 'package:battleplan/features/chat/domain/emoji.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/documents/domain/document.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
@@ -508,6 +509,8 @@ Future<void> pumpTeam(
   FakeGroupRepository? groupRepo,
   FakePlaceSearchRepository? placeSearch,
   FakeDeviceLocation? deviceLocation,
+  EmojiRepository? emojis,
+  List<String> recentEmojis = const [],
   List<Override> overrides = const [],
 }) async {
   final eventRepo = FakeEventRepository(events ?? sceneEvents);
@@ -528,7 +531,7 @@ Future<void> pumpTeam(
   await pumpApp(
     tester,
     auth: FakeAuthRepository(user: user),
-    prefs: _prefs(scheme: scheme),
+    prefs: _prefs(scheme: scheme)..recentEmojis = recentEmojis,
     groups: {'a': team ?? sceneTeam},
     groupRepo: groupRepo,
     // My pick on the scene team is the same scheme (SET-2).
@@ -559,6 +562,7 @@ Future<void> pumpTeam(
     sharer: sharer,
     placeSearch: placeSearch,
     deviceLocation: deviceLocation,
+    emojis: emojis,
     admin: FakeAdminRepository(
       totalsValue: const AdminTotals(
         users: 1284,
@@ -691,6 +695,17 @@ Future<void> pumpFromTeamTab(
 
 Future<void> pumpChat(WidgetTester tester, {required TeamScheme scheme}) =>
     pumpTeam(tester, scheme: scheme);
+
+/// The chat with the emoji panel open in the keyboard's place (CHAT-2,
+/// #170): two recent ones, Team favorites, then the groups.
+Future<void> pumpChatEmoji(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpTeam(tester, scheme: scheme, recentEmojis: const ['🎉', '⚽']);
+  await tester.tap(find.byTooltip('Emojis'));
+  await tester.pumpAndSettle();
+}
 
 Future<void> pumpSchedule(
   WidgetTester tester, {
@@ -864,6 +879,8 @@ goldenScreens = {
       pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/invite'),
   'chat_wide': (tester, {required scheme}) =>
       pumpTeam(tester, scheme: scheme, size: wideSize),
+  // The emoji panel in the keyboard's place (CHAT-2, #170).
+  'chat_emoji': pumpChatEmoji,
   // Color scheme: how I see a team, and my default (SET-2).
   'color_scheme': (tester, {required scheme}) =>
       pumpFromTeamSettings(tester, scheme: scheme, path: '/g/a/scheme'),
@@ -1066,3 +1083,28 @@ Future<void> pumpNewParent(
       ),
   ],
 );
+
+/// Screens as a computer shows them, for tests run as one (a
+/// TargetPlatformVariant of macOS, a Mac's browser): the emoji pop-up over
+/// the chat, above the list a ":word" suggests (CHAT-2, #170).
+final Map<
+  String,
+  Future<void> Function(WidgetTester, {required TeamScheme scheme})
+>
+computerScreens = {
+  'chat_emoji_wide': (tester, {required scheme}) async {
+    await pumpTeam(
+      tester,
+      scheme: scheme,
+      size: wideSize,
+      recentEmojis: const ['🎉', '⚽'],
+    );
+    await tester.tap(find.byTooltip('Emojis'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byWidgetPredicate((w) => w is TextField && w.maxLines == 6),
+      'Nice :fi',
+    );
+    await tester.pumpAndSettle();
+  },
+};

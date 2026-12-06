@@ -26,6 +26,7 @@ class SharedPrefsRepository implements LocalPrefsRepository {
   static const _deviceKey = 'deviceRegistration';
   static const _passwordSetKey = 'passwordSetUids';
   static const _appOpenKey = 'appOpenRecord';
+  static const _recentEmojisKey = 'recentEmojis';
 
   /// Every key this repository uses. The cache in bootstrap only loads
   /// these, so stray keys from other code are never read.
@@ -41,6 +42,7 @@ class SharedPrefsRepository implements LocalPrefsRepository {
     _deviceKey,
     _passwordSetKey,
     _appOpenKey,
+    _recentEmojisKey,
   };
 
   static const _idAlphabet =
@@ -218,4 +220,12 @@ class SharedPrefsRepository implements LocalPrefsRepository {
       'signedInAt': value.signedInAt?.millisecondsSinceEpoch,
     }),
   );
+
+  @override
+  List<String> get recentEmojis =>
+      _prefs.getStringList(_recentEmojisKey) ?? const [];
+
+  @override
+  Future<void> setRecentEmojis(List<String> value) =>
+      _prefs.setStringList(_recentEmojisKey, value);
 }

@@ -98,6 +98,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Copy text'), findsOneWidget, reason: 'menu open');
     },
+    // The emoji panel in the keyboard's place (CHAT-2, #170).
+    'emoji panel': pumpChatEmoji,
     // Search in the chat (CHAT-20), with a result.
     'chat search': (WidgetTester tester, {required TeamScheme scheme}) async {
       await pumpChat(tester, scheme: scheme);
@@ -515,26 +517,48 @@ void main() {
         },
   };
 
+  /// [pump]'s screen in [scheme] meets every guideline: all of them are
+  /// checked, so one failure doesn't hide the next.
+  Future<void> meetsGuidelines(
+    WidgetTester tester,
+    Future<void> Function(WidgetTester, {required TeamScheme scheme}) pump,
+    TeamScheme scheme,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, scheme: scheme);
+    final failures = <String>[];
+    for (final MapEntry(key: what, value: guideline) in guidelines.entries) {
+      final result = await guideline.evaluate(tester);
+      if (!result.passed) {
+        failures.add('$what:\n${result.reason}');
+      }
+    }
+    expect(failures, isEmpty, reason: failures.join('\n\n'));
+    handle.dispose();
+  }
+
   // Every screen in every color scheme: their colors all differ.
   for (final MapEntry(key: name, value: pump) in screens.entries) {
     for (final scheme in bootCampSchemes) {
       testWidgets('$name (${scheme.value}) meets the guidelines', (
         tester,
       ) async {
-        final handle = tester.ensureSemantics();
-        await pump(tester, scheme: scheme);
-        // Every guideline, so one failure doesn't hide the next.
-        final failures = <String>[];
-        for (final MapEntry(key: what, value: guideline)
-            in guidelines.entries) {
-          final result = await guideline.evaluate(tester);
-          if (!result.passed) {
-            failures.add('$what:\n${result.reason}');
-          }
-        }
-        expect(failures, isEmpty, reason: failures.join('\n\n'));
-        handle.dispose();
+        await meetsGuidelines(tester, pump, scheme);
       });
+    }
+  }
+
+  // And the ones only a computer shows (the emoji pop-up and the list a
+  // ":word" suggests, #170), as a Mac's browser.
+  for (final MapEntry(key: name, value: pump) in computerScreens.entries) {
+    for (final scheme in bootCampSchemes) {
+      testWidgets(
+        '$name (${scheme.value}) meets the guidelines',
+        variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+        (tester) async {
+          await meetsGuidelines(tester, pump, scheme);
+        },
+      );
     }
   }
 
@@ -751,6 +775,20 @@ void main() {
           // An overflow is reported as an exception while laying out.
           expect(tester.takeException(), isNull);
         });
+      }
+      for (final MapEntry(key: name, value: pump) in computerScreens.entries) {
+        testWidgets(
+          '$name lays out without overflow (${scheme.value})',
+          variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+          (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = 2;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            await pump(tester, scheme: scheme);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     }
 

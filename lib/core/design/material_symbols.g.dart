@@ -82,6 +82,8 @@ abstract final class Symbols {
       IconData(0xe873, fontFamily: 'MaterialSymbolsRounded');
   static const IconData devices_rounded =
       IconData(0xe326, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData directions_car_rounded =
+      IconData(0xeff7, fontFamily: 'MaterialSymbolsRounded');
   static const IconData directions_rounded =
       IconData(0xe52e, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData directions_run_rounded =
@@ -94,6 +96,8 @@ abstract final class Symbols {
       IconData(0xf097, fontFamily: 'MaterialSymbolsRounded');
   static const IconData edit_square_rounded =
       IconData(0xf88d, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData emoji_symbols_rounded =
+      IconData(0xea1e, fontFamily: 'MaterialSymbolsRounded');
   static const IconData error_rounded =
       IconData(0xf8b6, fontFamily: 'MaterialSymbolsRounded');
   static const IconData event_busy_rounded =
@@ -148,8 +152,12 @@ abstract final class Symbols {
       IconData(0xe6f9, fontFamily: 'MaterialSymbolsRounded');
   static const IconData key_rounded =
       IconData(0xe73c, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData keyboard_rounded =
+      IconData(0xe312, fontFamily: 'MaterialSymbolsRounded');
   static const IconData language_rounded =
       IconData(0xea07, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData lightbulb_rounded =
+      IconData(0xe90f, fontFamily: 'MaterialSymbolsRounded');
   static const IconData link_off_rounded =
       IconData(0xe16f, fontFamily: 'MaterialSymbolsRounded');
   static const IconData link_rounded =
@@ -164,6 +172,8 @@ abstract final class Symbols {
       IconData(0xe55b, fontFamily: 'MaterialSymbolsRounded');
   static const IconData menu_rounded =
       IconData(0xe5d2, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData mood_rounded =
+      IconData(0xea22, fontFamily: 'MaterialSymbolsRounded');
   static const IconData more_horiz_rounded =
       IconData(0xe5d3, fontFamily: 'MaterialSymbolsRounded');
   static const IconData near_me_rounded =
@@ -196,6 +206,8 @@ abstract final class Symbols {
       IconData(0xea4d, fontFamily: 'MaterialSymbolsRounded');
   static const IconData person_rounded =
       IconData(0xf0d3, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData pets_rounded =
+      IconData(0xe91d, fontFamily: 'MaterialSymbolsRounded');
   static const IconData phone_android_rounded =
       IconData(0xf2db, fontFamily: 'MaterialSymbolsRounded');
   static const IconData phone_iphone_rounded =
@@ -224,6 +236,8 @@ abstract final class Symbols {
       IconData(0xe15e, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData restart_alt_rounded =
       IconData(0xf053, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData restaurant_rounded =
+      IconData(0xe56c, fontFamily: 'MaterialSymbolsRounded');
   static const IconData save_rounded =
       IconData(0xe161, fontFamily: 'MaterialSymbolsRounded');
   static const IconData schedule_rounded =

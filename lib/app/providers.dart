@@ -29,8 +29,10 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/data/firebase_auth_repository.dart';
 import 'package:battleplan/features/auth/data/firestore_user_repository.dart';
 import 'package:battleplan/features/auth/data/native_google_sign_in.dart';
+import 'package:battleplan/features/chat/application/emoji.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/chat/data/firestore_message_repository.dart';
+import 'package:battleplan/features/chat/data/package_emoji_repository.dart';
 import 'package:battleplan/features/chat/data/prefs_chat_queue_store.dart';
 import 'package:battleplan/features/documents/application/providers.dart';
 import 'package:battleplan/features/documents/data/firestore_document_repository.dart';
@@ -143,6 +145,7 @@ List<Override> buildOverrides({
     ),
   ),
   chatQueueStoreProvider.overrideWithValue(PrefsChatQueueStore(prefs)),
+  emojiRepositoryProvider.overrideWithValue(PackageEmojiRepository()),
   pollRepositoryProvider.overrideWithValue(
     FirestorePollRepository(firestore, functions),
   ),

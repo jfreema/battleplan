@@ -978,6 +978,16 @@ void main() {
           InMemorySharedPreferencesAsync.withData({'appOpenRecord': '{"x":1}'});
       expect((await open()).appOpenRecord, isNull);
     });
+
+    test("keeps the device's recent emoji (#170), the latest first", () async {
+      final repo = await open();
+      expect(repo.recentEmojis, isEmpty);
+      await repo.setRecentEmojis(['🔥', '⚽', '👍']);
+      expect(repo.recentEmojis, ['🔥', '⚽', '👍']);
+      expect((await open()).recentEmojis, ['🔥', '⚽', '👍']);
+      await repo.setRecentEmojis([]);
+      expect((await open()).recentEmojis, isEmpty);
+    });
   });
 
   group('PrefsChatQueueStore', () {
