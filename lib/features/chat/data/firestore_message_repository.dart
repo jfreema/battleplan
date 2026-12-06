@@ -169,6 +169,10 @@ class FirestoreMessageRepository implements MessageRepository {
       eventId: x['eventId'] as String?,
       seriesId: x['seriesId'] as String?,
       reminder: x['reminder'] == true,
+      canceledCount: switch (x['canceledCount']) {
+        final num n when n > 0 => n.toInt(),
+        _ => 0,
+      },
       replyPreview: switch (x['replyPreview']) {
         final Map<String, dynamic> p => ReplyPreview(
           authorName: p['authorName'] as String? ?? '',

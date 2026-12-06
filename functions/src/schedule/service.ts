@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { db } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
-import { Collections } from '../shared/constants.js';
+import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId, rsvpId } from '../shared/ids.js';
 import { searchWords } from '../chat/search_words.js';
 import { chunk, trySend } from '../notify/service.js';
@@ -123,6 +123,8 @@ export interface EventView {
   location: Place | null;
   reminderOffsets: number[];
   canceled: boolean;
+  /** What the person canceling it said (#171): "Rained out, makeup TBD". */
+  cancelNote?: string;
   /** game, practice, meeting, social, or other; read by the new-event line. */
   type?: string;
 }
@@ -146,8 +148,26 @@ export function eventView(d: DocumentData): EventView {
     location: d.location && typeof d.location === 'object' ? (d.location as EventView['location']) : null,
     reminderOffsets: Array.isArray(d.reminderOffsets) ? d.reminderOffsets.filter((o): o is number => typeof o === 'number') : [],
     canceled: Boolean(d.canceledAt),
+    cancelNote: cancelNoteOf(d.cancelNote),
     type: typeof d.type === 'string' ? d.type : 'other',
   };
+}
+
+/**
+ * A cancel's note as it's sent and shown (#171): one line, its spaces
+ * tidied, no longer than the app lets it be typed. A long one is cut
+ * between characters, never through an emoji's two halves.
+ */
+export function cancelNoteOf(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const line = v.replace(/\s+/g, ' ').trim();
+  if (line.length <= Limits.eventCancelNoteMax) return line;
+  let kept = '';
+  for (const ch of line) {
+    if (kept.length + ch.length > Limits.eventCancelNoteMax) break;
+    kept += ch;
+  }
+  return kept.trimEnd();
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -223,9 +243,16 @@ export function eventCreatedBody(e: EventView): string {
   return `New ${typeWord(e.type)}: ${e.title} · ${when}`;
 }
 
-/** "Canceled: Practice, Tue, Oct 13 at 6:00 PM" (SCHED-7). */
+/**
+ * "Canceled: Practice, Tue, Oct 13 at 6:00 PM" (SCHED-7), and what the
+ * person canceling it said, if anything (#171): "… · Rained out".
+ */
 export function eventCanceledBody(e: EventView): string {
-  return `Canceled: ${e.title}, ${whenLabel(e)}`;
+  return withCancelNote(`Canceled: ${e.title}, ${whenLabel(e)}`, e);
+}
+
+function withCancelNote(line: string, e: EventView): string {
+  return e.cancelNote ? `${line} · ${e.cancelNote}` : line;
 }
 
 /** An event card's line in chat (CHAT-11): "Practice · Tue, Oct 13 at 6:00 PM". */
@@ -379,7 +406,9 @@ export function seriesChangedBody(title: string, summary: string): string {
 
 /** "Canceled: Practice, 9 events from Tue, Oct 13" (SCHED-7). */
 export function seriesCanceledBody(first: EventView, count: number): string {
-  return count === 1 ? eventCanceledBody(first) : `Canceled: ${first.title}, ${count} events from ${eventDay(first)}`;
+  return count === 1
+    ? eventCanceledBody(first)
+    : withCancelNote(`Canceled: ${first.title}, ${count} events from ${eventDay(first)}`, first);
 }
 
 // ---- Reminders (SCHED-8) --------------------------------------------------
@@ -637,7 +666,9 @@ export async function authorSnapshot(
  * Posts an event card in the team's chat, from the event's creator, with
  * the ID [messageId] (the event's or series' own ID), so a retried trigger
  * can't post twice. Message type 'event' carries eventId, and seriesId for
- * a series card. Returns false when it was already there.
+ * a series card. A cancel's card (#171) is from the person who canceled,
+ * under [cancelCardId], and says how many events were canceled. Returns
+ * false when it was already there.
  */
 export async function postEventCard(card: {
   messageId: string;
@@ -648,6 +679,8 @@ export async function postEventCard(card: {
   seriesId: string | null;
   /** Posted again by hand as a reminder (SCHED-8). */
   reminder?: boolean;
+  /** A cancel's card (#171): how many events it canceled, this one first. */
+  canceledCount?: number;
 }): Promise<boolean> {
   const author = await authorSnapshot(card.groupId, card.authorId);
   // Chat search finds the card by its title, time, and place (CHAT-20).
@@ -666,6 +699,7 @@ export async function postEventCard(card: {
         eventId: card.eventId,
         seriesId: card.seriesId,
         ...(card.reminder ? { reminder: true } : {}),
+        ...(card.canceledCount ? { canceledCount: card.canceledCount } : {}),
         attachments: [],
         reactions: {},
         createdAt: FieldValue.serverTimestamp(),
@@ -675,6 +709,29 @@ export async function postEventCard(card: {
     if ((e as { code?: unknown }).code === ALREADY_EXISTS) return false;
     throw e;
   }
+}
+
+/** The chat message a cancel posts (#171), named after its first event. */
+export function cancelCardId(eventId: string): string {
+  return `${eventId}_canceled`;
+}
+
+/** How an event is canceled (#171). */
+export interface CancelOptions {
+  /** Tell the team, as a cancel always did. */
+  notify: boolean;
+  /** Post the event's card in the chat, marked Canceled. */
+  postToChat: boolean;
+}
+
+/**
+ * How the cancel written on a one-off event asked to be done (#171): the
+ * app writes cancelNotify and cancelPost with canceledAt. A cancel without
+ * them, from an app from before this, tells the team and posts nothing, as
+ * it always did.
+ */
+export function cancelOptionsOf(d: DocumentData): CancelOptions {
+  return { notify: d.cancelNotify !== false, postToChat: d.cancelPost === true };
 }
 
 /** Who a reminder posted by hand notifies (SCHED-8). */
@@ -829,7 +886,11 @@ export function startedBefore(e: EventView, nowMs: number): boolean {
  * a time or place change or a cancel,
  * eventChanged to everyone but Not going; on any change, nextReminderAt;
  * on delete, the RSVPs and the assignments (SCHED-15). The card stays when
- * an event is deleted; the app shows it as deleted.
+ * an event is deleted; the app shows it as deleted. A cancel says how it
+ * wants to be done (#171, [cancelOptionsOf]): with cancelNotify false
+ * nobody is told, and with cancelPost true the chat gets the event's card
+ * again, from the person who canceled it; that card sends no push of its
+ * own.
  */
 export async function followUpEventWrite(
   eventId: string,
@@ -879,8 +940,22 @@ export async function followUpEventWrite(
       await refreshRsvpStartTimes(new Map([[eventId, after.startAt]]));
     }
     const line = restored ? null : eventChangedBody(was, view);
-    if (line) {
-      const canceledBy = typeof after.canceledBy === 'string' && view.canceled && !was.canceled ? after.canceledBy : null;
+    const canceling = !restored && view.canceled && !was.canceled;
+    const canceledBy = canceling && typeof after.canceledBy === 'string' && after.canceledBy ? after.canceledBy : null;
+    const how = cancelOptionsOf(after);
+    if (canceledBy && how.postToChat) {
+      await postEventCard({
+        messageId: cancelCardId(eventId),
+        groupId,
+        authorId: canceledBy,
+        text: eventCanceledBody(view),
+        eventId,
+        seriesId: null,
+        canceledCount: 1,
+      });
+    }
+    // A cancel is quiet when the person canceling it said so (#171).
+    if (line && !(canceling && !how.notify)) {
       await notifyEventAudience({
         kind: 'eventChanged',
         groupId,

@@ -1744,7 +1744,16 @@
   "eventKeep": "Keep",
   "eventCancelTitle": "Cancel this event?",
   "eventCancelFollowingTitle": "Cancel this and the following events?",
-  "eventCancelBody": "It stays on the schedule, struck through, RSVPs close, and the team is notified.",
+  "eventCancelBody": "It stays on the schedule, struck through, and RSVPs close.",
+  "eventCancelNote": "Note (optional)",
+  "@eventCancelNote": {"description": "The label of the note on the Cancel event question (#171): why it's off."},
+  "eventCancelNoteHint": "Rained out, makeup TBD",
+  "@eventCancelNoteHint": {"description": "An example of a cancel's note, shown in the empty box (#171)."},
+  "eventCardCanceledMore": "{events} canceled, starting with this one.",
+  "@eventCardCanceledMore": {
+    "description": "On the chat card a cancel posts for the rest of a repeating event (#171). events is a count with its kind: 9 practices.",
+    "placeholders": {"events": {"type": "String"}}
+  },
   "eventCancelInstead": "Cancel instead",
   "eventDelete": "Delete",
   "eventDeleteTitle": "Delete this event?",

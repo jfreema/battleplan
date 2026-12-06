@@ -2884,13 +2884,22 @@ class FakeEventRepository implements EventRepository {
     );
   }
 
+  /// How the last cancel asked to be done (#171).
+  CancelOptions? lastCancel;
+
   @override
-  Future<void> cancelEvent(Event event, UserId by) async {
+  Future<void> cancelEvent(
+    Event event,
+    UserId by, {
+    CancelOptions options = const CancelOptions(),
+  }) async {
     calls.add('cancel ${event.id.value}');
+    lastCancel = options;
     put(
       events[event.id.value]!.copyWith(
         canceledAt: DateTime.now(),
         canceledBy: by.value,
+        cancelNote: cleanCancelNote(options.note),
       ),
     );
   }
@@ -3026,13 +3035,20 @@ class FakeEventRepository implements EventRepository {
   Future<SeriesResult> cancelSeries(
     EventId eventId,
     SeriesScope scope, {
+    CancelOptions options = const CancelOptions(),
     bool dryRun = false,
   }) async {
     calls.add('cancelSeries ${scope.value}${dryRun ? ' dry' : ''}');
     if (dryRun) return dryRunResult;
+    lastCancel = options;
     final list = _scope(eventId, scope).toList();
     for (final e in list) {
-      put(e.copyWith(canceledAt: DateTime.now()));
+      put(
+        e.copyWith(
+          canceledAt: DateTime.now(),
+          cancelNote: cleanCancelNote(options.note),
+        ),
+      );
     }
     return SeriesResult(canceled: list.length);
   }

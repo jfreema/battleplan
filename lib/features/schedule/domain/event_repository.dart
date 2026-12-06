@@ -69,7 +69,13 @@ abstract interface class EventRepository {
   Future<void> updateEvent(Event event, EventDraft draft);
 
   /// Cancels a one-off event (SCHED-7): it stays, struck through.
-  Future<void> cancelEvent(Event event, UserId by);
+  /// [options] say whether the team is told, whether the chat gets its
+  /// card, and the note (#171).
+  Future<void> cancelEvent(
+    Event event,
+    UserId by, {
+    CancelOptions options = const CancelOptions(),
+  });
 
   /// Deletes a one-off event; the server removes its RSVPs.
   Future<void> deleteEvent(Event event);
@@ -113,10 +119,13 @@ abstract interface class EventRepository {
     bool dryRun,
   });
 
-  /// Cancels a series event, or it and the following ones (SCHED-7).
+  /// Cancels a series event, or it and the following ones (SCHED-7), as
+  /// [options] say (#171): the team hears once, and the chat gets one
+  /// card for all of them.
   Future<SeriesResult> cancelSeries(
     EventId eventId,
     SeriesScope scope, {
+    CancelOptions options = const CancelOptions(),
     bool dryRun,
   });
 

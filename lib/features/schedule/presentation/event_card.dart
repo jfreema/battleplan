@@ -36,7 +36,9 @@ import 'package:material_ui/material_ui.dart';
 /// player for guardians) and the live counts, as in the chat mockup (SPEC
 /// §5.4). Tapping elsewhere opens the event (SCHED-4). A card posted again
 /// by hand says it's a reminder and how many players haven't answered
-/// (SCHED-8).
+/// (SCHED-8). A canceled event's card has what the person canceling it
+/// said under Canceled, and the card a cancel posts for the rest of a
+/// repeating event says how many it canceled (#171).
 class EventCard extends ConsumerWidget {
   const new({
     required this.eventId,
@@ -44,6 +46,7 @@ class EventCard extends ConsumerWidget {
     this.seriesId,
     this.text = '',
     this.reminder = false,
+    this.canceledCount = 0,
     super.key,
   });
 
@@ -58,6 +61,10 @@ class EventCard extends ConsumerWidget {
 
   /// Posted again by hand as a reminder (SCHED-8).
   final bool reminder;
+
+  /// On the card a cancel posted (#171): how many events it canceled,
+  /// this one first; 0 on any other card.
+  final int canceledCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -283,6 +290,20 @@ class EventCard extends ConsumerWidget {
                                 ),
                               if (event.isCanceled) const CanceledBadge(),
                             ],
+                          ),
+                        ),
+                      // Why it's off, as the person canceling it said, and
+                      // how many went with it (#171).
+                      if (event.isCanceled && event.cancelNote.isNotEmpty)
+                        Text(event.cancelNote, style: strong),
+                      if (event.isCanceled && canceledCount > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            l10n.eventCardCanceledMore(
+                              eventCount(l10n, event.type, canceledCount),
+                            ),
+                            style: muted,
                           ),
                         ),
                       // The time, and the place beside it in muted type.

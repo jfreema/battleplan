@@ -31,6 +31,8 @@ import {
   type Recurrence,
 } from './recurrence.js';
 import {
+  cancelCardId,
+  cancelNoteOf,
   changedFields,
   countEventRsvps,
   deleteEventRsvps,
@@ -50,6 +52,7 @@ import {
   timeOrPlaceChanged,
   withPlayers,
   ZERO_COUNTS,
+  type CancelOptions,
 } from './service.js';
 
 // ---- Input (ARCH §6.4 rule 1) ---------------------------------------------
@@ -133,7 +136,18 @@ export const SaveSeriesInput = z.discriminatedUnion('action', [
     recurrence: RecurrenceSchema.optional(),
     dryRun: z.boolean().default(false),
   }),
-  z.object({ action: z.literal('cancel'), eventId: Id, scope: Scope, dryRun: z.boolean().default(false) }),
+  // A cancel says how it's done (#171): whether the team is told (as
+  // always, unless it says not), whether the chat gets the card, and a
+  // note. An app from before this sends none of them.
+  z.object({
+    action: z.literal('cancel'),
+    eventId: Id,
+    scope: Scope,
+    notify: z.boolean().default(true),
+    postToChat: z.boolean().default(false),
+    note: z.string().max(Limits.eventCancelNoteMax).default(''),
+    dryRun: z.boolean().default(false),
+  }),
   z.object({ action: z.literal('delete'), eventId: Id, scope: Scope, dryRun: z.boolean().default(false) }),
 ]);
 export type SaveSeriesInput = z.infer<typeof SaveSeriesInput>;
@@ -346,7 +360,11 @@ export async function saveSeries(input: SaveSeriesInput, caller: Caller, nowMs =
         ? await updateThis(run, normalizeTemplate(input.template), input.dryRun)
         : await updateFollowing(run, normalizeTemplate(input.template), input.recurrence, input.dryRun)
       : input.action === 'cancel'
-        ? await cancelEvents(run, input.scope, input.dryRun)
+        ? await cancelEvents(run, input.scope, input.dryRun, {
+            notify: input.notify,
+            postToChat: input.postToChat,
+            note: cancelNoteOf(input.note),
+          })
         : await deleteEvents(run, input.scope, input.dryRun);
   // Admins canceling or deleting someone else's events go in the audit log (ADMIN-6).
   if (!input.dryRun && !isCreator && (input.action === 'cancel' || input.action === 'delete')) {
@@ -705,9 +723,18 @@ async function followSplit(messageId: string, oldId: string, newId: string, affe
 
 /**
  * Cancels this event, or this and every later upcoming one (SCHED-7): they
- * stay on the schedule as Canceled, RSVPs close, and the team hears once.
+ * stay on the schedule as Canceled, RSVPs close, and the team hears once,
+ * unless the cancel says not to tell it (#171). With postToChat, the chat
+ * gets one card, the first canceled event's, from the person canceling,
+ * saying how many were canceled; it sends no push of its own. The note
+ * goes on every canceled event, in the card, and in what the team hears.
  */
-async function cancelEvents(run: Run, scope: 'this' | 'following', dryRun: boolean): Promise<SeriesResult> {
+async function cancelEvents(
+  run: Run,
+  scope: 'this' | 'following',
+  dryRun: boolean,
+  how: CancelOptions & { note: string },
+): Promise<SeriesResult> {
   const { target, series, ctx, caller, nowMs } = run;
   const groupId = String(target.get('groupId'));
   const from = seriesDateOf(target.data()!);
@@ -724,9 +751,30 @@ async function cancelEvents(run: Run, scope: 'this' | 'following', dryRun: boole
 
   const now = Timestamp.fromMillis(nowMs);
   await commitAll(
-    targets.map((e) => (b) => b.update(e.ref, { canceledAt: now, canceledBy: caller.uid, nextReminderAt: null, updatedAt: now })),
+    targets.map(
+      (e) => (b) =>
+        b.update(e.ref, {
+          canceledAt: now,
+          canceledBy: caller.uid,
+          ...(how.note ? { cancelNote: how.note } : {}),
+          nextReminderAt: null,
+          updatedAt: now,
+        }),
+    ),
   );
-  const first = eventView({ ...targets[0].data()!, canceledAt: now });
+  const first = eventView({ ...targets[0].data()!, canceledAt: now, cancelNote: how.note });
+  if (how.postToChat) {
+    await postEventCard({
+      messageId: cancelCardId(targets[0].id),
+      groupId,
+      authorId: caller.uid,
+      text: seriesCanceledBody(first, targets.length),
+      eventId: targets[0].id,
+      seriesId: null,
+      canceledCount: targets.length,
+    });
+  }
+  if (!how.notify) return result;
   const actor = { uid: caller.uid, name: ctx.memberName };
   if (targets.length === 1) {
     // One event: everyone but Not going, guardians named per player.

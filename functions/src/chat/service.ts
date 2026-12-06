@@ -503,8 +503,10 @@ export function lastMessagePreviewOf(
   const firstLine = String(m.text ?? '').split('\n')[0].trim();
   // A poll's text is its question (POLL-1): "Poll: Saturday or Sunday?".
   // An event card's is its summary (CHAT-11): "Event: Practice · Tue, Oct 13 at 6:00 PM".
+  // A cancel's card (#171) already says what it is: "Canceled: Practice, Tue, Oct 13 at 6:00 PM".
   // A posted play's is the play's name (BOARD-5).
-  const label = type === 'poll' ? 'Poll' : type === 'event' ? 'Event' : isPostedPlay(m) ? 'Play' : null;
+  const cancelCard = type === 'event' && typeof m.canceledCount === 'number';
+  const label = type === 'poll' ? 'Poll' : type === 'event' ? (cancelCard ? null : 'Event') : isPostedPlay(m) ? 'Play' : null;
   const text = label
     ? firstLine
       ? `${label}: ${firstLine}`

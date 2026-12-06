@@ -3822,6 +3822,203 @@ void main() {
   });
 
   group('cancel and delete (SCHED-6, SCHED-7)', () {
+    /// A box of the Cancel event question (#171).
+    bool checked(WidgetTester tester, String label) => tester
+        .widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, label))
+        .value!;
+    final noteBox = find.widgetWithText(TextField, 'Note (optional)');
+
+    testWidgets('canceling asks how: a note, Notify team checked, and Post '
+        'to chat checked for an event within a week (#171)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [event('e1', days: 3)],
+      );
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Cancel event');
+      expect(
+        find.text('It stays on the schedule, struck through, and RSVPs close.'),
+        findsOneWidget,
+      );
+      expect(checked(tester, 'Notify team'), isTrue);
+      expect(checked(tester, 'Post to chat'), isTrue);
+      expect(tester.widget<TextField>(noteBox).maxLength, 200);
+      await tester.enterText(noteBox, '  Rained out,   makeup TBD ');
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancel event'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, ['cancel e1']);
+      expect(
+        rsvps.events.lastCancel,
+        const CancelOptions(postToChat: true, note: 'Rained out, makeup TBD'),
+      );
+      // The event's page says it's off, and why.
+      expect(find.text('Canceled'), findsOneWidget);
+      expect(find.text('Rained out, makeup TBD'), findsOneWidget);
+    });
+
+    testWidgets('an event over a week off starts with Post to chat '
+        'unchecked, and with Notify team unchecked too it cancels silently '
+        '(#171)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [event('e1', days: 10)],
+      );
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Cancel event');
+      expect(checked(tester, 'Notify team'), isTrue);
+      expect(checked(tester, 'Post to chat'), isFalse);
+      await tester.tap(find.text('Notify team'));
+      await tester.pump();
+      expect(checked(tester, 'Notify team'), isFalse);
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancel event'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, ['cancel e1']);
+      expect(rsvps.events.lastCancel, const CancelOptions(notify: false));
+      // No note: the page says Canceled and nothing more.
+      expect(find.text('Canceled'), findsOneWidget);
+      expect(rsvps.events.events['e1']!.cancelNote, isEmpty);
+    });
+
+    testWidgets('checking Post to chat on a far-off event posts it, and '
+        'Keep cancels nothing (#171)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [event('e1', days: 30)],
+      );
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Cancel event');
+      await tester.tap(find.text('Keep'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, isEmpty);
+      expect(rsvps.events.lastCancel, isNull);
+      await menu(tester, 'Cancel event');
+      await tester.tap(find.text('Post to chat'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancel event'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.lastCancel, const CancelOptions(postToChat: true));
+    });
+
+    testWidgets('the rest of a series asks the same, once for all of them '
+        '(#171)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          event('s-1', days: 2, seriesId: 's'),
+          event('s-2', days: 4, seriesId: 's', title: 'Thursday practice'),
+        ],
+      );
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Cancel event');
+      await tester.tap(find.text('This and following events'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Cancel this and the following events?'),
+        findsOneWidget,
+      );
+      expect(checked(tester, 'Notify team'), isTrue);
+      expect(checked(tester, 'Post to chat'), isTrue);
+      await tester.enterText(noteBox, 'Season over');
+      await tester.tap(find.text('Notify team'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancel event'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, ['cancelSeries following']);
+      expect(
+        rsvps.events.lastCancel,
+        const CancelOptions(
+          notify: false,
+          postToChat: true,
+          note: 'Season over',
+        ),
+      );
+      for (final id in ['s-1', 's-2']) {
+        expect(rsvps.events.events[id]!.isCanceled, isTrue);
+        expect(rsvps.events.events[id]!.cancelNote, 'Season over');
+      }
+    });
+
+    testWidgets("the chat's card of a canceled event says why, and a "
+        "cancel's card for the rest of a series how many went with it "
+        '(#171)', (tester) async {
+      final off = event('e1', days: 2).copyWith(
+        canceledAt: DateTime.now(),
+        canceledBy: 'coach',
+        cancelNote: 'Rained out, makeup TBD',
+      );
+      Message card(String id, {int canceledCount = 0}) => Message(
+        id: id,
+        groupId: const GroupId('a'),
+        authorId: 'coach',
+        authorName: 'Coach Lee',
+        type: MessageType.event,
+        text: 'Canceled: Practice',
+        eventId: 'e1',
+        canceledCount: canceledCount,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      );
+      await openSchedule(
+        tester,
+        tapSchedule: false,
+        events: [off],
+        messages: FakeMessageRepository([card('m1', canceledCount: 9)]),
+      );
+      final inCard = find.descendant(
+        of: find.byType(EventCard),
+        matching: find.text('Rained out, makeup TBD'),
+      );
+      expect(inCard, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EventCard),
+          matching: find.text('Canceled'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('9 practices canceled, starting with this one.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a card for one canceled event, or any other card of it, '
+        'says nothing about more (#171)', (tester) async {
+      final off = event(
+        'e1',
+        days: 2,
+      ).copyWith(canceledAt: DateTime.now(), canceledBy: 'coach');
+      await openSchedule(
+        tester,
+        tapSchedule: false,
+        events: [off],
+        messages: FakeMessageRepository([
+          Message(
+            id: 'm1',
+            groupId: const GroupId('a'),
+            authorId: 'coach',
+            authorName: 'Coach Lee',
+            type: MessageType.event,
+            text: 'Canceled: Practice',
+            eventId: 'e1',
+            canceledCount: 1,
+            createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
+          ),
+        ]),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(EventCard),
+          matching: find.text('Canceled'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('starting with this one'), findsNothing);
+    });
+
     testWidgets('canceling a one-off event keeps it, struck through', (
       tester,
     ) async {
@@ -3852,7 +4049,26 @@ void main() {
       expect(find.text('Cancel instead'), findsOneWidget);
       await tester.tap(find.text('Cancel instead'));
       await tester.pumpAndSettle();
+      // It asks how, as Cancel event does (#171), and Keep changes nothing.
+      expect(find.text('Cancel this event?'), findsOneWidget);
+      expect(checked(tester, 'Notify team'), isTrue);
+      expect(checked(tester, 'Post to chat'), isTrue);
+      await tester.tap(find.text('Keep'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, isEmpty);
+      expect(find.text('Canceled'), findsNothing);
+      await menu(tester, 'Delete');
+      await tester.tap(find.text('Cancel instead'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Notify team'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancel event'));
+      await tester.pumpAndSettle();
       expect(rsvps.events.calls, ['cancel e1']);
+      expect(
+        rsvps.events.lastCancel,
+        const CancelOptions(notify: false, postToChat: true),
+      );
 
       await tester.pageBack();
       await tester.pumpAndSettle();

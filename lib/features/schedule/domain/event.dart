@@ -64,6 +64,10 @@ abstract class Event with _$Event {
     /// Set once when canceled (SCHED-7); never cleared.
     DateTime? canceledAt,
     String? canceledBy,
+
+    /// What the person canceling it said (#171): "Rained out, makeup
+    /// TBD"; '' when nothing.
+    @Default('') String cancelNote,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) = _Event;
@@ -80,6 +84,13 @@ abstract class Event with _$Event {
   );
 
   bool get isCanceled => canceledAt != null;
+
+  /// Whether canceling it at [now] starts with Post to chat checked
+  /// (#171): it isn't over and starts within [cancelPostWithin], when the
+  /// team is looking out for it. One further off would only clutter the
+  /// chat.
+  bool cancelPostsByDefault(DateTime now) =>
+      endAt.isAfter(now) && startAt.difference(now) <= cancelPostWithin;
 
   bool get isGame => type == EventType.game;
 
@@ -195,3 +206,41 @@ String autoTypeTitle(EventType type) => switch (type) {
   EventType.social => 'Social',
   EventType.game || EventType.other => '',
 };
+
+/// How near an event has to be for canceling it to offer the chat first
+/// (#171).
+const cancelPostWithin = Duration(days: 7);
+
+/// How an event is canceled (SCHED-7, #171): whether the team is told,
+/// whether the chat gets the event's card marked Canceled, and a note for
+/// both and for the event's page.
+@freezed
+abstract class CancelOptions with _$CancelOptions {
+  const factory({
+    /// Tell the team, as a cancel always did.
+    @Default(true) bool notify,
+
+    /// Post the event's card in the chat, from whoever cancels it.
+    @Default(false) bool postToChat,
+
+    /// One line ([cleanCancelNote]); '' for none.
+    @Default('') String note,
+  }) = _CancelOptions;
+}
+
+/// A cancel's note as it's saved (#171): one line with its spaces tidied,
+/// no longer than [Limits.eventCancelNoteMax] as the server counts it
+/// (UTF-16 units, which the rules' count of characters never exceeds). A
+/// long one is cut between characters, never through an emoji's two
+/// halves.
+String cleanCancelNote(String raw) {
+  final line = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (line.length <= Limits.eventCancelNoteMax) return line;
+  final kept = StringBuffer();
+  for (final rune in line.runes) {
+    final next = String.fromCharCode(rune);
+    if (kept.length + next.length > Limits.eventCancelNoteMax) break;
+    kept.write(next);
+  }
+  return kept.toString().trimRight();
+}

@@ -239,6 +239,10 @@ describe('creating events (SCHED-3, Q12)', () => {
       { nextReminderAt: ts(START) },
       { messageId: 'm1' },
       { canceledAt: now(), canceledBy: 'alice' },
+      // How a cancel is done (#171) is written with the cancel, never before.
+      { cancelNotify: false },
+      { cancelPost: true },
+      { cancelNote: 'Rained out' },
       { createdBy: 'bob' },
       { updatedAt: ts('2026-01-01T00:00:00Z') },
     ];
@@ -329,6 +333,39 @@ describe('editing, canceling, and deleting events (SCHED-6, SCHED-7)', () => {
     await assertSucceeds(edit('alice', 'eA', { canceledAt: now(), canceledBy: 'alice' }));
     await assertFails(edit('alice', 'eGone', { canceledAt: null, canceledBy: null }));
     await assertFails(edit('alice', 'eGone', { canceledAt: now(), canceledBy: 'alice' }));
+  });
+
+  it('says how a cancel is done with the cancel, and never before or after (#171)', async () => {
+    const cancel = { canceledAt: now(), canceledBy: 'alice' };
+    // Not on an event that isn't being canceled.
+    for (const how of [{ cancelNotify: false }, { cancelPost: true }, { cancelNote: 'Rained out' }]) {
+      await assertFails(edit('alice', 'eA', how));
+    }
+    // Each has to be what it says: two switches and a note of up to 200.
+    for (const how of [
+      { cancelNotify: 'no' },
+      { cancelPost: 1 },
+      { cancelNote: 7 },
+      { cancelNote: 'x'.repeat(201) },
+      { cancelQuiet: true },
+    ]) {
+      await assertFails(edit('alice', 'eA', { ...cancel, ...how }));
+    }
+    // Quietly, with a card in the chat and a note; or the team told and no card.
+    await assertSucceeds(
+      edit('alice', 'eA', { ...cancel, cancelNotify: false, cancelPost: true, cancelNote: 'x'.repeat(200) }),
+    );
+    await assertSucceeds(
+      edit('carol', 'eY', { canceledAt: now(), canceledBy: 'carol', cancelNotify: true, cancelPost: false }),
+    );
+    // Once canceled, none of it changes, though the rest can still be edited.
+    for (const how of [{ cancelNotify: true }, { cancelPost: false }, { cancelNote: 'Makeup Friday' }, { cancelNote: null }]) {
+      await assertFails(edit('alice', 'eA', how));
+    }
+    await assertSucceeds(edit('alice', 'eA', { description: 'Makeup Friday' }));
+    for (const how of [{ cancelNotify: false }, { cancelPost: true }, { cancelNote: 'Late' }]) {
+      await assertFails(edit('alice', 'eGone', how));
+    }
   });
 
   it('leaves series events to saveEventSeries', async () => {

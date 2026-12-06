@@ -691,9 +691,53 @@ void main() {
 
       await repo.cancelEvent(e, const UserId('coach'));
       expect((await repo.watchEvent(id).first)!.canceledBy, 'coach');
+      // As a cancel always was (the team told, nothing posted, no note),
+      // it writes none of how it's done (#171).
+      final canceled = (await db.doc('events/${id.value}').get()).data()!;
+      for (final k in ['cancelNotify', 'cancelPost', 'cancelNote']) {
+        expect(canceled.containsKey(k), isFalse, reason: k);
+      }
+      expect((await repo.watchEvent(id).first)!.cancelNote, isEmpty);
       await repo.deleteEvent(e);
       expect(await repo.watchEvent(id).first, isNull);
     });
+
+    test(
+      'a cancel writes how it asked to be done, with the cancel (#171)',
+      () async {
+        final repo = FirestoreEventRepository(db, functions);
+        Future<Map<String, dynamic>> cancel(CancelOptions how) async {
+          final id = await repo.createEvent(
+            const GroupId('g1'),
+            draft(),
+            createdBy: const UserId('coach'),
+          );
+          final e = (await repo.watchEvent(id).first)!;
+          await repo.cancelEvent(e, const UserId('coach'), options: how);
+          return (await db.doc('events/${id.value}').get()).data()!;
+        }
+
+        final quiet = await cancel(
+          const CancelOptions(
+            notify: false,
+            postToChat: true,
+            note: '  Rained out,\n makeup   TBD ',
+          ),
+        );
+        expect(quiet['canceledBy'], 'coach');
+        expect(quiet['cancelNotify'], isFalse);
+        expect(quiet['cancelPost'], isTrue);
+        expect(quiet['cancelNote'], 'Rained out, makeup TBD');
+        // Only what differs from the old cancel is written.
+        final posted = await cancel(const CancelOptions(postToChat: true));
+        expect(posted.containsKey('cancelNotify'), isFalse);
+        expect(posted['cancelPost'], isTrue);
+        expect(posted.containsKey('cancelNote'), isFalse);
+        final silent = await cancel(const CancelOptions(notify: false));
+        expect(silent['cancelNotify'], isFalse);
+        expect(silent.containsKey('cancelPost'), isFalse);
+      },
+    );
 
     test('lists upcoming, past, ranges, and the next in a series', () async {
       for (var day = 1; day <= 6; day++) {
@@ -803,6 +847,18 @@ void main() {
       expect(e.canceledAt, isNotNull);
       expect(e.rsvpEnabled, isFalse);
       expect(e.rsvpCounts, const RsvpCounts());
+      expect(e.cancelNote, isEmpty);
+    });
+
+    test("reads a cancel's note as one tidy line (#171)", () {
+      Event read(Object? note) =>
+          eventFromFirestore('e', {'canceledBy': 'coach', 'cancelNote': note});
+      expect(
+        read(' Rained out,\n makeup TBD ').cancelNote,
+        'Rained out, makeup TBD',
+      );
+      expect(read(7).cancelNote, isEmpty);
+      expect(read(null).cancelNote, isEmpty);
     });
 
     test('maps write refusals to failures', () async {
@@ -872,10 +928,34 @@ void main() {
         isFalse,
       );
       await repo.cancelSeries(const EventId('e1'), SeriesScope.thisEvent);
-      expect(
-        (functions.lastData('saveEventSeries')! as Map)['action'],
-        'cancel',
+      expect(functions.lastData('saveEventSeries'), {
+        'action': 'cancel',
+        'eventId': 'e1',
+        'scope': 'this',
+        // As a cancel always was (#171).
+        'notify': true,
+        'postToChat': false,
+        'note': '',
+        'dryRun': false,
+      });
+      await repo.cancelSeries(
+        const EventId('e1'),
+        SeriesScope.following,
+        options: const CancelOptions(
+          notify: false,
+          postToChat: true,
+          note: ' Season  over ',
+        ),
       );
+      expect(functions.lastData('saveEventSeries'), {
+        'action': 'cancel',
+        'eventId': 'e1',
+        'scope': 'following',
+        'notify': false,
+        'postToChat': true,
+        'note': 'Season over',
+        'dryRun': false,
+      });
       functions.handlers.remove('saveEventSeries');
       final deleted = await repo.deleteSeries(
         const EventId('e1'),

@@ -29,7 +29,9 @@ mixin _$Event {
 /// (PLAYER-6, D34). Events made before one team type may still count
 /// members in [rsvpCounts].
  RsvpCounts get rsvpCounts; RsvpCounts get staffCounts;/// Set once when canceled (SCHED-7); never cleared.
- DateTime? get canceledAt; String? get canceledBy; DateTime? get createdAt; DateTime? get updatedAt;
+ DateTime? get canceledAt; String? get canceledBy;/// What the person canceling it said (#171): "Rained out, makeup
+/// TBD"; '' when nothing.
+ String get cancelNote; DateTime? get createdAt; DateTime? get updatedAt;
 /// Create a copy of Event
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -41,20 +43,20 @@ $EventCopyWith<Event> get copyWith => _$EventCopyWithImpl<Event>(this as Event, 
 @override
 bool operator ==(Object other) {
   final _this = this as Event;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.startAt, _this.startAt) || other.startAt == _this.startAt)&&(identical(other.endAt, _this.endAt) || other.endAt == _this.endAt)&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.createdBy, _this.createdBy) || other.createdBy == _this.createdBy)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.allDay, _this.allDay) || other.allDay == _this.allDay)&&(identical(other.startDate, _this.startDate) || other.startDate == _this.startDate)&&(identical(other.endDate, _this.endDate) || other.endDate == _this.endDate)&&(identical(other.arriveMinutesBefore, _this.arriveMinutesBefore) || other.arriveMinutesBefore == _this.arriveMinutesBefore)&&(identical(other.opponent, _this.opponent) || other.opponent == _this.opponent)&&(identical(other.homeAway, _this.homeAway) || other.homeAway == _this.homeAway)&&(identical(other.rsvpEnabled, _this.rsvpEnabled) || other.rsvpEnabled == _this.rsvpEnabled)&&(identical(other.rsvpDeadline, _this.rsvpDeadline) || other.rsvpDeadline == _this.rsvpDeadline)&&const DeepCollectionEquality().equals(other.reminderOffsets, _this.reminderOffsets)&&(identical(other.notifyTeam, _this.notifyTeam) || other.notifyTeam == _this.notifyTeam)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.seriesDate, _this.seriesDate) || other.seriesDate == _this.seriesDate)&&const DeepCollectionEquality().equals(other.seriesOverrides, _this.seriesOverrides)&&(identical(other.rsvpCounts, _this.rsvpCounts) || other.rsvpCounts == _this.rsvpCounts)&&(identical(other.staffCounts, _this.staffCounts) || other.staffCounts == _this.staffCounts)&&(identical(other.canceledAt, _this.canceledAt) || other.canceledAt == _this.canceledAt)&&(identical(other.canceledBy, _this.canceledBy) || other.canceledBy == _this.canceledBy)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.startAt, _this.startAt) || other.startAt == _this.startAt)&&(identical(other.endAt, _this.endAt) || other.endAt == _this.endAt)&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.createdBy, _this.createdBy) || other.createdBy == _this.createdBy)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.allDay, _this.allDay) || other.allDay == _this.allDay)&&(identical(other.startDate, _this.startDate) || other.startDate == _this.startDate)&&(identical(other.endDate, _this.endDate) || other.endDate == _this.endDate)&&(identical(other.arriveMinutesBefore, _this.arriveMinutesBefore) || other.arriveMinutesBefore == _this.arriveMinutesBefore)&&(identical(other.opponent, _this.opponent) || other.opponent == _this.opponent)&&(identical(other.homeAway, _this.homeAway) || other.homeAway == _this.homeAway)&&(identical(other.rsvpEnabled, _this.rsvpEnabled) || other.rsvpEnabled == _this.rsvpEnabled)&&(identical(other.rsvpDeadline, _this.rsvpDeadline) || other.rsvpDeadline == _this.rsvpDeadline)&&const DeepCollectionEquality().equals(other.reminderOffsets, _this.reminderOffsets)&&(identical(other.notifyTeam, _this.notifyTeam) || other.notifyTeam == _this.notifyTeam)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.seriesDate, _this.seriesDate) || other.seriesDate == _this.seriesDate)&&const DeepCollectionEquality().equals(other.seriesOverrides, _this.seriesOverrides)&&(identical(other.rsvpCounts, _this.rsvpCounts) || other.rsvpCounts == _this.rsvpCounts)&&(identical(other.staffCounts, _this.staffCounts) || other.staffCounts == _this.staffCounts)&&(identical(other.canceledAt, _this.canceledAt) || other.canceledAt == _this.canceledAt)&&(identical(other.canceledBy, _this.canceledBy) || other.canceledBy == _this.canceledBy)&&(identical(other.cancelNote, _this.cancelNote) || other.cancelNote == _this.cancelNote)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Event;
-  return Object.hashAll([runtimeType,_this.id,_this.groupId,_this.type,_this.title,_this.startAt,_this.endAt,_this.timeZone,_this.createdBy,_this.description,_this.location,_this.allDay,_this.startDate,_this.endDate,_this.arriveMinutesBefore,_this.opponent,_this.homeAway,_this.rsvpEnabled,_this.rsvpDeadline,const DeepCollectionEquality().hash(_this.reminderOffsets),_this.notifyTeam,_this.postToChat,_this.seriesId,_this.seriesDate,const DeepCollectionEquality().hash(_this.seriesOverrides),_this.rsvpCounts,_this.staffCounts,_this.canceledAt,_this.canceledBy,_this.createdAt,_this.updatedAt]);
+  return Object.hashAll([runtimeType,_this.id,_this.groupId,_this.type,_this.title,_this.startAt,_this.endAt,_this.timeZone,_this.createdBy,_this.description,_this.location,_this.allDay,_this.startDate,_this.endDate,_this.arriveMinutesBefore,_this.opponent,_this.homeAway,_this.rsvpEnabled,_this.rsvpDeadline,const DeepCollectionEquality().hash(_this.reminderOffsets),_this.notifyTeam,_this.postToChat,_this.seriesId,_this.seriesDate,const DeepCollectionEquality().hash(_this.seriesOverrides),_this.rsvpCounts,_this.staffCounts,_this.canceledAt,_this.canceledBy,_this.cancelNote,_this.createdAt,_this.updatedAt]);
 }
 
 @override
 String toString() {
   final _this = this as Event;
-  return 'Event(id: ${_this.id}, groupId: ${_this.groupId}, type: ${_this.type}, title: ${_this.title}, startAt: ${_this.startAt}, endAt: ${_this.endAt}, timeZone: ${_this.timeZone}, createdBy: ${_this.createdBy}, description: ${_this.description}, location: ${_this.location}, allDay: ${_this.allDay}, startDate: ${_this.startDate}, endDate: ${_this.endDate}, arriveMinutesBefore: ${_this.arriveMinutesBefore}, opponent: ${_this.opponent}, homeAway: ${_this.homeAway}, rsvpEnabled: ${_this.rsvpEnabled}, rsvpDeadline: ${_this.rsvpDeadline}, reminderOffsets: ${_this.reminderOffsets}, notifyTeam: ${_this.notifyTeam}, postToChat: ${_this.postToChat}, seriesId: ${_this.seriesId}, seriesDate: ${_this.seriesDate}, seriesOverrides: ${_this.seriesOverrides}, rsvpCounts: ${_this.rsvpCounts}, staffCounts: ${_this.staffCounts}, canceledAt: ${_this.canceledAt}, canceledBy: ${_this.canceledBy}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
+  return 'Event(id: ${_this.id}, groupId: ${_this.groupId}, type: ${_this.type}, title: ${_this.title}, startAt: ${_this.startAt}, endAt: ${_this.endAt}, timeZone: ${_this.timeZone}, createdBy: ${_this.createdBy}, description: ${_this.description}, location: ${_this.location}, allDay: ${_this.allDay}, startDate: ${_this.startDate}, endDate: ${_this.endDate}, arriveMinutesBefore: ${_this.arriveMinutesBefore}, opponent: ${_this.opponent}, homeAway: ${_this.homeAway}, rsvpEnabled: ${_this.rsvpEnabled}, rsvpDeadline: ${_this.rsvpDeadline}, reminderOffsets: ${_this.reminderOffsets}, notifyTeam: ${_this.notifyTeam}, postToChat: ${_this.postToChat}, seriesId: ${_this.seriesId}, seriesDate: ${_this.seriesDate}, seriesOverrides: ${_this.seriesOverrides}, rsvpCounts: ${_this.rsvpCounts}, staffCounts: ${_this.staffCounts}, canceledAt: ${_this.canceledAt}, canceledBy: ${_this.canceledBy}, cancelNote: ${_this.cancelNote}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
 }
 
 
@@ -65,7 +67,7 @@ abstract mixin class $EventCopyWith<$Res>  {
   factory $EventCopyWith(Event value, $Res Function(Event) _then) = _$EventCopyWithImpl;
 @useResult
 $Res call({
- EventId id, GroupId groupId, EventType type, String title, DateTime startAt, DateTime endAt, String timeZone, String createdBy, String description, EventLocation? location, bool allDay, String? startDate, String? endDate, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway, bool rsvpEnabled, DateTime? rsvpDeadline, List<int> reminderOffsets, bool notifyTeam, bool postToChat, String? seriesId, String? seriesDate, List<String> seriesOverrides, RsvpCounts rsvpCounts, RsvpCounts staffCounts, DateTime? canceledAt, String? canceledBy, DateTime? createdAt, DateTime? updatedAt
+ EventId id, GroupId groupId, EventType type, String title, DateTime startAt, DateTime endAt, String timeZone, String createdBy, String description, EventLocation? location, bool allDay, String? startDate, String? endDate, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway, bool rsvpEnabled, DateTime? rsvpDeadline, List<int> reminderOffsets, bool notifyTeam, bool postToChat, String? seriesId, String? seriesDate, List<String> seriesOverrides, RsvpCounts rsvpCounts, RsvpCounts staffCounts, DateTime? canceledAt, String? canceledBy, String cancelNote, DateTime? createdAt, DateTime? updatedAt
 });
 
 
@@ -82,7 +84,7 @@ class _$EventCopyWithImpl<$Res>
 
 /// Create a copy of Event
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? type = null,Object? title = null,Object? startAt = null,Object? endAt = null,Object? timeZone = null,Object? createdBy = null,Object? description = null,Object? location = freezed,Object? allDay = null,Object? startDate = freezed,Object? endDate = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? seriesId = freezed,Object? seriesDate = freezed,Object? seriesOverrides = null,Object? rsvpCounts = null,Object? staffCounts = null,Object? canceledAt = freezed,Object? canceledBy = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? type = null,Object? title = null,Object? startAt = null,Object? endAt = null,Object? timeZone = null,Object? createdBy = null,Object? description = null,Object? location = freezed,Object? allDay = null,Object? startDate = freezed,Object? endDate = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? seriesId = freezed,Object? seriesDate = freezed,Object? seriesOverrides = null,Object? rsvpCounts = null,Object? staffCounts = null,Object? canceledAt = freezed,Object? canceledBy = freezed,Object? cancelNote = null,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(Event(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as EventId,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -112,7 +114,8 @@ as List<String>,rsvpCounts: null == rsvpCounts ? _self.rsvpCounts : rsvpCounts /
 as RsvpCounts,staffCounts: null == staffCounts ? _self.staffCounts : staffCounts // ignore: cast_nullable_to_non_nullable
 as RsvpCounts,canceledAt: freezed == canceledAt ? _self.canceledAt : canceledAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,canceledBy: freezed == canceledBy ? _self.canceledBy : canceledBy // ignore: cast_nullable_to_non_nullable
-as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as String?,cancelNote: null == cancelNote ? _self.cancelNote : cancelNote // ignore: cast_nullable_to_non_nullable
+as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -229,10 +232,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventId id,  GroupId groupId,  EventType type,  String title,  DateTime startAt,  DateTime endAt,  String timeZone,  String createdBy,  String description,  EventLocation? location,  bool allDay,  String? startDate,  String? endDate,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway,  bool rsvpEnabled,  DateTime? rsvpDeadline,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  String? seriesId,  String? seriesDate,  List<String> seriesOverrides,  RsvpCounts rsvpCounts,  RsvpCounts staffCounts,  DateTime? canceledAt,  String? canceledBy,  DateTime? createdAt,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventId id,  GroupId groupId,  EventType type,  String title,  DateTime startAt,  DateTime endAt,  String timeZone,  String createdBy,  String description,  EventLocation? location,  bool allDay,  String? startDate,  String? endDate,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway,  bool rsvpEnabled,  DateTime? rsvpDeadline,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  String? seriesId,  String? seriesDate,  List<String> seriesOverrides,  RsvpCounts rsvpCounts,  RsvpCounts staffCounts,  DateTime? canceledAt,  String? canceledBy,  String cancelNote,  DateTime? createdAt,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Event() when $default != null:
-return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_that.endAt,_that.timeZone,_that.createdBy,_that.description,_that.location,_that.allDay,_that.startDate,_that.endDate,_that.arriveMinutesBefore,_that.opponent,_that.homeAway,_that.rsvpEnabled,_that.rsvpDeadline,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.seriesId,_that.seriesDate,_that.seriesOverrides,_that.rsvpCounts,_that.staffCounts,_that.canceledAt,_that.canceledBy,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_that.endAt,_that.timeZone,_that.createdBy,_that.description,_that.location,_that.allDay,_that.startDate,_that.endDate,_that.arriveMinutesBefore,_that.opponent,_that.homeAway,_that.rsvpEnabled,_that.rsvpDeadline,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.seriesId,_that.seriesDate,_that.seriesOverrides,_that.rsvpCounts,_that.staffCounts,_that.canceledAt,_that.canceledBy,_that.cancelNote,_that.createdAt,_that.updatedAt);case _:
   return orElse();
 
 }
@@ -250,10 +253,10 @@ return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventId id,  GroupId groupId,  EventType type,  String title,  DateTime startAt,  DateTime endAt,  String timeZone,  String createdBy,  String description,  EventLocation? location,  bool allDay,  String? startDate,  String? endDate,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway,  bool rsvpEnabled,  DateTime? rsvpDeadline,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  String? seriesId,  String? seriesDate,  List<String> seriesOverrides,  RsvpCounts rsvpCounts,  RsvpCounts staffCounts,  DateTime? canceledAt,  String? canceledBy,  DateTime? createdAt,  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventId id,  GroupId groupId,  EventType type,  String title,  DateTime startAt,  DateTime endAt,  String timeZone,  String createdBy,  String description,  EventLocation? location,  bool allDay,  String? startDate,  String? endDate,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway,  bool rsvpEnabled,  DateTime? rsvpDeadline,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  String? seriesId,  String? seriesDate,  List<String> seriesOverrides,  RsvpCounts rsvpCounts,  RsvpCounts staffCounts,  DateTime? canceledAt,  String? canceledBy,  String cancelNote,  DateTime? createdAt,  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Event():
-return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_that.endAt,_that.timeZone,_that.createdBy,_that.description,_that.location,_that.allDay,_that.startDate,_that.endDate,_that.arriveMinutesBefore,_that.opponent,_that.homeAway,_that.rsvpEnabled,_that.rsvpDeadline,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.seriesId,_that.seriesDate,_that.seriesOverrides,_that.rsvpCounts,_that.staffCounts,_that.canceledAt,_that.canceledBy,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_that.endAt,_that.timeZone,_that.createdBy,_that.description,_that.location,_that.allDay,_that.startDate,_that.endDate,_that.arriveMinutesBefore,_that.opponent,_that.homeAway,_that.rsvpEnabled,_that.rsvpDeadline,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.seriesId,_that.seriesDate,_that.seriesOverrides,_that.rsvpCounts,_that.staffCounts,_that.canceledAt,_that.canceledBy,_that.cancelNote,_that.createdAt,_that.updatedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -270,10 +273,10 @@ return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventId id,  GroupId groupId,  EventType type,  String title,  DateTime startAt,  DateTime endAt,  String timeZone,  String createdBy,  String description,  EventLocation? location,  bool allDay,  String? startDate,  String? endDate,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway,  bool rsvpEnabled,  DateTime? rsvpDeadline,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  String? seriesId,  String? seriesDate,  List<String> seriesOverrides,  RsvpCounts rsvpCounts,  RsvpCounts staffCounts,  DateTime? canceledAt,  String? canceledBy,  DateTime? createdAt,  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventId id,  GroupId groupId,  EventType type,  String title,  DateTime startAt,  DateTime endAt,  String timeZone,  String createdBy,  String description,  EventLocation? location,  bool allDay,  String? startDate,  String? endDate,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway,  bool rsvpEnabled,  DateTime? rsvpDeadline,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  String? seriesId,  String? seriesDate,  List<String> seriesOverrides,  RsvpCounts rsvpCounts,  RsvpCounts staffCounts,  DateTime? canceledAt,  String? canceledBy,  String cancelNote,  DateTime? createdAt,  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Event() when $default != null:
-return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_that.endAt,_that.timeZone,_that.createdBy,_that.description,_that.location,_that.allDay,_that.startDate,_that.endDate,_that.arriveMinutesBefore,_that.opponent,_that.homeAway,_that.rsvpEnabled,_that.rsvpDeadline,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.seriesId,_that.seriesDate,_that.seriesOverrides,_that.rsvpCounts,_that.staffCounts,_that.canceledAt,_that.canceledBy,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_that.endAt,_that.timeZone,_that.createdBy,_that.description,_that.location,_that.allDay,_that.startDate,_that.endDate,_that.arriveMinutesBefore,_that.opponent,_that.homeAway,_that.rsvpEnabled,_that.rsvpDeadline,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.seriesId,_that.seriesDate,_that.seriesOverrides,_that.rsvpCounts,_that.staffCounts,_that.canceledAt,_that.canceledBy,_that.cancelNote,_that.createdAt,_that.updatedAt);case _:
   return null;
 
 }
@@ -285,7 +288,7 @@ return $default(_that.id,_that.groupId,_that.type,_that.title,_that.startAt,_tha
 
 
 class _Event extends Event {
-  const _Event({required this.id, required this.groupId, required this.type, required this.title, required this.startAt, required this.endAt, required this.timeZone, required this.createdBy, this.description = '', this.location, this.allDay = false, this.startDate, this.endDate, this.arriveMinutesBefore, this.opponent, this.homeAway, this.rsvpEnabled = true, this.rsvpDeadline,  List<int> reminderOffsets = const <int>[], this.notifyTeam = true, this.postToChat = false, this.seriesId, this.seriesDate,  List<String> seriesOverrides = const <String>[], this.rsvpCounts = const RsvpCounts(), this.staffCounts = const RsvpCounts(), this.canceledAt, this.canceledBy, this.createdAt, this.updatedAt}): _reminderOffsets = reminderOffsets,_seriesOverrides = seriesOverrides,super._();
+  const _Event({required this.id, required this.groupId, required this.type, required this.title, required this.startAt, required this.endAt, required this.timeZone, required this.createdBy, this.description = '', this.location, this.allDay = false, this.startDate, this.endDate, this.arriveMinutesBefore, this.opponent, this.homeAway, this.rsvpEnabled = true, this.rsvpDeadline,  List<int> reminderOffsets = const <int>[], this.notifyTeam = true, this.postToChat = false, this.seriesId, this.seriesDate,  List<String> seriesOverrides = const <String>[], this.rsvpCounts = const RsvpCounts(), this.staffCounts = const RsvpCounts(), this.canceledAt, this.canceledBy, this.cancelNote = '', this.createdAt, this.updatedAt}): _reminderOffsets = reminderOffsets,_seriesOverrides = seriesOverrides,super._();
   
 
 @override final  EventId id;
@@ -344,6 +347,9 @@ class _Event extends Event {
 /// Set once when canceled (SCHED-7); never cleared.
 @override final  DateTime? canceledAt;
 @override final  String? canceledBy;
+/// What the person canceling it said (#171): "Rained out, makeup
+/// TBD"; '' when nothing.
+@override@JsonKey() final  String cancelNote;
 @override final  DateTime? createdAt;
 @override final  DateTime? updatedAt;
 
@@ -357,18 +363,18 @@ _$EventCopyWith<_Event> get copyWith => __$EventCopyWithImpl<_Event>(this, _$ide
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Event&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.startAt, startAt) || other.startAt == startAt)&&(identical(other.endAt, endAt) || other.endAt == endAt)&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.description, description) || other.description == description)&&(identical(other.location, location) || other.location == location)&&(identical(other.allDay, allDay) || other.allDay == allDay)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.arriveMinutesBefore, arriveMinutesBefore) || other.arriveMinutesBefore == arriveMinutesBefore)&&(identical(other.opponent, opponent) || other.opponent == opponent)&&(identical(other.homeAway, homeAway) || other.homeAway == homeAway)&&(identical(other.rsvpEnabled, rsvpEnabled) || other.rsvpEnabled == rsvpEnabled)&&(identical(other.rsvpDeadline, rsvpDeadline) || other.rsvpDeadline == rsvpDeadline)&&const DeepCollectionEquality().equals(other.reminderOffsets, _reminderOffsets)&&(identical(other.notifyTeam, notifyTeam) || other.notifyTeam == notifyTeam)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.seriesDate, seriesDate) || other.seriesDate == seriesDate)&&const DeepCollectionEquality().equals(other.seriesOverrides, _seriesOverrides)&&(identical(other.rsvpCounts, rsvpCounts) || other.rsvpCounts == rsvpCounts)&&(identical(other.staffCounts, staffCounts) || other.staffCounts == staffCounts)&&(identical(other.canceledAt, canceledAt) || other.canceledAt == canceledAt)&&(identical(other.canceledBy, canceledBy) || other.canceledBy == canceledBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Event&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.startAt, startAt) || other.startAt == startAt)&&(identical(other.endAt, endAt) || other.endAt == endAt)&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.description, description) || other.description == description)&&(identical(other.location, location) || other.location == location)&&(identical(other.allDay, allDay) || other.allDay == allDay)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.arriveMinutesBefore, arriveMinutesBefore) || other.arriveMinutesBefore == arriveMinutesBefore)&&(identical(other.opponent, opponent) || other.opponent == opponent)&&(identical(other.homeAway, homeAway) || other.homeAway == homeAway)&&(identical(other.rsvpEnabled, rsvpEnabled) || other.rsvpEnabled == rsvpEnabled)&&(identical(other.rsvpDeadline, rsvpDeadline) || other.rsvpDeadline == rsvpDeadline)&&const DeepCollectionEquality().equals(other.reminderOffsets, _reminderOffsets)&&(identical(other.notifyTeam, notifyTeam) || other.notifyTeam == notifyTeam)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.seriesDate, seriesDate) || other.seriesDate == seriesDate)&&const DeepCollectionEquality().equals(other.seriesOverrides, _seriesOverrides)&&(identical(other.rsvpCounts, rsvpCounts) || other.rsvpCounts == rsvpCounts)&&(identical(other.staffCounts, staffCounts) || other.staffCounts == staffCounts)&&(identical(other.canceledAt, canceledAt) || other.canceledAt == canceledAt)&&(identical(other.canceledBy, canceledBy) || other.canceledBy == canceledBy)&&(identical(other.cancelNote, cancelNote) || other.cancelNote == cancelNote)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,groupId,type,title,startAt,endAt,timeZone,createdBy,description,location,allDay,startDate,endDate,arriveMinutesBefore,opponent,homeAway,rsvpEnabled,rsvpDeadline,const DeepCollectionEquality().hash(_reminderOffsets),notifyTeam,postToChat,seriesId,seriesDate,const DeepCollectionEquality().hash(_seriesOverrides),rsvpCounts,staffCounts,canceledAt,canceledBy,createdAt,updatedAt]);
+    return Object.hashAll([runtimeType,id,groupId,type,title,startAt,endAt,timeZone,createdBy,description,location,allDay,startDate,endDate,arriveMinutesBefore,opponent,homeAway,rsvpEnabled,rsvpDeadline,const DeepCollectionEquality().hash(_reminderOffsets),notifyTeam,postToChat,seriesId,seriesDate,const DeepCollectionEquality().hash(_seriesOverrides),rsvpCounts,staffCounts,canceledAt,canceledBy,cancelNote,createdAt,updatedAt]);
 }
 
 @override
 String toString() {
-    return 'Event(id: $id, groupId: $groupId, type: $type, title: $title, startAt: $startAt, endAt: $endAt, timeZone: $timeZone, createdBy: $createdBy, description: $description, location: $location, allDay: $allDay, startDate: $startDate, endDate: $endDate, arriveMinutesBefore: $arriveMinutesBefore, opponent: $opponent, homeAway: $homeAway, rsvpEnabled: $rsvpEnabled, rsvpDeadline: $rsvpDeadline, reminderOffsets: $reminderOffsets, notifyTeam: $notifyTeam, postToChat: $postToChat, seriesId: $seriesId, seriesDate: $seriesDate, seriesOverrides: $seriesOverrides, rsvpCounts: $rsvpCounts, staffCounts: $staffCounts, canceledAt: $canceledAt, canceledBy: $canceledBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'Event(id: $id, groupId: $groupId, type: $type, title: $title, startAt: $startAt, endAt: $endAt, timeZone: $timeZone, createdBy: $createdBy, description: $description, location: $location, allDay: $allDay, startDate: $startDate, endDate: $endDate, arriveMinutesBefore: $arriveMinutesBefore, opponent: $opponent, homeAway: $homeAway, rsvpEnabled: $rsvpEnabled, rsvpDeadline: $rsvpDeadline, reminderOffsets: $reminderOffsets, notifyTeam: $notifyTeam, postToChat: $postToChat, seriesId: $seriesId, seriesDate: $seriesDate, seriesOverrides: $seriesOverrides, rsvpCounts: $rsvpCounts, staffCounts: $staffCounts, canceledAt: $canceledAt, canceledBy: $canceledBy, cancelNote: $cancelNote, createdAt: $createdAt, updatedAt: $updatedAt)';
 }
 
 
@@ -379,7 +385,7 @@ abstract mixin class _$EventCopyWith<$Res> implements $EventCopyWith<$Res> {
   factory _$EventCopyWith(_Event value, $Res Function(_Event) _then) = __$EventCopyWithImpl;
 @override @useResult
 $Res call({
- EventId id, GroupId groupId, EventType type, String title, DateTime startAt, DateTime endAt, String timeZone, String createdBy, String description, EventLocation? location, bool allDay, String? startDate, String? endDate, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway, bool rsvpEnabled, DateTime? rsvpDeadline, List<int> reminderOffsets, bool notifyTeam, bool postToChat, String? seriesId, String? seriesDate, List<String> seriesOverrides, RsvpCounts rsvpCounts, RsvpCounts staffCounts, DateTime? canceledAt, String? canceledBy, DateTime? createdAt, DateTime? updatedAt
+ EventId id, GroupId groupId, EventType type, String title, DateTime startAt, DateTime endAt, String timeZone, String createdBy, String description, EventLocation? location, bool allDay, String? startDate, String? endDate, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway, bool rsvpEnabled, DateTime? rsvpDeadline, List<int> reminderOffsets, bool notifyTeam, bool postToChat, String? seriesId, String? seriesDate, List<String> seriesOverrides, RsvpCounts rsvpCounts, RsvpCounts staffCounts, DateTime? canceledAt, String? canceledBy, String cancelNote, DateTime? createdAt, DateTime? updatedAt
 });
 
 
@@ -396,7 +402,7 @@ class __$EventCopyWithImpl<$Res>
 
 /// Create a copy of Event
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? type = null,Object? title = null,Object? startAt = null,Object? endAt = null,Object? timeZone = null,Object? createdBy = null,Object? description = null,Object? location = freezed,Object? allDay = null,Object? startDate = freezed,Object? endDate = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? seriesId = freezed,Object? seriesDate = freezed,Object? seriesOverrides = null,Object? rsvpCounts = null,Object? staffCounts = null,Object? canceledAt = freezed,Object? canceledBy = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? type = null,Object? title = null,Object? startAt = null,Object? endAt = null,Object? timeZone = null,Object? createdBy = null,Object? description = null,Object? location = freezed,Object? allDay = null,Object? startDate = freezed,Object? endDate = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? seriesId = freezed,Object? seriesDate = freezed,Object? seriesOverrides = null,Object? rsvpCounts = null,Object? staffCounts = null,Object? canceledAt = freezed,Object? canceledBy = freezed,Object? cancelNote = null,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(_Event(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as EventId,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -426,7 +432,8 @@ as List<String>,rsvpCounts: null == rsvpCounts ? _self.rsvpCounts : rsvpCounts /
 as RsvpCounts,staffCounts: null == staffCounts ? _self.staffCounts : staffCounts // ignore: cast_nullable_to_non_nullable
 as RsvpCounts,canceledAt: freezed == canceledAt ? _self.canceledAt : canceledAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,canceledBy: freezed == canceledBy ? _self.canceledBy : canceledBy // ignore: cast_nullable_to_non_nullable
-as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as String?,cancelNote: null == cancelNote ? _self.cancelNote : cancelNote // ignore: cast_nullable_to_non_nullable
+as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -1014,6 +1021,282 @@ going: null == going ? _self.going : going // ignore: cast_nullable_to_non_nulla
 as int,maybe: null == maybe ? _self.maybe : maybe // ignore: cast_nullable_to_non_nullable
 as int,notGoing: null == notGoing ? _self.notGoing : notGoing // ignore: cast_nullable_to_non_nullable
 as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$CancelOptions {
+
+/// Tell the team, as a cancel always did.
+ bool get notify;/// Post the event's card in the chat, from whoever cancels it.
+ bool get postToChat;/// One line ([cleanCancelNote]); '' for none.
+ String get note;
+/// Create a copy of CancelOptions
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CancelOptionsCopyWith<CancelOptions> get copyWith => _$CancelOptionsCopyWithImpl<CancelOptions>(this as CancelOptions, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CancelOptions;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CancelOptions&&(identical(other.notify, _this.notify) || other.notify == _this.notify)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.note, _this.note) || other.note == _this.note));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as CancelOptions;
+  return Object.hash(runtimeType,_this.notify,_this.postToChat,_this.note);
+}
+
+@override
+String toString() {
+  final _this = this as CancelOptions;
+  return 'CancelOptions(notify: ${_this.notify}, postToChat: ${_this.postToChat}, note: ${_this.note})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CancelOptionsCopyWith<$Res>  {
+  factory $CancelOptionsCopyWith(CancelOptions value, $Res Function(CancelOptions) _then) = _$CancelOptionsCopyWithImpl;
+@useResult
+$Res call({
+ bool notify, bool postToChat, String note
+});
+
+
+
+
+}
+/// @nodoc
+class _$CancelOptionsCopyWithImpl<$Res>
+    implements $CancelOptionsCopyWith<$Res> {
+  _$CancelOptionsCopyWithImpl(this._self, this._then);
+
+  final CancelOptions _self;
+  final $Res Function(CancelOptions) _then;
+
+/// Create a copy of CancelOptions
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? notify = null,Object? postToChat = null,Object? note = null,}) {
+  return _then(CancelOptions(
+notify: null == notify ? _self.notify : notify // ignore: cast_nullable_to_non_nullable
+as bool,postToChat: null == postToChat ? _self.postToChat : postToChat // ignore: cast_nullable_to_non_nullable
+as bool,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [CancelOptions].
+extension CancelOptionsPatterns on CancelOptions {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _CancelOptions value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _CancelOptions() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _CancelOptions value)  $default,){
+final _that = this;
+switch (_that) {
+case _CancelOptions():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _CancelOptions value)?  $default,){
+final _that = this;
+switch (_that) {
+case _CancelOptions() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool notify,  bool postToChat,  String note)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _CancelOptions() when $default != null:
+return $default(_that.notify,_that.postToChat,_that.note);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool notify,  bool postToChat,  String note)  $default,) {final _that = this;
+switch (_that) {
+case _CancelOptions():
+return $default(_that.notify,_that.postToChat,_that.note);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool notify,  bool postToChat,  String note)?  $default,) {final _that = this;
+switch (_that) {
+case _CancelOptions() when $default != null:
+return $default(_that.notify,_that.postToChat,_that.note);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _CancelOptions implements CancelOptions {
+  const _CancelOptions({this.notify = true, this.postToChat = false, this.note = ''});
+  
+
+/// Tell the team, as a cancel always did.
+@override@JsonKey() final  bool notify;
+/// Post the event's card in the chat, from whoever cancels it.
+@override@JsonKey() final  bool postToChat;
+/// One line ([cleanCancelNote]); '' for none.
+@override@JsonKey() final  String note;
+
+/// Create a copy of CancelOptions
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CancelOptionsCopyWith<_CancelOptions> get copyWith => __$CancelOptionsCopyWithImpl<_CancelOptions>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CancelOptions&&(identical(other.notify, notify) || other.notify == notify)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.note, note) || other.note == note));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,notify,postToChat,note);
+}
+
+@override
+String toString() {
+    return 'CancelOptions(notify: $notify, postToChat: $postToChat, note: $note)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CancelOptionsCopyWith<$Res> implements $CancelOptionsCopyWith<$Res> {
+  factory _$CancelOptionsCopyWith(_CancelOptions value, $Res Function(_CancelOptions) _then) = __$CancelOptionsCopyWithImpl;
+@override @useResult
+$Res call({
+ bool notify, bool postToChat, String note
+});
+
+
+
+
+}
+/// @nodoc
+class __$CancelOptionsCopyWithImpl<$Res>
+    implements _$CancelOptionsCopyWith<$Res> {
+  __$CancelOptionsCopyWithImpl(this._self, this._then);
+
+  final _CancelOptions _self;
+  final $Res Function(_CancelOptions) _then;
+
+/// Create a copy of CancelOptions
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? notify = null,Object? postToChat = null,Object? note = null,}) {
+  return _then(_CancelOptions(
+notify: null == notify ? _self.notify : notify // ignore: cast_nullable_to_non_nullable
+as bool,postToChat: null == postToChat ? _self.postToChat : postToChat // ignore: cast_nullable_to_non_nullable
+as bool,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

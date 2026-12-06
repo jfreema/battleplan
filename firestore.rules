@@ -857,16 +857,22 @@ service cloud.firestore {
         && incoming().get('messageId', null) == null
         && incoming().get('canceledAt', null) == null
         && incoming().get('canceledBy', null) == null
+        && incoming().get('cancelNotify', null) == null
+        && incoming().get('cancelPost', null) == null
+        && incoming().get('cancelNote', null) == null
         && validEvent(incoming());
       // SCHED-6, SCHED-7: admins and super admins, or the member who made
       // it ("own only", §3, even after members may no longer create
       // events). Series events change only through saveEventSeries. Cancel
-      // sets canceledAt once (to now) and never clears it.
+      // sets canceledAt once (to now) and never clears it. How it's done
+      // (#171) is written with it and never after: cancelNotify (false
+      // tells nobody), cancelPost (true puts the card in the chat), and
+      // cancelNote, which the events trigger reads.
       allow update: if eventEditorOk(resource.data)
         && !changed().hasAny(['groupId', 'rsvpFor', 'createdBy', 'createdAt', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'seriesId', 'seriesDate',
             'seriesOverrides', 'notifyTeam', 'postToChat'])
-        && (!changed().hasAny(['canceledAt', 'canceledBy'])
+        && (!changed().hasAny(['canceledAt', 'canceledBy', 'cancelNotify', 'cancelPost', 'cancelNote'])
             || (resource.data.get('canceledAt', null) == null
                 && incoming().canceledAt == request.time && incoming().canceledBy == uid()))
         && validEvent(incoming());
@@ -895,8 +901,8 @@ service cloud.firestore {
             'startAt', 'endAt', 'startDate', 'endDate', 'timeZone', 'arriveMinutesBefore',
             'opponent', 'homeAway', 'rsvpEnabled', 'rsvpFor', 'rsvpDeadline', 'reminderOffsets',
             'notifyTeam', 'postToChat', 'seriesId', 'seriesDate', 'seriesOverrides', 'rsvpCounts',
-            'staffCounts', 'nextReminderAt', 'messageId', 'canceledAt', 'canceledBy', 'createdBy',
-            'createdAt', 'updatedAt'])
+            'staffCounts', 'nextReminderAt', 'messageId', 'canceledAt', 'canceledBy', 'cancelNotify',
+            'cancelPost', 'cancelNote', 'createdBy', 'createdAt', 'updatedAt'])
         && e.type in ['game', 'practice', 'meeting', 'social', 'other']
         && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 100
         && e.description is string && e.description.size() <= 2000
@@ -916,6 +922,10 @@ service cloud.firestore {
         && e.reminderOffsets.hasOnly([15, 60, 120, 1440, 2880, 10080])
         && e.reminderOffsets.toSet().size() == e.reminderOffsets.size()
         && e.notifyTeam is bool && e.postToChat is bool
+        && (e.get('cancelNotify', null) == null || e.cancelNotify is bool)
+        && (e.get('cancelPost', null) == null || e.cancelPost is bool)
+        && (e.get('cancelNote', null) == null
+            || (e.cancelNote is string && e.cancelNote.size() <= 200))
         && e.updatedAt == request.time;
     }
     // A place: a name or an address, or none at all.

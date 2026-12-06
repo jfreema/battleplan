@@ -1424,6 +1424,85 @@ void main() {
     });
   });
 
+  group('canceling (SCHED-7, #171)', () {
+    final now = DateTime.utc(2026, 10, 13, 12);
+    Event starting(Duration from, {Duration length = _ninetyMinutes}) => Event(
+      id: const EventId('e'),
+      groupId: const GroupId('g'),
+      type: EventType.practice,
+      title: 'Practice',
+      startAt: now.add(from),
+      endAt: now.add(from + length),
+      timeZone: 'America/Chicago',
+      createdBy: 'coach',
+    );
+
+    test('Post to chat starts checked for an event within a week that '
+        "isn't over, and unchecked further off", () {
+      expect(cancelPostWithin, const Duration(days: 7));
+      expect(
+        starting(const Duration(days: 3)).cancelPostsByDefault(now),
+        isTrue,
+      );
+      expect(
+        starting(const Duration(days: 7)).cancelPostsByDefault(now),
+        isTrue,
+      );
+      expect(
+        starting(const Duration(days: 7, minutes: 1)).cancelPostsByDefault(now),
+        isFalse,
+      );
+      expect(
+        starting(const Duration(days: 30)).cancelPostsByDefault(now),
+        isFalse,
+      );
+      // Under way: the team is there, or on its way.
+      expect(
+        starting(const Duration(minutes: -30)).cancelPostsByDefault(now),
+        isTrue,
+      );
+      // Over: nobody is waiting on it.
+      expect(
+        starting(const Duration(hours: -3)).cancelPostsByDefault(now),
+        isFalse,
+      );
+      expect(
+        starting(const Duration(minutes: -90)).cancelPostsByDefault(now),
+        isFalse,
+      );
+    });
+
+    test('a cancel tells the team and posts nothing unless it says '
+        'otherwise', () {
+      const how = CancelOptions();
+      expect(how.notify, isTrue);
+      expect(how.postToChat, isFalse);
+      expect(how.note, isEmpty);
+      expect(
+        const CancelOptions(notify: false, note: 'Rained out'),
+        const CancelOptions(notify: false, note: 'Rained out'),
+      );
+    });
+
+    test('a note is one tidy line, no longer than the most, cut between '
+        'characters', () {
+      expect(
+        cleanCancelNote('  Rained out,\n makeup   TBD '),
+        'Rained out, makeup TBD',
+      );
+      expect(cleanCancelNote('   '), isEmpty);
+      expect(Limits.eventCancelNoteMax, 200);
+      expect(cleanCancelNote('x' * 200), 'x' * 200);
+      expect(cleanCancelNote('x' * 300), 'x' * 200);
+      // An emoji is two of the server's units: it's kept whole or not at
+      // all.
+      expect(cleanCancelNote('${'x' * 199}🌧 off'), 'x' * 199);
+      expect(cleanCancelNote('${'x' * 198}🌧 off'), '${'x' * 198}🌧');
+      expect(cleanCancelNote('${'x' * 195} rain today'), '${'x' * 195} rain');
+      expect(cleanCancelNote('${'x' * 199} rain'), 'x' * 199);
+    });
+  });
+
   test('the .ics file for the web download (SCHED-10)', () {
     final ics = buildIcs(
       CalendarEntry(

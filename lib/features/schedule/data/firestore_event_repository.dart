@@ -237,13 +237,26 @@ class FirestoreEventRepository implements EventRepository {
   });
 
   @override
-  Future<void> cancelEvent(Event event, UserId by) => _write(
-    () => _events.doc(event.id.value).update({
-      'canceledAt': FieldValue.serverTimestamp(),
-      'canceledBy': by.value,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }),
-  );
+  Future<void> cancelEvent(
+    Event event,
+    UserId by, {
+    CancelOptions options = const CancelOptions(),
+  }) {
+    final note = cleanCancelNote(options.note);
+    return _write(
+      () => _events.doc(event.id.value).update({
+        'canceledAt': FieldValue.serverTimestamp(),
+        'canceledBy': by.value,
+        // How it's done (#171), which the events trigger reads. Only what
+        // differs from a cancel as it always was: the team told, nothing
+        // posted, no note.
+        if (!options.notify) 'cancelNotify': false,
+        if (options.postToChat) 'cancelPost': true,
+        if (note.isNotEmpty) 'cancelNote': note,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }),
+    );
+  }
 
   @override
   Future<void> deleteEvent(Event event) =>
@@ -356,11 +369,16 @@ class FirestoreEventRepository implements EventRepository {
   Future<SeriesResult> cancelSeries(
     EventId eventId,
     SeriesScope scope, {
+    CancelOptions options = const CancelOptions(),
     bool dryRun = false,
   }) => _callSeries({
     'action': 'cancel',
     'eventId': eventId.value,
     'scope': scope.value,
+    // How it's done (#171).
+    'notify': options.notify,
+    'postToChat': options.postToChat,
+    'note': cleanCancelNote(options.note),
     'dryRun': dryRun,
   });
 
@@ -515,6 +533,10 @@ Event eventFromFirestore(String id, Map<String, dynamic> x) {
             ? DateTime.now()
             : null),
     canceledBy: x['canceledBy'] as String?,
+    cancelNote: switch (x['cancelNote']) {
+      final String note => cleanCancelNote(note),
+      _ => '',
+    },
     createdBy: x['createdBy'] as String? ?? '',
     createdAt: _time(x['createdAt']),
     updatedAt: _time(x['updatedAt']),

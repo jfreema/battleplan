@@ -46,6 +46,10 @@ abstract class Message with _$Message {
     /// An event card posted again by hand as a reminder (SCHED-8).
     @Default(false) bool reminder,
 
+    /// On the card a cancel posts (#171): how many events it canceled,
+    /// the card's own first; 0 on every other message.
+    @Default(0) int canceledCount,
+
     /// The quote a reply shows, written by the server (CHAT-13, D25).
     ReplyPreview? replyPreview,
 

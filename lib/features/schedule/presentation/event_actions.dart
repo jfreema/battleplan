@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/calendar.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
-import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -77,37 +77,23 @@ String failureText(AppLocalizations l10n, AppFailure e) => switch (e) {
 };
 
 /// Cancels [event] after asking, for a series this one or the rest
-/// (SCHED-7). Returns true if it was canceled.
+/// (SCHED-7), and how ([askCancel], #171). Returns true if it was
+/// canceled.
 Future<bool> cancelEventFlow(
   BuildContext context,
   WidgetRef ref,
   Event event,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final repo = ref.read(eventRepositoryProvider);
   SeriesScope? scope;
   if (event.inSeries) {
     scope = await askSeriesScope(context, l10n.seriesCancelTitle);
     if (scope == null || !context.mounted) return false;
   }
-  final ok = await showConfirmDialog(
-    context,
-    title: scope == SeriesScope.following
-        ? l10n.eventCancelFollowingTitle
-        : l10n.eventCancelTitle,
-    message: l10n.eventCancelBody,
-    confirmLabel: l10n.eventCancel,
-    cancelLabel: l10n.eventKeep,
-    destructive: true,
-  );
-  if (!ok) return false;
+  final how = await askCancel(context, event, scope: scope);
+  if (how == null || !context.mounted) return false;
   try {
-    if (scope == null) {
-      final uid = ref.read(authUserProvider).value!.uid;
-      await repo.cancelEvent(event, UserId(uid));
-    } else {
-      await repo.cancelSeries(event.id, scope);
-    }
+    await _cancel(ref, event, scope, how);
     return true;
   } on AppFailure catch (e) {
     if (context.mounted) showAppSnackBar(context, failureText(l10n, e));
@@ -115,12 +101,140 @@ Future<bool> cancelEventFlow(
   }
 }
 
+/// Cancels [event], or with a [scope] its series' event or the rest, as
+/// [how] says.
+Future<void> _cancel(
+  WidgetRef ref,
+  Event event,
+  SeriesScope? scope,
+  CancelOptions how,
+) async {
+  final repo = ref.read(eventRepositoryProvider);
+  if (scope == null) {
+    final uid = ref.read(authUserProvider).value!.uid;
+    await repo.cancelEvent(event, UserId(uid), options: how);
+  } else {
+    await repo.cancelSeries(event.id, scope, options: how);
+  }
+}
+
+/// Asks whether to cancel [event], and how (SCHED-7, #171): a note saying
+/// why, Notify team (checked, as a cancel always told the team), and Post
+/// to chat, checked for an event within a week
+/// ([Event.cancelPostsByDefault]). With both unchecked nobody is told.
+/// Null when they keep the event.
+Future<CancelOptions?> askCancel(
+  BuildContext context,
+  Event event, {
+  SeriesScope? scope,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return showCardDialog<CancelOptions>(
+    context: context,
+    builder: (context) => _CancelDialog(
+      title: scope == SeriesScope.following
+          ? l10n.eventCancelFollowingTitle
+          : l10n.eventCancelTitle,
+      postToChat: event.cancelPostsByDefault(DateTime.now()),
+    ),
+  );
+}
+
+/// The Cancel event question (#171): what canceling does, a note, and the
+/// two checkboxes, as the new event form has them.
+class _CancelDialog extends StatefulWidget {
+  const new({required this.title, required this.postToChat});
+
+  final String title;
+
+  /// Whether Post to chat starts checked.
+  final bool postToChat;
+
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
+
+class _CancelDialogState extends State<_CancelDialog> {
+  final _note = TextEditingController();
+  var _notify = true;
+  late bool _post = widget.postToChat;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(widget.title),
+      // The note's keyboard, or large text, leaves less room than it needs.
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.eventCancelBody),
+          const SizedBox(height: Space.md),
+          TextField(
+            controller: _note,
+            maxLength: Limits.eventCancelNoteMax,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: l10n.eventCancelNote,
+              hintText: l10n.eventCancelNoteHint,
+            ),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(l10n.eventNotifyTeam),
+            value: _notify,
+            onChanged: (v) => setState(() => _notify = v ?? false),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(l10n.eventPostToChat),
+            value: _post,
+            onChanged: (v) => setState(() => _post = v ?? false),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.eventKeep),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: () => Navigator.of(context).pop(
+            CancelOptions(
+              notify: _notify,
+              postToChat: _post,
+              note: cleanCancelNote(_note.text),
+            ),
+          ),
+          child: Text(l10n.eventCancel),
+        ),
+      ],
+    );
+  }
+}
+
 /// What the delete confirmation's buttons do.
 enum _DeleteChoice { delete, cancelInstead }
 
 /// Deletes [event] after asking (SCHED-7): within 7 days it suggests
-/// canceling instead; for a series it asks the scope and says what goes
-/// with it. Returns true if it was deleted.
+/// canceling instead, which asks how as Cancel event does ([askCancel],
+/// #171); for a series it asks the scope and says what goes with it.
+/// Returns true if it was deleted.
 Future<bool> deleteEventFlow(
   BuildContext context,
   WidgetRef ref,
@@ -189,12 +303,8 @@ Future<bool> deleteEventFlow(
   if (choice == null || !context.mounted) return false;
   try {
     if (choice == _DeleteChoice.cancelInstead) {
-      if (scope == null) {
-        final uid = ref.read(authUserProvider).value!.uid;
-        await repo.cancelEvent(event, UserId(uid));
-      } else {
-        await repo.cancelSeries(event.id, scope);
-      }
+      final how = await askCancel(context, event, scope: scope);
+      if (how != null) await _cancel(ref, event, scope, how);
       return false;
     }
     if (scope == null) {

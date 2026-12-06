@@ -792,6 +792,16 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ),
+        // Why it's off, as the person canceling it said (#171).
+        if (event.isCanceled && event.cancelNote.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 3, top: 12),
+            child: Text(
+              event.cancelNote,
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: c.textOnPage, fontWeight: AppFonts.bold),
+            ),
+          ),
       ],
     );
   }

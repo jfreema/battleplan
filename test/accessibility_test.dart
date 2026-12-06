@@ -100,6 +100,8 @@ void main() {
     },
     // The emoji panel in the keyboard's place (CHAT-2, #170).
     'emoji panel': pumpChatEmoji,
+    // The Cancel event question (SCHED-7, #171).
+    'cancel event': pumpEventCancel,
     // Search in the chat (CHAT-20), with a result.
     'chat search': (WidgetTester tester, {required TeamScheme scheme}) async {
       await pumpChat(tester, scheme: scheme);

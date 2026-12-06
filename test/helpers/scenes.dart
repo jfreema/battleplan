@@ -725,6 +725,19 @@ Future<void> pumpEventDetails(
   await tester.pumpAndSettle();
 }
 
+/// The Cancel event question on an event's page (SCHED-7, #171): the
+/// note, Notify team and Post to chat.
+Future<void> pumpEventCancel(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpEventDetails(tester, scheme: scheme);
+  await tester.tap(find.byTooltip('More actions'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Cancel event').last);
+  await tester.pumpAndSettle();
+}
+
 /// A basic group's schedule (TEAM-14): Thunder Parents, 9 members who
 /// each answer for themselves, in the person's scheme.
 Future<void> pumpGroupSchedule(
@@ -828,6 +841,7 @@ final Map<
 >
 goldenScreens = {
   ...mainScreens,
+  'event_cancel': pumpEventCancel,
   'welcome': (tester, {required scheme}) => pumpApp(
     tester,
     auth: FakeAuthRepository(user: coach),

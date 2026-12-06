@@ -21,6 +21,9 @@ import {
 import { followingRule, normalizeTemplate, SaveSeriesInput } from '../../src/schedule/series.js';
 import {
   audienceOf,
+  cancelCardId,
+  cancelNoteOf,
+  cancelOptionsOf,
   countsOf,
   dueReminderOffset,
   eventCanceledBody,
@@ -285,11 +288,41 @@ describe('notification wording (NOTIF-5)', () => {
     expect(seriesCanceledBody(view(), 1)).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM');
   });
 
+  it("adds what the person canceling said, when they said something (#171)", () => {
+    const rained = view({ canceled: true, cancelNote: 'Rained out, makeup TBD' });
+    expect(eventCanceledBody(rained)).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM · Rained out, makeup TBD');
+    expect(eventChangedBody(view(), rained)).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM · Rained out, makeup TBD');
+    expect(seriesCanceledBody(rained, 9)).toBe('Canceled: Practice, 9 events from Tue, Oct 13 · Rained out, makeup TBD');
+    expect(seriesCanceledBody(rained, 1)).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM · Rained out, makeup TBD');
+    expect(eventCanceledBody(view({ canceled: true, cancelNote: '' }))).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM');
+  });
+
+  it('reads a cancel note as one tidy line, and how the cancel asked to be done (#171)', () => {
+    expect(cancelNoteOf('  Rained out,\n makeup   TBD ')).toBe('Rained out, makeup TBD');
+    expect(cancelNoteOf('x'.repeat(300))).toHaveLength(200);
+    // Cut between characters: 199 letters and an emoji keep the letters alone.
+    expect(cancelNoteOf(`${'x'.repeat(199)}🌧️ off`)).toBe('x'.repeat(199));
+    expect(cancelNoteOf(`${'x'.repeat(198)}🌧 off`)).toBe(`${'x'.repeat(198)}🌧`);
+    for (const none of [undefined, null, 7, '', '   ']) expect(cancelNoteOf(none)).toBe('');
+    expect(eventView({ title: 'Practice', cancelNote: ' Rained out ' }).cancelNote).toBe('Rained out');
+    expect(eventView({ title: 'Practice' }).cancelNote).toBe('');
+    // An app from before this writes neither: the team is told, and nothing is posted.
+    expect(cancelOptionsOf({})).toEqual({ notify: true, postToChat: false });
+    expect(cancelOptionsOf({ cancelNotify: false, cancelPost: true })).toEqual({ notify: false, postToChat: true });
+    expect(cancelOptionsOf({ cancelNotify: true, cancelPost: false })).toEqual({ notify: true, postToChat: false });
+    expect(cancelOptionsOf({ cancelNotify: 'no', cancelPost: 'yes' })).toEqual({ notify: true, postToChat: false });
+    expect(cancelCardId('e1')).toBe('e1_canceled');
+  });
+
   it('previews an event card in the switcher', () => {
     expect(lastMessagePreviewOf({ authorName: 'Alex', type: 'event', text: 'Practice · Tue, Oct 13 at 6:00 PM' }).text).toBe(
       'Event: Practice · Tue, Oct 13 at 6:00 PM',
     );
     expect(lastMessagePreviewOf({ authorName: 'Alex', type: 'event', text: '' }).text).toBe('Event');
+    // A cancel's card already says what it is (#171).
+    expect(
+      lastMessagePreviewOf({ authorName: 'Alex', type: 'event', text: 'Canceled: Practice, Tue, Oct 13 at 6:00 PM', canceledCount: 1 }).text,
+    ).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM');
   });
 
   it('reads an event document', () => {
@@ -828,6 +861,19 @@ describe('saveEventSeries input', () => {
     expect(ok(pinned(''))).toBe(false);
     expect(ok({ action: 'cancel', eventId: 'e1', scope: 'all' })).toBe(false);
     expect(ok({ action: 'delete', eventId: 'e1', scope: 'following', dryRun: true })).toBe(true);
+  });
+
+  it('takes a cancel as an app from before #171 sends it: the team told, nothing posted, no note', () => {
+    expect(SaveSeriesInput.parse({ action: 'cancel', eventId: 'e1', scope: 'this' })).toEqual({
+      action: 'cancel', eventId: 'e1', scope: 'this', notify: true, postToChat: false, note: '', dryRun: false,
+    });
+    expect(
+      SaveSeriesInput.parse({ action: 'cancel', eventId: 'e1', scope: 'following', notify: false, postToChat: true, note: 'Rained out' }),
+    ).toMatchObject({ notify: false, postToChat: true, note: 'Rained out' });
+    expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', note: 'x'.repeat(200) })).toBe(true);
+    expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', note: 'x'.repeat(201) })).toBe(false);
+    expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', notify: 'no' })).toBe(false);
+    expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', postToChat: 1 })).toBe(false);
   });
 
   it('keeps game fields to games and times off all-day events', () => {

@@ -821,6 +821,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                       seriesId: m.seriesId,
                       text: m.text,
                       reminder: m.reminder,
+                      canceledCount: m.canceledCount,
                     ),
                   ],
                 )

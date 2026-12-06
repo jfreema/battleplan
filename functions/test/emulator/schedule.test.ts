@@ -528,6 +528,60 @@ describe('canceling and deleting in a series (SCHED-7)', () => {
     expect(await body(changes[0], 'sam')).toMatch(/^Canceled: Practice, 5 events from /);
     const audits = await db().collection(Collections.auditLogs).where('action', '==', 'cancelEventSeries').get();
     expect(audits.size).toBe(1);
+    // Nothing said about the chat (an app from before #171): no card but the series' own.
+    expect((await eventCards()).filter((c) => c.get('canceledCount') !== undefined)).toEqual([]);
+  });
+
+  /** The cancel cards in the chat (#171). */
+  const cancelCards = async () => (await eventCards()).filter((c) => c.get('canceledCount') !== undefined);
+
+  it('cancels one event of a series quietly, with a card in the chat and the note on the event (#171)', async () => {
+    const { upcoming } = await runningSeries();
+    const out = await save('alex', {
+      action: 'cancel', eventId: upcoming[1], scope: 'this', notify: false, postToChat: true, note: '  Rained out,  makeup TBD ',
+    });
+    expect(out.canceled).toBe(1);
+    expect(await eventData(upcoming[1])).toMatchObject({ canceledBy: 'alex', cancelNote: 'Rained out, makeup TBD', nextReminderAt: null });
+    expect((await eventData(upcoming[2]))?.cancelNote).toBeUndefined();
+    expect(await sends('eventChanged')).toEqual([]);
+    const cards = await cancelCards();
+    expect(cards.map((c) => c.id)).toEqual([`${upcoming[1]}_canceled`]);
+    expect(cards[0].data()).toMatchObject({
+      type: 'event', eventId: upcoming[1], seriesId: null, authorId: 'alex', authorName: 'Alex', canceledCount: 1,
+    });
+    expect(cards[0].get('text')).toMatch(/^Canceled: Practice, \w{3}, \w{3} \d+ at 6:00 PM · Rained out, makeup TBD$/);
+  });
+
+  it('cancels the rest of a series with one card and one notification, both with the note (#171)', async () => {
+    const { upcoming } = await runningSeries();
+    await save('alex', { action: 'cancel', eventId: upcoming[2], scope: 'following', notify: true, postToChat: true, note: 'Season over' });
+    for (const id of upcoming.slice(2)) expect((await eventData(id))?.cancelNote).toBe('Season over');
+    const cards = await cancelCards();
+    expect(cards.map((c) => c.id)).toEqual([`${upcoming[2]}_canceled`]);
+    expect(cards[0].data()).toMatchObject({ eventId: upcoming[2], seriesId: null, authorId: 'alex', canceledCount: 5 });
+    expect(cards[0].get('text')).toMatch(/^Canceled: Practice, 5 events from \w{3}, \w{3} \d+ · Season over$/);
+    const changes = await sends('eventChanged');
+    expect(changes).toHaveLength(1);
+    expect(await body(changes[0], 'sam')).toMatch(/^Canceled: Practice, 5 events from .+ · Season over$/);
+  });
+
+  it('cancels the rest of a series silently: no card, nobody told, no note kept (#171)', async () => {
+    const { upcoming } = await runningSeries();
+    const out = await save('alex', { action: 'cancel', eventId: upcoming[2], scope: 'following', notify: false, postToChat: false });
+    expect(out.canceled).toBe(5);
+    for (const id of upcoming.slice(2)) {
+      const e = await eventData(id);
+      expect(e?.canceledAt).toBeInstanceOf(Timestamp);
+      expect(e?.cancelNote).toBeUndefined();
+    }
+    expect(await sends('eventChanged')).toEqual([]);
+    expect(await cancelCards()).toEqual([]);
+    // A dry run with the options writes and posts nothing.
+    const { upcoming: more } = await runningSeries();
+    const dry = await save('alex', { action: 'cancel', eventId: more[0], scope: 'this', postToChat: true, note: 'Maybe', dryRun: true });
+    expect(dry.canceled).toBe(1);
+    expect((await eventData(more[0]))?.canceledAt).toBeNull();
+    expect(await cancelCards()).toEqual([]);
   });
 
   it('deletes one event with its RSVPs and skips its date, without notifying', async () => {
@@ -648,6 +702,55 @@ describe('the events trigger (ARCH §6.4)', () => {
     expect(await centerFor(changes[0])).toEqual(['lee', 'pat', 'sam']);
     expect(await body(changes[0], 'pat')).toMatch(/^Canceled: Practice, /);
     expect((await eventData('e1'))?.nextReminderAt).toBeNull();
+    // An app from before #171 says nothing about the chat: no card.
+    expect(await eventCards()).toHaveLength(0);
+  });
+
+  /** Cancels one-off [id] as the app writes it, with how it asked to be done (#171). */
+  const cancelOneOff = async (id: string, how: object, by = 'alex') =>
+    writeEvent(id, { ...(await eventData(id)), canceledAt: Timestamp.now(), canceledBy: by, updatedAt: Timestamp.now(), ...how });
+
+  it('cancels quietly when asked: nobody is told, and the reminders still stop (#171)', async () => {
+    await writeEvent('e1', oneOff(3 * DAY, { messageId: 'e1' }));
+    await cancelOneOff('e1', { cancelNotify: false, cancelPost: false });
+    expect(await sends('eventChanged')).toEqual([]);
+    expect(await eventCards()).toHaveLength(0);
+    expect((await eventData('e1'))?.nextReminderAt).toBeNull();
+    // A later edit to the canceled event still tells nobody.
+    await writeEvent('e1', { ...(await eventData('e1')), location: null, updatedAt: Timestamp.now() });
+    expect(await sends('eventChanged')).toEqual([]);
+  });
+
+  it("posts the canceled event's card in the chat, from whoever canceled it, with the note and no push of its own (#171)", async () => {
+    await writeEvent('e1', oneOff(3 * DAY, { messageId: 'e1' }));
+    await cancelOneOff('e1', { cancelNotify: true, cancelPost: true, cancelNote: ' Rained out,\n makeup TBD ' }, 'pat');
+    const cards = await eventCards();
+    expect(cards.map((c) => c.id)).toEqual(['e1_canceled']);
+    expect(cards[0].data()).toMatchObject({
+      type: 'event', eventId: 'e1', seriesId: null, authorId: 'pat', authorName: 'Pat', canceledCount: 1, groupId: G,
+    });
+    expect(cards[0].get('text')).toMatch(/^Canceled: Practice, \w{3}, \w{3} \d+ at .+ · Rained out, makeup TBD$/);
+    // Chat search finds it by the note (CHAT-20).
+    expect(cards[0].get('words')).toEqual(expect.arrayContaining(['canceled', 'practice', 'rained', 'makeup']));
+    // The card is no message push; the cancel's own goes out once, with the note, and not to Pat.
+    await notifyNewMessage('e1_canceled', cards[0].data(), 'Thunder', null);
+    expect(await sends('message')).toEqual([]);
+    const changes = await sends('eventChanged');
+    expect(changes).toHaveLength(1);
+    expect(await centerFor(changes[0])).toEqual(['alex', 'lee', 'sam']);
+    expect(await body(changes[0], 'sam')).toMatch(/^Canceled: Practice, .+ · Rained out, makeup TBD$/);
+    // A retried trigger posts no second card.
+    const data = (await eventData('e1'))!;
+    await followUpEventWrite('e1', { ...data, canceledAt: null, canceledBy: null }, data);
+    expect(await eventCards()).toHaveLength(1);
+  });
+
+  it('posts the card without telling anyone, when only the chat was asked for (#171)', async () => {
+    await writeEvent('e1', oneOff(3 * DAY, { messageId: 'e1' }));
+    await cancelOneOff('e1', { cancelNotify: false, cancelPost: true });
+    expect((await eventCards()).map((c) => c.id)).toEqual(['e1_canceled']);
+    expect((await eventCards())[0].get('text')).toMatch(/^Canceled: Practice, \w{3}, \w{3} \d+ at [^·]+$/);
+    expect(await sends('eventChanged')).toEqual([]);
   });
 
   it('names players for guardians (PLAYER-7)', async () => {
