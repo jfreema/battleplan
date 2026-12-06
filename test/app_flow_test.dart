@@ -746,7 +746,7 @@ void main() {
       await tester.tap(find.text('Admin settings'));
       await tester.pumpAndSettle();
       await tester.dragUntilVisible(
-        find.textContaining('builds it as a volunteer'),
+        find.text('Developed by Jared Freeman'),
         find.byType(ListView).last,
         const Offset(0, -300),
       );
@@ -756,7 +756,7 @@ void main() {
   }
 
   testWidgets('Admin settings ends with About: the version, who made it, '
-      "that it's free, and Buy Jared a coffee (TEAM-5)", (tester) async {
+      'and Buy Jared a coffee (TEAM-5)', (tester) async {
     // The web app, the only one that offers it.
     debugShowsBuyCoffee = true;
     addTearDown(() => debugShowsBuyCoffee = null);
@@ -779,7 +779,8 @@ void main() {
     );
     expect(find.text('Version 1.0.0 (build 1)'), findsOneWidget);
     expect(find.text('Developed by Jared Freeman'), findsOneWidget);
-    expect(find.textContaining('builds it as a volunteer'), findsOneWidget);
+    // Not that it's free: that line is gone (#167).
+    expect(find.textContaining('volunteer'), findsNothing);
     await tester.ensureVisible(coffee);
     await tester.pumpAndSettle();
     await tester.tap(coffee);

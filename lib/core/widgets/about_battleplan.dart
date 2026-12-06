@@ -32,7 +32,7 @@ const venmoCardAsset = 'assets/about/venmo.png';
 
 /// About BattlePlan, at the foot of Teams (#167), where everyone finds it,
 /// and at the end of Admin settings (TEAM-5): the version and build, who
-/// made it, that it's free and he volunteers, and Buy Jared a
+/// made it, and Buy Jared a
 /// coffee, which shows his Venmo, on the web only: the App Store allows a
 /// link to pay outside it only in the US, and the app is listed in Canada
 /// too; Google Play generally wants its own billing for tips outside the
@@ -56,11 +56,6 @@ class AboutBattleplan extends ConsumerWidget {
                 : l10n.versionBuildLabel(appBuild.version, appBuild.number),
           ),
           subtitle: Text(l10n.developedBy(developerName)),
-        ),
-        Text(
-          l10n.aboutVolunteer(_developerFirstName),
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         if (showsBuyCoffee) ...[
           const SizedBox(height: Space.md),

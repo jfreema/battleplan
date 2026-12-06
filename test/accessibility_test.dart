@@ -136,7 +136,7 @@ void main() {
           expect(find.text('Join a Team or Group'), findsOneWidget);
         },
     // About BattlePlan, last on Teams (#167): the version and build, who
-    // made it, and that it's free.
+    // made it.
     'teams, About': (WidgetTester tester, {required TeamScheme scheme}) async {
       await pumpChat(tester, scheme: scheme);
       await goTo(tester, '/teams');

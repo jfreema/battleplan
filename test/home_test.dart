@@ -743,8 +743,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('someone who is no admin finds the version and build, who '
-        "made it, and that it's free, last on the page", (tester) async {
+    testWidgets('someone who is no admin finds the version and build and '
+        'who made it, last on the page', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpParent(tester);
       expect(
@@ -753,13 +753,8 @@ void main() {
       );
       expect(find.text('Version 1.5.4 (build 659)'), findsOneWidget);
       expect(find.text('Developed by Jared Freeman'), findsOneWidget);
-      expect(
-        find.text(
-          "BattlePlan is free. Jared builds it as a volunteer and doesn't "
-          'charge for it.',
-        ),
-        findsOneWidget,
-      );
+      // No line saying it's free (owner, 2026-12-06).
+      expect(find.textContaining('volunteer'), findsNothing);
       // Under the default color scheme, and nothing after it.
       expect(
         tester.getTopLeft(find.text('About')).dy,

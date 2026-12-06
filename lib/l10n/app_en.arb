@@ -370,8 +370,6 @@
   "@versionBuildLabel": {"placeholders": {"version": {"type": "String"}, "build": {"type": "String"}}},
   "developedBy": "Developed by {name}",
   "@developedBy": {"placeholders": {"name": {"type": "String"}}},
-  "aboutVolunteer": "BattlePlan is free. {name} builds it as a volunteer and doesn't charge for it.",
-  "@aboutVolunteer": {"placeholders": {"name": {"type": "String"}}},
   "buyCoffee": "Buy {name} a coffee",
   "@buyCoffee": {"placeholders": {"name": {"type": "String"}}},
   "buyCoffeeBody": "BattlePlan is free, with no ads. If it helps your team, you can thank {name} with a coffee on Venmo.",
