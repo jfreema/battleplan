@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Draws the BattlePlan mark, All Sports (SPEC §7.1), in every form it ships.
+"""Draws the BattlePlan mark, BP Tank (SPEC §7.1), in every form it ships.
 
-All Sports is the app's B as a tank: a heavy leaning coral B riding a track
-whose three wheels are a basketball, a soccer ball and a baseball, its gun
-pointing up and to the right, every part in a thick ink edge on a hard ink
-shadow, on an Army green tile under a dot grid (the owner's pick, 2026-11-27,
-option 25 of the icon options: "let's do #25 instead."). Three balls, because
-the app is for every sport. The B and its gun are the app's coral and the
-basketball is yellow: option 25 had them yellow and orange, and the owner
-asked to see it "if the yellow were coral instead and what was coral was
-yellow", then took that ("Go ahead make the change from yellow to coral.").
+BP Tank is the app's initials as a tank: a heavy leaning coral B and P side by
+side as its body, riding a long track whose four wheels are an orange
+basketball, a soccer ball, a volleyball and a baseball, its gun out of the P's
+shoulder, pointing up and to the right, every part in a thick ink edge on a
+hard ink shadow, on Candy Pop's royal blue tile under a dot grid (the owner's
+pick, 2026-12-06, option 26 of the second round of icon options, #172: "lets
+chagne the app's icon to 26 with it being transparent where possible but royal
+blue background where not possible and where it wont conflict. the app icons
+on iOS and android should be the royal blue backgrounds."). Four balls,
+because the app is for every sport. It follows All Sports (option 25, #119 and
+#121), the same tank with a B alone and three balls on an Army green tile.
 
 Run from anywhere; it writes, all on the 1024 grid:
 
@@ -31,11 +33,10 @@ Run from anywhere; it writes, all on the 1024 grid:
   website/wordmark.svg         the name beside or under the logo: "BattlePlan"
                                in Lilita One's bubbly letters, white on a
                                navy drop, as Candy Pop's header titles were
-  website/favicon.svg          the tank on the rounded tile, an app icon on a
-                               page (the landing page; the web app's and the
-                               website's 32 px favicon PNGs)
+  website/favicon.svg          the tank on the rounded tile: the web app's
+                               and the website's 32 px favicon PNGs
   website/favicon-small.svg    the browser-tab icon, simplified for 16 px:
-  web/favicon-small.svg        the B, its gun, the track and the three balls
+  web/favicon-small.svg        the B and P, the gun, the track and the balls
                                as plain discs, with heavy edges and no shadow
                                or tile
   web/index.html               the web app's loading mark, inline: the logo
@@ -44,17 +45,21 @@ Run from anywhere; it writes, all on the 1024 grid:
                                the name painted in Flutter from the same
                                shapes (the sign-in screen's)
 
-Only the app icons sit on the tile: Apple refuses an app icon with any
-transparency, and Android draws every icon on a background layer. On the tile
-the track is black. Off it, the track is the tile's own Army green
+Only what has to be an app icon sits on the tile, and everything else is
+see-through (the owner: "transparent where possible but royal blue background
+where not possible"): Apple refuses an app icon with any transparency, and
+Android draws every icon on a background layer, so the iOS and Android icons,
+the web app's icons and the PNG favicons are on the royal blue tile; the
+website's logo, its landing page, the sign-in, splash and loading screens are
+not. On the tile the track is black. Off it, the track is Army green
 (OFF_TILE): the logo is mostly seen on black pages (the website's header, the
-splash and loading screens, the sign-in screen in Noir), where a black track
+splash and loading screens, the sign-in screen in Black), where a black track
 in a black edge would not be seen at all, and the owner didn't want a thin
 light outline round the mark to show it.
 
 tools/brand_icons.sh then renders the SVGs and makes every icon and splash
 size from them. Only the standard library is needed: the B is Kanit Black
-Italic's own outline and the name is Lilita One's, both copied in below.
+Italic's own outlines of B and P and the name is Lilita One's, all copied in below.
 """
 import math
 import pathlib
@@ -64,34 +69,40 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# ---- colors: the app's ink and coral on Army green, and the three balls' own ----
+# ---- colors: the app's ink and coral on Candy Pop's royal blue, and the four balls' own ----
 INK = '#0B0B0A'          # every edge, and the hard shadow under the tank
 WHITE = '#FFFFFF'        # the shine on the barrel
-ARMY = '#4A5327'         # the tile: Army green
-GLOW = '#74803C'         # a lighter green behind the tank, GLOW_ALPHA at the tile's
-GLOW_ALPHA = 0.85        # centre and gone by GLOW_R of its width
+ROYAL = '#1748D4'        # the tile: Candy Pop's royal blue (#172; Army green #4A5327 for All Sports)
+GLOW = '#4A7BFF'         # a lighter blue behind the tank, GLOW_ALPHA at the tile's
+GLOW_ALPHA = 0.70        # centre and gone by GLOW_R of its width
 GLOW_R = 0.66
-DOT = '#1F2410'          # the tile's dot grid, at DOT_ALPHA
-DOT_ALPHA = 0.30
-LETTER = ('#FF9480', '#F2644C')            # the B, from its top to its foot: the app's coral (#FF7F66) between them
+DOT = '#0B1640'          # the tile's dot grid, Candy Pop's navy, at DOT_ALPHA
+DOT_ALPHA = 0.25
+LETTER = ('#FF9480', '#F2644C')            # the B and P, from top to foot: the app's coral (#FF7F66) between them
 BARREL = ('#FF9480', '#E9573F')            # the gun's barrel, across it
 MUZZLE = '#F2644C'
 TRACK, TREAD = '#161612', '#3A3A32'        # on the tile: the track, and the lugs round its inside
 OFF_TILE = dict(track='#4A5327', tread='#2F3619')   # off the tile: the track in Army green, darker lugs
-# Each ball: its face, its shade, its markings. The basketball is yellow, not a basketball's
-# orange, which is too near the B's coral to tell from it at an icon's size.
-BASKETBALL = ('#FFDD55', '#EDAE00', '#2A1606')
+# Each ball: its face, its shade, its markings. The basketball is a basketball's own orange (the
+# owner's ask for option 26: "make the basketball orange"; All Sports had it yellow).
+BASKETBALL = ('#FF9A3C', '#D9661A', '#2A1606')
 SOCCER = ('#FFFFFF', '#D9DCE0', '#17181B')
 BASEBALL = ('#FFF8EA', '#E6DAC0', '#D92B2B')
+VOLLEYBALL = ('#FFFFFF', '#D6DCEA', '#1748D4')   # white panels, royal blue seams
 NAVY = '#0B1640'         # the name's hard drop, and its edge on a light page
 
-# ---- the B: Kanit Black Italic's glyph (SIL Open Font License 1.1, Cadson Demak), in font ----
-# units (1000 per em, y up from the baseline), and the box round it.
+# ---- the B and P: Kanit Black Italic's glyphs (SIL Open Font License 1.1, Cadson Demak), in font ----
+# units (1000 per em, y up from the baseline), and the box round them. The P starts at P_AT: the B's
+# advance (663) plus the font's kerning (none) less 20, set a little tighter than the font sets them.
 B_GLYPH = ('M-21 0L115 644L497 644Q574 644 622.5 604Q671 564 671 499Q671 479 667 462Q657 414 633.5 380Q610 346 578 326'
            'Q605 312 621 291.5Q637 271 637 236Q637 227 635.5 216.5Q634 206 632 195Q613 104 548.5 52Q484 0 365 0Z'
            'M290 397L380 397Q428 397 437 440Q438 444 438 450Q438 480 398 480L308 480Z'
            'M240 164L330 164Q378 164 387 207Q388 210 388 213Q388 216 388 218Q388 247 348 247L258 247Z')
-B_BOX = (-21, 0, 671, 644)
+P_GLYPH = ('M-21 0L115 644L477 644Q544 644 587.5 619.5Q631 595 653 552.5Q675 510 675 456Q675 441 673.5 425.5Q672 410 668 393'
+           'Q653 323 615.5 266.5Q578 210 516.5 177Q455 144 367 144L251 144L221 0Z'
+           'M291 333L350 333Q379 333 397.5 349Q416 365 422 393Q425 405 425 414Q425 455 380 455L317 455Z')
+P_AT = 643
+BP_BOX = (-21, 0, 1318, 644)
 
 # ---- the name: Lilita One's letters for "BattlePlan" (SIL Open Font License 1.1, Juan Montoreano), ----
 # the bubbly title font of the Candy Pop scheme's header before Boot Camp Mix (#85): font units, 1000 per
@@ -133,12 +144,13 @@ def _num(v):
     return '0' if out in ('-0', '') else out
 
 
-def b_path(h, cx, cy):
-    """The B, h tall, its box centred on (cx, cy), as an absolute M/L/Q/Z path."""
-    k = h / (B_BOX[3] - B_BOX[1])
-    X = lambda x: _num(cx + (x - (B_BOX[0] + B_BOX[2]) / 2) * k)
-    Y = lambda y: _num(cy - (y - (B_BOX[1] + B_BOX[3]) / 2) * k)
-    t, i, d = _tokens(B_GLYPH), 0, []
+def glyph_path(glyph, shift, h, cx, cy, squeeze):
+    """One of the two letters, moved `shift` along the line, as an absolute M/L/Q/Z path: the pair's
+    box h tall and centred on (cx, cy), its width times `squeeze`."""
+    k = h / (BP_BOX[3] - BP_BOX[1])
+    X = lambda x: _num(cx + (x + shift - (BP_BOX[0] + BP_BOX[2]) / 2) * k * squeeze)
+    Y = lambda y: _num(cy - (y - (BP_BOX[1] + BP_BOX[3]) / 2) * k)
+    t, i, d = _tokens(glyph), 0, []
     while i < len(t):
         c = t[i]; i += 1
         if c in 'ML':
@@ -222,26 +234,30 @@ def edged(shape, fill, edge, ink=INK):
     return [draw(shape, ink, ink, 2 * edge), draw(shape, fill)]
 
 
-# ---- the tank, in the art's own grid: the 1024 tile as the owner picked it ----
-B_AT = (500, 452, 446)                    # the B: its height, and its box's centre
-TRACK_PTS = [(236, 676), (792, 676), (876, 746), (810, 876), (222, 876), (152, 746)]
+# ---- the tank, in the art's own grid: option 26 as the owner picked it, before ART_PLACE fits it to the tile ----
+BP_AT = (460, 475, 400, 0.82)             # the letters: their height, their box's centre, and squeezed to 82% wide
+TRACK_PTS = [(106.9, 602), (893.1, 602), (977.1, 668.5), (911.1, 792), (92.9, 792), (22.9, 668.5)]
 TRACK_RADII = [40, 40, 60, 70, 70, 60]
-GUN_AT = [('t', 604, 352), ('r', -13, 0, 0)]     # the gun's own frame: out of the B's shoulder, 13 degrees up
-BARREL_BOX = ('rrect', 0, -34, 300, 68, 8)
-MUZZLE_BOX = ('rrect', 276, -50, 84, 100, 16)
-WHEELS = ((306, 778), (514, 778), (722, 778))    # where the three balls sit in the track
-WHEEL_R = 68
+GUN_AT = [('t', 787.1, 266), ('r', -28, 0, 0)]   # the gun's own frame: out of the P's shoulder, 28 degrees up
+BARREL_BOX = ('rrect', 0, -34, 260, 68, 8)
+MUZZLE_BOX = ('rrect', 236, -50, 84, 100, 16)
+WHEELS = ((142.9, 699), (381, 699), (619, 699), (857.1, 699))   # where the four balls sit in the track
+WHEEL_R = 74
 EDGE = 26                                 # the ink edge round every part
 SHADOW = (22, 26)                         # the hard shadow, down and to the right
+# The art's grid is wider than the tile (the long track and the gun): scaled by k about this point and
+# moved to the tile's middle, it sits where option 26 had it.
+ART_PLACE = (0.7725, (569.0, 444.8))
 
 # What the art covers on the tile, shadow and all (measured from a render), and the smallest circle
 # round it: the icons that are cropped to a circle place the art by these.
-ART_BOX = (142, 170, 1011, 928)
-ART_CIRCLE = (582.5, 544.5, 506)
+ART_BOX = (83, 208, 950, 821)
+ART_CIRCLE = (510, 493.5, 480.5)
 
 
-def _b():
-    return ('path', b_path(*B_AT))
+def _letters():
+    h, cx, cy, sq = BP_AT
+    return [('path', glyph_path(B_GLYPH, 0, h, cx, cy, sq)), ('path', glyph_path(P_GLYPH, P_AT, h, cx, cy, sq))]
 
 
 def _track():
@@ -324,27 +340,41 @@ def baseball(x, y, r, turn):
     return ball(x, y, r, BASEBALL, turn, [draw(('path', arc1 + arc2), None, col, 7), draw(('path', stitches1 + stitches2), None, col, 9)])
 
 
+def volleyball(x, y, r, turn):
+    """A volleyball: three seams curling out from the middle, each with a shorter one beside it."""
+    col, d = VOLLEYBALL[2], ''
+    for i in range(3):
+        a = math.radians(turn + 120 * i)
+        ca, sa = math.cos(a), math.sin(a)
+        p = lambda u, v: (x + (u * ca - v * sa) * r, y + (u * sa + v * ca) * r)
+        for (u0, v0), (u1, v1), (u2, v2) in (((0, 0), (.55, .35), (1.05, .1)), ((.3, .55), (.75, .55), (.85, .75))):
+            d += 'M%s %sQ%s %s %s %s' % tuple(_num(c) for c in p(u0, v0) + p(u1, v1) + p(u2, v2))
+    return ball(x, y, r, VOLLEYBALL, turn, [draw(('path', d), None, col, 8)])
+
+
 def wheels(plain=False):
-    """The tank's three wheels, one for each of three sports: a basketball, a soccer ball and a
-    baseball. `plain` draws them for 16 px: just each ball's face in a heavy ink edge."""
-    (x1, y1), (x2, y2), (x3, y3) = WHEELS
+    """The tank's four wheels, one for each of four sports: a basketball, a soccer ball, a volleyball
+    and a baseball. `plain` draws them for 16 px: just each ball's face in a heavy ink edge."""
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = WHEELS
     if plain:
-        return [op for (x, y), colors in zip(WHEELS, (BASKETBALL, SOCCER, BASEBALL))
+        return [op for (x, y), colors in zip(WHEELS, (BASKETBALL, SOCCER, VOLLEYBALL, BASEBALL))
                 for op in [draw(('circle', x, y, WHEEL_R), colors[0], INK, 22)]]
-    return basketball(x1, y1, WHEEL_R, -24) + soccer_ball(x2, y2, WHEEL_R, 14) + baseball(x3, y3, WHEEL_R, 64)
+    return (basketball(x1, y1, WHEEL_R, -24) + soccer_ball(x2, y2, WHEEL_R, 14)
+            + volleyball(x3, y3, WHEEL_R, 10) + baseball(x4, y4, WHEEL_R, 64))
 
 
 def tank(edge=EDGE, plain=False, track=TRACK, tread=TREAD):
-    """The tank itself: the gun behind, the B, the track over the B's foot, and the wheels. `plain`
+    """The tank itself: the gun behind, the B and P, the track over their feet, and the wheels. `plain`
     leaves out what a 16 px drawing can't show: the barrel's shine, the lugs and the balls' markings."""
-    b, belt = _b(), _track()
+    belt = _track()
     ops = [('push', GUN_AT)]
     ops += edged(BARREL_BOX, ('blend', 0, -34, 0, 34) + BARREL, edge)
     if not plain:
-        ops.append(draw(('path', 'M90 -20L260 -20'), None, WHITE, 9, .5))
+        ops.append(draw(('path', 'M90 -20L%g -20' % (BARREL_BOX[3] - 40)), None, WHITE, 9, .5))
     ops += edged(MUZZLE_BOX, MUZZLE, edge) + [('pop',)]
-    top, foot = B_AT[2] - B_AT[0] / 2, B_AT[2] + B_AT[0] / 2
-    ops += edged(b, ('blend', 0, top, 0, foot) + LETTER, edge)
+    top, foot = BP_AT[2] - BP_AT[0] / 2, BP_AT[2] + BP_AT[0] / 2
+    for letter in _letters():
+        ops += edged(letter, ('blend', 0, top, 0, foot) + LETTER, edge)
     ops += edged(belt, track, edge)
     if not plain:
         ops += [('push', []), ('clip', belt),
@@ -354,14 +384,17 @@ def tank(edge=EDGE, plain=False, track=TRACK, tread=TREAD):
 
 def under(color, reach, shift=(0, 0)):
     """The tank's whole outline in one color, `reach` out from every part: shifted, its hard shadow."""
-    return [('push', [('t',) + tuple(shift)]), draw(_b(), color, color, 2 * reach), draw(_track(), color, color, 2 * reach),
+    return [('push', [('t',) + tuple(shift)])] + [draw(l, color, color, 2 * reach) for l in _letters()] + [
+            draw(_track(), color, color, 2 * reach),
             ('push', GUN_AT), draw(BARREL_BOX, color, color, 2 * reach), draw(MUZZLE_BOX, color, color, 2 * reach),
             ('pop',), ('pop',)]
 
 
 def art(**kw):
-    """All Sports as it's seen everywhere: the tank in its thick ink edge, on its hard ink shadow."""
-    return under(INK, EDGE, SHADOW) + tank(**kw)
+    """BP Tank as it's seen everywhere: the tank in its thick ink edge, on its hard ink shadow,
+    fitted to the tile."""
+    k, centre = ART_PLACE
+    return placed(under(INK, EDGE, SHADOW) + tank(**kw), k, centre)
 
 
 def placed(ops, k, centre, to=(512, 512)):
@@ -375,10 +408,10 @@ def in_circle(ops, r):
 
 
 def tile(rounded=False, box=(0, 0, 1024, 1024)):
-    """The tile: Army green, a lighter green in the middle, and the dot grid over both."""
+    """The tile: royal blue, a lighter blue in the middle, and the dot grid over both."""
     x0, y0, x1, y1 = box
     shape = ('rrect', x0, y0, x1 - x0, y1 - y0, 224 if rounded else 0)
-    return [('clip', shape), draw(shape, ARMY), ('glow', 512, 512, round(GLOW_R * 1024, 1), GLOW, GLOW_ALPHA),
+    return [('clip', shape), draw(shape, ROYAL), ('glow', 512, 512, round(GLOW_R * 1024, 1), GLOW, GLOW_ALPHA),
             ('dots', 64, 8, DOT, DOT_ALPHA, box)]
 
 
@@ -398,22 +431,29 @@ def logo():
 
 
 def favicon_small():
-    """For 16 px: the B, its gun, the track and the three balls as plain discs, with heavy edges and
-    no shadow, lugs or markings, filling the square."""
-    return placed(tank(edge=40, plain=True, **OFF_TILE), 1.17, (571.5, 536))
+    """For 16 px: the B and P, the gun, the track and the four balls as plain discs, with heavy edges
+    and no shadow, lugs or markings, filling the square."""
+    k, centre = SMALL_PLACE
+    return placed(tank(edge=40, plain=True, **OFF_TILE), k, centre)
 
 
 def monochrome():
     """Android's themed icon: one color. Every face of the tank is kept and every ink edge is cut
-    away, so the gun, the B and the track read as three parts, with each ball a disc in a hole
-    cut out of the track."""
+    away, so the gun, the letters and the track read as parts of their own, with each ball a disc in
+    a hole cut out of the track."""
     cut = '#000000'   # drawn into a mask: black is cut away, white is kept
     m = [('push', GUN_AT), draw(BARREL_BOX, WHITE), draw(MUZZLE_BOX, cut, cut, 2 * EDGE), draw(MUZZLE_BOX, WHITE), ('pop',)]
-    m += [draw(_b(), cut, cut, 2 * EDGE), draw(_b(), WHITE)]
+    for letter in _letters():
+        m += [draw(letter, cut, cut, 2 * EDGE), draw(letter, WHITE)]
     m += [draw(_track(), cut, cut, 2 * EDGE), draw(_track(), WHITE)]
     for x, y in WHEELS:
-        m += [draw(('circle', x, y, 66), cut), draw(('circle', x, y, 44), WHITE)]
-    return in_circle(m, FOREGROUND_R)
+        m += [draw(('circle', x, y, WHEEL_R - 2), cut), draw(('circle', x, y, WHEEL_R - 26), WHITE)]
+    k, centre = ART_PLACE
+    return in_circle(placed(m, k, centre), FOREGROUND_R)
+
+
+# The 16 px drawing in the art's own grid, scaled about this point to fill the square (measured).
+SMALL_PLACE = (0.9007, (564, 434.5))
 
 
 # The circles the cropped icons keep, as radii on the 1024 square, each with a little room to spare:
@@ -587,13 +627,14 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// The BattlePlan mark (SPEC §7.1), All Sports: the app's B as a tank, a
-/// heavy leaning coral B on a track whose three wheels are a basketball, a
-/// soccer ball and a baseball, its gun up and to the right, every part in a
-/// thick ink edge on a hard ink shadow, on no tile: the page shows around it,
-/// so the track is Army green here (it's black on the app icon's green tile),
-/// to be seen on a black page. The same art as `website/logo.svg`, painted
-/// from its shapes so it's sharp at any size and needs no image to load.
+/// The BattlePlan mark (SPEC §7.1), BP Tank: the app's initials as a tank, a
+/// heavy leaning coral B and P on a track whose four wheels are a basketball,
+/// a soccer ball, a volleyball and a baseball, its gun up and to the right,
+/// every part in a thick ink edge on a hard ink shadow, on no tile: the page
+/// shows around it, so the track is Army green here (it's black on the app
+/// icon's royal blue tile), to be seen on a black page. The same art as
+/// `website/logo.svg`, painted from its shapes so it's sharp at any size and
+/// needs no image to load.
 /// Decorative: screen readers skip it, as the app's name is always written
 /// next to it.
 class BrandMark extends StatelessWidget {
@@ -778,18 +819,18 @@ def write_dart(ops):
 
 def main():
     files = {
-        'assets/brand/icon.svg': (tile() + art(), 'bp-icon', "BattlePlan's app icon, All Sports on its square tile."),
+        'assets/brand/icon.svg': (tile() + art(), 'bp-icon', "BattlePlan's app icon, BP Tank on its square tile."),
         'assets/brand/maskable.svg': (tile() + in_circle(art(), MASKABLE_R), 'bp-mask',
-                                      "BattlePlan's maskable web icon: All Sports inside the 80% circle."),
+                                      "BattlePlan's maskable web icon: BP Tank inside the 80% circle."),
         'assets/brand/foreground.svg': (in_circle(art(), FOREGROUND_R), 'bp-fg',
                                         "BattlePlan's adaptive Android icon foreground, on no tile."),
         'assets/brand/background.svg': (background(), 'bp-bg',
                                         "BattlePlan's adaptive Android icon background: the tile, at two thirds."),
         'assets/brand/mark.svg': (in_circle(art(**OFF_TILE), SPLASH_R), 'bp-mark',
-                                  "BattlePlan's splash mark: All Sports on no tile, inside Android 12's circle."),
-        'website/logo.svg': (logo(), 'bp-logo', "BattlePlan's logo, All Sports, on no tile."),
+                                  "BattlePlan's splash mark: BP Tank on no tile, inside Android 12's circle."),
+        'website/logo.svg': (logo(), 'bp-logo', "BattlePlan's logo, BP Tank, on no tile."),
         'website/wordmark.svg': (wordmark(), 'bp-word', "BattlePlan's name as the logo writes it, in Lilita One (OFL).", word_box()),
-        'website/favicon.svg': (tile(True) + art(), 'bp-fav', "BattlePlan's mark, All Sports, on its rounded tile."),
+        'website/favicon.svg': (tile(True) + art(), 'bp-fav', "BattlePlan's mark, BP Tank, on its rounded tile."),
         'website/favicon-small.svg': (favicon_small(), 'bp-small', "BattlePlan's browser-tab icon, drawn for 16 px."),
         'web/favicon-small.svg': (favicon_small(), 'bp-small', "BattlePlan's browser-tab icon, drawn for 16 px."),
     }

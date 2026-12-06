@@ -136,8 +136,8 @@ flutter:
       fonts:
         - asset: assets/fonts/battleplan_sans/BattleplanSans-Black.ttf
 
-# App icons and splash screens from All Sports, the B as a tank on three
-# sports' balls, on Army green (SPEC §7.1). Regenerate with
+# App icons and splash screens from BP Tank, the B and P as a tank on four
+# sports' balls, on royal blue (SPEC §7.1). Regenerate with
 # tools/brand_icons.sh.
 flutter_launcher_icons:
   image_path: assets/brand/icon.png
@@ -159,7 +159,7 @@ flutter_launcher_icons:
     background_color: "#0E0E0D"
     theme_color: "#0E0E0D"
 
-# The splash screens: All Sports on no tile (mark.svg), on the dark page of
+# The splash screens: BP Tank on no tile (mark.svg), on the dark page of
 # the default color scheme (SET-2), so the app's first frame follows without
 # a change of color; the tank's track is Army green there, to be seen.
 flutter_native_splash:

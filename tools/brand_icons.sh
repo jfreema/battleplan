@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Regenerates every icon and splash screen from the brand mark (SPEC §7.1:
-# All Sports, the app's B as a tank: a coral B on a track whose wheels are
-# a basketball, a soccer ball and a baseball, its gun out to the right, in a
-# thick ink edge on a hard shadow, on an Army green tile under a dot grid).
+# BP Tank, the app's initials as a tank: a coral B and P on a track whose
+# wheels are a basketball, a soccer ball, a volleyball and a baseball, its gun
+# out to the right, in a thick ink edge on a hard shadow, on Candy Pop's royal
+# blue tile under a dot grid).
 #
 # The SVGs below, and lib/core/widgets/brand_mark.dart and the loading
 # screen's mark in web/index.html, are written by tools/make_brand.py
