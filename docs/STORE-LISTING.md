@@ -34,7 +34,7 @@ Don't pick the Kids category or "made for kids": accounts are for adults, and pl
 
 ## Version information
 
-**What's New in This Version** (1.2, approved by Apple by 2026-11-10; then 1.3, live since 2026-11-11, and 1.4.1, live since 2026-11-13, ROADMAP tasks 375 and 382, each with its What's New below; then 1.4.2, approved by Apple by 2026-11-19 (build 492), which closed it to new builds; then 1.4.3, approved by Apple by 2026-11-21, which closed it too (task 431); then 1.4.4, live by 2026-11-23 (task 452); then 1.4.5, submitted for review on 2026-11-24 with build 570 and live that day, task 463; then 1.4.6, submitted for review on 2026-11-27 with build 581 and live on 2026-11-28, which closed it to new builds, task 476; then 1.4.7, submitted for review on 2026-11-28 with build 600 and live on 2026-11-29, which closed it to new builds, tasks 495 and 496; then 1.4.8, submitted for review on 2026-11-29 with build 612, task 507; then 1.4.9, task 508; then 1.5.0, submitted for review on 2026-12-01 with build 632 and approved by 2026-12-04, which closed it to new builds; then 1.5.1, built as 641 from `b259bd2` and live on 2026-12-05, which closed it to new builds, task 534; then 1.5.2, task 536; 4,000 characters). Version 1.1 went out on 2026-11-05, built on 2026-11-04 from `3d84c33` in Gumdrop Army; its What's New and description are in `git show 85053f7:docs/STORE-LISTING.md`.
+**What's New in This Version** (1.2, approved by Apple by 2026-11-10; then 1.3, live since 2026-11-11, and 1.4.1, live since 2026-11-13, ROADMAP tasks 375 and 382, each with its What's New below; then 1.4.2, approved by Apple by 2026-11-19 (build 492), which closed it to new builds; then 1.4.3, approved by Apple by 2026-11-21, which closed it too (task 431); then 1.4.4, live by 2026-11-23 (task 452); then 1.4.5, submitted for review on 2026-11-24 with build 570 and live that day, task 463; then 1.4.6, submitted for review on 2026-11-27 with build 581 and live on 2026-11-28, which closed it to new builds, task 476; then 1.4.7, submitted for review on 2026-11-28 with build 600 and live on 2026-11-29, which closed it to new builds, tasks 495 and 496; then 1.4.8, submitted for review on 2026-11-29 with build 612, task 507; then 1.4.9, task 508; then 1.5.0, submitted for review on 2026-12-01 with build 632 and approved by 2026-12-04, which closed it to new builds; then 1.5.1, built as 641 from `b259bd2` and live on 2026-12-05, which closed it to new builds, task 534; then 1.5.2, built as 652 from `8c0a370` and live on 2026-12-05 at 18:08 UTC, which closed it to new builds, task 536; then 1.5.4, task 549, with no 1.5.3 (owner, 2026-12-05: "This release should be 1.5.4"); 4,000 characters). Version 1.1 went out on 2026-11-05, built on 2026-11-04 from `3d84c33` in Gumdrop Army; its What's New and description are in `git show 85053f7:docs/STORE-LISTING.md`.
 
 ```
 A whole new look, Open Field, with five color schemes: Army green, the default, plus Light, Dark, Navy, and Light blue. Everyone picks the scheme they see for each team, and a default for the rest.
@@ -43,6 +43,18 @@ Also new:
 • Dues: track who owes and who's paid for uniforms and team fees, partial payments included, and show everyone how to pay the team. Coaches see who owes what, person by person. People pay each other directly, outside the app
 • Your icon: a photo, or your initials on a color you pick, beside your messages in chat
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
+```
+
+**What's New in 1.5.4** (ROADMAP task 549; the version after 1.5.2, which Apple put live on 2026-12-05 at 18:08 UTC; there's no 1.5.3, at the owner's word ("This release should be 1.5.4"). Everything made since the 1.5.2 build (652, `8c0a370`) that people see: the welcome's clear first step and Choose a sport (548, #21), the address's own block and the location note (547, #163), and who a chat reminder notifies (545, #161). Team backups (546, #162) are for super admins only, so they aren't listed. The description stays as 1.5.2's):
+
+```
+A clearer start for new accounts: the first screen has one main button, Join a Team or Group, for anyone with a link or code from their coach, then Create a Team and Create a Group, each with a line on what it's for. A new team starts at Choose a sport, so you pick yours.
+
+New in events:
+• The address has its own block under the place, ready to copy
+• Add a location note, like "Field 4" or "In the back", to say where exactly. It shows with the place in chat, reminders, and your calendar
+
+Post a reminder in chat now asks who gets the notification: only people who haven't RSVP'd, who are told they haven't answered yet, or everyone except Can't go.
 ```
 
 **What's New in 1.5.2** (ROADMAP task 536; the version after 1.5.1, which Apple approved and put live on 2026-12-05 at 00:58 UTC, so Release iOS run 30 stopped at its version check before building. Everything made since the 1.5.1 build (641, `b259bd2`) that people see: DJ as an assignment option (535, #152), on Dues, Unpaid in orange and Past due (537, #153), Messages as a tab (539, #155, its name Messages again in 543, #160), Crop photo's buttons (540, #156), the phone number on Profile (542, #157), and Leave Team in Team settings (544, #159). The description stays as 1.5.1's):

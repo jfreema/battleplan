@@ -167,6 +167,15 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.4** (ROADMAP tasks 545, 547 and 548; 311 characters. There's no 1.5.3, at the owner's word, 2026-12-05: "This release should be 1.5.4". Team backups (546) are for super admins only, so they're left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New):
+
+```
+• A clearer first screen for new accounts: Join a Team or Group first, then Create a Team or Create a Group
+• A new team starts at Choose a sport
+• An event's address has its own block, and a location note like "Field 4" says where exactly
+• Post a reminder in chat can notify only the people who haven't RSVP'd
+```
+
 **1.5.2** (ROADMAP tasks 529, 531, 533, 535, 537, 539 and 540, 542 to 544; 465 characters. Android never had a 1.5.1 in production: Release Android run 34 left `Build 642` (1.5.1) as a draft that was never sent, and 1.5.2 goes to production in its place (owner, 2026-12-05: "also release it to the google play store"). So these notes carry 1.5.1's Black and Graphite looks too, as 1.5.0's carried 1.4.9's; the pin-only place fix (529) is left out for room. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New for each):
 
 ```
