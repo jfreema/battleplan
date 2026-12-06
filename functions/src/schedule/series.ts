@@ -69,6 +69,8 @@ const Location = z
       .max(Limits.placeIdMax)
       .nullable()
       .optional(),
+    // #163: where exactly, once there ("Field 4"); it goes with a place.
+    note: z.string().max(Limits.locationNoteMax).default(''),
   })
   .refine((l) => l.name.trim() !== '' || l.address.trim() !== '' || !!l.placeId);
 
@@ -183,6 +185,8 @@ export function normalizeTemplate<T extends TemplateInput>(t: T): T {
           name: t.location.name.trim(),
           address: t.location.address.trim(),
           ...(t.location.placeId ? { placeId: t.location.placeId } : {}),
+          // Left out when empty, as the app writes it (#163).
+          ...(t.location.note.trim() ? { note: t.location.note.trim() } : {}),
         }
       : null,
     startTime: t.allDay ? null : t.startTime,

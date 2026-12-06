@@ -12,7 +12,7 @@ import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
 import { restoreWrite } from '../backups/mark.js';
 import { deleteEventAssignments } from './assignments.js';
-import { placeLabel, samePlace, type Place } from './place.js';
+import { placeWithNote, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
 
 const MINUTE_MS = 60_000;
@@ -201,10 +201,11 @@ export function whenLabel(e: EventView): string {
 
 /**
  * The place's name, or its address when it has no name, or "Pinned on
- * Google Maps" for a pin alone (#149).
+ * Google Maps" for a pin alone (#149), with where exactly after it:
+ * "Riverside Park (Field 4)" (#163).
  */
 export function locationLabel(location: EventView['location']): string {
-  return placeLabel(location);
+  return placeWithNote(location);
 }
 
 /** "game", "practice", "meeting", or "event" for the new-event line. */

@@ -62,6 +62,7 @@ export const Limits = {
   eventNotesMax: 2000,
   locationNameMax: 100,
   locationAddressMax: 200,
+  locationNoteMax: 100,
   placeIdMax: 300,
   opponentMax: 60,
   arriveMinutesMax: 240,

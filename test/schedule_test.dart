@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/failure.dart';
@@ -703,6 +704,92 @@ void main() {
       // The event's page, "@" kept with the name by a no-break space (#74).
       expect(find.text('@\u00A0Eagles'), findsOneWidget);
       expect(find.text('Directions'), findsOneWidget);
+    });
+
+    testWidgets('a location note waits for a place, then saves with it and '
+        'shows under it (#163)', (tester) async {
+      final rsvps = await openSchedule(tester, role: MemberRole.admin);
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      Finder noteBox() => find.widgetWithText(TextField, 'Location note');
+      await tester.ensureVisible(noteBox());
+      // No place yet: a note alone isn't one.
+      expect(tester.widget<TextField>(noteBox()).enabled, isFalse);
+      expect(find.text('Add a place or address first'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Address'),
+        '100 River Rd',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(noteBox()).enabled, isTrue);
+      expect(find.text('Add a place or address first'), findsNothing);
+      await tester.enterText(noteBox(), '  Field 4 ');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Place'),
+        'Riverside Park',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = rsvps.events.events.values.single;
+      expect(
+        saved.location,
+        const EventLocation(
+          name: 'Riverside Park',
+          address: '100 River Rd',
+          note: 'Field 4',
+        ),
+      );
+      // The event's page: the note under the place, the address below.
+      expect(find.text('Field 4'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Field 4')).dy,
+        lessThan(tester.getTopLeft(find.text('100 River Rd')).dy),
+      );
+    });
+
+    testWidgets('editing keeps the location note, changes it, and takes it '
+        'off with the place (#163)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          event('e1').copyWith(
+            location: const EventLocation(
+              name: 'Riverside Park',
+              address: '100 River Rd',
+              note: 'Field 4',
+            ),
+          ),
+        ],
+      );
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Edit');
+      final note = find.widgetWithText(TextField, 'Field 4');
+      await tester.ensureVisible(note);
+      await tester.enterText(note, 'Field 2');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.events['e1']!.location?.note, 'Field 2');
+      expect(find.text('Field 2'), findsOneWidget);
+
+      // No place, no note: the box waits again, and nothing is saved.
+      await menu(tester, 'Edit');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Riverside Park'),
+        '',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, '100 River Rd'),
+        '',
+      );
+      await tester.pumpAndSettle();
+      final box = find.widgetWithText(TextField, 'Location note');
+      await tester.ensureVisible(box);
+      expect(tester.widget<TextField>(box).enabled, isFalse);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.events['e1']!.location, isNull);
+      expect(find.text('Field 2'), findsNothing);
     });
 
     testWidgets('RSVPs, Notify team, and Post to chat are checkboxes, and '
@@ -2971,6 +3058,99 @@ void main() {
         calendar.added.single.url.toString(),
         'https://getbattleplan.app/app/g/a/schedule/e/e1',
       );
+    });
+
+    testWidgets('the address is a block of its own between the place and '
+        'Assignments, and the note sits under the place (#163)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final calendar = FakeCalendarAdder();
+      await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        calendar: calendar,
+        events: [
+          event('e1').copyWith(
+            description: 'Bring water',
+            location: const EventLocation(
+              name: 'Riverside Park',
+              address: '100 River Rd',
+              note: 'Field 4',
+            ),
+          ),
+        ],
+      );
+      await openDetails(tester, 'Practice');
+      Finder rowOf(String text) =>
+          find.ancestor(of: find.text(text), matching: find.byType(PageRow));
+      // The place, with its note and Directions, in one row.
+      expect(rowOf('Riverside Park'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: rowOf('Riverside Park'),
+          matching: find.text('Field 4'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: rowOf('Riverside Park'),
+          matching: find.text('Directions'),
+        ),
+        findsOneWidget,
+      );
+      // The address in the next, with its own icon, to read or copy.
+      final address = rowOf('100 River Rd');
+      expect(address, findsOneWidget);
+      expect(
+        find.descendant(of: address, matching: find.text('Riverside Park')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: address, matching: find.byIcon(AppIcons.address)),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(of: address, matching: find.byType(SelectionArea)),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Address: 100 River Rd'), findsOneWidget);
+      // In that order, down to Assignments.
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Riverside Park'), lessThan(top('Field 4')));
+      expect(top('Field 4'), lessThan(top('100 River Rd')));
+      expect(top('100 River Rd'), lessThan(top('Bring water')));
+      expect(top('Bring water'), lessThan(top('Assignments')));
+      // Add to calendar: the place is the location, and the note leads the
+      // notes.
+      await tester.tap(find.byTooltip('Add to calendar'));
+      await tester.pumpAndSettle();
+      expect(calendar.added.single.location, 'Riverside Park, 100 River Rd');
+      expect(
+        calendar.added.single.description,
+        'Where: Field 4\n\nBring water',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a place with no name shows its address once, with its note '
+        '(#163)', (tester) async {
+      await openSchedule(
+        tester,
+        events: [
+          event('e1').copyWith(
+            location: const EventLocation(
+              address: '100 River Rd',
+              note: 'In the back',
+            ),
+          ),
+        ],
+      );
+      await openDetails(tester, 'Practice');
+      expect(find.text('100 River Rd'), findsOneWidget);
+      expect(find.text('In the back'), findsOneWidget);
+      expect(find.byIcon(AppIcons.address), findsNothing);
     });
 
     testWidgets("a place that's only a pin on Google Maps says so in chat, "

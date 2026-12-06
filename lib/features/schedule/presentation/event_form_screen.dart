@@ -127,6 +127,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   final _notes = TextEditingController();
   final _place = TextEditingController();
   final _address = TextEditingController();
+  final _locationNote = TextEditingController();
   final _opponent = TextEditingController();
 
   // One per field Save can find a problem with: Save scrolls to the first
@@ -136,6 +137,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   final _notesFocus = FocusNode();
   final _placeFocus = FocusNode();
   final _addressFocus = FocusNode();
+  final _locationNoteFocus = FocusNode();
   final _opponentFocus = FocusNode();
   final _dateFocus = FocusNode();
   final _deadlineFocus = FocusNode();
@@ -201,6 +203,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     _notes.text = _draft.description;
     _place.text = _draft.locationName;
     _address.text = _draft.locationAddress;
+    _locationNote.text = _draft.locationNote;
     _opponent.text = _draft.opponent;
     // On a duplicate the date is empty and gets focus (SCHED-3).
     if (widget.duplicateOf != null) {
@@ -212,7 +215,14 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _notes, _place, _address, _opponent]) {
+    for (final c in [
+      _title,
+      _notes,
+      _place,
+      _address,
+      _locationNote,
+      _opponent,
+    ]) {
       c.dispose();
     }
     for (final f in [
@@ -220,6 +230,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       _notesFocus,
       _placeFocus,
       _addressFocus,
+      _locationNoteFocus,
       _opponentFocus,
       _dateFocus,
       _deadlineFocus,
@@ -243,6 +254,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     description: _notes.text,
     locationName: _place.text,
     locationAddress: _address.text,
+    locationNote: _locationNote.text,
     opponent: _opponent.text,
   );
 
@@ -379,15 +391,17 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     if (picked != null) _set((d) => d.copyWith(timeZone: picked));
   }
 
-  /// The field with [problem]: for a place or address too long, whichever
-  /// it is.
+  /// The field with [problem]: for a place, address, or location note too
+  /// long, whichever it is.
   FocusNode _focusFor(DraftProblem problem, EventDraft d) => switch (problem) {
     DraftProblem.title => _titleFocus,
     DraftProblem.notes => _notesFocus,
     DraftProblem.location =>
       tooLong(d.locationName, Limits.locationNameMax)
           ? _placeFocus
-          : _addressFocus,
+          : tooLong(d.locationAddress, Limits.locationAddressMax)
+          ? _addressFocus
+          : _locationNoteFocus,
     DraftProblem.opponent => _opponentFocus,
     DraftProblem.date => _dateFocus,
     DraftProblem.deadline => _deadlineFocus,
@@ -895,6 +909,26 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                           unawaited(openDirections(ref, d.location!)),
                       onRemove: () => _pin(null, null),
                     ),
+                  const SizedBox(height: Space.sm),
+                  // Where exactly, once there (#163). It goes with a
+                  // place, so it waits for one: a note alone isn't a place.
+                  TextField(
+                    controller: _locationNote,
+                    focusNode: _locationNoteFocus,
+                    enabled: d.location != null,
+                    maxLength: Limits.locationNoteMax,
+                    buildCounter: _nearLimit,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: l10n.eventLocationNote,
+                      hintText: l10n.eventLocationNoteHint,
+                      helperText: d.location == null
+                          ? l10n.eventLocationNoteNeedsPlace
+                          : null,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: _notes,

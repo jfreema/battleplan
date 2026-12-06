@@ -496,9 +496,8 @@ class _Details extends ConsumerWidget {
                     // A place pinned on Google Maps with no name or
                     // address of the coach's own says so (#145, #149).
                     title: placeLabel(l10n, loc) ?? '',
-                    subtitle: loc.name.isNotEmpty && loc.address.isNotEmpty
-                        ? loc.address
-                        : null,
+                    // Where exactly, once there: "Field 4" (#163).
+                    subtitle: loc.note.isEmpty ? null : loc.note,
                     subtitleMaxLines: null,
                     // A blue push button (#85).
                     trailing: FilledButton.icon(
@@ -510,6 +509,18 @@ class _Details extends ConsumerWidget {
                       onPressed: () => unawaited(openDirections(ref, loc)),
                       icon: const Icon(AppIcons.directions, size: 18),
                       label: Text(l10n.eventDirections),
+                    ),
+                  ),
+                // The address in a block of its own under the place, clear
+                // of Directions, to read or copy (#163); a place with no
+                // name already shows it above.
+                if (event.location case final loc?
+                    when loc.name.isNotEmpty && loc.address.isNotEmpty)
+                  SelectionArea(
+                    child: PageRow(
+                      icon: AppIcons.address,
+                      title: loc.address,
+                      semanticsLabel: l10n.eventAddressLine(loc.address),
                     ),
                   ),
                 if (series != null)

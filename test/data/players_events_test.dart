@@ -667,6 +667,19 @@ void main() {
         (await repo.watchEvent(pinned).first)!.location!.placeId,
         'ChIJfield3',
       );
+      // #163: a note on where exactly goes along too, and is left out when
+      // there's none, as events from before it were.
+      expect(e.location!.note, '');
+      final noted = await repo.createEvent(
+        _g,
+        draft().copyWith(locationNote: ' Gate B '),
+        createdBy: const UserId('coach'),
+      );
+      expect(
+        (await db.doc('events/${noted.value}').get()).data()!['location'],
+        {'name': 'Field 3', 'address': '1 Main St', 'note': 'Gate B'},
+      );
+      expect((await repo.watchEvent(noted).first)!.location!.note, 'Gate B');
       expect(e.homeAway, HomeAway.home);
       expect(e.reminderOffsets, [60]);
       expect(e.canceledAt, isNull);

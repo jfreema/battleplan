@@ -102,7 +102,8 @@ abstract class Event with _$Event {
 
 /// Where an event is: its name, its address, and the place on Google Maps
 /// it's pinned to. Any of them may be missing, not all three: since 1.5.0 a
-/// pin alone is a place (#145, #149).
+/// pin alone is a place (#145, #149). A note may say where exactly, once
+/// there (#163).
 @freezed
 abstract class EventLocation with _$EventLocation {
   const factory({
@@ -113,6 +114,11 @@ abstract class EventLocation with _$EventLocation {
     /// which Directions opens. Only the ID is kept, as Google's terms
     /// allow; the name and address are the coach's own.
     String? placeId,
+
+    /// Where exactly, once there: "Field 4", "In the back" (#163). Shown
+    /// under the place, never searched for in Maps; a place needs a name,
+    /// an address, or a pin, and a note alone isn't one.
+    @Default('') String note,
   }) = _EventLocation;
 
   const new _();

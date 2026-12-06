@@ -110,6 +110,7 @@ Event sceneEvent(
   EventType type = EventType.practice,
   RsvpCounts counts = const RsvpCounts(),
   String place = 'Riverside Park',
+  String note = '',
 }) {
   final start = ZonedTime.instantOf(
     _zone,
@@ -125,7 +126,7 @@ Event sceneEvent(
     endAt: start.add(const Duration(minutes: 90)),
     timeZone: _zone,
     createdBy: 'coach',
-    location: EventLocation(name: place, address: '100 River Rd'),
+    location: EventLocation(name: place, address: '100 River Rd', note: note),
     rsvpCounts: counts,
     reminderOffsets: const [1440],
   );
@@ -138,6 +139,8 @@ List<Event> get sceneEvents => [
     title: 'vs. Eagles',
     type: EventType.game,
     counts: const RsvpCounts(going: 2, maybe: 1, notGoing: 1),
+    // Where exactly, under the place on the event's page (#163).
+    note: 'Field 2',
   ),
   sceneEvent('e2', day: 15, counts: const RsvpCounts(going: 3, maybe: 1)),
   sceneEvent(

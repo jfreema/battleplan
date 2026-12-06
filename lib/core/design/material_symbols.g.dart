@@ -158,6 +158,8 @@ abstract final class Symbols {
       IconData(0xe9ba, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData mail_rounded =
       IconData(0xe159, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData map_rounded =
+      IconData(0xe55b, fontFamily: 'MaterialSymbolsRounded');
   static const IconData menu_rounded =
       IconData(0xe5d2, fontFamily: 'MaterialSymbolsRounded');
   static const IconData more_horiz_rounded =

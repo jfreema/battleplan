@@ -180,6 +180,14 @@ describe('creating a series (SCHED-3)', () => {
     expect(await body(`${res.seriesId}_created`, 'sam')).toMatch(/^New: Practice, daily at 6:00 PM, \w{3} \d+ – \w{3} \d+$/);
   });
 
+  it("gives every event the place's note on where exactly (#163)", async () => {
+    const location = { name: 'Riverside Park', address: '1 River Rd', note: ' Field 4 ' };
+    const res = await save('alex', { action: 'create', groupId: G, recurrence: daily(3, 2), template: template({ location }) });
+    const want = { name: 'Riverside Park', address: '1 River Rd', note: 'Field 4' };
+    expect((await db().collection(Collections.eventSeries).doc(res.seriesId).get()).get('template.location')).toEqual(want);
+    for (const e of await eventsOf(res.seriesId)) expect(e.get('location')).toEqual(want);
+  });
+
   it('skips the card and the notification when asked', async () => {
     const res = await save('alex', {
       action: 'create', groupId: G, recurrence: daily(3, 2), template: template({ notifyTeam: false, postToChat: false }),
@@ -663,6 +671,18 @@ describe('the events trigger (ARCH §6.4)', () => {
     const changes = await sends('eventChanged');
     expect(changes).toHaveLength(1);
     expect(await body(changes[0], 'sam')).toBe('Practice location changed: Pinned on Google Maps');
+  });
+
+  it('puts the note on where exactly after the place, and tells the team when it changes (#163)', async () => {
+    const at = (note: string) => ({ name: 'Riverside Park', address: '1 River Rd', note });
+    await writeEvent('e1', oneOff(3 * DAY, { location: at('Field 4') }));
+    const card = await db().collection(Collections.messages).doc('e1').get();
+    expect(card.get('text')).toMatch(/^Practice · \w{3}, \w{3} \d+ at .+ · Riverside Park \(Field 4\)$/);
+    // Same park, another field: where to go changed.
+    await writeEvent('e1', { ...(await eventData('e1')), location: at('Field 2'), updatedAt: Timestamp.now() });
+    const changes = await sends('eventChanged');
+    expect(changes).toHaveLength(1);
+    expect(await body(changes[0], 'sam')).toBe('Practice location changed: Riverside Park (Field 2)');
   });
 
   it('exits early for Functions-only changes and series events, and clears RSVPs on delete', async () => {

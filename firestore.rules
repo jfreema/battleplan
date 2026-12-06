@@ -885,13 +885,16 @@ service cloud.firestore {
     // A place: a name, an address, or both, and the Google Maps place it's
     // pinned to (#145: only Google's place ID, which its terms let us keep);
     // a pin alone will do.
+    // A note says where exactly, once there ("Field 4", #163); it goes
+    // with a name, an address, or a pin, never alone.
     function validLocation(l) {
       return l == null
-        || (l.keys().hasOnly(['name', 'address', 'placeId'])
+        || (l.keys().hasOnly(['name', 'address', 'placeId', 'note'])
             && l.get('name', '') is string && l.get('name', '').size() <= 100
             && l.get('address', '') is string && l.get('address', '').size() <= 200
             && (l.get('placeId', null) == null
                 || (l.placeId is string && l.placeId.matches('^[A-Za-z0-9_-]{1,300}$')))
+            && l.get('note', '') is string && l.get('note', '').size() <= 100
             && (l.get('name', '').size() > 0 || l.get('address', '').size() > 0
                 || l.get('placeId', null) != null));
     }

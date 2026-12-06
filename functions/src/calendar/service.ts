@@ -175,6 +175,8 @@ export function calendarEventOf(id: string, d: DocumentData): CalendarEvent {
           address: String(location.address ?? ''),
           // The pin, so a place that's only a pin still shows (#149).
           ...(typeof location.placeId === 'string' && location.placeId ? { placeId: location.placeId } : {}),
+          // Where exactly, once there, for the notes (#163).
+          ...(typeof location.note === 'string' && location.note.trim() ? { note: location.note.trim() } : {}),
         }
       : null,
     description: String(d.description ?? ''),

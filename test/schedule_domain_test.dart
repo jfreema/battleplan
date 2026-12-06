@@ -273,6 +273,66 @@ void main() {
       expect(until.seriesDates?.dates.length, 4);
     });
 
+    test('a location note goes with a place, trimmed, and is checked for '
+        'length (#163)', () {
+      final now = DateTime.utc(2026, 10, 2);
+      final draft = EventDraft(
+        timeZone: 'America/Chicago',
+        date: DateTime.utc(2026, 10, 13),
+        locationName: ' Riverside Park ',
+        locationNote: '  Field 4 ',
+      );
+      expect(
+        draft.location,
+        const EventLocation(name: 'Riverside Park', note: 'Field 4'),
+      );
+      expect(draft.template.location?.note, 'Field 4');
+      // With an address alone, or a pin alone, too.
+      expect(
+        draft
+            .copyWith(locationName: '', locationAddress: '1 River Rd')
+            .location,
+        const EventLocation(address: '1 River Rd', note: 'Field 4'),
+      );
+      expect(
+        draft.copyWith(locationName: '', locationPlaceId: 'ChIJpin').location,
+        const EventLocation(placeId: 'ChIJpin', note: 'Field 4'),
+      );
+      // A note alone isn't a place.
+      expect(draft.copyWith(locationName: '').location, isNull);
+      expect(draft.problemAt(now), isNull);
+      expect(
+        draft
+            .copyWith(locationNote: 'x' * Limits.locationNoteMax)
+            .problemAt(now),
+        isNull,
+      );
+      expect(
+        draft
+            .copyWith(locationNote: 'x' * (Limits.locationNoteMax + 1))
+            .problemAt(now),
+        DraftProblem.location,
+      );
+      // An edit, and a duplicate, keep it.
+      final e = Event(
+        id: const EventId('e'),
+        groupId: const GroupId('a'),
+        type: EventType.practice,
+        title: 'Practice',
+        startAt: DateTime.utc(2026, 10, 13, 23),
+        endAt: DateTime.utc(2026, 10, 14, 0, 30),
+        timeZone: 'America/Chicago',
+        createdBy: 'coach',
+        location: const EventLocation(name: 'Riverside Park', note: 'Field 4'),
+      );
+      expect(EventDraft.fromEvent(e).locationNote, 'Field 4');
+      expect(
+        EventDraft.fromEvent(e, duplicate: true).location?.note,
+        'Field 4',
+      );
+      expect(EventDraft.fromEvent(e.copyWith(location: null)).locationNote, '');
+    });
+
     test('a game left untitled is "vs. Eagles" or "@ Eagles"', () {
       expect(autoGameTitle(' Eagles ', null), 'vs. Eagles');
       expect(autoGameTitle('Eagles', HomeAway.home), 'vs. Eagles');

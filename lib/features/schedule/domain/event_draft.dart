@@ -26,6 +26,9 @@ abstract class EventDraft with _$EventDraft {
 
     /// The Google Maps place the event is pinned to (#145), or null.
     String? locationPlaceId,
+
+    /// Where exactly, once there ("Field 4", #163); kept only with a place.
+    @Default('') String locationNote,
     @Default(false) bool allDay,
 
     /// Empty on a duplicate until picked (SCHED-3 Duplicate).
@@ -108,6 +111,7 @@ abstract class EventDraft with _$EventDraft {
       locationName: event.location?.name ?? '',
       locationAddress: event.location?.address ?? '',
       locationPlaceId: event.location?.placeId,
+      locationNote: event.location?.note ?? '',
       allDay: event.allDay,
       date: duplicate ? null : firstDay,
       endDate: duplicate || lastDay == firstDay ? null : lastDay,
@@ -160,13 +164,19 @@ abstract class EventDraft with _$EventDraft {
     return ZonedTime.instantOf(timeZone, addDays(date!, -days), minutes);
   }
 
-  /// The location, or null when both parts are empty.
+  /// The location, or null when it has no name, address, or pin: a note
+  /// alone isn't a place, so it goes only with one (#163).
   EventLocation? get location {
     final name = locationName.trim();
     final address = locationAddress.trim();
     final pin = locationPlaceId;
     if (name.isEmpty && address.isEmpty && pin == null) return null;
-    return EventLocation(name: name, address: address, placeId: pin);
+    return EventLocation(
+      name: name,
+      address: address,
+      placeId: pin,
+      note: locationNote.trim(),
+    );
   }
 
   /// The last day of an all-day event.
@@ -275,7 +285,8 @@ abstract class EventDraft with _$EventDraft {
       return DraftProblem.notes;
     }
     if (tooLong(locationName, Limits.locationNameMax) ||
-        tooLong(locationAddress, Limits.locationAddressMax)) {
+        tooLong(locationAddress, Limits.locationAddressMax) ||
+        tooLong(locationNote, Limits.locationNoteMax)) {
       return DraftProblem.location;
     }
     if (isGame && tooLong(opponent, Limits.opponentMax)) {

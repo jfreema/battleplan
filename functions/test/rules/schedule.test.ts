@@ -185,6 +185,19 @@ describe('creating events (SCHED-3, Q12)', () => {
     await assertSucceeds(as('alice').doc('events/pin3').update({ location: { name: 'Park', address: '1 Main St', placeId: 'ChIJpark' }, updatedAt: now() }));
   });
 
+  it('takes a note on where exactly, up to 100 characters, with a place (#163)', async () => {
+    for (const [id, location] of [
+      ['note1', { name: 'Riverside Park', address: '100 River Rd', note: 'Field 4' }],
+      ['note2', { name: '', address: '', placeId: 'ChIJpinonly', note: 'In the back' }],
+      ['note3', { name: '', address: '1 Main St', note: 'x'.repeat(100) }],
+    ] as const) {
+      await assertSucceeds(as('alice').doc(`events/${id}`).set(fresh('alice', 'teamA', { location })));
+    }
+    // And it changes, or comes off, when the event is edited.
+    await assertSucceeds(as('alice').doc('events/note1').update({ location: { name: 'Riverside Park', address: '100 River Rd', note: 'Field 2' }, updatedAt: now() }));
+    await assertSucceeds(as('alice').doc('events/note1').update({ location: { name: 'Riverside Park', address: '100 River Rd' }, updatedAt: now() }));
+  });
+
   it('refuses bad fields', async () => {
     const bad: object[] = [
       { title: '' },
@@ -200,6 +213,10 @@ describe('creating events (SCHED-3, Q12)', () => {
       { location: { name: 'Park', address: '', placeId: 'x'.repeat(301) } },
       { location: { name: 'Park', address: '', placeId: 7 } },
       { location: { name: 'Park', address: '', placeId: 'ChIJabc', lat: 30.4 } },
+      // #163: a note says where exactly, with a place, and briefly.
+      { location: { name: '', address: '', note: 'Field 4' } },
+      { location: { name: 'Park', address: '', note: 'x'.repeat(101) } },
+      { location: { name: 'Park', address: '', note: 4 } },
       { endAt: ts(START) },
       { allDay: true },
       { startDate: '2030-06-01' },

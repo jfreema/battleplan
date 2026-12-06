@@ -2,7 +2,7 @@
 // RFC 5545, written by hand like the app's own .ics for Add to calendar
 // (lib/core/services/calendar.dart). Times are UTC; all-day events are
 // dates, the day after the last as the end.
-import { PINNED_PLACE, pinOf } from '../schedule/place.js';
+import { noteOf, PINNED_PLACE, pinOf } from '../schedule/place.js';
 
 /** An event as a team's cached calendar keeps it (`teamCalendars`). */
 export interface CalendarEvent {
@@ -15,8 +15,11 @@ export interface CalendarEvent {
   /** All-day events: the first and last day, YYYY-MM-DD, which never shift (SCHED-9). */
   startDate: string | null;
   endDate: string | null;
-  /** The coach's name and address, and the Google Maps pin when there is one (#145). */
-  location: { name: string; address: string; placeId?: string } | null;
+  /**
+   * The coach's name and address, the Google Maps pin when there is one
+   * (#145), and where exactly, once there, when it says (#163).
+   */
+  location: { name: string; address: string; placeId?: string; note?: string } | null;
   description: string;
   /** Games: how early to arrive, in minutes. */
   arriveMinutesBefore: number | null;
@@ -98,10 +101,16 @@ export function feedPlace(location: CalendarEvent['location']): string {
   return `${name}, ${address}`;
 }
 
-/** The notes: arrival time for games, the event's own notes, and the way back to it. */
+/**
+ * The notes: where exactly, once there ("Where: Field 4", #163), since the
+ * location stays the place a calendar finds on a map; arrival time for
+ * games; the event's own notes; and the way back to it.
+ */
 export function feedNotes(e: FeedEvent): string {
+  const note = noteOf(e.location);
+  const where = note ? `Where: ${note}` : '';
   const arrive = e.arriveMinutesBefore && e.arriveMinutesBefore > 0 ? `Arrive ${e.arriveMinutesBefore} minutes early.` : '';
-  return [arrive, e.description.trim(), `Open in BattlePlan: ${e.url}`].filter(Boolean).join('\n\n');
+  return [where, arrive, e.description.trim(), `Open in BattlePlan: ${e.url}`].filter(Boolean).join('\n\n');
 }
 
 function eventLines(e: FeedEvent, stamp: string): string[] {

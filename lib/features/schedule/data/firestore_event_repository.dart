@@ -452,7 +452,13 @@ DateTime? _time(Object? x) => x is Timestamp ? x.toDate() : null;
 /// Google Maps place it's pinned to when it is (#145).
 Map<String, Object?>? locationToFirestore(EventLocation? l) => l == null
     ? null
-    : {'name': l.name, 'address': l.address, 'placeId': ?l.placeId};
+    : {
+        'name': l.name,
+        'address': l.address,
+        'placeId': ?l.placeId,
+        // Left out when empty, as events from before it were (#163).
+        if (l.note.isNotEmpty) 'note': l.note,
+      };
 
 /// Reads an `events` document (ARCH §6.2).
 Event eventFromFirestore(String id, Map<String, dynamic> x) {
@@ -473,6 +479,7 @@ Event eventFromFirestore(String id, Map<String, dynamic> x) {
               final String id when id.isNotEmpty => id,
               _ => null,
             },
+            note: location['note'] as String? ?? '',
           )
         : null,
     allDay: x['allDay'] == true,

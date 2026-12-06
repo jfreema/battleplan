@@ -340,11 +340,16 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('vs. Eagles').first);
           await tester.pumpAndSettle();
-          expect(
-            find.widgetWithText(FilledButton, 'Pick my player'),
-            findsOneWidget,
-            reason: 'the button',
+          // At large text the button can start past what the page has
+          // built, under the place, its note and its address (#163).
+          final button = find.widgetWithText(FilledButton, 'Pick my player');
+          await tester.scrollUntilVisible(
+            button,
+            200,
+            scrollable: find.byType(Scrollable).last,
           );
+          await tester.pumpAndSettle();
+          expect(button, findsOneWidget, reason: 'the button');
         },
   };
 

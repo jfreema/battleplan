@@ -65,6 +65,7 @@ abstract final class Limits {
   static const int eventNotesMax = 2000;
   static const int locationNameMax = 100;
   static const int locationAddressMax = 200;
+  static const int locationNoteMax = 100;
   static const int placeIdMax = 300;
   static const int opponentMax = 60;
   static const int arriveMinutesMax = 240;

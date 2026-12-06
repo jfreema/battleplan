@@ -363,6 +363,51 @@ describe("a place that's only a pin on Google Maps (#149)", () => {
   });
 });
 
+describe('a note on where exactly, once there (#163)', () => {
+  const park = (note?: string) => ({ name: 'Riverside Park', address: '1 River Rd', ...(note === undefined ? {} : { note }) });
+  const noon = Date.parse('2026-10-13T17:00:00Z');
+
+  it('follows the place in notices, emails and chat cards', () => {
+    expect(locationLabel(park('Field 4'))).toBe('Riverside Park (Field 4)');
+    expect(locationLabel({ name: '', address: '1 River Rd', note: ' In the back ' })).toBe('1 River Rd (In the back)');
+    expect(locationLabel({ name: '', address: '', placeId: 'ChIJpin1', note: 'Gym B' })).toBe('Pinned on Google Maps (Gym B)');
+    // No note, or a blank one, is the place alone; a note with no place is nothing.
+    expect(locationLabel(park())).toBe('Riverside Park');
+    expect(locationLabel(park('  '))).toBe('Riverside Park');
+    expect(locationLabel({ name: '', address: '', note: 'Field 4' })).toBe('');
+    const noted = view({ location: park('Field 4') });
+    expect(eventCardText(noted)).toBe('Practice · Tue, Oct 13 at 6:00 PM · Riverside Park (Field 4)');
+    expect(reminderBody(noted, noon)).toBe('Reminder: Practice today at 6:00 PM · Riverside Park (Field 4)');
+    expect(unansweredBody(noted, noon, ['Emma'])).toBe("Emma hasn't RSVP'd yet: Practice today at 6:00 PM · Riverside Park (Field 4)");
+    // As read from the event document.
+    expect(locationLabel(eventView({ title: 'Practice', location: park('Field 4') }).location)).toBe('Riverside Park (Field 4)');
+  });
+
+  it('counts a new note as a new place, since it says where to go', () => {
+    expect(eventChangedBody(view({ location: park('Field 4') }), view({ location: park('Field 2') }))).toBe(
+      'Practice location changed: Riverside Park (Field 2)',
+    );
+    expect(eventChangedBody(view({ location: park() }), view({ location: park('Field 2') }))).toBe(
+      'Practice location changed: Riverside Park (Field 2)',
+    );
+    expect(eventChangedBody(view({ location: park('Field 4') }), view({ location: park() }))).toBe(
+      'Practice location changed: Riverside Park',
+    );
+    expect(timeOrPlaceChanged(view({ location: park('Field 4') }), view({ location: park('Field 2') }))).toBe(true);
+    // Moved, with a new note: the line says where.
+    const later = { startMs: Date.parse('2026-10-13T23:30:00Z'), endMs: Date.parse('2026-10-14T01:00:00Z') };
+    expect(eventChangedBody(view({ location: park('Field 4') }), view({ ...later, location: park('Field 2') }))).toBe(
+      'Practice moved to Tue, Oct 13 at 6:30 PM · Riverside Park (Field 2)',
+    );
+  });
+
+  it('is the same place when the note is, however it is stored', () => {
+    expect(eventChangedBody(view({ location: park('Field 4') }), view({ location: park('Field 4'), title: 'Practice!' }))).toBeNull();
+    expect(eventChangedBody(view({ location: park() }), view({ location: park('') }))).toBeNull();
+    expect(timeOrPlaceChanged(view({ location: park(' Field 4') }), view({ location: park('Field 4') }))).toBe(false);
+  });
+});
+
 describe('reminders (SCHED-8)', () => {
   const start = view().startMs;
   const min = 60_000;
@@ -806,6 +851,28 @@ describe('saveEventSeries input', () => {
     expect(parse({ name: ' Gym ', address: '', placeId: 'ChIJgym' })).toEqual({ name: 'Gym', address: '', placeId: 'ChIJgym' });
     expect(parse({ name: 'Gym', address: '' })).toEqual({ name: 'Gym', address: '' });
     expect(parse({ name: 'Gym', address: '', placeId: null })).toEqual({ name: 'Gym', address: '' });
+  });
+
+  it("keeps a place's note, trimmed, and writes none when it's blank (#163)", () => {
+    const parse = (location: object) => {
+      const parsed = SaveSeriesInput.parse({ action: 'create', groupId: 'g', recurrence, template: { ...template, location } });
+      if (parsed.action !== 'create') throw new Error('expected a create');
+      return normalizeTemplate(parsed.template).location;
+    };
+    expect(parse({ name: 'Gym', address: '', note: ' Court 2 ' })).toEqual({ name: 'Gym', address: '', note: 'Court 2' });
+    expect(parse({ name: 'Gym', address: '', note: '  ' })).toEqual({ name: 'Gym', address: '' });
+    expect(parse({ name: '', address: '', placeId: 'ChIJgym', note: 'Court 2' })).toEqual({
+      name: '',
+      address: '',
+      placeId: 'ChIJgym',
+      note: 'Court 2',
+    });
+    const accepted = (location: object) =>
+      SaveSeriesInput.safeParse({ action: 'create', groupId: 'g', recurrence, template: { ...template, location } }).success;
+    // A note alone isn't a place, and a long one is refused.
+    expect(accepted({ name: '', address: '', note: 'Court 2' })).toBe(false);
+    expect(accepted({ name: 'Gym', address: '', note: 'x'.repeat(101) })).toBe(false);
+    expect(accepted({ name: 'Gym', address: '', note: 'x'.repeat(100) })).toBe(true);
   });
 });
 

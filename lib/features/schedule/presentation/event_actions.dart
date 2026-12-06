@@ -221,7 +221,13 @@ Future<void> addToCalendar(
     title: event.isCanceled
         ? '${l10n.eventCanceled}: ${event.title}'
         : event.title,
-    description: event.description,
+    // Where exactly, once there (#163), first: the place's name and
+    // address are its location, which calendars find on a map.
+    description: [
+      if (event.location?.note case final note? when note.isNotEmpty)
+        l10n.eventLocationNoteLine(note),
+      if (event.description.isNotEmpty) event.description,
+    ].join('\n\n'),
     // Its name and address, or "Pinned on Google Maps" for a pin alone
     // (#149).
     location: switch (event.location) {

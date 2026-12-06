@@ -100,6 +100,22 @@ describe('what an event shows', () => {
     );
     expect(feedNotes(event())).toBe('Open in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1');
   });
+
+  it('notes where exactly first, and keeps the location to the place a map can find (#163)', () => {
+    const noted = event({
+      type: 'game',
+      arriveMinutesBefore: 45,
+      description: 'White jerseys.',
+      location: { name: 'Riverside Park', address: '1 Park Rd', note: 'Field 4' },
+    });
+    expect(feedNotes(noted)).toBe(
+      'Where: Field 4\n\nArrive 45 minutes early.\n\nWhite jerseys.\n\nOpen in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1',
+    );
+    expect(feedPlace(noted.location)).toBe('Riverside Park, 1 Park Rd');
+    expect(feedNotes(event({ location: { name: 'Riverside Park', address: '', note: ' ' } }))).toBe(
+      'Open in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1',
+    );
+  });
 });
 
 describe('a whole calendar', () => {
@@ -182,6 +198,10 @@ describe('links and the team copy', () => {
     const at = (placeId: string) => ({ ...base, location: { name: 'Field 3', address: '', placeId } });
     expect(calendarChanged('e1', at('ChIJpin1'), at('ChIJpin2'))).toBe(true);
     expect(calendarChanged('e1', at('ChIJpin1'), at('ChIJpin1'))).toBe(false);
+    // So is a new note (#163).
+    const noted = (note: string) => ({ ...base, location: { name: 'Field 3', address: '', note } });
+    expect(calendarChanged('e1', noted('Gate B'), noted('Gate C'))).toBe(true);
+    expect(calendarChanged('e1', noted('Gate B'), noted('Gate B'))).toBe(false);
   });
 
   it("keeps what a feed prints, and a game's arrival time only", () => {
@@ -219,6 +239,16 @@ describe('links and the team copy', () => {
     expect(pinned.location).toEqual({ name: '', address: '', placeId: 'ChIJpin1' });
     expect(feedPlace(pinned.location)).toBe('Pinned on Google Maps');
     expect(calendarEventOf('e9', { ...doc, location: { name: 'Field 3', address: '', placeId: null } }).location).toStrictEqual({
+      name: 'Field 3',
+      address: '',
+    });
+    // The note, trimmed, for the notes; none when it's blank (#163).
+    expect(calendarEventOf('e9', { ...doc, location: { name: 'Field 3', address: '', note: ' Gate B ' } }).location).toStrictEqual({
+      name: 'Field 3',
+      address: '',
+      note: 'Gate B',
+    });
+    expect(calendarEventOf('e9', { ...doc, location: { name: 'Field 3', address: '', note: ' ' } }).location).toStrictEqual({
       name: 'Field 3',
       address: '',
     });

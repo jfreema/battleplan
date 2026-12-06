@@ -122,6 +122,9 @@ abstract final class AppIcons {
   static const IconData key = Symbols.key_rounded;
   static const IconData homeScreen = Symbols.add_to_home_screen_rounded;
   static const IconData location = Symbols.location_on_rounded;
+
+  /// An event's address, in a block of its own under the place (#163).
+  static const IconData address = Symbols.map_rounded;
   static const IconData directions = Symbols.directions_rounded;
   static const IconData addToCalendar = Symbols.calendar_add_on_rounded;
   static const IconData calendarLink = Symbols.event_repeat_rounded;
