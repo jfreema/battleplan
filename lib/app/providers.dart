@@ -60,9 +60,9 @@ import 'package:battleplan/features/schedule/data/firestore_assignment_repositor
 import 'package:battleplan/features/schedule/data/firestore_calendar_link_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_event_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
+import 'package:battleplan/features/schedule/data/functions_place_repository.dart';
 import 'package:battleplan/features/schedule/data/geolocator_device_location.dart';
 import 'package:battleplan/features/schedule/data/google_place_search_repository.dart';
-import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
 import 'package:battleplan/features/settings/data/shared_prefs_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -172,14 +172,16 @@ List<Override> buildOverrides({
   ),
   // Google's place search, asked from the app (#145): the web's key, or
   // the phone's. Desktop has none, so its Place box offers the team's own
-  // places only.
+  // places only. A pinned place's address comes through the server on
+  // every platform (#165).
   placeSearchRepositoryProvider.overrideWithValue(switch (_placesPlatform()) {
     final platform? => GooglePlaceSearchRepository(
       apiKey: env.placesApiKey(platform)!,
       platform: platform,
       appId: env.appId,
+      functions: functions,
     ),
-    null => const NoPlaceSearch(),
+    null => FunctionsPlaceRepository(functions),
   }),
   // Where the search looks near, once someone allows it (#164): the
   // phone's or the browser's rough location. Desktop has no search.

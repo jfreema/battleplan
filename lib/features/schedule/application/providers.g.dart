@@ -325,6 +325,125 @@ abstract class _$SearchNear extends $Notifier<Near?> {
   }
 }
 
+/// The address Google has for the place [placeId] (#165): asked once,
+/// the first time an event pinned there is shown with no address of its
+/// own, and kept in memory while the app is open, so a schedule of twenty
+/// practices at one field costs one lookup. It's never saved (Google's
+/// terms, D99), so it's asked again the next time the app opens. Null
+/// while it's asked, when Google has no address for the place, and when
+/// it can't be asked just now, which is tried again after
+/// [placeAddressRetry]: the event then shows as it does with no address.
+
+@ProviderFor(placeAddress)
+final placeAddressProvider = PlaceAddressFamily._();
+
+/// The address Google has for the place [placeId] (#165): asked once,
+/// the first time an event pinned there is shown with no address of its
+/// own, and kept in memory while the app is open, so a schedule of twenty
+/// practices at one field costs one lookup. It's never saved (Google's
+/// terms, D99), so it's asked again the next time the app opens. Null
+/// while it's asked, when Google has no address for the place, and when
+/// it can't be asked just now, which is tried again after
+/// [placeAddressRetry]: the event then shows as it does with no address.
+
+final class PlaceAddressProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<PlaceAddress?>,
+          PlaceAddress?,
+          FutureOr<PlaceAddress?>
+        >
+    with $FutureModifier<PlaceAddress?>, $FutureProvider<PlaceAddress?> {
+  /// The address Google has for the place [placeId] (#165): asked once,
+  /// the first time an event pinned there is shown with no address of its
+  /// own, and kept in memory while the app is open, so a schedule of twenty
+  /// practices at one field costs one lookup. It's never saved (Google's
+  /// terms, D99), so it's asked again the next time the app opens. Null
+  /// while it's asked, when Google has no address for the place, and when
+  /// it can't be asked just now, which is tried again after
+  /// [placeAddressRetry]: the event then shows as it does with no address.
+  PlaceAddressProvider._({
+    required PlaceAddressFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'placeAddressProvider',
+         isAutoDispose: false,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$placeAddressHash();
+
+  @override
+  String toString() {
+    return r'placeAddressProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<PlaceAddress?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<PlaceAddress?> create(Ref ref) {
+    final argument = this.argument as String;
+    return placeAddress(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PlaceAddressProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$placeAddressHash() => r'444eed4d30b9c2bd503706f555e3c1e1e2de35fd';
+
+/// The address Google has for the place [placeId] (#165): asked once,
+/// the first time an event pinned there is shown with no address of its
+/// own, and kept in memory while the app is open, so a schedule of twenty
+/// practices at one field costs one lookup. It's never saved (Google's
+/// terms, D99), so it's asked again the next time the app opens. Null
+/// while it's asked, when Google has no address for the place, and when
+/// it can't be asked just now, which is tried again after
+/// [placeAddressRetry]: the event then shows as it does with no address.
+
+final class PlaceAddressFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<PlaceAddress?>, String> {
+  PlaceAddressFamily._()
+    : super(
+        retry: null,
+        name: r'placeAddressProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: false,
+      );
+
+  /// The address Google has for the place [placeId] (#165): asked once,
+  /// the first time an event pinned there is shown with no address of its
+  /// own, and kept in memory while the app is open, so a schedule of twenty
+  /// practices at one field costs one lookup. It's never saved (Google's
+  /// terms, D99), so it's asked again the next time the app opens. Null
+  /// while it's asked, when Google has no address for the place, and when
+  /// it can't be asked just now, which is tried again after
+  /// [placeAddressRetry]: the event then shows as it does with no address.
+
+  PlaceAddressProvider call(String placeId) =>
+      PlaceAddressProvider._(argument: placeId, from: this);
+
+  @override
+  String toString() => r'placeAddressProvider';
+}
+
 /// Overridden in app/providers.dart.
 
 @ProviderFor(assignmentRepository)

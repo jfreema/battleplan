@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
@@ -13,6 +14,7 @@ import 'package:battleplan/features/groups/domain/my_team.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -436,6 +438,62 @@ void main() {
       c.listen(month, (_, _) {});
       await _settle();
       expect([for (final e in c.read(month).value!) e.id.value], ['a', 'b']);
+    });
+  });
+
+  group("a pinned place's address from Google (#165)", () {
+    const address = PlaceAddress(
+      full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
+      short: '10200 E Brookside Dr, Baton Rouge',
+    );
+
+    ProviderContainer app(FakePlaceSearchRepository search) {
+      final c = ProviderContainer(
+        overrides: [placeSearchRepositoryProvider.overrideWithValue(search)],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('is asked for once a place, and kept while the app is open', () async {
+      final search = FakePlaceSearchRepository()..addresses['hs'] = address;
+      final c = app(search);
+      expect(await c.read(placeAddressProvider('hs').future), address);
+      // Shown again, on the next card and the event's page: not asked
+      // again.
+      expect(await c.read(placeAddressProvider('hs').future), address);
+      expect(c.read(placeAddressProvider('hs')).value, address);
+      // A place Google has no address for is asked once too.
+      expect(await c.read(placeAddressProvider('park').future), isNull);
+      expect(await c.read(placeAddressProvider('park').future), isNull);
+      expect(search.lookedUp, ['hs', 'park']);
+    });
+
+    testWidgets("when it can't be asked there is none, and it's asked "
+        'again after a while', (tester) async {
+      // The day's lookups are used up.
+      final search = FakePlaceSearchRepository()
+        ..addressFailure = const RateLimited('place-address-cap');
+      final c = app(search);
+      // A card showing the event.
+      final card = c.listen(placeAddressProvider('hs'), (_, _) {});
+      await tester.pump();
+      expect(card.read().value, isNull);
+      expect(card.read().hasError, isFalse);
+      expect(search.lookedUp, ['hs']);
+      // Not before its time.
+      await tester.pump(placeAddressRetry - const Duration(seconds: 1));
+      expect(search.lookedUp, ['hs']);
+      search
+        ..addressFailure = null
+        ..addresses['hs'] = address;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(search.lookedUp, ['hs', 'hs']);
+      expect(card.read().value, address);
+      // And then it's kept.
+      await tester.pump(placeAddressRetry * 3);
+      expect(search.lookedUp, ['hs', 'hs']);
     });
   });
 }

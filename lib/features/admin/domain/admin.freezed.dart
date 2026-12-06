@@ -21,7 +21,13 @@ mixin _$AdminTotals {
  int get messages;/// Bytes stored across every team.
  int get storageBytes; int get openReports;/// Emails so far today (UTC), of the day's budget, and where bulk
 /// emails (invites, "added to team" notes, RSVP emails) stop (#47).
- int get emailsToday; int get emailBudget; int get emailBulkLimit;
+ int get emailsToday; int get emailBudget; int get emailBulkLimit;/// Today's address lookups at Google (#165), counted by the server,
+/// and the day's most; 0 from a server before #166. A day here is
+/// Google's: midnight to midnight Pacific.
+ int get placeLookups; int get placeLookupsMax;/// Today's place searches as Google counts them, a few minutes
+/// behind, and the day's most (#166); null when Google's count can't
+/// be read.
+ int? get placeSearches; int get placeSearchesMax;
 /// Create a copy of AdminTotals
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,20 +39,20 @@ $AdminTotalsCopyWith<AdminTotals> get copyWith => _$AdminTotalsCopyWithImpl<Admi
 @override
 bool operator ==(Object other) {
   final _this = this as AdminTotals;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTotals&&(identical(other.users, _this.users) || other.users == _this.users)&&(identical(other.teams, _this.teams) || other.teams == _this.teams)&&(identical(other.newTeams, _this.newTeams) || other.newTeams == _this.newTeams)&&(identical(other.activeTeams, _this.activeTeams) || other.activeTeams == _this.activeTeams)&&(identical(other.messages, _this.messages) || other.messages == _this.messages)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.openReports, _this.openReports) || other.openReports == _this.openReports)&&(identical(other.emailsToday, _this.emailsToday) || other.emailsToday == _this.emailsToday)&&(identical(other.emailBudget, _this.emailBudget) || other.emailBudget == _this.emailBudget)&&(identical(other.emailBulkLimit, _this.emailBulkLimit) || other.emailBulkLimit == _this.emailBulkLimit));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTotals&&(identical(other.users, _this.users) || other.users == _this.users)&&(identical(other.teams, _this.teams) || other.teams == _this.teams)&&(identical(other.newTeams, _this.newTeams) || other.newTeams == _this.newTeams)&&(identical(other.activeTeams, _this.activeTeams) || other.activeTeams == _this.activeTeams)&&(identical(other.messages, _this.messages) || other.messages == _this.messages)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.openReports, _this.openReports) || other.openReports == _this.openReports)&&(identical(other.emailsToday, _this.emailsToday) || other.emailsToday == _this.emailsToday)&&(identical(other.emailBudget, _this.emailBudget) || other.emailBudget == _this.emailBudget)&&(identical(other.emailBulkLimit, _this.emailBulkLimit) || other.emailBulkLimit == _this.emailBulkLimit)&&(identical(other.placeLookups, _this.placeLookups) || other.placeLookups == _this.placeLookups)&&(identical(other.placeLookupsMax, _this.placeLookupsMax) || other.placeLookupsMax == _this.placeLookupsMax)&&(identical(other.placeSearches, _this.placeSearches) || other.placeSearches == _this.placeSearches)&&(identical(other.placeSearchesMax, _this.placeSearchesMax) || other.placeSearchesMax == _this.placeSearchesMax));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminTotals;
-  return Object.hash(runtimeType,_this.users,_this.teams,_this.newTeams,_this.activeTeams,_this.messages,_this.storageBytes,_this.openReports,_this.emailsToday,_this.emailBudget,_this.emailBulkLimit);
+  return Object.hash(runtimeType,_this.users,_this.teams,_this.newTeams,_this.activeTeams,_this.messages,_this.storageBytes,_this.openReports,_this.emailsToday,_this.emailBudget,_this.emailBulkLimit,_this.placeLookups,_this.placeLookupsMax,_this.placeSearches,_this.placeSearchesMax);
 }
 
 @override
 String toString() {
   final _this = this as AdminTotals;
-  return 'AdminTotals(users: ${_this.users}, teams: ${_this.teams}, newTeams: ${_this.newTeams}, activeTeams: ${_this.activeTeams}, messages: ${_this.messages}, storageBytes: ${_this.storageBytes}, openReports: ${_this.openReports}, emailsToday: ${_this.emailsToday}, emailBudget: ${_this.emailBudget}, emailBulkLimit: ${_this.emailBulkLimit})';
+  return 'AdminTotals(users: ${_this.users}, teams: ${_this.teams}, newTeams: ${_this.newTeams}, activeTeams: ${_this.activeTeams}, messages: ${_this.messages}, storageBytes: ${_this.storageBytes}, openReports: ${_this.openReports}, emailsToday: ${_this.emailsToday}, emailBudget: ${_this.emailBudget}, emailBulkLimit: ${_this.emailBulkLimit}, placeLookups: ${_this.placeLookups}, placeLookupsMax: ${_this.placeLookupsMax}, placeSearches: ${_this.placeSearches}, placeSearchesMax: ${_this.placeSearchesMax})';
 }
 
 
@@ -57,7 +63,7 @@ abstract mixin class $AdminTotalsCopyWith<$Res>  {
   factory $AdminTotalsCopyWith(AdminTotals value, $Res Function(AdminTotals) _then) = _$AdminTotalsCopyWithImpl;
 @useResult
 $Res call({
- int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailsToday, int emailBudget, int emailBulkLimit
+ int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailsToday, int emailBudget, int emailBulkLimit, int placeLookups, int placeLookupsMax, int? placeSearches, int placeSearchesMax
 });
 
 
@@ -74,7 +80,7 @@ class _$AdminTotalsCopyWithImpl<$Res>
 
 /// Create a copy of AdminTotals
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,Object? placeLookups = null,Object? placeLookupsMax = null,Object? placeSearches = freezed,Object? placeSearchesMax = null,}) {
   return _then(AdminTotals(
 users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
 as int,teams: null == teams ? _self.teams : teams // ignore: cast_nullable_to_non_nullable
@@ -86,6 +92,10 @@ as int,openReports: null == openReports ? _self.openReports : openReports // ign
 as int,emailsToday: null == emailsToday ? _self.emailsToday : emailsToday // ignore: cast_nullable_to_non_nullable
 as int,emailBudget: null == emailBudget ? _self.emailBudget : emailBudget // ignore: cast_nullable_to_non_nullable
 as int,emailBulkLimit: null == emailBulkLimit ? _self.emailBulkLimit : emailBulkLimit // ignore: cast_nullable_to_non_nullable
+as int,placeLookups: null == placeLookups ? _self.placeLookups : placeLookups // ignore: cast_nullable_to_non_nullable
+as int,placeLookupsMax: null == placeLookupsMax ? _self.placeLookupsMax : placeLookupsMax // ignore: cast_nullable_to_non_nullable
+as int,placeSearches: freezed == placeSearches ? _self.placeSearches : placeSearches // ignore: cast_nullable_to_non_nullable
+as int?,placeSearchesMax: null == placeSearchesMax ? _self.placeSearchesMax : placeSearchesMax // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -171,10 +181,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminTotals() when $default != null:
-return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit);case _:
+return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax);case _:
   return orElse();
 
 }
@@ -192,10 +202,10 @@ return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax)  $default,) {final _that = this;
 switch (_that) {
 case _AdminTotals():
-return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit);case _:
+return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -212,10 +222,10 @@ return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminTotals() when $default != null:
-return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit);case _:
+return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax);case _:
   return null;
 
 }
@@ -227,7 +237,7 @@ return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.m
 
 
 class _AdminTotals implements AdminTotals {
-  const _AdminTotals({this.users = 0, this.teams = 0, this.newTeams = 0, this.activeTeams = 0, this.messages = 0, this.storageBytes = 0, this.openReports = 0, this.emailsToday = 0, this.emailBudget = 0, this.emailBulkLimit = 0});
+  const _AdminTotals({this.users = 0, this.teams = 0, this.newTeams = 0, this.activeTeams = 0, this.messages = 0, this.storageBytes = 0, this.openReports = 0, this.emailsToday = 0, this.emailBudget = 0, this.emailBulkLimit = 0, this.placeLookups = 0, this.placeLookupsMax = 0, this.placeSearches, this.placeSearchesMax = 0});
   
 
 @override@JsonKey() final  int users;
@@ -246,6 +256,16 @@ class _AdminTotals implements AdminTotals {
 @override@JsonKey() final  int emailsToday;
 @override@JsonKey() final  int emailBudget;
 @override@JsonKey() final  int emailBulkLimit;
+/// Today's address lookups at Google (#165), counted by the server,
+/// and the day's most; 0 from a server before #166. A day here is
+/// Google's: midnight to midnight Pacific.
+@override@JsonKey() final  int placeLookups;
+@override@JsonKey() final  int placeLookupsMax;
+/// Today's place searches as Google counts them, a few minutes
+/// behind, and the day's most (#166); null when Google's count can't
+/// be read.
+@override final  int? placeSearches;
+@override@JsonKey() final  int placeSearchesMax;
 
 /// Create a copy of AdminTotals
 /// with the given fields replaced by the non-null parameter values.
@@ -257,18 +277,18 @@ _$AdminTotalsCopyWith<_AdminTotals> get copyWith => __$AdminTotalsCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTotals&&(identical(other.users, users) || other.users == users)&&(identical(other.teams, teams) || other.teams == teams)&&(identical(other.newTeams, newTeams) || other.newTeams == newTeams)&&(identical(other.activeTeams, activeTeams) || other.activeTeams == activeTeams)&&(identical(other.messages, messages) || other.messages == messages)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.openReports, openReports) || other.openReports == openReports)&&(identical(other.emailsToday, emailsToday) || other.emailsToday == emailsToday)&&(identical(other.emailBudget, emailBudget) || other.emailBudget == emailBudget)&&(identical(other.emailBulkLimit, emailBulkLimit) || other.emailBulkLimit == emailBulkLimit));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTotals&&(identical(other.users, users) || other.users == users)&&(identical(other.teams, teams) || other.teams == teams)&&(identical(other.newTeams, newTeams) || other.newTeams == newTeams)&&(identical(other.activeTeams, activeTeams) || other.activeTeams == activeTeams)&&(identical(other.messages, messages) || other.messages == messages)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.openReports, openReports) || other.openReports == openReports)&&(identical(other.emailsToday, emailsToday) || other.emailsToday == emailsToday)&&(identical(other.emailBudget, emailBudget) || other.emailBudget == emailBudget)&&(identical(other.emailBulkLimit, emailBulkLimit) || other.emailBulkLimit == emailBulkLimit)&&(identical(other.placeLookups, placeLookups) || other.placeLookups == placeLookups)&&(identical(other.placeLookupsMax, placeLookupsMax) || other.placeLookupsMax == placeLookupsMax)&&(identical(other.placeSearches, placeSearches) || other.placeSearches == placeSearches)&&(identical(other.placeSearchesMax, placeSearchesMax) || other.placeSearchesMax == placeSearchesMax));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,users,teams,newTeams,activeTeams,messages,storageBytes,openReports,emailsToday,emailBudget,emailBulkLimit);
+    return Object.hash(runtimeType,users,teams,newTeams,activeTeams,messages,storageBytes,openReports,emailsToday,emailBudget,emailBulkLimit,placeLookups,placeLookupsMax,placeSearches,placeSearchesMax);
 }
 
 @override
 String toString() {
-    return 'AdminTotals(users: $users, teams: $teams, newTeams: $newTeams, activeTeams: $activeTeams, messages: $messages, storageBytes: $storageBytes, openReports: $openReports, emailsToday: $emailsToday, emailBudget: $emailBudget, emailBulkLimit: $emailBulkLimit)';
+    return 'AdminTotals(users: $users, teams: $teams, newTeams: $newTeams, activeTeams: $activeTeams, messages: $messages, storageBytes: $storageBytes, openReports: $openReports, emailsToday: $emailsToday, emailBudget: $emailBudget, emailBulkLimit: $emailBulkLimit, placeLookups: $placeLookups, placeLookupsMax: $placeLookupsMax, placeSearches: $placeSearches, placeSearchesMax: $placeSearchesMax)';
 }
 
 
@@ -279,7 +299,7 @@ abstract mixin class _$AdminTotalsCopyWith<$Res> implements $AdminTotalsCopyWith
   factory _$AdminTotalsCopyWith(_AdminTotals value, $Res Function(_AdminTotals) _then) = __$AdminTotalsCopyWithImpl;
 @override @useResult
 $Res call({
- int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailsToday, int emailBudget, int emailBulkLimit
+ int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailsToday, int emailBudget, int emailBulkLimit, int placeLookups, int placeLookupsMax, int? placeSearches, int placeSearchesMax
 });
 
 
@@ -296,7 +316,7 @@ class __$AdminTotalsCopyWithImpl<$Res>
 
 /// Create a copy of AdminTotals
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,Object? placeLookups = null,Object? placeLookupsMax = null,Object? placeSearches = freezed,Object? placeSearchesMax = null,}) {
   return _then(_AdminTotals(
 users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
 as int,teams: null == teams ? _self.teams : teams // ignore: cast_nullable_to_non_nullable
@@ -308,6 +328,10 @@ as int,openReports: null == openReports ? _self.openReports : openReports // ign
 as int,emailsToday: null == emailsToday ? _self.emailsToday : emailsToday // ignore: cast_nullable_to_non_nullable
 as int,emailBudget: null == emailBudget ? _self.emailBudget : emailBudget // ignore: cast_nullable_to_non_nullable
 as int,emailBulkLimit: null == emailBulkLimit ? _self.emailBulkLimit : emailBulkLimit // ignore: cast_nullable_to_non_nullable
+as int,placeLookups: null == placeLookups ? _self.placeLookups : placeLookups // ignore: cast_nullable_to_non_nullable
+as int,placeLookupsMax: null == placeLookupsMax ? _self.placeLookupsMax : placeLookupsMax // ignore: cast_nullable_to_non_nullable
+as int,placeSearches: freezed == placeSearches ? _self.placeSearches : placeSearches // ignore: cast_nullable_to_non_nullable
+as int?,placeSearchesMax: null == placeSearchesMax ? _self.placeSearchesMax : placeSearchesMax // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }

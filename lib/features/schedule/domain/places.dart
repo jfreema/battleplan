@@ -113,6 +113,43 @@ class FoundPlace {
   String toString() => 'FoundPlace($placeId, $name, $detail)';
 }
 
+/// The address Google has for a pinned place right now (#165): the whole
+/// of it, "10200 E Brookside Dr, Baton Rouge, LA 70818", and the short
+/// one for a card, "10200 E Brookside Dr, Baton Rouge". It's asked for
+/// each time the app is opened, shown with Google's name beside it, and
+/// never saved: Google's terms let an app keep a place's ID, not its
+/// address (D94, D99).
+@immutable
+class PlaceAddress {
+  const new({required this.full, this.short = ''});
+
+  final String full;
+
+  /// Without the state and ZIP; empty when Google sends none.
+  final String short;
+
+  /// The short one, or the whole of it when there's no short one.
+  String get brief => short.isEmpty ? full : short;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlaceAddress && other.full == full && other.short == short;
+
+  @override
+  int get hashCode => Object.hash(full, short);
+
+  @override
+  String toString() => 'PlaceAddress($full)';
+}
+
+/// The place ID to ask Google the address of, for [location] (#165): its
+/// pin, when the coach hasn't typed an address of their own, which always
+/// comes first. Null when there's nothing to ask.
+String? placeIdToLookUp(EventLocation? location) =>
+    location != null && location.address.trim().isEmpty
+    ? location.placeId
+    : null;
+
 /// Somewhere to search near: a latitude and a longitude.
 typedef Near = ({double lat, double lng});
 

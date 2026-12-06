@@ -127,6 +127,11 @@ abstract final class Limits {
   static const int clientErrorsPerIpPerHour = 30;
   static const int placeSearchMinLetters = 3;
   static const int placeSearchResultsMax = 5;
+  static const int placeSearchesPerDayProd = 320;
+  static const int placeSearchesPerDayDev = 30;
+  static const int placeLookupsPerDayProd = 322;
+  static const int placeLookupsPerDayDev = 30;
+  static const int placeLookupsPerUserPerDay = 40;
   static const int securityNoticesPerUserPerDay = 10;
   static const int superAdminEmailsPerDay = 50;
   static const int emailsPerDayProd = 90;

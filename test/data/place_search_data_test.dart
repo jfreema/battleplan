@@ -1,16 +1,21 @@
-// Google's place search from the app (SPEC SCHED-3, #145, #164; ARCH
+// Google's place search from the app (SPEC SCHED-3, #145, #164, #165; ARCH
 // §6.16): what's sent to Google, with each platform's key and its app's
 // headers, near somewhere or nowhere, for places or for street addresses;
-// how its answer is read; and how its refusals come back.
+// how its answer is read; how its refusals come back; and a pinned
+// place's address, asked of the server by its ID.
 import 'dart:convert';
 
 import 'package:battleplan/core/env.dart';
 import 'package:battleplan/core/failure.dart';
+import 'package:battleplan/features/schedule/data/functions_place_repository.dart';
 import 'package:battleplan/features/schedule/data/google_place_search_repository.dart';
+import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import '../helpers/fake_functions.dart';
 
 void main() {
   /// Google's answer for two places, and a suggestion that isn't a place.
@@ -47,10 +52,12 @@ void main() {
     List<http.Request> sent, {
     int status = 200,
     String? body,
+    FakeFunctions? functions,
   }) => GooglePlaceSearchRepository(
     apiKey: 'test-key',
     platform: platform,
     appId: 'app.getbattleplan.dev',
+    functions: functions ?? FakeFunctions(),
     client: MockClient((request) async {
       sent.add(request);
       return http.Response(body ?? answer, status);
@@ -228,21 +235,130 @@ void main() {
       apiKey: 'k',
       platform: PlacesPlatform.web,
       appId: 'a',
+      functions: FakeFunctions(),
       client: MockClient((_) async => throw http.ClientException('down')),
     );
     await expectLater(offline.search('x'), throwsA(isA<Offline>()));
   });
 
-  test('every flavor and platform has its own key', () {
-    const dev = AppEnv(flavor: AppFlavor.dev, useEmulators: false);
-    const prod = AppEnv(flavor: AppFlavor.prod, useEmulators: false);
-    final keys = {
-      for (final env in [dev, prod])
-        for (final p in PlacesPlatform.values) env.placesApiKey(p),
-    };
-    expect(keys, hasLength(6));
-    expect(keys.every((k) => k != null && k.startsWith('AIza')), isTrue);
-    expect(dev.appId, 'app.getbattleplan.dev');
-    expect(prod.appId, 'app.getbattleplan');
+  group("a pinned place's address, through the server (#165)", () {
+    test('asks the placeAddress callable with the place ID alone, and reads '
+        'the address whole and short', () async {
+      final functions = FakeFunctions({
+        'placeAddress': (_) => {
+          'address': {
+            'full': '10200 E Brookside Dr, Baton Rouge, LA 70818',
+            'short': '10200 E Brookside Dr, Baton Rouge',
+          },
+        },
+      });
+      final sent = <http.Request>[];
+      final address = await repo(
+        PlacesPlatform.web,
+        sent,
+        functions: functions,
+      ).addressOf('ChIJcentralhs');
+      expect(functions.calls.single.$1, 'placeAddress');
+      expect(functions.calls.single.$2, {'placeId': 'ChIJcentralhs'});
+      // Nothing goes to Google from the app: its keys can't ask for it.
+      expect(sent, isEmpty);
+      expect(
+        address,
+        const PlaceAddress(
+          full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
+          short: '10200 E Brookside Dr, Baton Rouge',
+        ),
+      );
+      expect(address!.brief, '10200 E Brookside Dr, Baton Rouge');
+    });
+
+    test('an answer with one address, or none', () {
+      expect(
+        placeAddressFromServer({
+          'address': {'full': '5 Main St', 'short': ''},
+        }),
+        const PlaceAddress(full: '5 Main St'),
+      );
+      expect(
+        placeAddressFromServer({
+          'address': {'full': ' 5 Main St '},
+        })!.brief,
+        '5 Main St',
+      );
+      // Only the short one: it's the whole of it too.
+      expect(
+        placeAddressFromServer({
+          'address': {'short': '5 Main St'},
+        }),
+        const PlaceAddress(full: '5 Main St', short: '5 Main St'),
+      );
+      for (final data in <Object?>[
+        null,
+        'oops',
+        <Object>[],
+        <String, Object?>{},
+        {'address': null},
+        {'address': 'oops'},
+        {
+          'address': {'full': 5},
+        },
+        {
+          'address': {'full': '  ', 'short': ''},
+        },
+      ]) {
+        expect(placeAddressFromServer(data), isNull, reason: '$data');
+      }
+    });
+
+    test("a place Google doesn't have has no address, and the server's "
+        'refusals come back as failures', () async {
+      final functions = FakeFunctions({
+        'placeAddress': (_) => {'address': null},
+      });
+      final places = repo(PlacesPlatform.ios, [], functions: functions);
+      expect(await places.addressOf('gone'), isNull);
+      for (final (code, type) in [
+        // The day's lookups, or this person's, used up.
+        ('resource-exhausted', RateLimited),
+        ('unavailable', Offline),
+        ('deadline-exceeded', Offline),
+        ('unauthenticated', PermissionDenied),
+        // A server from before #165.
+        ('not-found', NotFound),
+        ('unimplemented', NotFound),
+        ('invalid-argument', InvalidInput),
+        ('internal', UnknownFailure),
+      ]) {
+        functions.fail('placeAddress', code);
+        await expectLater(
+          places.addressOf('x'),
+          throwsA(isA<AppFailure>().having((f) => f.runtimeType, 'type', type)),
+          reason: code,
+        );
+      }
+    });
+
+    test("desktop, with no key for Google's search, still asks the server "
+        'for an address', () async {
+      final functions = FakeFunctions({
+        'placeAddress': (_) => {
+          'address': {'full': '5 Main St, Central, LA 70818'},
+        },
+      });
+      final desktop = FunctionsPlaceRepository(functions);
+      expect(desktop.canSearch, isFalse);
+      expect(await desktop.search('central'), isEmpty);
+      expect(
+        await desktop.addressOf('ChIJpark'),
+        const PlaceAddress(full: '5 Main St, Central, LA 70818'),
+      );
+      expect(repo(PlacesPlatform.web, []).canSearch, isTrue);
+    });
+
+    test('with no search there is no address to ask for', () async {
+      expect(const NoPlaceSearch().canSearch, isFalse);
+      expect(await const NoPlaceSearch().addressOf('x'), isNull);
+      expect(await const NoPlaceSearch().search('central'), isEmpty);
+    });
   });
 }

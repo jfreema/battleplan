@@ -96,6 +96,12 @@ class FunctionsAdminRepository implements AdminRepository {
       emailsToday: _int(r['emailsToday']),
       emailBudget: _int(r['emailBudget']),
       emailBulkLimit: _int(r['emailBulkLimit']),
+      placeLookups: _int(r['placeLookups']),
+      placeLookupsMax: _int(r['placeLookupsMax']),
+      placeSearches: r['placeSearches'] is num
+          ? _int(r['placeSearches'])
+          : null,
+      placeSearchesMax: _int(r['placeSearchesMax']),
     );
   }
 

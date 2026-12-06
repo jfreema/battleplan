@@ -46,6 +46,7 @@ import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/event_assignments.dart';
 import 'package:battleplan/features/schedule/presentation/event_row.dart';
+import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -521,6 +522,24 @@ class _Details extends ConsumerWidget {
                       icon: AppIcons.address,
                       title: loc.address,
                       semanticsLabel: l10n.eventAddressLine(loc.address),
+                    ),
+                  ),
+                // A pinned place with no address typed shows the one
+                // Google has for it now, with Google's name under it
+                // (#165).
+                if (googleAddressOf(ref, event.location) case final found?)
+                  SelectionArea(
+                    child: PageRow(
+                      icon: AppIcons.address,
+                      title: found.full,
+                      subtitle: GoogleMapsCredit.words,
+                      subtitleSpan: TextSpan(
+                        text: GoogleMapsCredit.words,
+                        style: GoogleMapsCredit.style(
+                          onDark: GoogleMapsCredit.darkUnder(c.textOnPage),
+                        ),
+                      ),
+                      semanticsLabel: l10n.eventAddressGoogleLine(found.full),
                     ),
                   ),
                 if (series != null)

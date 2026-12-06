@@ -7,6 +7,7 @@ import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
+import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -273,6 +274,12 @@ class EventRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: muted,
                                 ),
+                              // A pinned place with no address typed:
+                              // Google's, on its own line (#165).
+                              GoogleAddressLine(
+                                location: event.location,
+                                style: muted,
+                              ),
                             ],
                           ),
                         ),

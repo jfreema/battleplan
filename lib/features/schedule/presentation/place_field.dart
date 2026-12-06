@@ -6,6 +6,7 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
+import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -38,7 +39,9 @@ class PlaceField extends StatefulWidget {
     this.fill,
     this.onPinned,
     this.hintText,
+    this.hintShown = false,
     this.helperText,
+    this.helper,
     this.suffixIcon,
     this.textCapitalization = TextCapitalization.words,
     this.buildCounter,
@@ -80,7 +83,15 @@ class PlaceField extends StatefulWidget {
   final void Function(String? placeId, FoundPlace? found)? onPinned;
 
   final String? hintText;
+
+  /// Shows [hintText] in the empty box whether or not it's focused, on up
+  /// to two lines, with the label over it: Google's address for a pinned
+  /// place (#165), which is shown there but isn't the box's own text.
+  final bool hintShown;
   final String? helperText;
+
+  /// Under the box in place of [helperText].
+  final Widget? helper;
   final Widget? suffixIcon;
   final TextCapitalization textCapitalization;
   final InputCounterWidgetBuilder? buildCounter;
@@ -94,7 +105,7 @@ class PlaceField extends StatefulWidget {
 
   /// Whose the found places are, under them, as Google's terms ask: its
   /// name, never translated or wrapped.
-  static const credit = 'Google Maps';
+  static const String credit = GoogleMapsCredit.words;
 
   @override
   State<PlaceField> createState() => _PlaceFieldState();
@@ -358,7 +369,12 @@ class _PlaceFieldState extends State<PlaceField> {
             decoration: InputDecoration(
               labelText: widget.label,
               hintText: widget.hintText,
-              helperText: widget.helperText,
+              hintMaxLines: widget.hintShown ? 2 : null,
+              floatingLabelBehavior: widget.hintShown
+                  ? FloatingLabelBehavior.always
+                  : null,
+              helper: widget.helper,
+              helperText: widget.helper == null ? widget.helperText : null,
               helperMaxLines: 3,
               suffixIcon: widget.suffixIcon,
               border: const OutlineInputBorder(),
@@ -542,24 +558,12 @@ class PlaceCredit extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
       child: Align(
         alignment: Alignment.centerRight,
-        child: Text(
-          PlaceField.credit,
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            fontFamily: 'Roboto',
-            fontFamilyFallback: const ['sans-serif'],
-            fontWeight: FontWeight.w400,
-            fontSize: 13,
-            letterSpacing: 0,
-            color:
-                ThemeData.estimateBrightnessForColor(
-                      on ?? theme.colorScheme.surface,
-                    ) ==
-                    Brightness.dark
-                ? Colors.white
-                : const Color(0xFF1F1F1F),
-          ),
+        child: GoogleMapsCredit(
+          onDark:
+              ThemeData.estimateBrightnessForColor(
+                on ?? theme.colorScheme.surface,
+              ) ==
+              Brightness.dark,
         ),
       ),
     );

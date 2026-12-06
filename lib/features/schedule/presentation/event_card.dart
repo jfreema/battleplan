@@ -19,6 +19,7 @@ import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/presentation/event_details_screen.dart';
 import 'package:battleplan/features/schedule/presentation/event_row.dart';
+import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_screen.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
@@ -307,6 +308,9 @@ class EventCard extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: muted,
                         ),
+                      // A pinned place with no address typed: Google's,
+                      // on its own line (#165).
+                      GoogleAddressLine(location: event.location, style: muted),
                       if (otherZoneLine(l10n, event, zone) case final z?)
                         Text(z, style: muted),
                       _CardRsvps(

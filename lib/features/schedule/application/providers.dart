@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zone_names.dart';
@@ -80,6 +81,29 @@ class SearchNear extends _$SearchNear {
     final at = await ref.read(deviceLocationProvider).ask();
     if (at != null) state = at;
     return at;
+  }
+}
+
+/// How long until a pinned place's address is asked for again after it
+/// couldn't be (#165): no connection, or the day's lookups used up.
+const placeAddressRetry = Duration(minutes: 5);
+
+/// The address Google has for the place [placeId] (#165): asked once,
+/// the first time an event pinned there is shown with no address of its
+/// own, and kept in memory while the app is open, so a schedule of twenty
+/// practices at one field costs one lookup. It's never saved (Google's
+/// terms, D99), so it's asked again the next time the app opens. Null
+/// while it's asked, when Google has no address for the place, and when
+/// it can't be asked just now, which is tried again after
+/// [placeAddressRetry]: the event then shows as it does with no address.
+@Riverpod(keepAlive: true)
+Future<PlaceAddress?> placeAddress(Ref ref, String placeId) async {
+  try {
+    return await ref.watch(placeSearchRepositoryProvider).addressOf(placeId);
+  } on AppFailure {
+    final again = Timer(placeAddressRetry, ref.invalidateSelf);
+    ref.onDispose(again.cancel);
+    return null;
   }
 }
 

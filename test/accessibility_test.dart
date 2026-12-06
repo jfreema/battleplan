@@ -11,6 +11,7 @@ import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/auth/presentation/your_icon_screen.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
+import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
@@ -23,6 +24,35 @@ import 'package:material_ui/material_ui.dart';
 import 'helpers/contrast.dart';
 import 'helpers/fakes.dart';
 import 'helpers/scenes.dart';
+
+/// The scene team with its game and next practice pinned to a place on
+/// Google Maps and no address of the coach's own, which Google has one
+/// for (#165).
+Future<void> _pumpPinned(WidgetTester tester, {required TeamScheme scheme}) =>
+    pumpTeam(
+      tester,
+      scheme: scheme,
+      placeSearch: FakePlaceSearchRepository()
+        ..addresses['ChIJcentralhs'] = const PlaceAddress(
+          full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
+          short: '10200 E Brookside Dr, Baton Rouge',
+        ),
+      events: [
+        for (final e in sceneEvents)
+          if (e.id.value == 'e1')
+            e.copyWith(
+              location: const EventLocation(
+                name: 'Central High',
+                placeId: 'ChIJcentralhs',
+                note: 'Field 2',
+              ),
+            )
+          else if (e.id.value == 'e2')
+            e.copyWith(location: const EventLocation(placeId: 'ChIJcentralhs'))
+          else
+            e,
+      ],
+    );
 
 void main() {
   // A tap or long press that misses what it aims at fails the test rather
@@ -370,6 +400,64 @@ void main() {
       // Google's credit stays in sight under the list.
       expect(find.text('Google Maps'), findsOneWidget, reason: 'the credit');
     },
+    // A pinned place's address from Google (#165), with Google's name
+    // beside it: on the schedule's cards and the chat's, on the event's
+    // page, and in the form's Address box after a pick.
+    'schedule, Google address':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await _pumpPinned(tester, scheme: scheme);
+          // The chat's card first.
+          expect(find.text('Google Maps'), findsWidgets, reason: 'chat');
+          await tester.tap(find.text('Schedule'));
+          await tester.pumpAndSettle();
+          await clearOfAddButton(tester);
+          expect(find.text('Google Maps'), findsWidgets, reason: 'cards');
+        },
+    'event, Google address':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await _pumpPinned(tester, scheme: scheme);
+          await tester.tap(find.text('Schedule'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('vs. Eagles').first);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('10200 E Brookside Dr, Baton Rouge, LA 70818'),
+            findsOneWidget,
+            reason: 'the address block',
+          );
+        },
+    'event form, Google address':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await _pumpPinned(tester, scheme: scheme);
+          await tester.tap(find.text('Schedule'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('New event'));
+          await tester.pumpAndSettle();
+          final open = find.text('Find on Google Maps');
+          await tester.ensureVisible(open);
+          await tester.pumpAndSettle();
+          await tester.tap(open);
+          await tester.pumpAndSettle();
+          // The team's place, pinned with no address of its own.
+          final used = find.text('Central High');
+          await tester.scrollUntilVisible(
+            used,
+            100,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(used);
+          await tester.pumpAndSettle();
+          final box = find.widgetWithText(TextField, 'Address');
+          await tester.ensureVisible(box);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('10200 E Brookside Dr, Baton Rouge, LA 70818'),
+            findsOneWidget,
+            reason: 'in the box',
+          );
+          expect(find.text('Google Maps'), findsOneWidget, reason: 'credit');
+        },
     // A parent who just joined and isn't linked to a player yet (PLAYER-3):
     // the card at the top of the chat, asking and then waiting, the line on
     // the schedule's cards, and the event page's button.

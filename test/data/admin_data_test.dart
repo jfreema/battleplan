@@ -56,6 +56,35 @@ void main() {
     expect(t.openReports, 1);
     expect(t.storageBytes, 2048);
     expect(t.messages, 0);
+    // A server from before #166 sends no place counts.
+    expect(t.placeSearchesMax, 0);
+    expect(t.placeLookupsMax, 0);
+    expect(t.placeSearches, isNull);
+  });
+
+  test("reads today's place searches and address lookups (#166)", () async {
+    functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
+      'placeLookups': 41,
+      'placeLookupsMax': 322,
+      'placeSearches': 57.0,
+      'placeSearchesMax': 320,
+    };
+    var t = await repo.totals();
+    expect(t.placeLookups, 41);
+    expect(t.placeLookupsMax, 322);
+    expect(t.placeSearches, 57);
+    expect(t.placeSearchesMax, 320);
+    // Google's count of searches couldn't be read.
+    functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
+      'placeLookups': 2,
+      'placeLookupsMax': 30,
+      'placeSearches': null,
+      'placeSearchesMax': 30,
+    };
+    t = await repo.totals();
+    expect(t.placeSearches, isNull);
+    expect(t.placeSearchesMax, 30);
+    expect(t.placeLookups, 2);
   });
 
   test('lists and opens teams (ADMIN-3)', () async {

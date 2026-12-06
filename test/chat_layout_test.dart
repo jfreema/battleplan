@@ -17,6 +17,8 @@ import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/polls/presentation/poll_card.dart';
+import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -386,6 +388,57 @@ void main() {
   });
 
   group('event cards', () {
+    testWidgets("the chat's card shows a pinned place's address from "
+        "Google on a line of its own, with Google's name after it (#165)", (
+      tester,
+    ) async {
+      final search = FakePlaceSearchRepository()
+        ..addresses['ChIJcentralhs'] = const PlaceAddress(
+          full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
+          short: '10200 E Brookside Dr, Baton Rouge',
+        );
+      await pumpTeam(
+        tester,
+        scheme: TeamScheme.army,
+        placeSearch: search,
+        events: [
+          for (final e in sceneEvents)
+            if (e.id.value == 'e2')
+              e.copyWith(
+                location: const EventLocation(
+                  name: 'Central High',
+                  placeId: 'ChIJcentralhs',
+                  note: 'Field 2',
+                ),
+              )
+            else
+              e,
+        ],
+        messages: FakeMessageRepository([
+          msg('e', 1, type: MessageType.event, text: 'Practice', eventId: 'e2'),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      // The coach's note on its line, then Google's address on its own.
+      expect(find.text('Field 2'), findsOneWidget);
+      expect(
+        find.textContaining(
+          '10200 E Brookside Dr, Baton Rouge',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      // Google's name as its rules ask: plain Roboto, 12 to 16 points,
+      // never wrapped.
+      final credit = tester.widget<Text>(find.text('Google Maps'));
+      expect(credit.style?.fontFamily, 'Roboto');
+      expect(credit.style?.fontWeight, FontWeight.w400);
+      expect(credit.style?.fontSize, inInclusiveRange(12, 16));
+      expect(credit.softWrap, isFalse);
+      expect(credit.maxLines, 1);
+      expect(search.lookedUp, ['ChIJcentralhs']);
+    });
+
     testWidgets("the chat's card asks the question, with the count beside "
         "it, under the name in the plain face's Black (#85, #104)", (
       tester,

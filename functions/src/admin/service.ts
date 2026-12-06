@@ -15,6 +15,7 @@ import { applyDefaultQuota, defaultQuotaMbOf } from '../teams/storage.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
+import { placeUseToday } from '../schedule/place_usage.js';
 import {
   configFields,
   iso,
@@ -78,6 +79,15 @@ export interface DashboardTotals {
   emailsToday: number;
   emailBudget: number;
   emailBulkLimit: number;
+  /**
+   * Today's address lookups at Google, counted by this server, and place
+   * searches as Google counts them (null when it can't be read), each with
+   * the day's most (#166). A day here is Google's: midnight Pacific.
+   */
+  placeLookups: number;
+  placeLookupsMax: number;
+  placeSearches: number | null;
+  placeSearchesMax: number;
 }
 
 /**
@@ -87,12 +97,12 @@ export interface DashboardTotals {
  * in that time. Direct conversations (CHAT-19) are groups too, counted
  * apart and taken off the teams; their messages and storage count.
  */
-export async function dashboard(now = Date.now()): Promise<DashboardTotals> {
+export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch): Promise<DashboardTotals> {
   const weekAgo = Timestamp.fromMillis(now - 7 * DAY_MS);
   const count = async (q: Query) => (await q.count().get()).data().count;
   const groups = db().collection(Collections.groups);
   const direct = groups.where('kind', '==', 'direct');
-  const [users, groupCount, newGroups, activeGroups, chats, newChats, activeChats, messages, openReports, storage, emails] =
+  const [users, groupCount, newGroups, activeGroups, chats, newChats, activeChats, messages, openReports, storage, emails, places] =
     await Promise.all([
       count(db().collection(Collections.users)),
       count(groups),
@@ -105,6 +115,7 @@ export async function dashboard(now = Date.now()): Promise<DashboardTotals> {
       count(db().collection(Collections.reports).where('status', '==', 'open')),
       groups.aggregate({ bytes: AggregateField.sum('storageBytes') }).get(),
       emailsToday(new Date(now)),
+      placeUseToday(fetcher, new Date(now)),
     ]);
   return {
     users,
@@ -117,6 +128,10 @@ export async function dashboard(now = Date.now()): Promise<DashboardTotals> {
     emailsToday: emails.sent,
     emailBudget: emails.budget,
     emailBulkLimit: emails.bulkLimit,
+    placeLookups: places.lookups,
+    placeLookupsMax: places.lookupsMax,
+    placeSearches: places.searches,
+    placeSearchesMax: places.searchesMax,
   };
 }
 

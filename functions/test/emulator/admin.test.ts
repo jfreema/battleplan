@@ -225,6 +225,13 @@ describe('dashboard (ADMIN-1)', () => {
       emailsToday: 0,
       emailBudget: 10,
       emailBulkLimit: 7,
+      // Today's address lookups and place searches (#166): none looked up,
+      // of dev's 30 each, and Google's count of searches can't be read off
+      // Google Cloud.
+      placeLookups: 0,
+      placeLookupsMax: 30,
+      placeSearches: null,
+      placeSearchesMax: 30,
     });
     expect((await db().collection(Collections.auditLogs).get()).size).toBe(0);
   });

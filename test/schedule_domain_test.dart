@@ -880,6 +880,60 @@ void main() {
       }
     });
 
+    test("a pin's address is asked of Google only when the coach typed "
+        'none (#165)', () {
+      expect(placeIdToLookUp(null), isNull);
+      // A place with no pin has nothing to ask about.
+      expect(
+        placeIdToLookUp(const EventLocation(name: 'Riverside Park')),
+        isNull,
+      );
+      // A pin alone, or with the coach's name for it and a note.
+      expect(placeIdToLookUp(const EventLocation(placeId: 'hs')), 'hs');
+      expect(
+        placeIdToLookUp(
+          const EventLocation(
+            name: 'Central High',
+            placeId: 'hs',
+            note: 'Field 2',
+          ),
+        ),
+        'hs',
+      );
+      // The coach's own address comes first: nothing is asked.
+      expect(
+        placeIdToLookUp(
+          const EventLocation(
+            name: 'Central High',
+            address: '10200 E Brookside Dr',
+            placeId: 'hs',
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        placeIdToLookUp(const EventLocation(address: '  ', placeId: 'hs')),
+        'hs',
+      );
+      // The short one for a card, or the whole of it when that's all
+      // there is.
+      const both = PlaceAddress(
+        full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
+        short: '10200 E Brookside Dr, Baton Rouge',
+      );
+      expect(both.brief, '10200 E Brookside Dr, Baton Rouge');
+      expect(const PlaceAddress(full: '5 Main St').brief, '5 Main St');
+      expect(
+        both,
+        const PlaceAddress(
+          full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
+          short: '10200 E Brookside Dr, Baton Rouge',
+        ),
+      );
+      expect(both.hashCode, isNot(const PlaceAddress(full: 'x').hashCode));
+      expect('$both', contains('10200 E Brookside Dr'));
+    });
+
     test('event counts: players only on a team, everyone in a group '
         '(PLAYER-6)', () {
       final e = Event(

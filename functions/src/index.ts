@@ -64,7 +64,7 @@ export { logClientError } from './ops/handlers.js';
 export { tick } from './ops/jobs.js';
 export { closePoll, votePollForPlayers } from './polls/handlers.js';
 export { onPollVoteWritten } from './polls/triggers.js';
-export { repostEvent, saveEventSeries } from './schedule/handlers.js';
+export { placeAddress, repostEvent, saveEventSeries } from './schedule/handlers.js';
 export { onEventWritten, onRsvpWritten } from './schedule/triggers.js';
 export {
   addPlayers,

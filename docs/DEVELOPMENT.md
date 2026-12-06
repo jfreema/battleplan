@@ -59,6 +59,8 @@ firebase emulators:start --project demo-battleplan
 
 The server's tests use a bucket in memory instead (`functions/test/emulator/backups.test.ts`).
 
+**A pinned place's address on the emulators** (#165, ARCH §6.16). The Functions emulator has no `GEOCODING_API_KEY`, so `placeAddress` answers with no address and counts nothing, and pinned events show as they do with no address. To try it against Google, put the dev project's key in `functions/.secret.local` (git ignores it) as one line, `GEOCODING_API_KEY=<the key>`, and restart the emulators; each lookup then counts against dev's 30 a day at Google. The server's tests fake Google instead (`functions/test/emulator/place_address.test.ts`).
+
 The web app gets the engine's fallback fonts (Roboto, the emoji, and Noto for other scripts) from its own site, not Google's (ARCH §5.5). `tools/build_hosting.sh` downloads them into the build; for `flutter run -d chrome`, which serves `web/`, run this once or emoji show as boxes (the files are git-ignored):
 
 ```sh

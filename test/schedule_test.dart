@@ -1497,6 +1497,215 @@ void main() {
         expect(rsvps.events.calls, ['create']);
         expect(saved(rsvps).location, const EventLocation(name: 'Central Gym'));
       });
+
+      // The address Google has for a pinned place, shown and never saved
+      // (#165).
+      const schoolAddress = PlaceAddress(
+        full: '11526 Sullivan Rd, Baton Rouge, LA 70818',
+        short: '11526 Sullivan Rd, Baton Rouge',
+      );
+      final fromGoogle = find.textContaining(
+        'To show a different address, type it here.',
+        findRichText: true,
+      );
+      String? hint(WidgetTester tester) =>
+          tester.widget<TextField>(address).decoration?.hintText;
+
+      testWidgets("a picked place's address from Google shows in the empty "
+          'Address box at once, and only the pin is saved', (tester) async {
+        final search = FakePlaceSearchRepository([school])
+          ..addresses[school.placeId] = schoolAddress;
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        // No pin yet: nothing to ask Google.
+        expect(search.lookedUp, isEmpty);
+        expect(hint(tester), isNull);
+        await openFind(tester);
+        await type(tester, 'Central Middle');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        expect(search.lookedUp, [school.placeId]);
+        // In the box, whole, with whose it is under it; the box's own
+        // text is still the coach's to type.
+        expect(text(tester, 'Address'), '');
+        expect(hint(tester), schoolAddress.full);
+        expect(find.text(schoolAddress.full), findsOneWidget);
+        expect(fromGoogle, findsOneWidget);
+        expect(find.text('Google Maps'), findsOneWidget);
+        expect(find.textContaining('Directions open the pin'), findsNothing);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        // Google's address isn't saved: the pin is.
+        expect(
+          saved(rsvps).location,
+          EventLocation(name: 'Central Middle', placeId: school.placeId),
+        );
+        // The schedule's card shows it, short, from the same lookup.
+        expect(
+          find.textContaining(schoolAddress.short, findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.text('Google Maps'), findsOneWidget);
+        expect(search.lookedUp, [school.placeId]);
+      });
+
+      testWidgets("an address typed in the box is the coach's: it's saved "
+          "and shown, and Google's comes back when it's cleared", (
+        tester,
+      ) async {
+        final search = FakePlaceSearchRepository([school])
+          ..addresses[school.placeId] = schoolAddress;
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        await type(tester, 'Central Middle');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        expect(hint(tester), schoolAddress.full);
+        await tester.enterText(address, 'Gym door, 1 Wildcat Way');
+        await tester.pumpAndSettle();
+        expect(hint(tester), isNull);
+        expect(fromGoogle, findsNothing);
+        expect(find.text('Google Maps'), findsNothing);
+        // Cleared: Google's again.
+        await tester.enterText(address, '');
+        await tester.pumpAndSettle();
+        expect(hint(tester), schoolAddress.full);
+        expect(fromGoogle, findsOneWidget);
+        await tester.enterText(address, 'Gym door, 1 Wildcat Way');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          saved(rsvps).location,
+          EventLocation(
+            name: 'Central Middle',
+            address: 'Gym door, 1 Wildcat Way',
+            placeId: school.placeId,
+          ),
+        );
+        // The card shows the coach's, with no credit to Google.
+        expect(find.text('Gym door, 1 Wildcat Way'), findsOneWidget);
+        expect(
+          find.textContaining(schoolAddress.short, findRichText: true),
+          findsNothing,
+        );
+        expect(find.text('Google Maps'), findsNothing);
+      });
+
+      testWidgets("when Google can't be asked, or has no address, the box "
+          'says to type it', (tester) async {
+        final search = FakePlaceSearchRepository([school])
+          ..addressFailure = const RateLimited('place-address-cap');
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        await type(tester, 'Central Middle');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        expect(search.lookedUp, [school.placeId]);
+        expect(hint(tester), isNull);
+        expect(fromGoogle, findsNothing);
+        expect(find.textContaining('Directions open the pin'), findsOneWidget);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          saved(rsvps).location,
+          EventLocation(name: 'Central Middle', placeId: school.placeId),
+        );
+        // The card is as it was before #165: the place, no address.
+        expect(find.textContaining('Central Middle'), findsWidgets);
+        expect(find.text('Google Maps'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets("a parent sees a pinned place's address from Google on "
+          "the schedule's cards and the event's page, and an event with an "
+          "address of the coach's own asks Google nothing", (tester) async {
+        final search = FakePlaceSearchRepository()
+          ..addresses['ChIJcentralms'] = schoolAddress;
+        await openSchedule(
+          tester,
+          events: [
+            // Pinned, named by the coach, no address typed.
+            event('e1').copyWith(
+              location: const EventLocation(
+                name: 'Central Middle',
+                placeId: 'ChIJcentralms',
+                note: 'Field 2',
+              ),
+            ),
+            // Only a pin, at the same place: one lookup for both.
+            event(
+              'e2',
+              days: 2,
+              title: 'Scrimmage',
+            ).copyWith(location: const EventLocation(placeId: 'ChIJcentralms')),
+            // Pinned, with the coach's own address.
+            event('e3', days: 3, title: 'Game').copyWith(
+              location: const EventLocation(
+                name: 'The gym',
+                address: '5 Main St',
+                placeId: 'ChIJgym',
+              ),
+            ),
+            // No pin at all.
+            event(
+              'e4',
+              days: 4,
+              title: 'Party',
+            ).copyWith(location: const EventLocation(name: "Sam's house")),
+          ],
+          placeSearch: search,
+        );
+        expect(search.lookedUp, ['ChIJcentralms']);
+        // Both cards at the school, each with Google's name after it.
+        expect(
+          find.textContaining(schoolAddress.short, findRichText: true),
+          findsNWidgets(2),
+        );
+        expect(find.text('Google Maps'), findsNWidgets(2));
+        // The coach's note keeps a line of its own, apart from Google's.
+        expect(find.text('Field 2'), findsOneWidget);
+        expect(find.text('5 Main St'), findsOneWidget);
+        // The event's page: the whole address in a block of its own, with
+        // Google's name under it.
+        await tester.tap(find.text('Practice'));
+        await tester.pumpAndSettle();
+        expect(find.text(schoolAddress.full), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            'Address from Google Maps: ${schoolAddress.full}',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Google Maps', findRichText: true), findsWidgets);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        // The gym's page has the coach's address, and nothing of Google's.
+        await tester.tap(find.text('Game'));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Address: 5 Main St'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('^Address from Google Maps')),
+          findsNothing,
+        );
+        expect(search.lookedUp, ['ChIJcentralms']);
+      });
     });
 
     testWidgets("an event's times are picked on a dial of five-minute "

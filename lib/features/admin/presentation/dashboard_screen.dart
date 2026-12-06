@@ -120,6 +120,49 @@ class AdminDashboardScreen extends ConsumerWidget {
                         value.emailBudget > 0 &&
                         value.emailsToday >= value.emailBudget,
                   ),
+                // Google Maps today (#166): the app's searches as Google
+                // counts them, and the server's address lookups (#165),
+                // each of its day's most; lemon from four fifths, red
+                // when it's used up. A server from before it sends
+                // neither: no cards.
+                if (value.placeSearchesMax > 0)
+                  _Stat(
+                    label: l10n.adminStatPlaceSearches,
+                    note: value.placeSearches == null
+                        ? l10n.adminStatPlaceSearchesUnknownNote
+                        : l10n.adminStatPlaceSearchesNote,
+                    value: switch (value.placeSearches) {
+                      final used? => l10n.adminStatEmailsValue(
+                        number.format(used),
+                        number.format(value.placeSearchesMax),
+                      ),
+                      null => l10n.adminStatPlaceSearchesUnknown,
+                    },
+                    icon: AppIcons.search,
+                    accent: (c) =>
+                        _nearlyUsedUp(
+                          value.placeSearches ?? 0,
+                          value.placeSearchesMax,
+                        )
+                        ? c.lemon
+                        : c.mint,
+                    alert: (value.placeSearches ?? 0) >= value.placeSearchesMax,
+                  ),
+                if (value.placeLookupsMax > 0)
+                  _Stat(
+                    label: l10n.adminStatPlaceLookups,
+                    note: l10n.adminStatPlaceLookupsNote,
+                    value: l10n.adminStatEmailsValue(
+                      number.format(value.placeLookups),
+                      number.format(value.placeLookupsMax),
+                    ),
+                    icon: AppIcons.address,
+                    accent: (c) =>
+                        _nearlyUsedUp(value.placeLookups, value.placeLookupsMax)
+                        ? c.lemon
+                        : c.mint,
+                    alert: value.placeLookups >= value.placeLookupsMax,
+                  ),
                 _Stat(
                   label: l10n.adminStatOpenReports,
                   note: value.openReports > 0
@@ -143,6 +186,10 @@ class AdminDashboardScreen extends ConsumerWidget {
     );
   }
 }
+
+/// Whether [used] is four fifths of [max] or more: the day's searches or
+/// lookups are running out (#166).
+bool _nearlyUsedUp(int used, int max) => used * 5 >= max * 4;
 
 /// The totals in one column on a phone, two from 600 px, and three from
 /// 900, the cards in a line the same height.

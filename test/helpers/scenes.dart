@@ -571,6 +571,11 @@ Future<void> pumpTeam(
         emailsToday: 38,
         emailBudget: 90,
         emailBulkLimit: 63,
+        // Google Maps today (#166): searches and address lookups.
+        placeSearches: 57,
+        placeSearchesMax: 320,
+        placeLookups: 41,
+        placeLookupsMax: 322,
       ),
     ),
     size: size,

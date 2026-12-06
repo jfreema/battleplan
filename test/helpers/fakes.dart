@@ -4537,6 +4537,9 @@ class FakePlaceSearchRepository implements PlaceSearchRepository {
   List<FoundPlace> places;
   AppFailure? failure;
 
+  @override
+  bool canSearch = true;
+
   /// What was typed, search by search.
   final List<String> asked = [];
 
@@ -4560,6 +4563,22 @@ class FakePlaceSearchRepository implements PlaceSearchRepository {
       for (final p in places)
         if (!addresses || p.isAddress) p,
     ];
+  }
+
+  /// The address Google has for each place ID (#165); none for the rest.
+  final Map<String, PlaceAddress> addresses = {};
+
+  /// Set to fail the address lookups.
+  AppFailure? addressFailure;
+
+  /// The place IDs whose address was asked for, lookup by lookup.
+  final List<String> lookedUp = [];
+
+  @override
+  Future<PlaceAddress?> addressOf(String placeId) async {
+    lookedUp.add(placeId);
+    if (addressFailure case final f?) throw f;
+    return addresses[placeId];
   }
 }
 

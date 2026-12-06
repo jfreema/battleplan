@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { onCall } from '../shared/callable.js';
 import { requireAuth } from '../shared/guards.js';
 import { parse } from '../shared/validate.js';
+import { geocodingApiKey, lookUpPlaceAddress, PLACE_ID_PATTERN } from './place_address.js';
 import { SaveSeriesInput, saveSeries } from './series.js';
 import { repostEventToChat } from './service.js';
 
@@ -35,4 +36,19 @@ export const repostEvent = onCall(async (request) => {
   const uid = requireAuth(request);
   const input = parse(RepostEventInput, request.data);
   return repostEventToChat(input.eventId, { uid, superAdmin: request.auth?.token.superAdmin === true }, input.audience);
+});
+
+const PlaceAddressInput = z.object({ placeId: z.string().regex(PLACE_ID_PATTERN) });
+
+/**
+ * The address of a place an event is pinned to, from Google, for anyone
+ * signed in (SCHED-3, #165): `{ address: { full, short } }`, or
+ * `{ address: null }` when Google has none. Never saved: the app asks again
+ * the next time it's opened. `resource-exhausted` once the day's lookups
+ * are used up.
+ */
+export const placeAddress = onCall({ secrets: [geocodingApiKey] }, async (request) => {
+  const uid = requireAuth(request);
+  const input = parse(PlaceAddressInput, request.data);
+  return { address: await lookUpPlaceAddress(uid, input.placeId) };
 });

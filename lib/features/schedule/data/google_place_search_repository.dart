@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/env.dart';
 import 'package:battleplan/core/failure.dart';
-import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
+import 'package:battleplan/features/schedule/data/functions_place_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:http/http.dart' as http;
 
 /// Google's place search (Places API (New) Autocomplete) from the app
@@ -18,17 +19,19 @@ import 'package:http/http.dart' as http;
 /// is. Asked near nowhere, it leans toward where the connection seems to
 /// be, which can be states away.
 ///
-/// Only Autocomplete is asked, never a place's details: a found place's
-/// name and the rest of its line are shown as Google sends them, and a
-/// pick saves the place ID alone, or a street address typed ahead
-/// (Google's terms, D94).
-class GooglePlaceSearchRepository implements PlaceSearchRepository {
+/// A found place's name and the rest of its line are shown as Google
+/// sends them, and a pick saves the place ID alone, or a street address
+/// typed ahead (Google's terms, D94). A pinned place's address isn't
+/// asked for with these keys: the server asks ([FunctionsPlaceRepository],
+/// #165, D99), so no key in the app can ask Google for a place's details.
+class GooglePlaceSearchRepository extends FunctionsPlaceRepository {
   const new({
     required this.apiKey,
     required this.platform,
     required this.appId,
+    required FirebaseFunctions functions,
     this.client,
-  });
+  }) : super(functions);
 
   final String apiKey;
   final PlacesPlatform platform;
@@ -55,6 +58,21 @@ class GooglePlaceSearchRepository implements PlaceSearchRepository {
   /// Street addresses: a building's, with or without a unit.
   static const addressTypes = ['street_address', 'premise', 'subpremise'];
 
+  /// The key, the fields wanted ([mask]: Google bills by them), and which
+  /// app is asking, for the phones' keys.
+  Map<String, String> _headers(String mask) => {
+    'X-Goog-Api-Key': apiKey,
+    'X-Goog-FieldMask': mask,
+    if (platform == PlacesPlatform.ios) 'X-Ios-Bundle-Identifier': appId,
+    if (platform == PlacesPlatform.android) ...{
+      'X-Android-Package': appId,
+      'X-Android-Cert': androidCert,
+    },
+  };
+
+  @override
+  bool get canSearch => true;
+
   @override
   Future<List<FoundPlace>> search(
     String typed, {
@@ -72,19 +90,13 @@ class GooglePlaceSearchRepository implements PlaceSearchRepository {
             _url,
             headers: {
               'Content-Type': 'application/json',
-              'X-Goog-Api-Key': apiKey,
               // Only what the list shows.
-              'X-Goog-FieldMask':
-                  'suggestions.placePrediction.placeId,'
-                  'suggestions.placePrediction.structuredFormat,'
-                  'suggestions.placePrediction.types,'
-                  'suggestions.placePrediction.distanceMeters',
-              if (platform == PlacesPlatform.ios)
-                'X-Ios-Bundle-Identifier': appId,
-              if (platform == PlacesPlatform.android) ...{
-                'X-Android-Package': appId,
-                'X-Android-Cert': androidCert,
-              },
+              ..._headers(
+                'suggestions.placePrediction.placeId,'
+                'suggestions.placePrediction.structuredFormat,'
+                'suggestions.placePrediction.types,'
+                'suggestions.placePrediction.distanceMeters',
+              ),
             },
             body: jsonEncode({
               'input': typed,

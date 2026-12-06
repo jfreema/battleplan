@@ -1,6 +1,8 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
+import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,9 @@ void main() {
     Size size = const Size(390, 844),
     int reports = 0,
     TeamScheme scheme = TeamScheme.dark,
+    int? searches = 57,
+    int lookups = 41,
+    int placesMax = 320,
   }) async {
     await pumpApp(
       tester,
@@ -43,6 +48,10 @@ void main() {
           messages: 1312,
           storageBytes: 1024,
           openReports: reports,
+          placeSearches: searches,
+          placeSearchesMax: placesMax,
+          placeLookups: lookups,
+          placeLookupsMax: placesMax == 0 ? 0 : 322,
         ),
       ),
       size: size,
@@ -139,5 +148,113 @@ void main() {
       tester.getRect(find.text('48')).top,
       greaterThanOrEqualTo(tester.getRect(find.text('Users')).bottom - 1),
     );
+  });
+
+  group("today's place searches and address lookups (#166)", () {
+    /// A card's badge color: a candy drop's face (#98).
+    Color badge(WidgetTester tester, String label) => tester
+        .widget<CandyBox>(
+          find.descendant(
+            of: find
+                .ancestor(of: find.text(label), matching: find.byType(Material))
+                .first,
+            matching: find.byType(CandyBox),
+          ),
+        )
+        .color;
+
+    testWidgets("each is counted against its day's most (ADMIN-1)", (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, size: const Size(390, 1400));
+      expect(find.text('Place searches today'), findsOneWidget);
+      expect(find.text('57 of 320'), findsOneWidget);
+      expect(
+        find.text(
+          "Google's count, a few minutes behind. Starts over at midnight "
+          'Pacific.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Address lookups today'), findsOneWidget);
+      expect(find.text('41 of 322'), findsOneWidget);
+      expect(
+        find.text(
+          'Addresses of pinned places. Starts over at midnight Pacific.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Place searches today: 57 of 320\.')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Address lookups today: 41 of 322\.')),
+        findsOneWidget,
+      );
+      final c = GumdropColors.of(
+        tester.element(find.text('Place searches today')),
+      );
+      expect(badge(tester, 'Place searches today'), c.mint.face);
+      expect(badge(tester, 'Address lookups today'), c.mint.face);
+      // They sit after the totals, before Open reports.
+      expect(
+        card(tester, 'Place searches today').top,
+        greaterThan(card(tester, 'Storage').bottom),
+      );
+      expect(
+        card(tester, 'Open reports').top,
+        greaterThan(card(tester, 'Address lookups today').bottom),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a badge warns from four fifths, and turns red when the day '
+        'is used up', (tester) async {
+      await open(
+        tester,
+        size: const Size(390, 1400),
+        searches: 256,
+        lookups: 257,
+      );
+      var c = GumdropColors.of(
+        tester.element(find.text('Place searches today')),
+      );
+      expect(badge(tester, 'Place searches today'), c.lemon.face);
+      // 257 of 322 is just under four fifths.
+      expect(badge(tester, 'Address lookups today'), c.mint.face);
+      await open(
+        tester,
+        size: const Size(390, 1400),
+        searches: 320,
+        lookups: 322,
+      );
+      c = GumdropColors.of(tester.element(find.text('Place searches today')));
+      expect(badge(tester, 'Place searches today'), c.cherry.face);
+      expect(badge(tester, 'Address lookups today'), c.cherry.face);
+    });
+
+    testWidgets("says so when Google's count of searches can't be read", (
+      tester,
+    ) async {
+      await open(tester, size: const Size(390, 1400), searches: null);
+      expect(find.text('Not known'), findsOneWidget);
+      expect(
+        find.text(
+          "Google's count couldn't be read just now. Retry in a minute.",
+        ),
+        findsOneWidget,
+      );
+      // The lookups, which the server counts itself, still show.
+      expect(find.text('41 of 322'), findsOneWidget);
+    });
+
+    testWidgets('a server from before it has neither card', (tester) async {
+      await open(tester, size: const Size(390, 1400), placesMax: 0);
+      expect(find.text('Place searches today'), findsNothing);
+      expect(find.text('Address lookups today'), findsNothing);
+      expect(find.text('Open reports'), findsOneWidget);
+    });
   });
 }

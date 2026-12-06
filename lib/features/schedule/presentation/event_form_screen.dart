@@ -23,11 +23,11 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
-import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/find_place.dart';
+import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -653,12 +653,16 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final title = _isNew ? l10n.eventNew : l10n.eventEditTitle;
     // The places the team's events have been at (#139).
     // Desktop has no place search: its form has the two boxes alone.
-    final canSearch =
-        ref.watch(placeSearchRepositoryProvider) is! NoPlaceSearch;
+    final canSearch = ref.watch(placeSearchRepositoryProvider).canSearch;
     final pastPlaces =
         ref.watch(pastPlacesProvider(widget.group.id)).value ??
         const <EventLocation>[];
     final missingDate = d.date == null;
+    // The address Google has for the pin, while none is typed (#165).
+    final askGoogle = d.locationPlaceId != null && _address.text.trim().isEmpty
+        ? ref.watch(placeAddressProvider(d.locationPlaceId!))
+        : null;
+    final fromGoogle = askGoogle?.value;
 
     Widget section(String text) => Padding(
       padding: const EdgeInsets.only(top: Space.lg, bottom: Space.xs),
@@ -972,16 +976,26 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                   const SizedBox(height: Space.sm),
                   // The address, which the schedule shows. Street
                   // addresses come up under it as one is typed (#164): a
-                  // number and the start of a street.
+                  // number and the start of a street. A pinned place with
+                  // none typed shows Google's in the empty box (#165),
+                  // which is asked for when the event is shown and never
+                  // saved, so the box's own text stays the coach's.
                   PlaceField(
                     controller: _address,
                     focusNode: _addressFocus,
                     label: l10n.eventAddress,
                     maxLength: Limits.locationAddressMax,
                     buildCounter: _nearLimit,
-                    helperText:
-                        d.locationPlaceId != null &&
-                            _address.text.trim().isEmpty
+                    hintText: fromGoogle?.full,
+                    hintShown: fromGoogle != null,
+                    helper: fromGoogle == null
+                        ? null
+                        : _GoogleAddressHelper(
+                            text: l10n.eventAddressFromGoogle,
+                          ),
+                    // Google has none, or can't be asked: the address is
+                    // the coach's to type.
+                    helperText: askGoogle != null && !askGoogle.isLoading
                         ? l10n.eventAddressNeeded
                         : null,
                     suffixIcon: d.location == null
@@ -1451,6 +1465,34 @@ class _TimeZoneListState extends State<_TimeZoneList> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Under the Address box while it shows Google's address for the pin
+/// (#165): whose it is, and how to show a different one.
+class _GoogleAddressHelper extends StatelessWidget {
+  const new({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style;
+    return Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: GoogleMapsCredit(
+              onDark: GoogleMapsCredit.darkUnder(style.color),
+              size: 12,
+            ),
+          ),
+          TextSpan(text: '  ·  $text'),
+        ],
+      ),
     );
   }
 }

@@ -71,6 +71,8 @@ service-account*.json
 *-service-account.json
 .env
 .env.*
+# The Functions emulator's local secrets (functions/.secret.local)
+.secret.local
 lib/l10n/gen/
 
 # Agent worktrees

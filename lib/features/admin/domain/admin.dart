@@ -47,6 +47,18 @@ abstract class AdminTotals with _$AdminTotals {
     @Default(0) int emailsToday,
     @Default(0) int emailBudget,
     @Default(0) int emailBulkLimit,
+
+    /// Today's address lookups at Google (#165), counted by the server,
+    /// and the day's most; 0 from a server before #166. A day here is
+    /// Google's: midnight to midnight Pacific.
+    @Default(0) int placeLookups,
+    @Default(0) int placeLookupsMax,
+
+    /// Today's place searches as Google counts them, a few minutes
+    /// behind, and the day's most (#166); null when Google's count can't
+    /// be read.
+    int? placeSearches,
+    @Default(0) int placeSearchesMax,
   }) = _AdminTotals;
 }
 
