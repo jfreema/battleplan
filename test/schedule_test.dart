@@ -20,9 +20,11 @@ import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/domain/player.dart';
+import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -135,6 +137,9 @@ void main() {
     DateTime Function()? clock,
     // The map's places for the Place box (#140); none by default.
     FakePlaceSearchRepository? placeSearch,
+    // Where the device is, for the place search (#164); nowhere by
+    // default.
+    FakeDeviceLocation? deviceLocation,
     FakeLinkOpener? linkOpener,
     // The phone's own time zone; Chicago, the team's, by default.
     TimeZones? timeZones,
@@ -173,6 +178,7 @@ void main() {
       calendar: calendar,
       messageRepo: messages,
       placeSearch: placeSearch,
+      deviceLocation: deviceLocation,
       linkOpener: linkOpener,
       overrides: [
         if (clock != null) clockProvider.overrideWithValue(clock),
@@ -255,6 +261,8 @@ void main() {
       expect(find.textContaining('Riverside Park'), findsNWidgets(3));
       // Out of the group's 20 members.
       expect(find.text('Riverside Park · 12/20 going'), findsOneWidget);
+      // The address under each place (#164).
+      expect(find.text('100 River Rd'), findsNWidgets(3));
       // Each upcoming event has the answer buttons.
       expect(find.byType(RsvpChoice), findsNWidgets(3));
       // Each card has its date block, so tomorrow's two show the day twice.
@@ -684,7 +692,7 @@ void main() {
       await tester.tap(find.text('Away'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Place'),
+        find.widgetWithText(TextField, 'Place name'),
         'Riverside Park',
       );
       await tester.tap(find.text('Save'));
@@ -725,7 +733,7 @@ void main() {
       expect(find.text('Add a place or address first'), findsNothing);
       await tester.enterText(noteBox(), '  Field 4 ');
       await tester.enterText(
-        find.widgetWithText(TextField, 'Place'),
+        find.widgetWithText(TextField, 'Place name'),
         'Riverside Park',
       );
       await tester.tap(find.text('Save'));
@@ -880,7 +888,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
-      final place = find.widgetWithText(TextField, 'Place');
+      final place = find.widgetWithText(TextField, 'Place name');
       String text(String label) => tester
           .widget<TextField>(find.widgetWithText(TextField, label))
           .controller!
@@ -907,7 +915,7 @@ void main() {
       expect(find.text('Riverside Park'), findsNothing);
       await tester.tap(find.text('Central Gym'));
       await tester.pumpAndSettle();
-      expect(text('Place'), 'Central Gym');
+      expect(text('Place name'), 'Central Gym');
       expect(text('Address'), '5 Main St');
       // Picked, the list is gone.
       expect(find.text('5 Main St'), findsOneWidget);
@@ -922,24 +930,47 @@ void main() {
       );
     });
 
-    group('the Place box finds places on Google Maps (#145)', () {
-      const school = (
+    group('Find on Google Maps (#145, #164)', () {
+      const school = FoundPlace(
         placeId: 'ChIJcentralms',
         name: 'Central Middle School',
         detail: 'Sullivan Road, Baton Rouge, LA, USA',
       );
-      final place = find.widgetWithText(TextField, 'Place');
+      const house = FoundPlace(
+        placeId: 'ChIJ11526',
+        name: '11526 Sullivan Road',
+        detail: 'Central, LA, USA',
+        isAddress: true,
+      );
+      const central = (lat: 30.55, lng: -91.04);
+      final place = find.widgetWithText(TextField, 'Place name');
+      final address = find.widgetWithText(TextField, 'Address');
+      final query = find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.decoration?.hintText == 'School, park, gym, or address',
+      );
       String text(WidgetTester tester, String label) => tester
           .widget<TextField>(find.widgetWithText(TextField, label))
           .controller!
           .text;
 
-      /// Types [typed] in the Place box and waits out the pause and the
+      /// Opens Find on Google Maps from the form's button, or from the
+      /// pinned place's search button.
+      Future<void> openFind(WidgetTester tester) async {
+        final button = find.text('Find on Google Maps');
+        final again = find.byTooltip('Find a different place');
+        final open = button.evaluate().isNotEmpty ? button : again;
+        await tester.ensureVisible(open);
+        await tester.pumpAndSettle();
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+      }
+
+      /// Types [typed] in the search and waits out the pause and the
       /// search.
       Future<void> type(WidgetTester tester, String typed) async {
-        await tester.ensureVisible(place);
-        await tester.tap(place);
-        await tester.enterText(place, typed);
+        await tester.enterText(query, typed);
         await tester.pump(PlaceField.pause);
         await tester.pumpAndSettle();
       }
@@ -947,8 +978,9 @@ void main() {
       Event saved(FakeRsvpRepository rsvps) =>
           rsvps.events.events.values.single;
 
-      testWidgets('picking a place pins the event to it, the boxes keep '
-          'what the coach typed, and Directions opens it', (tester) async {
+      testWidgets('a search of its own: a pick pins the event, the words '
+          "typed name the place until it's named, the address is the "
+          "coach's to type, and Directions opens it", (tester) async {
         final search = FakePlaceSearchRepository([school]);
         final links = FakeLinkOpener();
         final rsvps = await openSchedule(
@@ -959,14 +991,23 @@ void main() {
         );
         await tester.tap(find.byTooltip('New event'));
         await tester.pumpAndSettle();
+        await openFind(tester);
+        // Nothing typed yet: what to type.
+        expect(find.textContaining("Type a place's name"), findsOneWidget);
+        // Location can't be asked for here: no row for it.
+        expect(find.text('Find places near me'), findsNothing);
         await type(tester, 'Central Middle');
         expect(search.asked, ['Central Middle']);
+        // Asked near nowhere.
+        expect(search.nears, [null]);
         expect(find.text('Central Middle School'), findsOneWidget);
         expect(find.text('Google Maps'), findsOneWidget);
         await tester.tap(find.text('Central Middle School'));
         await tester.pumpAndSettle();
-        // Google's words show while the form is open, and aren't copied.
-        expect(text(tester, 'Place'), 'Central Middle');
+        // The search has closed. Google's words show while the form is
+        // open, and aren't copied: the place is named as it was typed.
+        expect(query, findsNothing);
+        expect(text(tester, 'Place name'), 'Central Middle');
         expect(text(tester, 'Address'), isEmpty);
         expect(find.text('Pinned on Google Maps'), findsOneWidget);
         expect(
@@ -975,25 +1016,313 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Why the address is empty, and what it's for.
+        expect(
+          find.textContaining('To show the address on the schedule'),
+          findsOneWidget,
+        );
         // Directions open that very place.
-        await tester.tap(find.byTooltip('Open in Maps').last);
+        await tester.tap(find.byTooltip('Open in Maps').first);
         await tester.pumpAndSettle();
         final maps = links.opened.single;
         expect(maps.host, 'www.google.com');
         expect(maps.queryParameters['query_place_id'], 'ChIJcentralms');
         expect(maps.queryParameters['query'], 'Central Middle');
-        await tester.enterText(place, 'Central Middle School');
+        // The name is the coach's own, and changing it searches nothing.
+        await tester.enterText(place, 'Home field');
+        await tester.pump(PlaceField.pause);
+        await tester.pumpAndSettle();
+        expect(search.asked, hasLength(1));
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
         // Saved: the coach's words and Google's place ID, nothing of
         // Google's own.
         expect(
           saved(rsvps).location,
-          const EventLocation(
+          const EventLocation(name: 'Home field', placeId: 'ChIJcentralms'),
+        );
+      });
+
+      testWidgets("a place that's named already keeps its name", (
+        tester,
+      ) async {
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: FakePlaceSearchRepository([school]),
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(place);
+        await tester.enterText(place, 'Home field');
+        await openFind(tester);
+        await type(tester, 'central');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Place name'), 'Home field');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          saved(rsvps).location,
+          const EventLocation(name: 'Home field', placeId: 'ChIJcentralms'),
+        );
+      });
+
+      testWidgets('Find places near me asks once, and then what is near '
+          'comes first, with how far each place is', (tester) async {
+        final search = FakePlaceSearchRepository([school]);
+        final location = FakeDeviceLocation(at: central);
+        await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+          deviceLocation: location,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        // Not asked for until it's tapped.
+        expect(location.asks, 0);
+        expect(find.text('Find places near me'), findsOneWidget);
+        expect(
+          find.text("Uses your location to put what's close first"),
+          findsOneWidget,
+        );
+        await type(tester, 'Central Middle');
+        expect(search.nears, [null]);
+        search.places = [
+          const FoundPlace(
+            placeId: 'ChIJcentralms',
             name: 'Central Middle School',
+            detail: 'Sullivan Road, Baton Rouge, LA, USA',
+            meters: 1616,
+          ),
+        ];
+        await tester.tap(find.text('Find places near me'));
+        await tester.pumpAndSettle();
+        expect(location.asks, 1);
+        // Asked again, near here, without more typing.
+        expect(search.asked, ['Central Middle', 'Central Middle']);
+        expect(search.nears.last, central);
+        expect(find.text('Find places near me'), findsNothing);
+        expect(find.text("What's near you comes first"), findsOneWidget);
+        expect(find.text('1.0 mi'), findsOneWidget);
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        // Kept while the app is open: the next search is near here at
+        // once, and nobody is asked again.
+        await openFind(tester);
+        expect(find.text('Find places near me'), findsNothing);
+        await type(tester, 'Central Mid');
+        expect(search.nears.last, central);
+        expect(location.asks, 1);
+      });
+
+      testWidgets('once location is allowed, a search is near here without '
+          'asking', (tester) async {
+        final search = FakePlaceSearchRepository([school]);
+        final location = FakeDeviceLocation(
+          granted: LocationAccess.allowed,
+          at: central,
+        );
+        await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+          deviceLocation: location,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        expect(find.text('Find places near me'), findsNothing);
+        expect(find.text("What's near you comes first"), findsOneWidget);
+        await type(tester, 'Central');
+        expect(search.nears, [central]);
+        expect(location.asks, 0);
+      });
+
+      testWidgets('location turned down: it says so, and the search still '
+          'works', (tester) async {
+        final search = FakePlaceSearchRepository([school]);
+        final location = FakeDeviceLocation(at: central, allows: false);
+        await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+          deviceLocation: location,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        await tester.tap(find.text('Find places near me'));
+        await tester.pumpAndSettle();
+        expect(location.asks, 1);
+        expect(find.text('Find places near me'), findsNothing);
+        expect(
+          find.textContaining("Couldn't get your location"),
+          findsOneWidget,
+        );
+        await type(tester, 'Central');
+        expect(search.nears, [null]);
+        expect(find.text('Central Middle School'), findsOneWidget);
+      });
+
+      testWidgets('a street address that was picked goes in the Address '
+          'box, and goes again when another place is picked', (tester) async {
+        final search = FakePlaceSearchRepository([house, school]);
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        await type(tester, '11526 Sul');
+        await tester.tap(find.text('11526 Sullivan Road'));
+        await tester.pumpAndSettle();
+        // An address typed ahead is the coach's to keep, country left off.
+        expect(text(tester, 'Address'), '11526 Sullivan Road, Central, LA');
+        expect(text(tester, 'Place name'), isEmpty);
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
+        expect(
+          find.textContaining('To show the address on the schedule'),
+          findsNothing,
+        );
+        // Another place: that address was the last one's.
+        await openFind(tester);
+        await type(tester, 'Central Middle');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Address'), isEmpty);
+        expect(text(tester, 'Place name'), 'Central Middle');
+        // And back to the address, which keeps the name.
+        await openFind(tester);
+        await type(tester, '11526 Sul');
+        await tester.tap(find.text('11526 Sullivan Road'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          saved(rsvps).location,
+          const EventLocation(
+            name: 'Central Middle',
+            address: '11526 Sullivan Road, Central, LA',
+            placeId: 'ChIJ11526',
+          ),
+        );
+      });
+
+      testWidgets('the Address box offers street addresses as one is '
+          'typed, near here, and keeps the pin a place already has', (
+        tester,
+      ) async {
+        final search = FakePlaceSearchRepository([house, school]);
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+          deviceLocation: FakeDeviceLocation(
+            granted: LocationAccess.allowed,
+            at: central,
+          ),
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
+        await type(tester, 'Central Middle');
+        await tester.tap(find.text('Central Middle School'));
+        await tester.pumpAndSettle();
+        search.asked.clear();
+        await tester.ensureVisible(address);
+        await tester.tap(address);
+        // Not an address yet: nothing asked.
+        await tester.enterText(address, 'Sullivan');
+        await tester.pump(PlaceField.pause);
+        await tester.pumpAndSettle();
+        expect(search.asked, isEmpty);
+        await tester.enterText(address, '11526 Su');
+        await tester.pump(PlaceField.pause);
+        await tester.pumpAndSettle();
+        // Addresses only, near here.
+        expect(search.askedAddresses, ['11526 Su']);
+        expect(search.nears.last, central);
+        expect(find.text('Central Middle School'), findsNothing);
+        await tester.tap(find.text('11526 Sullivan Road'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Address'), '11526 Sullivan Road, Central, LA');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        // The school's pin stays: Directions go to the school.
+        expect(
+          saved(rsvps).location,
+          const EventLocation(
+            name: 'Central Middle',
+            address: '11526 Sullivan Road, Central, LA',
             placeId: 'ChIJcentralms',
           ),
         );
+      });
+
+      testWidgets('an address picked under the Address box pins an event '
+          'with no pin, and is looked for near here when that is allowed '
+          'already', (tester) async {
+        final search = FakePlaceSearchRepository([house]);
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+          deviceLocation: FakeDeviceLocation(
+            granted: LocationAccess.allowed,
+            at: central,
+          ),
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(address);
+        await tester.tap(address);
+        await tester.enterText(address, '11526 Su');
+        await tester.pump(PlaceField.pause);
+        await tester.pumpAndSettle();
+        // Find on Google Maps was never opened, and it's near here still.
+        expect(search.nears.single, central);
+        await tester.tap(find.text('11526 Sullivan Road'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          saved(rsvps).location,
+          const EventLocation(
+            address: '11526 Sullivan Road, Central, LA',
+            placeId: 'ChIJ11526',
+          ),
+        );
+      });
+
+      testWidgets('the Address box never asks for the location itself', (
+        tester,
+      ) async {
+        final search = FakePlaceSearchRepository([house]);
+        final device = FakeDeviceLocation(at: central);
+        await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+          deviceLocation: device,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(address);
+        await tester.tap(address);
+        await tester.enterText(address, '11526 Su');
+        await tester.pump(PlaceField.pause);
+        await tester.pumpAndSettle();
+        expect(search.askedAddresses, ['11526 Su']);
+        expect(search.nears.single, isNull);
+        expect(device.asks, 0);
+        expect(find.text('11526 Sullivan Road'), findsOneWidget);
       });
 
       testWidgets('the pin comes off with its button, and a pin alone is '
@@ -1006,12 +1335,15 @@ void main() {
         );
         await tester.tap(find.byTooltip('New event'));
         await tester.pumpAndSettle();
+        await openFind(tester);
         await type(tester, 'cent');
         await tester.tap(find.text('Central Middle School'));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Take the pin off'));
         await tester.pumpAndSettle();
         expect(find.text('Pinned on Google Maps'), findsNothing);
+        // The button is back.
+        await openFind(tester);
         await type(tester, 'centr');
         await tester.tap(find.text('Central Middle School'));
         await tester.pumpAndSettle();
@@ -1055,20 +1387,36 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
         expect(find.text('Pinned on Google Maps'), findsOneWidget);
+        // In place of the button, with a search of its own.
+        expect(find.text('Find on Google Maps'), findsNothing);
+        expect(find.byTooltip('Find a different place'), findsOneWidget);
       });
 
-      testWidgets("a search that can't be done leaves the box as it was, "
-          "with the team's own places", (tester) async {
-        final search = FakePlaceSearchRepository([school])
-          ..failure = const RateLimited('place-search-cap');
+      testWidgets("the team's places come first in the search, and one "
+          'Google finds again brings its name and address', (tester) async {
+        final search = FakePlaceSearchRepository([
+          const FoundPlace(
+            placeId: 'ChIJgym',
+            name: 'Central Community Gymnasium',
+            detail: 'Main Street, Baton Rouge, LA, USA',
+          ),
+          school,
+        ]);
         final rsvps = await openSchedule(
           tester,
           role: MemberRole.admin,
           events: [
             event('e1', days: -7).copyWith(
               location: const EventLocation(
-                name: 'Central Gym',
+                name: 'The gym',
                 address: '5 Main St, Baton Rouge, LA',
+                placeId: 'ChIJgym',
+              ),
+            ),
+            event('e2', days: -3).copyWith(
+              location: const EventLocation(
+                name: 'Riverside Park',
+                address: '100 River Rd',
               ),
             ),
           ],
@@ -1076,17 +1424,78 @@ void main() {
         );
         await tester.tap(find.byTooltip('New event'));
         await tester.pumpAndSettle();
+        await openFind(tester);
+        // Before anything is typed: the places used before.
+        expect(find.text('Used before'), findsOneWidget);
+        expect(find.text('The gym'), findsOneWidget);
+        expect(find.text('Riverside Park'), findsOneWidget);
+        expect(search.asked, isEmpty);
+        // Google finds the gym under its own name: it's the team's gym.
+        await type(tester, 'Central');
+        expect(find.text('Used before'), findsNothing);
+        await tester.tap(find.text('Central Community Gymnasium'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Place name'), 'The gym');
+        expect(text(tester, 'Address'), '5 Main St, Baton Rouge, LA');
+        expect(find.text('Pinned on Google Maps'), findsOneWidget);
+        // One of the team's own, picked from the list.
+        await openFind(tester);
+        await tester.tap(find.text('Riverside Park'));
+        await tester.pumpAndSettle();
+        expect(text(tester, 'Place name'), 'Riverside Park');
+        expect(text(tester, 'Address'), '100 River Rd');
+        // It had no pin, so the event has none.
+        expect(find.text('Pinned on Google Maps'), findsNothing);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          rsvps.events.events.values
+              .firstWhere((e) => !{'e1', 'e2'}.contains(e.id.value))
+              .location,
+          const EventLocation(name: 'Riverside Park', address: '100 River Rd'),
+        );
+      });
+
+      testWidgets("a search that can't be done says why, and the form "
+          'still takes a place typed by hand', (tester) async {
+        final search = FakePlaceSearchRepository([school])
+          ..failure = const RateLimited('place-search-cap');
+        final rsvps = await openSchedule(
+          tester,
+          role: MemberRole.admin,
+          placeSearch: search,
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await openFind(tester);
         await type(tester, 'cent');
         expect(tester.takeException(), isNull);
         expect(search.asked, hasLength(1));
         expect(find.text('Central Middle School'), findsNothing);
         expect(find.text('Google Maps'), findsNothing);
-        await tester.tap(find.text('Central Gym'));
+        expect(
+          find.textContaining("Place search has reached today's limit"),
+          findsOneWidget,
+        );
+        // Anything else that goes wrong: try again, or type it.
+        search.failure = const Offline('no connection');
+        await type(tester, 'centr');
+        expect(find.textContaining("Couldn't search just now"), findsOneWidget);
+        // Nothing found at all.
+        search
+          ..failure = null
+          ..places = [];
+        await type(tester, 'centra');
+        expect(find.textContaining('Nothing found'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
-        expect(text(tester, 'Address'), '5 Main St, Baton Rouge, LA');
+        expect(find.text('Pinned on Google Maps'), findsNothing);
+        await tester.ensureVisible(place);
+        await tester.enterText(place, 'Central Gym');
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
         expect(rsvps.events.calls, ['create']);
+        expect(saved(rsvps).location, const EventLocation(name: 'Central Gym'));
       });
     });
 
@@ -1509,7 +1918,7 @@ void main() {
       await tester.enterText(titleBox, 'Fun');
       // Too long, as an old event or a paste could be: each field in turn.
       for (final (label, max) in [
-        ('Place', Limits.locationNameMax),
+        ('Place name', Limits.locationNameMax),
         ('Address', Limits.locationAddressMax),
         ('Notes', Limits.eventNotesMax),
       ]) {
@@ -1732,10 +2141,9 @@ void main() {
       );
       expect(saved.title, 'vs. Hawks');
       expect(saved.opponent, 'Hawks');
-      // The picker opens on the device's today, which differs from
-      // Chicago's in the evening on a UTC machine (CI).
-      final now = DateTime.now();
-      final picked = DateTime.utc(now.year, now.month, now.day);
+      // The picker opens on the first day the game's 6:00 PM is still
+      // ahead in the team's zone: today, or tomorrow in the evening.
+      final picked = upcomingDay(zone, DateTime.now(), startMinutes: 18 * 60);
       expect(
         saved.rsvpDeadline,
         ZonedTime.instantOf(zone, addDays(picked, -1), 20 * 60),

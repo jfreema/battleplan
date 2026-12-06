@@ -23,7 +23,7 @@ void main() {
     placeId: 'ChIJriverside',
   );
   const gym = EventLocation(name: 'Central Gym', address: '5 Main St');
-  const school = (
+  const school = FoundPlace(
     placeId: 'ChIJcentralms',
     name: 'Central Middle School',
     detail: 'Sullivan Road, Baton Rouge, LA, USA',
@@ -66,6 +66,8 @@ void main() {
                   controller: place,
                   address: address,
                   focusNode: focus,
+                  label: 'Place',
+                  maxLength: 100,
                   places: places,
                   onChanged: () {},
                   search: noSearch
@@ -214,7 +216,7 @@ void main() {
     expect(f.asked, ['cen', 'central']);
     // The first answer arrives late: dropped.
     answers['cen']!.complete([
-      (placeId: 'ChIJcenter', name: 'Centerville Hall', detail: ''),
+      const FoundPlace(placeId: 'ChIJcenter', name: 'Centerville Hall'),
     ]);
     await tester.pump();
     expect(find.text('Centerville Hall'), findsNothing);
@@ -229,8 +231,16 @@ void main() {
     await pump(
       tester,
       search: (_) async => [
-        (placeId: 'ChIJriverside', name: 'Riverside Park', detail: 'x'),
-        (placeId: 'ChIJriverbend', name: 'Riverbend Fields', detail: 'y'),
+        const FoundPlace(
+          placeId: 'ChIJriverside',
+          name: 'Riverside Park',
+          detail: 'x',
+        ),
+        const FoundPlace(
+          placeId: 'ChIJriverbend',
+          name: 'Riverbend Fields',
+          detail: 'y',
+        ),
       ],
     );
     await tester.tap(box);
@@ -294,5 +304,95 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(f.pinned, [('ChIJcentralms', school)]);
+  });
+
+  group('as the Address box (#164)', () {
+    const home = FoundPlace(
+      placeId: 'ChIJ11526',
+      name: '11526 Sullivan Road',
+      detail: 'Central, LA, USA',
+      meters: 1616,
+      isAddress: true,
+    );
+
+    Future<({TextEditingController address, List<String> asked})> pumpAddress(
+      WidgetTester tester,
+    ) async {
+      final address = TextEditingController();
+      final focus = FocusNode();
+      addTearDown(address.dispose);
+      addTearDown(focus.dispose);
+      final asked = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: PlaceField(
+                controller: address,
+                focusNode: focus,
+                label: 'Address',
+                maxLength: 200,
+                onChanged: () {},
+                searches: startsAnAddress,
+                fill: (place) => place.line,
+                search: (typed) async {
+                  asked.add(typed);
+                  return [home];
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      return (address: address, asked: asked);
+    }
+
+    final address = find.widgetWithText(TextField, 'Address');
+
+    testWidgets('a number and the start of a street are searched for, and '
+        'the address picked goes in the box, with how far it is beside it', (
+      tester,
+    ) async {
+      final f = await pumpAddress(tester);
+      await tester.tap(address);
+      await tester.enterText(address, '11526 Su');
+      await pause(tester);
+      expect(f.asked, ['11526 Su']);
+      expect(find.text('11526 Sullivan Road'), findsOneWidget);
+      expect(find.text('Central, LA, USA'), findsOneWidget);
+      // 1,616 meters.
+      expect(find.text('1.0 mi'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('1.0 miles away')), findsOneWidget);
+      expect(find.text('Google Maps'), findsOneWidget);
+      await tester.tap(find.text('11526 Sullivan Road'));
+      await tester.pump();
+      // The whole line, with the country left off.
+      expect(f.address.text, '11526 Sullivan Road, Central, LA');
+      expect(find.byType(ListTile), findsNothing);
+      // What a pick put there isn't searched for again.
+      await pause(tester);
+      expect(f.asked, hasLength(1));
+    });
+
+    testWidgets("words that aren't the start of a street address cost no "
+        'search', (tester) async {
+      final f = await pumpAddress(tester);
+      await tester.tap(address);
+      for (final typed in [
+        'behind the church',
+        'Sullivan Road',
+        '11526',
+        '11526 S',
+        'PO Box 12',
+      ]) {
+        await tester.enterText(address, typed);
+        await pause(tester);
+      }
+      expect(f.asked, isEmpty);
+      expect(find.byType(ListTile), findsNothing);
+    });
   });
 }

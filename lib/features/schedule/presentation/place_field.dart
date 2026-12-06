@@ -6,54 +6,83 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
+import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The event form's Place box (SCHED-3). Two kinds of place come up under
-/// it:
+/// One of the event form's place boxes (SCHED-3), with a list that comes up
+/// under it. It's used twice:
 ///
-/// * the places the team's events have been at ([places], #139): all of
+/// * the **Place name** box, the coach's own words for the place, offers
+///   the places the team's events have been at ([places], #139): all of
 ///   them when the box is empty, and the ones matching what's typed, at
-///   once. Picking one fills in the place and its address, and its pin;
-/// * places Google finds for what's typed ([search], #145), under those, a
-///   moment after the typing stops, with "Google Maps" under them. Picking
-///   one pins the event to that place and leaves the boxes as typed:
-///   Google's terms let an app keep a place's ID, not its name or address.
+///   once. Picking one fills in the place and its [address], and its pin;
+/// * the **Address** box offers street addresses Google finds for what's
+///   typed ([search], #164), a moment after the typing stops, with "Google
+///   Maps" under them. Picking one puts it in the box ([fill]): Google's
+///   terms let an app keep a street address someone typed ahead, though
+///   not a school's or a park's name or address, which is why finding a
+///   place has a page of its own (find_place.dart) that keeps only a pin.
 class PlaceField extends StatefulWidget {
   const new({
     required this.controller,
-    required this.address,
     required this.focusNode,
-    required this.places,
+    required this.label,
+    required this.maxLength,
     required this.onChanged,
+    this.address,
+    this.places = const [],
     this.search,
+    this.searches,
+    this.fill,
     this.onPinned,
+    this.hintText,
+    this.helperText,
+    this.suffixIcon,
+    this.textCapitalization = TextCapitalization.words,
     this.buildCounter,
     super.key,
   });
 
   final TextEditingController controller;
-
-  /// The Address box under it, which a picked place fills in.
-  final TextEditingController address;
   final FocusNode focusNode;
+
+  /// The box's label: "Place name", "Address".
+  final String label;
+  final int maxLength;
+
+  /// The Address box under the Place name box, which a picked place of
+  /// the team's fills in; null for the Address box itself.
+  final TextEditingController? address;
 
   /// The team's places, the most used first ([placesOf]).
   final List<EventLocation> places;
 
-  /// The place or the address changed, typed or picked.
+  /// The box changed, typed or picked.
   final VoidCallback onChanged;
 
-  /// Finds places for what's typed; null where there's no search (#145).
-  /// It may fail: then nothing is found.
+  /// Finds places for what's typed; null where there's no search. It may
+  /// fail: then nothing is found.
   final Future<List<FoundPlace>> Function(String typed)? search;
+
+  /// Whether what's typed is worth a search; any three letters when null.
+  final bool Function(String typed)? searches;
+
+  /// What a found place puts in the box when it's picked; null leaves the
+  /// box as typed.
+  final String Function(FoundPlace place)? fill;
 
   /// A place was picked, and the event is pinned to that place ID on
   /// Google Maps, or to nothing (a past place without a pin). The found
   /// place is Google's, to show while the form is open; null for one of
   /// the team's own.
   final void Function(String? placeId, FoundPlace? found)? onPinned;
+
+  final String? hintText;
+  final String? helperText;
+  final Widget? suffixIcon;
+  final TextCapitalization textCapitalization;
   final InputCounterWidgetBuilder? buildCounter;
 
   /// How long the typing must stop before a search goes out, so a place's
@@ -132,7 +161,7 @@ class _PlaceFieldState extends State<PlaceField> {
     final found = matchingPlaces(widget.places, typed);
     if (found.length == 1 &&
         found.single.name == typed.trim() &&
-        found.single.address == widget.address.text.trim()) {
+        found.single.address == (widget.address?.text.trim() ?? '')) {
       return const [];
     }
     return found;
@@ -172,7 +201,8 @@ class _PlaceFieldState extends State<PlaceField> {
     ];
     if (widget.search != null &&
         text != _picked &&
-        text.trim().length >= PlaceField.minLetters) {
+        text.trim().length >= PlaceField.minLetters &&
+        (widget.searches?.call(text.trim()) ?? true)) {
       _wait = Timer(PlaceField.pause, () => unawaited(_ask(text)));
     }
     _show();
@@ -219,7 +249,7 @@ class _PlaceFieldState extends State<PlaceField> {
         selection: TextSelection.collapsed(offset: name.length),
       );
     }
-    if (address != null) widget.address.text = address;
+    if (address != null) widget.address?.text = address;
     _picked = widget.controller.text;
     if (_list.isShowing) _list.hide();
     setState(() {});
@@ -234,7 +264,7 @@ class _PlaceFieldState extends State<PlaceField> {
       widget.onPinned?.call(place.placeId, null);
     } else if (row - past.length < _found.length) {
       final place = _found[row - past.length];
-      _done();
+      _done(name: widget.fill?.call(place));
       widget.onPinned?.call(place.placeId, place);
     }
   }
@@ -300,7 +330,6 @@ class _PlaceFieldState extends State<PlaceField> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _list,
       overlayChildBuilder: _buildList,
@@ -323,11 +352,15 @@ class _PlaceFieldState extends State<PlaceField> {
           child: TextField(
             controller: widget.controller,
             focusNode: widget.focusNode,
-            maxLength: Limits.locationNameMax,
+            maxLength: widget.maxLength,
             buildCounter: widget.buildCounter,
-            textCapitalization: TextCapitalization.words,
+            textCapitalization: widget.textCapitalization,
             decoration: InputDecoration(
-              labelText: l10n.eventPlace,
+              labelText: widget.label,
+              hintText: widget.hintText,
+              helperText: widget.helperText,
+              helperMaxLines: 3,
+              suffixIcon: widget.suffixIcon,
               border: const OutlineInputBorder(),
             ),
             onChanged: (_) => widget.onChanged(),
@@ -368,25 +401,16 @@ class _Places extends StatelessWidget {
     final muted = GumdropColors.of(context).textMuted;
     final small = theme.textTheme.bodySmall?.copyWith(color: muted);
 
-    Widget place(int i, IconData icon, String name, String address) {
-      final named = name.isNotEmpty;
-      return ListTile(
-        dense: true,
-        // A quiet tint for the arrow keys' row; on a phone nothing is "on"
-        // a row until it's tapped.
-        tileColor: i == row ? theme.hoverColor : null,
-        leading: Icon(icon),
-        title: Text(
-          named ? name : address,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: named && address.isNotEmpty
-            ? Text(address, maxLines: 1, overflow: TextOverflow.ellipsis)
-            : null,
-        onTap: () => onPick(i),
-      );
-    }
+    Widget place(int i, IconData icon, String name, String address) =>
+        PlaceTile(
+          icon: icon,
+          name: name,
+          address: address,
+          // A quiet tint for the arrow keys' row; on a phone nothing is
+          // "on" a row until it's tapped.
+          tileColor: i == row ? theme.hoverColor : null,
+          onTap: () => onPick(i),
+        );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -396,61 +420,145 @@ class _Places extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 320),
-          child: ListView(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, p) in past.indexed)
-                place(i, AppIcons.history, p.name, p.address),
-              for (final (i, p) in found.indexed)
-                place(past.length + i, AppIcons.location, p.name, p.detail),
-              if (searching)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+              Flexible(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  children: [
+                    for (final (i, p) in past.indexed)
+                      place(i, AppIcons.history, p.name, p.address),
+                    for (final (i, p) in found.indexed)
+                      PlaceTile(
+                        icon: AppIcons.location,
+                        name: p.name,
+                        address: p.detail,
+                        meters: p.meters,
+                        tileColor: past.length + i == row
+                            ? theme.hoverColor
+                            : null,
+                        onTap: () => onPick(past.length + i),
                       ),
-                      const SizedBox(width: 12),
-                      Text(l10n.placeSearching, style: small),
-                    ],
-                  ),
-                ),
-              // Whose the found places are, with them (Google's terms:
-              // Roboto or the app's own sans, normal weight, 12 to 16,
-              // white, near-black or gray, readable on its background).
-              if (found.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      PlaceField.credit,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontFamily: 'Roboto',
-                        fontFamilyFallback: const ['sans-serif'],
-                        fontWeight: FontWeight.w400,
-                        fontSize: 13,
-                        letterSpacing: 0,
-                        color:
-                            ThemeData.estimateBrightnessForColor(
-                                  menu.color ?? theme.colorScheme.surface,
-                                ) ==
-                                Brightness.dark
-                            ? Colors.white
-                            : const Color(0xFF1F1F1F),
+                    if (searching)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(l10n.placeSearching, style: small),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
+              ),
+              // Google's credit stays in sight under its places, however
+              // long the list is.
+              if (found.isNotEmpty) PlaceCredit(on: menu.color),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A place in a list: its name over its address, or its address alone,
+/// and how far it is when that's known.
+class PlaceTile extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.name,
+    required this.address,
+    required this.onTap,
+    this.meters,
+    this.tileColor,
+    super.key,
+  });
+
+  final IconData icon;
+  final String name;
+  final String address;
+  final int? meters;
+  final Color? tileColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final named = name.isNotEmpty;
+    final miles = usesMiles(
+      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+    );
+    return ListTile(
+      dense: true,
+      tileColor: tileColor,
+      leading: Icon(icon),
+      title: Text(
+        named ? name : address,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: named && address.isNotEmpty
+          ? Text(address, maxLines: 1, overflow: TextOverflow.ellipsis)
+          : null,
+      trailing: switch (meters) {
+        null => null,
+        final m => Text(
+          distanceLabel(l10n, m, miles: miles),
+          semanticsLabel: distanceLabel(l10n, m, miles: miles, spoken: true),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: GumdropColors.of(context).textMuted),
+        ),
+      },
+      onTap: onTap,
+    );
+  }
+}
+
+/// Whose the found places are, with them (Google's terms: its name, never
+/// translated or wrapped, in Roboto or the app's own sans, normal weight,
+/// 12 to 16, white, near-black or gray, readable on its background).
+class PlaceCredit extends StatelessWidget {
+  const new({this.on, super.key});
+
+  /// The color it's drawn on; the theme's surface when null.
+  final Color? on;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Text(
+          PlaceField.credit,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            fontFamily: 'Roboto',
+            fontFamilyFallback: const ['sans-serif'],
+            fontWeight: FontWeight.w400,
+            fontSize: 13,
+            letterSpacing: 0,
+            color:
+                ThemeData.estimateBrightnessForColor(
+                      on ?? theme.colorScheme.surface,
+                    ) ==
+                    Brightness.dark
+                ? Colors.white
+                : const Color(0xFF1F1F1F),
           ),
         ),
       ),

@@ -123,6 +123,9 @@ abstract final class AppIcons {
   static const IconData homeScreen = Symbols.add_to_home_screen_rounded;
   static const IconData location = Symbols.location_on_rounded;
 
+  /// Find places near me (#164): the arrow maps use for where you are.
+  static const IconData nearMe = Symbols.near_me_rounded;
+
   /// An event's address, in a block of its own under the place (#163).
   static const IconData address = Symbols.map_rounded;
   static const IconData directions = Symbols.directions_rounded;

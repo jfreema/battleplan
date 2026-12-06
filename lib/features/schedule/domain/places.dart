@@ -1,4 +1,5 @@
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
 
 /// The places a team's events have been at, for the event form's Place box
 /// to offer again (#139, owner's request 2026-12-01: "save previous
@@ -61,10 +62,59 @@ List<EventLocation> placesOf(Iterable<Event> events) {
   return [for (final u in found.values.toList()..sort(byUse)) u.place];
 }
 
-/// A place Google's search found for what was typed (#145): its Google
-/// place ID, its name, and the rest of its line ("Sullivan Road, Baton
-/// Rouge, LA, USA"), as Google sends them, to show. Only the ID is saved.
-typedef FoundPlace = ({String placeId, String name, String detail});
+/// A place Google's search found for what was typed (#145, #164): its
+/// Google place ID, its name, and the rest of its line ("Sullivan Road,
+/// Baton Rouge, LA, USA"), as Google sends them, to show; how far it is
+/// from where the search was asked near, when it was asked near
+/// somewhere; and whether it's a street address rather than a named place.
+///
+/// Only the ID is saved, with one exception Google's terms make: a street
+/// address someone typed ahead and picked is theirs to keep ([line]).
+@immutable
+class FoundPlace {
+  const new({
+    required this.placeId,
+    required this.name,
+    this.detail = '',
+    this.meters,
+    this.isAddress = false,
+  });
+
+  final String placeId;
+  final String name;
+  final String detail;
+
+  /// How far it is, in meters, when the search was asked near somewhere.
+  final int? meters;
+
+  /// A street address ("11526 Sullivan Road"), not a school or a park.
+  final bool isAddress;
+
+  /// The whole line: "11526 Sullivan Road, Central, LA", with the country
+  /// left off the end, since the search only looks in the US and Canada.
+  String get line {
+    final whole = detail.isEmpty ? name : '$name, $detail';
+    return whole.replaceFirst(RegExp(r',\s*(USA|Canada)$'), '');
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FoundPlace &&
+      other.placeId == placeId &&
+      other.name == name &&
+      other.detail == detail &&
+      other.meters == meters &&
+      other.isAddress == isAddress;
+
+  @override
+  int get hashCode => Object.hash(placeId, name, detail, meters, isAddress);
+
+  @override
+  String toString() => 'FoundPlace($placeId, $name, $detail)';
+}
+
+/// Somewhere to search near: a latitude and a longitude.
+typedef Near = ({double lat, double lng});
 
 /// The [places] to offer for what's [typed] in the Place box, at most
 /// [max]: all of them, in order, while it's empty, and otherwise the ones
@@ -90,6 +140,13 @@ List<EventLocation> matchingPlaces(
   }
   return [...starts, ...has].take(max).toList();
 }
+
+/// Whether what's [typed] in the Address box looks like the start of a
+/// street address, worth asking Google to finish (#164): a house number
+/// and the first letters of a street, "11526 Su". Anything else is left
+/// alone, so a P.O. box or "behind the church" costs no search.
+bool startsAnAddress(String typed) =>
+    RegExp(r'^\d+[A-Za-z]?\s+\S{2,}').hasMatch(typed.trim());
 
 String _tidy(String text) => text.trim().replaceAll(RegExp(r'\s+'), ' ');
 

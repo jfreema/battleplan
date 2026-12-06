@@ -263,6 +263,16 @@ class EventRow extends StatelessWidget {
                                             ),
                                         ].join(' · '),
                                 ),
+                              // Where exactly, and the address, on a
+                              // line of their own (#164): "Field 2 · 100
+                              // River Rd".
+                              if (placeMore(event.location) case final more?)
+                                Text(
+                                  more,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: muted,
+                                ),
                             ],
                           ),
                         ),

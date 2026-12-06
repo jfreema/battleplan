@@ -60,6 +60,7 @@ import 'package:battleplan/features/schedule/data/firestore_assignment_repositor
 import 'package:battleplan/features/schedule/data/firestore_calendar_link_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_event_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
+import 'package:battleplan/features/schedule/data/geolocator_device_location.dart';
 import 'package:battleplan/features/schedule/data/google_place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
@@ -180,6 +181,10 @@ List<Override> buildOverrides({
     ),
     null => const NoPlaceSearch(),
   }),
+  // Where the search looks near, once someone allows it (#164): the
+  // phone's or the browser's rough location. Desktop has no search.
+  if (_placesPlatform() != null)
+    deviceLocationProvider.overrideWithValue(const GeolocatorDeviceLocation()),
   inviteRepositoryProvider.overrideWithValue(
     FunctionsInviteRepository(functions),
   ),

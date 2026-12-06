@@ -11,6 +11,8 @@ import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/auth/presentation/your_icon_screen.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
+import 'package:battleplan/features/schedule/domain/places.dart';
+import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/rendering.dart';
@@ -311,6 +313,63 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(FilterChip), findsWidgets, reason: 'sheet');
         },
+    // Find on Google Maps (SCHED-3, #164), from a new event's form: Find
+    // places near me, the team's own place under Used before, what Google
+    // found with how far each is, and Google's credit under them.
+    'find a place': (WidgetTester tester, {required TeamScheme scheme}) async {
+      await pumpTeam(
+        tester,
+        scheme: scheme,
+        placeSearch: FakePlaceSearchRepository(const [
+          FoundPlace(
+            placeId: 'ChIJcentralms',
+            name: 'Central Middle School',
+            detail: 'Sullivan Road, Baton Rouge, LA, USA',
+            meters: 1616,
+          ),
+          FoundPlace(
+            placeId: 'ChIJ11526',
+            name: '11526 Sullivan Road',
+            detail: 'Baton Rouge, LA, USA',
+            meters: 551,
+            isAddress: true,
+          ),
+        ]),
+        deviceLocation: FakeDeviceLocation(at: (lat: 30.55, lng: -91.04)),
+      );
+      await tester.tap(find.text('Schedule'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      final open = find.text('Find on Google Maps');
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.text('Find places near me'), findsOneWidget, reason: 'row');
+      expect(find.text('Used before'), findsOneWidget, reason: 'the team');
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.hintText == 'School, park, gym, or address',
+        ),
+        'Central',
+      );
+      await tester.pump(PlaceField.pause);
+      await tester.pumpAndSettle();
+      // At large text Google's places start past what the list has built.
+      final found = find.text('Central Middle School');
+      await tester.scrollUntilVisible(
+        found,
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(found, findsOneWidget);
+      // Google's credit stays in sight under the list.
+      expect(find.text('Google Maps'), findsOneWidget, reason: 'the credit');
+    },
     // A parent who just joined and isn't linked to a player yet (PLAYER-3):
     // the card at the top of the chat, asking and then waiting, the line on
     // the schedule's cards, and the event page's button.

@@ -167,7 +167,9 @@
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
-		<!-- Analytics' approximate country, from the IP address. -->
+		<!-- Analytics' approximate country, from the IP address; and the
+		     rough location that goes to Google's place search with what's
+		     typed, once someone taps Find places near me (#164). -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeCoarseLocation</string>
@@ -178,6 +180,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
 		<!-- Firebase Crashlytics. -->

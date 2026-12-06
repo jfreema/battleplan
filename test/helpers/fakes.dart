@@ -53,6 +53,7 @@ import 'package:battleplan/features/safety/domain/safety_repository.dart';
 import 'package:battleplan/features/schedule/domain/assignment.dart';
 import 'package:battleplan/features/schedule/domain/assignment_repository.dart';
 import 'package:battleplan/features/schedule/domain/calendar_link.dart';
+import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
@@ -4526,8 +4527,10 @@ class FakePlayRepository implements PlayRepository {
   }
 }
 
-/// Google's place search in memory (#145): answers every search with
-/// [places], or with [failure], and notes what was typed.
+/// Google's place search in memory (#145, #164): answers every search
+/// with [places] (a search for addresses, with the street addresses
+/// among them), or with [failure], and notes what was typed, where it was
+/// asked near, and which were for addresses.
 class FakePlaceSearchRepository implements PlaceSearchRepository {
   new([List<FoundPlace>? places]) : places = places ?? [];
 
@@ -4537,12 +4540,61 @@ class FakePlaceSearchRepository implements PlaceSearchRepository {
   /// What was typed, search by search.
   final List<String> asked = [];
 
+  /// Where each search was asked near.
+  final List<Near?> nears = [];
+
+  /// What was typed in each search for addresses.
+  final List<String> askedAddresses = [];
+
   @override
-  Future<List<FoundPlace>> search(String typed) async {
+  Future<List<FoundPlace>> search(
+    String typed, {
+    Near? near,
+    bool addresses = false,
+  }) async {
     asked.add(typed);
+    nears.add(near);
+    if (addresses) askedAddresses.add(typed);
     if (failure case final f?) throw f;
-    return places;
+    return [
+      for (final p in places)
+        if (!addresses || p.isAddress) p,
+    ];
   }
+}
+
+/// The device's location in memory (#164): [access] says whether it may
+/// be asked, [at] is where it is once allowed, and [asks] counts the
+/// system's question. Allowing sets [access] to allowed, as the system
+/// does.
+class FakeDeviceLocation implements DeviceLocation {
+  new({this.granted = LocationAccess.canAsk, this.at, this.allows = true});
+
+  LocationAccess granted;
+
+  /// Where the device is; null when it can't be found.
+  Near? at;
+
+  /// Whether the person says yes when asked.
+  bool allows;
+  int asks = 0;
+
+  @override
+  Future<LocationAccess> access() async => granted;
+
+  @override
+  Future<Near?> ask() async {
+    if (granted == LocationAccess.no) return null;
+    if (granted == LocationAccess.canAsk) {
+      asks++;
+      if (!allows) return null;
+      granted = LocationAccess.allowed;
+    }
+    return at;
+  }
+
+  @override
+  Future<Near?> where() async => granted == LocationAccess.allowed ? at : null;
 }
 
 /// Dues in memory (DUES-1 to DUES-3), live, as Firestore would stream them;

@@ -167,12 +167,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.4** (ROADMAP tasks 545, 547 and 548; 311 characters. There's no 1.5.3, at the owner's word, 2026-12-05: "This release should be 1.5.4". Team backups (546) are for super admins only, so they're left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New):
+**1.5.4** (ROADMAP tasks 545, 547, 548 and 550; 404 characters. There's no 1.5.3, at the owner's word, 2026-12-05: "This release should be 1.5.4". Team backups (546) are for super admins only, so they're left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New):
 
 ```
-• A clearer first screen for new accounts: Join a Team or Group first, then Create a Team or Create a Group
-• A new team starts at Choose a sport
-• An event's address has its own block, and a location note like "Field 4" says where exactly
+• Events: Find on Google Maps is its own search, and Find places near me puts what's close first
+• Name a place your own way; the Address box suggests addresses as you type
+• The schedule shows each event's address and a location note like "Field 4"
+• A clearer first screen for new accounts, and a new team starts at Choose a sport
 • Post a reminder in chat can notify only the people who haven't RSVP'd
 ```
 

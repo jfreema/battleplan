@@ -799,6 +799,87 @@ void main() {
       );
     });
 
+    test("a card's second line of where: the note, then the address, and "
+        'the address only under a name (#164)', () {
+      expect(placeMore(null), isNull);
+      expect(
+        placeMore(
+          const EventLocation(
+            name: 'Riverside Park',
+            address: '100 River Rd',
+            note: 'Field 2',
+          ),
+        ),
+        'Field 2 · 100 River Rd',
+      );
+      expect(
+        placeMore(
+          const EventLocation(name: 'Riverside Park', address: '100 River Rd'),
+        ),
+        '100 River Rd',
+      );
+      expect(
+        placeMore(const EventLocation(name: 'Riverside Park', note: 'Field 2')),
+        'Field 2',
+      );
+      // With no name the address is the first line already.
+      expect(
+        placeMore(const EventLocation(address: '100 River Rd', note: 'Gym')),
+        'Gym',
+      );
+      expect(placeMore(const EventLocation(address: '100 River Rd')), isNull);
+      // A pin alone has nothing of the coach's to add.
+      expect(placeMore(const EventLocation(placeId: 'ChIJpin')), isNull);
+      expect(placeMore(const EventLocation(name: 'Riverside Park')), isNull);
+    });
+
+    test('how far a found place is, in miles or kilometers by where the '
+        'device is set (#164)', () {
+      for (final code in [null, '', 'US', 'us', 'GB', 'LR', 'MM']) {
+        expect(usesMiles(code), isTrue, reason: '$code');
+      }
+      for (final code in ['CA', 'MX', 'FR', 'AU']) {
+        expect(usesMiles(code), isFalse, reason: code);
+      }
+      expect(distanceLabel(l10n, 1616, miles: true), '1.0 mi');
+      expect(distanceLabel(l10n, 120, miles: true), '0.1 mi');
+      expect(distanceLabel(l10n, 19500, miles: true), '12 mi');
+      expect(distanceLabel(l10n, 2583000, miles: true), '1,605 mi');
+      expect(
+        distanceLabel(l10n, 1616, miles: true, spoken: true),
+        '1.0 miles away',
+      );
+      expect(distanceLabel(l10n, 1616, miles: false), '1.6 km');
+      expect(distanceLabel(l10n, 19500, miles: false), '20 km');
+      expect(
+        distanceLabel(l10n, 1616, miles: false, spoken: true),
+        '1.6 kilometers away',
+      );
+    });
+
+    test('an address starts with its number and some of its street, which '
+        'is when the Address box asks Google (#164)', () {
+      for (final typed in [
+        '11526 Su',
+        '  100 River Rd',
+        '12B Baker St',
+        '5 Main',
+      ]) {
+        expect(startsAnAddress(typed), isTrue, reason: typed);
+      }
+      for (final typed in [
+        '',
+        '115',
+        '11526 ',
+        '11526 S',
+        'Sullivan Road',
+        'Central Middle School',
+        'Field 4',
+      ]) {
+        expect(startsAnAddress(typed), isFalse, reason: typed);
+      }
+    });
+
     test('event counts: players only on a team, everyone in a group '
         '(PLAYER-6)', () {
       final e = Event(

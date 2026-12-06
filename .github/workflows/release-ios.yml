@@ -45,6 +45,10 @@ env:
   # iOS 27 SDK from April 2027. Falling back to macos-26 (Xcode 26) before
   # then means setting this to 26 as well.
   MIN_IOS_SDK: 27
+  # The location plugin (geolocator, Find places near me, #164) leaves out
+  # its code for location in the background, which the app never asks for
+  # and whose purpose string Info.plist doesn't have.
+  BYPASS_PERMISSION_LOCATION_ALWAYS: "1"
   # The Apple Developer team (individual membership).
   TEAM_ID: 885XHF7XLL
   # Analytics without the advertising ID (Info.plist, store checklist 3.3).

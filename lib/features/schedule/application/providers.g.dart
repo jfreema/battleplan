@@ -207,6 +207,124 @@ final class PlaceSearchRepositoryProvider
 String _$placeSearchRepositoryHash() =>
     r'63b5e2120876627da0a6d09e24d4aa55a3da75b3';
 
+/// Roughly where the device is, for the place search (#164). Overridden
+/// in app/providers.dart; nothing where it isn't.
+
+@ProviderFor(deviceLocation)
+final deviceLocationProvider = DeviceLocationProvider._();
+
+/// Roughly where the device is, for the place search (#164). Overridden
+/// in app/providers.dart; nothing where it isn't.
+
+final class DeviceLocationProvider
+    extends $FunctionalProvider<DeviceLocation, DeviceLocation, DeviceLocation>
+    with $Provider<DeviceLocation> {
+  /// Roughly where the device is, for the place search (#164). Overridden
+  /// in app/providers.dart; nothing where it isn't.
+  DeviceLocationProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'deviceLocationProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$deviceLocationHash();
+
+  @$internal
+  @override
+  $ProviderElement<DeviceLocation> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  DeviceLocation create(Ref ref) {
+    return deviceLocation(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DeviceLocation value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DeviceLocation>(value),
+    );
+  }
+}
+
+String _$deviceLocationHash() => r'5118c55d38983302beb03f352d944bb3392d4ec1';
+
+/// Where the place search looks near (#164): the device's rough location,
+/// once someone allows it, kept while the app is open so every search
+/// that follows has it. It's never saved, and goes nowhere but to Google
+/// with a search.
+
+@ProviderFor(SearchNear)
+final searchNearProvider = SearchNearProvider._();
+
+/// Where the place search looks near (#164): the device's rough location,
+/// once someone allows it, kept while the app is open so every search
+/// that follows has it. It's never saved, and goes nowhere but to Google
+/// with a search.
+final class SearchNearProvider extends $NotifierProvider<SearchNear, Near?> {
+  /// Where the place search looks near (#164): the device's rough location,
+  /// once someone allows it, kept while the app is open so every search
+  /// that follows has it. It's never saved, and goes nowhere but to Google
+  /// with a search.
+  SearchNearProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'searchNearProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$searchNearHash();
+
+  @$internal
+  @override
+  SearchNear create() => SearchNear();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Near? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Near?>(value),
+    );
+  }
+}
+
+String _$searchNearHash() => r'8a38b3539662ca39b68b064e3b86559edce42d56';
+
+/// Where the place search looks near (#164): the device's rough location,
+/// once someone allows it, kept while the app is open so every search
+/// that follows has it. It's never saved, and goes nowhere but to Google
+/// with a search.
+
+abstract class _$SearchNear extends $Notifier<Near?> {
+  Near? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<Near?, Near?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Near?, Near?>,
+              Near?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// Overridden in app/providers.dart.
 
 @ProviderFor(assignmentRepository)

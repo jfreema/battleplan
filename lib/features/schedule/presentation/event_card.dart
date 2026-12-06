@@ -299,6 +299,14 @@ class EventCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: muted,
                       ),
+                      // Where exactly, and the address (#164).
+                      if (placeMore(event.location) case final more?)
+                        Text(
+                          more,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
+                        ),
                       if (otherZoneLine(l10n, event, zone) case final z?)
                         Text(z, style: muted),
                       _CardRsvps(

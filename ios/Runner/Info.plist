@@ -46,6 +46,11 @@
 	<string>BattlePlan adds team events to your calendar when you tap Add to calendar.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>The calendar screen can suggest places from your contacts for an event's location.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>BattlePlan uses your approximate location to find nearby places first when you search for an event's location.</string>
+	<!-- A rough location is all the place search needs (SCHED-3, #164). -->
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>BattlePlan uses the camera so you can take photos to share with your teams and scan team QR codes.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

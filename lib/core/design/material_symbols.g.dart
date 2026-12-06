@@ -164,6 +164,8 @@ abstract final class Symbols {
       IconData(0xe5d2, fontFamily: 'MaterialSymbolsRounded');
   static const IconData more_horiz_rounded =
       IconData(0xe5d3, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData near_me_rounded =
+      IconData(0xe569, fontFamily: 'MaterialSymbolsRounded');
   static const IconData north_east_rounded =
       IconData(0xf1e1, fontFamily: 'MaterialSymbolsRounded');
   static const IconData notes_rounded =

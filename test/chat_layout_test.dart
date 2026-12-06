@@ -401,6 +401,8 @@ void main() {
       // Noah, the coach's player, hasn't answered the practice.
       expect(find.text('Is Noah going?'), findsWidgets);
       expect(find.text('3/4 going'), findsOneWidget);
+      // Where to go, under the time and the place (#164).
+      expect(find.text('100 River Rd'), findsOneWidget);
       // Its header: the kind on a tag, the title outlined.
       expect(find.text('PRACTICE'), findsWidgets);
       expect(find.byType(OutlinedText), findsWidgets);

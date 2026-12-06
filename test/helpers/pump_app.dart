@@ -20,6 +20,7 @@ import 'package:battleplan/features/plays/application/providers.dart';
 import 'package:battleplan/features/polls/application/providers.dart';
 import 'package:battleplan/features/safety/application/providers.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
+import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +62,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeDuesRepository? duesRepo,
   FakeCalendarLinkRepository? calendarLinks,
   FakePlaceSearchRepository? placeSearch,
+  FakeDeviceLocation? deviceLocation,
   FakeCalendarAdder? calendar,
   FakeDocumentRepository? documentRepo,
   FakeFileChooser? fileChooser,
@@ -159,6 +161,10 @@ Future<FakeLocalPrefs> pumpApp(
         // No places from the map unless a test brings some (#140).
         placeSearchRepositoryProvider.overrideWithValue(
           placeSearch ?? FakePlaceSearchRepository(),
+        ),
+        // Nowhere to search near unless a test says where (#164).
+        deviceLocationProvider.overrideWithValue(
+          deviceLocation ?? FakeDeviceLocation(granted: LocationAccess.no),
         ),
         documentRepositoryProvider.overrideWithValue(
           documentRepo ?? FakeDocumentRepository(),

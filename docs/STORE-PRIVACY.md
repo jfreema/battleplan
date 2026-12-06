@@ -19,12 +19,14 @@ If the app starts collecting something new, change the Privacy Policy, the priva
 | User ID | The account | Running the app; analytics and crash reports carry it | Yes |
 | Device IDs | A notification token per phone or browser; Analytics' app instance ID (never the advertising ID) | Notifications; analytics | Yes |
 | App interactions | Google Analytics for Firebase: app opens and screens | Understanding which features are used | Yes |
-| Approximate location | Analytics infers the country from the IP address | Analytics | Yes |
+| Approximate location | Analytics infers the country from the IP address. Find places near me, in an event's place search (#164): the device's approximate location, asked for on that tap, rounded to two decimal places (about half a mile), sent to Google with the search, never saved | Analytics; finding places near the person | Analytics' yes; the search's only if they allow it |
 | Crash logs and diagnostics | Firebase Crashlytics on phones; sampled error reports from the web app | Fixing bugs | Yes |
 
 Not collected: health information (medical notes were removed on 2026-10-20), precise location, contacts (the system calendar sheet reads them, not BattlePlan), browsing or search history, purchases, payment details (no card, bank, or payment account numbers: BattlePlan takes no payments, and a due's amount and the payments admins record against it, with their amounts and dates, are the only financial information), the advertising ID, and audio. Nothing is used for tracking or advertising, and nothing is sold.
 
-**Place search** (#145, 2026-12-01). What's typed in an event's Place box goes from the app to Google's place search (Google Maps Platform), with the device's internet address, as any request has, which Google uses to put nearby places first. BattlePlan keeps only the Google place ID of a place someone picks, on the event. Nothing about the person is sent, and no location permission is asked, so the labels below are unchanged: Google processes it as a service provider, as with Firebase. The Privacy Policy names it among the companies that help run BattlePlan (effective December 1, 2026).
+**Place search** (#145, 2026-12-01; #164, 2026-12-05). What's typed in an event's Find on Google Maps, and a street address typed in its Address box, goes from the app to Google's place search (Google Maps Platform), with the device's internet address, as any request has, which Google uses to put nearby places first. BattlePlan keeps only the Google place ID of a place someone picks, on the event, and a street address they pick while typing it. Google processes it as a service provider, as with Firebase; the Privacy Policy names it among the companies that help run BattlePlan (effective December 1, 2026).
+
+**Find places near me** (#164, from 1.5.4). The search can go near the device: tapping Find places near me asks the phone's or the browser's own question for location (iPhone: While Using the App, approximate by default; Android: approximate only, `ACCESS_COARSE_LOCATION`), and from then on a search carries the device's location rounded to two decimal places. It's held in memory while the app is open and never saved, by BattlePlan or on the event. That's approximate location used for the app's own work, so the coarse location line in each store gains **App Functionality** beside Analytics (the tables below, the privacy manifest, and the steps at the foot of this page), and the Privacy Policy says so under What we collect (effective December 5, 2026). Precise location is still not collected.
 
 ## App Store: App Privacy
 
@@ -43,7 +45,7 @@ Not collected: health information (medical notes were removed on 2026-10-20), pr
 | Identifiers: User ID | Yes | Yes | App Functionality, Analytics |
 | Identifiers: Device ID | Yes | Yes | App Functionality, Analytics |
 | Usage Data: Product Interaction | Yes | Yes | Analytics |
-| Location: Coarse Location | Yes | Yes | Analytics |
+| Location: Coarse Location | Yes | Yes | Analytics, App Functionality |
 | Diagnostics: Crash Data | Yes | Yes | App Functionality |
 | Diagnostics: Other Diagnostic Data | Yes | Yes | App Functionality |
 
@@ -69,7 +71,7 @@ Everything else: not collected. These match the manifest's `NSPrivacyCollectedDa
 | Messages: Other in-app messages | Yes | Optional | App functionality |
 | App activity: App interactions | Yes | Required | Analytics |
 | App activity: Other user-generated content | Yes | Optional | App functionality |
-| Location: Approximate location | Yes | Required | Analytics |
+| Location: Approximate location | Yes | Required | Analytics, App functionality |
 | App info and performance: Crash logs | Yes | Required | App functionality, Analytics |
 | App info and performance: Diagnostics | Yes | Required | App functionality, Analytics |
 | Device or other IDs | Yes | Required | App functionality, Analytics |
@@ -82,6 +84,13 @@ Dues (2026-11-06, the web app now; iOS from 1.2, ROADMAP task 352) record what e
 
 - **App Store Connect → the app → App Privacy → Edit:** check **Financial Info → Other Financial Info**, then answer: collected for **App Functionality** only; **linked to the user's identity: Yes**; **used for tracking: No**. Leave every other answer as it is, then **Publish**.
 - **Play Console → App content → Data safety** (when the Android app is set up, task 213): under **Financial info**, check **Other financial info**: collected, not shared, not processed ephemerally, **optional** (users can choose), for **App functionality**.
+
+## Find places near me: what to change in the consoles
+
+With the release that has it (1.5.4, #164), before it's sent for review:
+
+- **App Store Connect → the app → App Privacy → Edit → Location → Coarse Location:** add **App Functionality** to its purposes, beside Analytics. Linked to the user: Yes, tracking: No, as now. Then **Publish**.
+- **Play Console → App content → Data safety → Location → Approximate location:** add **App functionality** to why it's collected, beside Analytics. Collected, not shared, not processed ephemerally, as now. The new `ACCESS_COARSE_LOCATION` permission needs no declaration of its own (only background location does).
 
 ## Elsewhere in the consoles
 

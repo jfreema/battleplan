@@ -33,6 +33,10 @@
     <uses-permission
         android:name="android.permission.READ_MEDIA_AUDIO"
         tools:node="remove" />
+    <!-- Find places near me (SCHED-3, #164): the place search asks where
+         the phone roughly is, once someone taps it, to put what's close
+         first. Approximate only; the precise permission is never asked. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

@@ -14,6 +14,7 @@ import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/assignment.dart';
 import 'package:battleplan/features/schedule/domain/assignment_repository.dart';
 import 'package:battleplan/features/schedule/domain/calendar_link.dart';
+import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
@@ -50,6 +51,37 @@ CalendarLinkRepository calendarLinkRepository(Ref ref) =>
 @Riverpod(keepAlive: true)
 PlaceSearchRepository placeSearchRepository(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
+
+/// Roughly where the device is, for the place search (#164). Overridden
+/// in app/providers.dart; nothing where it isn't.
+@Riverpod(keepAlive: true)
+DeviceLocation deviceLocation(Ref ref) => const NoDeviceLocation();
+
+/// Where the place search looks near (#164): the device's rough location,
+/// once someone allows it, kept while the app is open so every search
+/// that follows has it. It's never saved, and goes nowhere but to Google
+/// with a search.
+@Riverpod(keepAlive: true)
+class SearchNear extends _$SearchNear {
+  @override
+  Near? build() => null;
+
+  /// Where the device is when that's already allowed, without asking
+  /// anyone; what was found before when it can't be found now.
+  Future<Near?> find() async {
+    final at = await ref.read(deviceLocationProvider).where();
+    if (at != null) state = at;
+    return state;
+  }
+
+  /// Asks to use the device's location, with the system's own question.
+  /// Null when it's turned down or can't be found.
+  Future<Near?> ask() async {
+    final at = await ref.read(deviceLocationProvider).ask();
+    if (at != null) state = at;
+    return at;
+  }
+}
 
 /// Overridden in app/providers.dart.
 @Riverpod(keepAlive: true)

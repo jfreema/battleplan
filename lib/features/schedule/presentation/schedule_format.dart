@@ -226,6 +226,48 @@ String? placeLabel(AppLocalizations l10n, EventLocation? location) {
   return location.placeId != null ? l10n.placePinned : null;
 }
 
+/// The rest of where an event is, for a schedule card's second line
+/// (#164): the location note and the address, "Field 2 · 100 River Rd",
+/// whichever it has. The address is left out when the place has no name,
+/// since [placeLabel] already is the address then. Null with neither.
+String? placeMore(EventLocation? location) {
+  if (location == null) return null;
+  final more = [
+    if (location.note.isNotEmpty) location.note,
+    if (location.name.isNotEmpty && location.address.isNotEmpty)
+      location.address,
+  ];
+  return more.isEmpty ? null : more.join(' · ');
+}
+
+/// Whether distances are in miles where the device is set to
+/// [countryCode]: the US, the UK, Liberia and Myanmar, and anywhere that
+/// doesn't say. Kilometers everywhere else, Canada included.
+bool usesMiles(String? countryCode) =>
+    countryCode == null ||
+    countryCode.isEmpty ||
+    const {'US', 'GB', 'LR', 'MM'}.contains(countryCode.toUpperCase());
+
+/// How far [meters] is: "0.3 mi", "12 mi", "1,605 mi", or the same in
+/// kilometers; [spoken], "0.3 miles away".
+String distanceLabel(
+  AppLocalizations l10n,
+  int meters, {
+  required bool miles,
+  bool spoken = false,
+}) {
+  final far = meters / (miles ? 1609.344 : 1000);
+  final n = far < 10
+      ? NumberFormat('0.0', l10n.localeName).format(far)
+      : NumberFormat.decimalPattern(l10n.localeName).format(far.round());
+  return switch ((miles, spoken)) {
+    (true, false) => l10n.placeMiles(n),
+    (true, true) => l10n.placeMilesAway(n),
+    (false, false) => l10n.placeKm(n),
+    (false, true) => l10n.placeKmAway(n),
+  };
+}
+
 /// "6:00 PM CDT · 7:00 PM your time" when the event's zone shows a
 /// different clock than the viewer's; null when they agree or it's all
 /// day (SCHED-9).

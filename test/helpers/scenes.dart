@@ -110,6 +110,7 @@ Event sceneEvent(
   EventType type = EventType.practice,
   RsvpCounts counts = const RsvpCounts(),
   String place = 'Riverside Park',
+  String address = '100 River Rd',
   String note = '',
 }) {
   final start = ZonedTime.instantOf(
@@ -126,7 +127,7 @@ Event sceneEvent(
     endAt: start.add(const Duration(minutes: 90)),
     timeZone: _zone,
     createdBy: 'coach',
-    location: EventLocation(name: place, address: '100 River Rd', note: note),
+    location: EventLocation(name: place, address: address, note: note),
     rsvpCounts: counts,
     reminderOffsets: const [1440],
   );
@@ -150,6 +151,8 @@ List<Event> get sceneEvents => [
     title: 'Team dinner',
     type: EventType.social,
     place: "Rosa's Pizza",
+    // Its own address, on the schedule's cards (#164).
+    address: '212 Main St',
   ),
   sceneEvent('e4', day: 18, title: 'Parents meeting', type: EventType.meeting),
 ];
@@ -502,6 +505,8 @@ Future<void> pumpTeam(
   FakePollRepository? pollRepo,
   MemberRole? role,
   FakeGroupRepository? groupRepo,
+  FakePlaceSearchRepository? placeSearch,
+  FakeDeviceLocation? deviceLocation,
   List<Override> overrides = const [],
 }) async {
   final eventRepo = FakeEventRepository(events ?? sceneEvents);
@@ -551,6 +556,8 @@ Future<void> pumpTeam(
     playRepo: plays,
     invites: invites,
     sharer: sharer,
+    placeSearch: placeSearch,
+    deviceLocation: deviceLocation,
     admin: FakeAdminRepository(
       totalsValue: const AdminTotals(
         users: 1284,

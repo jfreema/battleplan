@@ -8,15 +8,20 @@ import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:http/http.dart' as http;
 
 /// Google's place search (Places API (New) Autocomplete) from the app
-/// (SCHED-3, #145; ARCH §6.16). The app asks Google itself, so Google
-/// leans toward where the person typing is, by their connection, with no
-/// location permission. Each platform has its own key, which Google
-/// checks against this site (the browser's referrer) or this app (the
-/// headers below); the project's daily cap stops runaway use.
+/// (SCHED-3, #145, #164; ARCH §6.16). The app asks Google itself, with its
+/// own key for each platform, which Google checks against this site (the
+/// browser's referrer) or this app (the headers below); the project's
+/// daily cap stops runaway use.
+///
+/// Asked near somewhere (the device's rough location, once someone allows
+/// it), Google puts what's within 50 km first and says how far each place
+/// is. Asked near nowhere, it leans toward where the connection seems to
+/// be, which can be states away.
 ///
 /// Only Autocomplete is asked, never a place's details: a found place's
 /// name and the rest of its line are shown as Google sends them, and a
-/// pick saves the place ID alone (Google's terms, D94).
+/// pick saves the place ID alone, or a street address typed ahead
+/// (Google's terms, D94).
 class GooglePlaceSearchRepository implements PlaceSearchRepository {
   const new({
     required this.apiKey,
@@ -43,9 +48,23 @@ class GooglePlaceSearchRepository implements PlaceSearchRepository {
     '/v1/places:autocomplete',
   );
 
+  /// How far around [search]'s `near` Google leans, in meters: the most
+  /// its circle takes.
+  static const double nearMeters = 50000;
+
+  /// Street addresses: a building's, with or without a unit.
+  static const addressTypes = ['street_address', 'premise', 'subpremise'];
+
   @override
-  Future<List<FoundPlace>> search(String typed) async {
+  Future<List<FoundPlace>> search(
+    String typed, {
+    Near? near,
+    bool addresses = false,
+  }) async {
     final client = this.client ?? http.Client();
+    final center = near == null
+        ? null
+        : {'latitude': near.lat, 'longitude': near.lng};
     final http.Response res;
     try {
       res = await client
@@ -57,7 +76,9 @@ class GooglePlaceSearchRepository implements PlaceSearchRepository {
               // Only what the list shows.
               'X-Goog-FieldMask':
                   'suggestions.placePrediction.placeId,'
-                  'suggestions.placePrediction.structuredFormat',
+                  'suggestions.placePrediction.structuredFormat,'
+                  'suggestions.placePrediction.types,'
+                  'suggestions.placePrediction.distanceMeters',
               if (platform == PlacesPlatform.ios)
                 'X-Ios-Bundle-Identifier': appId,
               if (platform == PlacesPlatform.android) ...{
@@ -69,6 +90,14 @@ class GooglePlaceSearchRepository implements PlaceSearchRepository {
               'input': typed,
               'includedRegionCodes': ['us', 'ca'],
               'languageCode': 'en',
+              if (addresses) 'includedPrimaryTypes': addressTypes,
+              if (center != null) ...{
+                'locationBias': {
+                  'circle': {'center': center, 'radius': nearMeters},
+                },
+                // What each place's distance is measured from.
+                'origin': center,
+              },
             }),
           )
           .timeout(const Duration(seconds: 8));
@@ -85,8 +114,9 @@ class GooglePlaceSearchRepository implements PlaceSearchRepository {
 }
 
 /// The places in Google's Autocomplete answer [body], at most
-/// Limits.placeSearchResultsMax, each with its ID, its name, and the rest
-/// of its line ("Sullivan Road, Baton Rouge, LA, USA").
+/// Limits.placeSearchResultsMax, each with its ID, its name, the rest of
+/// its line ("Sullivan Road, Baton Rouge, LA, USA"), how far it is when
+/// the search was asked near somewhere, and whether it's a street address.
 List<FoundPlace> placesFromAutocomplete(String body) {
   final Object? data;
   try {
@@ -107,11 +137,19 @@ List<FoundPlace> placesFromAutocomplete(String body) {
         part is Map && part['text'] is String ? part['text'] as String : '';
     final name = text(format['mainText']);
     if (name.isEmpty) continue;
-    places.add((
-      placeId: id,
-      name: name,
-      detail: text(format['secondaryText']),
-    ));
+    final types = p['types'];
+    final meters = p['distanceMeters'];
+    places.add(
+      FoundPlace(
+        placeId: id,
+        name: name,
+        detail: text(format['secondaryText']),
+        meters: meters is num ? meters.round() : null,
+        isAddress:
+            types is List &&
+            types.any(GooglePlaceSearchRepository.addressTypes.contains),
+      ),
+    );
     if (places.length == Limits.placeSearchResultsMax) break;
   }
   return places;
