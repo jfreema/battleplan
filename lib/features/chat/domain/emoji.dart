@@ -140,17 +140,18 @@ const emojiQueryMin = 2;
 /// The most recent emoji kept on a device (#170).
 const recentEmojisMax = 24;
 
-/// The emoji the panel's Recent always starts with, used on this device or
-/// not (owner, 2026-12-07: "Can you make sure the fire emoji is always in
-/// there?").
-const alwaysRecentEmoji = '🔥';
+/// The emoji the panel's Recent always starts with, in this order, used on
+/// this device or not (owner, 2026-12-07: "Can you make sure the fire emoji
+/// is always in there?", then "lol smiley face should be first, then thumbs
+/// up, then thumbs down, then the fire icon.": 😂 is the LOL reaction).
+const alwaysRecentEmojis = ['😂', '👍', '👎', '🔥'];
 
-/// The panel's Recent (#170): [alwaysRecentEmoji] first, then [recents],
-/// the newest first, without it again.
+/// The panel's Recent (#170): [alwaysRecentEmojis] first, then [recents],
+/// the newest first, without those again.
 List<String> recentRow(List<String> recents) => [
-  alwaysRecentEmoji,
+  ...alwaysRecentEmojis,
   for (final e in recents)
-    if (e != alwaysRecentEmoji) e,
+    if (!alwaysRecentEmojis.contains(e)) e,
 ];
 
 /// Where the panel's emoji come from (#170): the list, without the ones

@@ -45,10 +45,10 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.6** (ROADMAP task 563; owner, 2026-12-07: "these updates can go in the next release, 1.5.6". What people see since 1.5.5 (668, `62b94630`): 🔥 always first under Recent in the emoji panel (562). The web app's font names (561) change nothing in the apps, so they aren't listed. Add anything else that lands before 1.5.6 is built. The description stays as 1.5.2's):
+**What's New in 1.5.6** (ROADMAP task 563; owner, 2026-12-07: "these updates can go in the next release, 1.5.6". What people see since 1.5.5 (668, `62b94630`): 😂 👍 👎 🔥 always first under Recent in the emoji panel (562). The web app's font names (561) change nothing in the apps, so they aren't listed. Add anything else that lands before 1.5.6 is built. The description stays as 1.5.2's):
 
 ```
-• 🔥 is always first among your recent emojis in the emoji panel, ready to tap
+• 😂 👍 👎 🔥 always lead your recent emojis in the emoji panel, ready to tap
 ```
 
 **What's New in 1.5.5** (ROADMAP task 560; owner, 2026-12-06: "this release that i just pushed out needs to be version 1.5.5". These are the changes people see since 1.5.4 (661, `53ed17fd`), live on 2026-12-06: the new app icon (556, #172), the emoji button and panel (558, #170), how an event is canceled (559, #171), and last initials in Who's going (557, #173). The Super Admin Panel's app versions (555, #169) are for super admins only, and Android installing on devices without location hardware (554, #168) is Android's alone, so neither is listed. The description stays as 1.5.2's):

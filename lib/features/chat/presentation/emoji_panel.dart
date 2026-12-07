@@ -44,8 +44,8 @@ const double _wholeMin = 200;
 const double _layoutMin = 160;
 
 /// The emoji panel (CHAT-2, #170): a search box, then the emoji in groups,
-/// Recent first (🔥, always, then the device's recent ones, two rows at
-/// most), then Team favorites
+/// Recent first (😂 👍 👎 🔥, always, then the device's recent ones, two
+/// rows at most), then Team favorites
 /// (the reactions' emoji, sports balls included), then every emoji under
 /// its group's heading, with a bar of the groups to jump to one. A tap
 /// calls [onPick] and the panel stays, so a few can go in.
@@ -168,7 +168,7 @@ class _EmojiPanelState extends ConsumerState<EmojiPanel> {
         favorites.where((f) => f.char == char).firstOrNull?.name ??
         char;
     return [
-      // 🔥 first, so there's always a Recent, then this device's.
+      // 😂 👍 👎 🔥 first, so there's always a Recent, then this device's.
       (
         title: l10n.emojiRecent,
         category: null,

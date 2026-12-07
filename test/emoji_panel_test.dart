@@ -178,19 +178,27 @@ void main() {
       expect(panel.width, 400);
       // No keyboard seen yet: 280 with the line along its top.
       expect(panel.height, 277);
-      // No recent ones yet: Recent is 🔥 alone, always there, then the
-      // favorites, the reactions' 16.
+      // No recent ones yet: Recent is always there, 😂 👍 👎 🔥 in a row,
+      // then the favorites, the reactions' 16.
       expect(find.text('Recent'), findsOneWidget);
       expect(find.text('Team favorites'), findsOneWidget);
-      final fire = tester.getRect(cell('🔥'));
+      final lol = tester.getRect(cell('😂'));
       expect(
-        fire.top,
+        lol.top,
         greaterThanOrEqualTo(tester.getRect(find.text('Recent')).bottom),
       );
       expect(
-        fire.bottom,
+        lol.bottom,
         lessThanOrEqualTo(tester.getRect(find.text('Team favorites')).top),
       );
+      expect(lol.left, 2);
+      for (final (i, char) in ['👍', '👎', '🔥'].indexed) {
+        expect(
+          tester.getRect(cell(char)),
+          lol.shift(Offset((i + 1) * 49.5, 0)),
+          reason: char,
+        );
+      }
       for (final char in ['👍', '❤️', '🔥', '⚾', '🏀', '⚽', '🏆']) {
         expect(emoji(char), findsOneWidget, reason: char);
       }
@@ -254,7 +262,7 @@ void main() {
     });
 
     testWidgets('the ones used lead the panel next time under Recent, after '
-        '🔥, the newest first, two rows at most; one picked now '
+        '😂 👍 👎 🔥, the newest first, two rows at most; one picked now '
         "doesn't move them until the panel opens again", (tester) async {
       final all = [for (final e in testEmojiCatalog.all) e.char];
       expect(all, hasLength(20));
@@ -266,46 +274,37 @@ void main() {
       // Eight across a 400-point phone: two rows of 48 and no more, then
       // the next heading (33).
       expect(favorites.top - recent.top, 2 * 48 + 33);
-      // 🔥 first, where the device used it (the fifth) or not, and only
-      // once; then the rest, the newest first.
-      expect(all[4], '🔥');
-      final first = tester.getRect(cell('🔥'));
+      // 😂 👍 👎 🔥 first, where the device used them or not, and only
+      // once each; then the rest, the newest first: 😀, 🐶, 🍕, 🍎, then
+      // the next row.
+      expect(all.sublist(0, 7), ['😀', '😂', '👍', '🐶', '🔥', '🍕', '🍎']);
+      Rect at(int i) =>
+          tester.getRect(cell('😂')).shift(Offset(i % 8 * 49.5, i ~/ 8 * 48.0));
+      final first = tester.getRect(cell('😂'));
       expect(first.top, greaterThanOrEqualTo(recent.bottom));
       expect(first.left, 2);
-      expect(tester.getRect(cell(all[0])), first.shift(const Offset(49.5, 0)));
-      expect(
-        tester.getRect(cell(all[3])),
-        first.shift(const Offset(4 * 49.5, 0)),
-      );
-      expect(
-        tester.getRect(cell(all[5])),
-        first.shift(const Offset(5 * 49.5, 0)),
-      );
-      expect(tester.getRect(cell(all[8])), first.shift(const Offset(0, 48)));
+      final row = ['😂', '👍', '👎', '🔥', '😀', '🐶', '🍕', '🍎', all[7]];
+      for (final (i, char) in row.indexed) {
+        expect(tester.getRect(cell(char)), at(i), reason: char);
+      }
 
-      // Pizza, the sixth, is picked: it's the newest on the device, and
+      // Pizza, the seventh, is picked: it's the newest on the device, and
       // stays where it is under the finger.
-      expect(all[5], '🍕');
       await tester.tap(emoji('🍕'));
       await tester.pump();
       expect(prefs.recentEmojis.first, '🍕');
       expect(prefs.recentEmojis, hasLength(20));
-      expect(tester.getRect(cell('🔥')), first);
-      expect(
-        tester.getRect(cell('🍕')),
-        first.shift(const Offset(5 * 49.5, 0)),
-      );
+      expect(tester.getRect(cell('😂')), first);
+      expect(tester.getRect(cell('🍕')), at(6));
 
-      // Next time, it's first after 🔥.
+      // Next time, it's first after the four.
       await tester.tap(find.byTooltip('Close emojis'));
       await tester.pumpAndSettle();
       await openPanel(tester);
-      expect(tester.getRect(cell('🔥')), first);
-      expect(tester.getRect(cell('🍕')), first.shift(const Offset(49.5, 0)));
-      expect(
-        tester.getRect(cell(all[0])),
-        first.shift(const Offset(2 * 49.5, 0)),
-      );
+      expect(tester.getRect(cell('😂')), first);
+      expect(tester.getRect(cell('🔥')), at(3));
+      expect(tester.getRect(cell('🍕')), at(4));
+      expect(tester.getRect(cell('😀')), at(5));
     });
 
     testWidgets('a tap on the box, or on the button (a keyboard meanwhile), '
