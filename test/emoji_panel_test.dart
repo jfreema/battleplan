@@ -159,9 +159,9 @@ void main() {
   }
 
   group("on a phone, in the keyboard's place (#170)", () {
-    testWidgets('the smiley beside Send opens the panel under the box: Team '
-        'favorites, then every group; the box keeps the cursor and no '
-        'keyboard', (tester) async {
+    testWidgets('the smiley beside Send opens the panel under the box: '
+        'Recent, then Team favorites, then every group; the box keeps the '
+        'cursor and no keyboard', (tester) async {
       await openChat(tester);
       expect(find.byType(EmojiPanel), findsNothing);
       // Beside Send, inside the box.
@@ -178,13 +178,27 @@ void main() {
       expect(panel.width, 400);
       // No keyboard seen yet: 280 with the line along its top.
       expect(panel.height, 277);
-      // No recent ones yet: the favorites lead, the reactions' 16.
-      expect(find.text('Recent'), findsNothing);
+      // No recent ones yet: Recent is 🔥 alone, always there, then the
+      // favorites, the reactions' 16.
+      expect(find.text('Recent'), findsOneWidget);
       expect(find.text('Team favorites'), findsOneWidget);
+      final fire = tester.getRect(cell('🔥'));
+      expect(
+        fire.top,
+        greaterThanOrEqualTo(tester.getRect(find.text('Recent')).bottom),
+      );
+      expect(
+        fire.bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('Team favorites')).top),
+      );
       for (final char in ['👍', '❤️', '🔥', '⚾', '🏀', '⚽', '🏆']) {
         expect(emoji(char), findsOneWidget, reason: char);
       }
-      expect(find.text('Smileys and people'), findsOneWidget);
+      // Built just under the fold.
+      expect(
+        find.text('Smileys and people', skipOffstage: false),
+        findsOneWidget,
+      );
       // Eight across, each a tap target.
       expect(tester.getSize(cell('👍')), const Size(49.5, 48));
       // The box is read-only, so the keyboard stays down, with the cursor
@@ -211,17 +225,17 @@ void main() {
       await tester.pump();
       expect(typed(tester), 'Go🔥 team');
       expect(find.byType(EmojiPanel), findsOneWidget);
-      await tester.tap(emoji('⚽'));
+      await tester.tap(emoji('🎉'));
       await tester.pump();
-      expect(typed(tester), 'Go🔥⚽ team');
-      // The cursor is after them.
+      expect(typed(tester), 'Go🔥🎉 team');
+      // The cursor is after them (each two UTF-16 units).
       expect(
         boxWidget(tester).controller!.selection,
-        const TextSelection.collapsed(offset: 5),
+        const TextSelection.collapsed(offset: 6),
       );
       await send(tester);
-      expect(kept.repo.sent, ['Go🔥⚽ team']);
-      expect(kept.prefs.recentEmojis, ['⚽', '🔥']);
+      expect(kept.repo.sent, ['Go🔥🎉 team']);
+      expect(kept.prefs.recentEmojis, ['🎉', '🔥']);
       // The panel stays after Send, as the keyboard would.
       expect(find.byType(EmojiPanel), findsOneWidget);
       expect(typed(tester), isEmpty);
@@ -232,16 +246,16 @@ void main() {
       final kept = await openChat(tester);
       await openPanel(tester);
       expect(sendButton(tester).onPressed, isNull);
-      await tester.tap(emoji('🏆'));
+      await tester.tap(emoji('🎉'));
       await tester.pump();
       expect(sendButton(tester).onPressed, isNotNull);
       await send(tester);
-      expect(kept.repo.sent, ['🏆']);
+      expect(kept.repo.sent, ['🎉']);
     });
 
-    testWidgets('the ones used lead the panel next time under Recent, the '
-        "newest first, two rows at most; one picked now doesn't move them "
-        'until the panel opens again', (tester) async {
+    testWidgets('the ones used lead the panel next time under Recent, after '
+        '🔥, the newest first, two rows at most; one picked now '
+        "doesn't move them until the panel opens again", (tester) async {
       final all = [for (final e in testEmojiCatalog.all) e.char];
       expect(all, hasLength(20));
       final prefs = FakeLocalPrefs()..recentEmojis = all;
@@ -252,29 +266,46 @@ void main() {
       // Eight across a 400-point phone: two rows of 48 and no more, then
       // the next heading (33).
       expect(favorites.top - recent.top, 2 * 48 + 33);
-      final first = tester.getRect(cell(all[0]));
+      // 🔥 first, where the device used it (the fifth) or not, and only
+      // once; then the rest, the newest first.
+      expect(all[4], '🔥');
+      final first = tester.getRect(cell('🔥'));
       expect(first.top, greaterThanOrEqualTo(recent.bottom));
       expect(first.left, 2);
-      expect(tester.getRect(cell(all[1])), first.shift(const Offset(49.5, 0)));
+      expect(tester.getRect(cell(all[0])), first.shift(const Offset(49.5, 0)));
+      expect(
+        tester.getRect(cell(all[3])),
+        first.shift(const Offset(4 * 49.5, 0)),
+      );
+      expect(
+        tester.getRect(cell(all[5])),
+        first.shift(const Offset(5 * 49.5, 0)),
+      );
       expect(tester.getRect(cell(all[8])), first.shift(const Offset(0, 48)));
 
       // Pizza, the sixth, is picked: it's the newest on the device, and
       // stays where it is under the finger.
+      expect(all[5], '🍕');
       await tester.tap(emoji('🍕'));
       await tester.pump();
       expect(prefs.recentEmojis.first, '🍕');
       expect(prefs.recentEmojis, hasLength(20));
-      expect(tester.getRect(cell(all[0])), first);
+      expect(tester.getRect(cell('🔥')), first);
       expect(
         tester.getRect(cell('🍕')),
         first.shift(const Offset(5 * 49.5, 0)),
       );
 
+      // Next time, it's first after 🔥.
       await tester.tap(find.byTooltip('Close emojis'));
       await tester.pumpAndSettle();
       await openPanel(tester);
-      expect(tester.getRect(cell('🍕')), first);
-      expect(tester.getRect(cell(all[0])), first.shift(const Offset(49.5, 0)));
+      expect(tester.getRect(cell('🔥')), first);
+      expect(tester.getRect(cell('🍕')), first.shift(const Offset(49.5, 0)));
+      expect(
+        tester.getRect(cell(all[0])),
+        first.shift(const Offset(2 * 49.5, 0)),
+      );
     });
 
     testWidgets('a tap on the box, or on the button (a keyboard meanwhile), '
@@ -670,10 +701,10 @@ void main() {
           .selected;
       for (final name in groups) {
         expect(tester.getSize(named(name)), const Size(50, 48));
-        // At the top (Team favorites), none is.
+        // At the top (Recent and Team favorites), none is.
         expect(marked(name), isFalse, reason: name);
       }
-      final top = tester.getRect(find.text('Team favorites')).top;
+      final top = tester.getRect(find.text('Recent')).top;
 
       await tester.tap(named('Flags'));
       await tester.pumpAndSettle();
@@ -751,10 +782,10 @@ void main() {
       await openPanel(tester);
       expect(tester.takeException(), isNull);
       // 28 points doubled and room around it: five across.
-      expect(tester.getSize(cell('👍')), const Size(79.2, 72));
-      await tester.tap(emoji('👍'));
+      expect(tester.getSize(cell('🔥')), const Size(79.2, 72));
+      await tester.tap(emoji('🔥'));
       await tester.pump();
-      expect(typed(tester), '👍');
+      expect(typed(tester), '🔥');
       await tester.tap(search());
       await tester.pumpAndSettle();
       await keyboard(tester, 336);
@@ -772,15 +803,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Add a caption…'), findsOneWidget);
       await openPanel(tester);
-      await tester.tap(emoji('🏆'));
+      await tester.tap(emoji('🎉'));
       await tester.pump();
-      expect(typed(tester), '🏆');
+      expect(typed(tester), '🎉');
       await send(tester);
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(kept.repo.photoBatches, [1]);
       expect(kept.repo.messages.first.type, MessageType.image);
-      expect(kept.repo.messages.first.text, '🏆');
+      expect(kept.repo.messages.first.text, '🎉');
     });
 
     testWidgets('a direct conversation has it too', (tester) async {

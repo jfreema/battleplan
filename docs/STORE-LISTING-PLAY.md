@@ -167,6 +167,12 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.6** (ROADMAP tasks 562 and 563; 77 characters; owner, 2026-12-07: "these updates can go in the next release, 1.5.6". It follows 668 (1.5.5, `62b94630`). The web app's font names (561) change nothing in the apps. Add anything else that lands before it's built. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New):
+
+```
+• 🔥 is always first among your recent emojis in the emoji panel, ready to tap
+```
+
 **1.5.5** (ROADMAP tasks 554, 556 to 560; 364 characters; owner, 2026-12-06: "this release that i just pushed out needs to be version 1.5.5". It follows 661 (1.5.4, `53ed17fd`), live on 2026-12-06, which dropped 8 devices without location hardware; 1.5.5 (668, `62b94630`, sent for review on 2026-12-07) installs on them again (554, #168). The Super Admin Panel's app versions (555) are for super admins only, so they're left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New):
 
 ```

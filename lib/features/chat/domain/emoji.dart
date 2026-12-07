@@ -140,6 +140,19 @@ const emojiQueryMin = 2;
 /// The most recent emoji kept on a device (#170).
 const recentEmojisMax = 24;
 
+/// The emoji the panel's Recent always starts with, used on this device or
+/// not (owner, 2026-12-07: "Can you make sure the fire emoji is always in
+/// there?").
+const alwaysRecentEmoji = '🔥';
+
+/// The panel's Recent (#170): [alwaysRecentEmoji] first, then [recents],
+/// the newest first, without it again.
+List<String> recentRow(List<String> recents) => [
+  alwaysRecentEmoji,
+  for (final e in recents)
+    if (e != alwaysRecentEmoji) e,
+];
+
 /// Where the panel's emoji come from (#170): the list, without the ones
 /// this device can't draw.
 abstract interface class EmojiRepository {

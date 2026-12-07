@@ -214,5 +214,14 @@ void main() {
       expect(kept.first, '🔥');
       expect(kept.last, 'e${recentEmojisMax - 2}');
     });
+
+    test('Recent starts with 🔥, always, then the ones used, the newest '
+        'first, with 🔥 only once', () {
+      expect(alwaysRecentEmoji, '🔥');
+      expect(recentRow([]), ['🔥']);
+      expect(recentRow(['⚽', '🎉']), ['🔥', '⚽', '🎉']);
+      expect(recentRow(['⚽', '🔥', '🎉']), ['🔥', '⚽', '🎉']);
+      expect(recentRow(['🔥']), ['🔥']);
+    });
   });
 }
