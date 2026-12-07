@@ -59,7 +59,7 @@ light outline round the mark to show it.
 
 tools/brand_icons.sh then renders the SVGs and makes every icon and splash
 size from them. Only the standard library is needed: the B is Kanit Black
-Italic's own outlines of B and P and the name is Lilita One's, all copied in below.
+Italic's own outlines of B and P (the P's bowl ending higher, P_BOWL_FOOT) and the name is Lilita One's, all copied in below.
 """
 import math
 import pathlib
@@ -103,6 +103,13 @@ P_GLYPH = ('M-21 0L115 644L477 644Q544 644 587.5 619.5Q631 595 653 552.5Q675 510
            'M291 333L350 333Q379 333 397.5 349Q416 365 422 393Q425 405 425 414Q425 455 380 455L317 455Z')
 P_AT = 643
 BP_BOX = (-21, 0, 1318, 644)
+# Kanit's P has a deep bowl, down to 144 of its 644: with the track over the letters' feet, almost
+# none of its stem showed under the bowl, and small it read as a D (the owner, 2026-12-07: "the icon
+# here looks awkward. almost looks like "BD""). So the bowl ends at P_BOWL_FOOT instead, squeezed up
+# toward the top along the italic's slant (ITALIC: the stem's lean, x across per y up), and the stem
+# shows below it.
+P_BOWL_FOOT = 290
+ITALIC = 136 / 644
 
 # ---- the name: Lilita One's letters for "BattlePlan" (SIL Open Font License 1.1, Juan Montoreano), ----
 # the bubbly title font of the Candy Pop scheme's header before Boot Camp Mix (#85): font units, 1000 per
@@ -255,9 +262,29 @@ ART_BOX = (83, 208, 950, 821)
 ART_CIRCLE = (510, 493.5, 480.5)
 
 
+def raised_bowl(glyph, foot, old=144, top=644):
+    """The P with its bowl ending at `foot` rather than at `old`: every point from `old` up is moved
+    toward `top` in proportion, and across with the italic's lean, so the bowl keeps its slant; the
+    stem's feet stay where they are."""
+    f = (top - foot) / (top - old)
+    t, i, d = _tokens(glyph), 0, []
+    while i < len(t):
+        c = t[i]; i += 1
+        pts = []
+        for _ in range({'M': 1, 'L': 1, 'Q': 2, 'Z': 0}[c]):
+            x, y = t[i], t[i + 1]; i += 2
+            if y >= old:
+                y2 = top - (top - y) * f
+                x, y = x + ITALIC * (y2 - y), y2
+            pts.append('%s %s' % (_num(x), _num(y)))
+        d.append(c + ' '.join(pts))
+    return ''.join(d)
+
+
 def _letters():
     h, cx, cy, sq = BP_AT
-    return [('path', glyph_path(B_GLYPH, 0, h, cx, cy, sq)), ('path', glyph_path(P_GLYPH, P_AT, h, cx, cy, sq))]
+    p = raised_bowl(P_GLYPH, P_BOWL_FOOT)
+    return [('path', glyph_path(B_GLYPH, 0, h, cx, cy, sq)), ('path', glyph_path(p, P_AT, h, cx, cy, sq))]
 
 
 def _track():
