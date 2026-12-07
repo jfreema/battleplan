@@ -1,22 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 <!-- BattlePlan's browser-tab icon, drawn for 16 px. Made by tools/make_brand.py. -->
-<defs><linearGradient id="bp-small-blend0" gradientUnits="userSpaceOnUse" x1="0" y1="-34" x2="0" y2="34"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#E9573F"/></linearGradient><linearGradient id="bp-small-blend1" gradientUnits="userSpaceOnUse" x1="0" y1="170" x2="0" y2="630"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#F2644C"/></linearGradient><linearGradient id="bp-small-blend2" gradientUnits="userSpaceOnUse" x1="0" y1="170" x2="0" y2="630"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#F2644C"/></linearGradient></defs>
-<g transform="translate(-52 77.5) translate(564 434.5) scale(0.9007) translate(-564 -434.5)">
-<g transform="translate(787.1 266) rotate(-28 0 0)">
-<rect x="0" y="-34" width="260" height="68" rx="8" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="0" y="-34" width="260" height="68" rx="8" fill="url(#bp-small-blend0)"/>
-<rect x="236" y="-50" width="84" height="100" rx="16" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="236" y="-50" width="84" height="100" rx="16" fill="#F2644C"/>
+<defs><linearGradient id="bp-small-blend0" gradientUnits="userSpaceOnUse" x1="0" y1="-30" x2="0" y2="30"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#E9573F"/></linearGradient><linearGradient id="bp-small-blend1" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="786"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#F2644C"/></linearGradient></defs>
+<g transform="translate(-27 18) translate(539 494) scale(1.1116) translate(-539 -494)">
+<g transform="translate(640 310) rotate(-24 0 0)">
+<rect x="0" y="-30" width="268" height="60" rx="7" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="0" y="-30" width="268" height="60" rx="7" fill="url(#bp-small-blend0)"/>
+<rect x="246" y="-49" width="72" height="98" rx="9" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246" y="-49" width="72" height="98" rx="9" fill="#F2644C"/>
 </g>
-<path d="M82.9 630L162.5 170L386.3 170Q431.4 170 459.8 198.6Q488.2 227.1 488.2 273.6Q488.2 287.9 485.8 300Q480 334.3 466.2 358.6Q452.4 382.9 433.7 397.1Q449.5 407.1 458.9 421.8Q468.3 436.4 468.3 461.4Q468.3 467.9 467.4 475.4Q466.5 482.9 465.3 490.7Q454.2 555.7 416.4 592.9Q378.6 630 309 630ZM265 346.4L317.7 346.4Q345.9 346.4 351.1 315.7Q351.7 312.9 351.7 308.6Q351.7 287.1 328.3 287.1L275.6 287.1ZM235.7 512.9L288.5 512.9Q316.6 512.9 321.8 482.1Q322.4 480 322.4 477.9Q322.4 475.7 322.4 474.3Q322.4 453.6 299 453.6L246.3 453.6Z" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M82.9 630L162.5 170L386.3 170Q431.4 170 459.8 198.6Q488.2 227.1 488.2 273.6Q488.2 287.9 485.8 300Q480 334.3 466.2 358.6Q452.4 382.9 433.7 397.1Q449.5 407.1 458.9 421.8Q468.3 436.4 468.3 461.4Q468.3 467.9 467.4 475.4Q466.5 482.9 465.3 490.7Q454.2 555.7 416.4 592.9Q378.6 630 309 630ZM265 346.4L317.7 346.4Q345.9 346.4 351.1 315.7Q351.7 312.9 351.7 308.6Q351.7 287.1 328.3 287.1L275.6 287.1ZM235.7 512.9L288.5 512.9Q316.6 512.9 321.8 482.1Q322.4 480 322.4 477.9Q322.4 475.7 322.4 474.3Q322.4 453.6 299 453.6L246.3 453.6Z" fill="url(#bp-small-blend1)"/>
-<path d="M459.5 630L539.1 170L751.2 170Q790.4 170 816.8 182.4Q843.1 194.8 857.5 216.3Q872 237.8 873.9 265.1Q874.5 272.6 874.2 280.5Q873.8 288.4 872.1 296.9Q865.8 332.4 845.9 360.9Q826 389.5 791.2 406.1Q756.3 422.9 704.8 422.9L636.8 422.9L601.2 630ZM653.5 327.3L688 327.3Q705 327.3 715.3 319.2Q725.5 311.1 728 296.9Q729.3 290.9 729 286.3Q727.6 265.6 701.2 265.6L664.3 265.6Z" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M459.5 630L539.1 170L751.2 170Q790.4 170 816.8 182.4Q843.1 194.8 857.5 216.3Q872 237.8 873.9 265.1Q874.5 272.6 874.2 280.5Q873.8 288.4 872.1 296.9Q865.8 332.4 845.9 360.9Q826 389.5 791.2 406.1Q756.3 422.9 704.8 422.9L636.8 422.9L601.2 630ZM653.5 327.3L688 327.3Q705 327.3 715.3 319.2Q725.5 311.1 728 296.9Q729.3 290.9 729 286.3Q727.6 265.6 701.2 265.6L664.3 265.6Z" fill="url(#bp-small-blend2)"/>
-<path d="M75.5 626.8Q106.9 602 146.9 602L853.1 602Q893.1 602 924.5 626.8L935.1 635.2Q977.1 668.5 948.8 721.4L944.1 730.3Q911.1 792 841.1 792L162.9 792Q92.9 792 58.4 731.1L52.5 720.7Q22.9 668.5 64.9 635.2Z" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M75.5 626.8Q106.9 602 146.9 602L853.1 602Q893.1 602 924.5 626.8L935.1 635.2Q977.1 668.5 948.8 721.4L944.1 730.3Q911.1 792 841.1 792L162.9 792Q92.9 792 58.4 731.1L52.5 720.7Q22.9 668.5 64.9 635.2Z" fill="#4A5327"/>
-<circle cx="142.9" cy="699" r="74" fill="#FF9A3C" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="381" cy="699" r="74" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="619" cy="699" r="74" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="857.1" cy="699" r="74" fill="#FFF8EA" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 190L620 190Q649.8 190 677.4 201.4Q705 212.8 726.1 233.9Q747.2 255 758.6 282.6Q770 310.2 770 340L770 446Q770 475.8 758.6 503.4Q747.2 531 726.1 552.1Q705 573.2 677.4 584.6Q649.8 596 620 596L400 596L122 786L230 596L300 596Q270.2 596 242.6 584.6Q215 573.2 193.9 552.1Q172.8 531 161.4 503.4Q150 475.8 150 446L150 340Q150 310.2 161.4 282.6Q172.8 255 193.9 233.9Q215 212.8 242.6 201.4Q270.2 190 300 190Z" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 190L620 190Q649.8 190 677.4 201.4Q705 212.8 726.1 233.9Q747.2 255 758.6 282.6Q770 310.2 770 340L770 446Q770 475.8 758.6 503.4Q747.2 531 726.1 552.1Q705 573.2 677.4 584.6Q649.8 596 620 596L400 596L122 786L230 596L300 596Q270.2 596 242.6 584.6Q215 573.2 193.9 552.1Q172.8 531 161.4 503.4Q150 475.8 150 446L150 340Q150 310.2 161.4 282.6Q172.8 255 193.9 233.9Q215 212.8 242.6 201.4Q270.2 190 300 190Z" fill="url(#bp-small-blend1)"/>
+<circle cx="304" cy="390" r="58" fill="#FFFFFF"/>
+<circle cx="460" cy="390" r="58" fill="#FFFFFF"/>
+<circle cx="616" cy="390" r="58" fill="#FFFFFF"/>
+<rect x="228" y="614" width="728" height="236" rx="118" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="228" y="614" width="728" height="236" rx="118" fill="#4A5327"/>
+<circle cx="346" cy="732" r="66" fill="#FF9A3C" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="510" cy="732" r="66" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="674" cy="732" r="66" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="838" cy="732" r="66" fill="#FFF8EA" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
 </g>
 </svg>

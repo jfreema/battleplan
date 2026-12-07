@@ -6,14 +6,15 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// The BattlePlan mark (SPEC §7.1), BP Tank: the app's initials as a tank, a
-/// heavy leaning coral B and P on a track whose four wheels are a basketball,
-/// a soccer ball, a volleyball and a baseball, its gun up and to the right,
-/// every part in a thick ink edge on a hard ink shadow, on no tile: the page
-/// shows around it, so the track is Army green here (it's black on the app
-/// icon's royal blue tile), to be seen on a black page. The same art as
-/// `website/logo.svg`, painted from its shapes so it's sharp at any size and
-/// needs no image to load.
+/// The BattlePlan mark (SPEC §7.1), Bubble Tank: a team chat as a tank, a
+/// coral chat bubble typing its three dots on a track whose four wheels are a
+/// basketball, a soccer ball, a volleyball and a baseball, its straight gun up
+/// and to the right, every part in a thick ink edge on a hard ink shadow, on
+/// no tile: the page shows around it, so the track is Army green here (it's
+/// black on the app icon's royal blue tile), to be seen on a black page. The
+/// same art as
+/// `website/logo.svg`, painted from its shapes so it's sharp at any size and needs
+/// no image to load.
 /// Decorative: screen readers skip it, as the app's name is always written
 /// next to it.
 class BrandMark extends StatelessWidget {
@@ -33,45 +34,31 @@ class _MarkPainter extends CustomPainter {
   static const _tile = 1024.0;
 
   static final Path _p0 = _svgPath(
-    'M82.9 630L162.5 170L386.3 170Q431.4 170 459.8 198.6Q488.2 227.1 488.2 273.6Q488.2 287.9 485.8 300Q480 334.3 466.2 358.6Q452.4 382.9 433.7 397.1Q449.5 407.1 458.9 421.8Q468.3 436.4 468.3 461.4Q468.3 467.9 467.4 475.4Q466.5 482.9 465.3 490.7Q454.2 555.7 416.4 592.9Q378.6 630 309 630ZM265 346.4L317.7 346.4Q345.9 346.4 351.1 315.7Q351.7 312.9 351.7 308.6Q351.7 287.1 328.3 287.1L275.6 287.1ZM235.7 512.9L288.5 512.9Q316.6 512.9 321.8 482.1Q322.4 480 322.4 477.9Q322.4 475.7 322.4 474.3Q322.4 453.6 299 453.6L246.3 453.6Z',
+    'M300 190L620 190Q649.8 190 677.4 201.4Q705 212.8 726.1 233.9Q747.2 255 758.6 282.6Q770 310.2 770 340L770 446Q770 475.8 758.6 503.4Q747.2 531 726.1 552.1Q705 573.2 677.4 584.6Q649.8 596 620 596L400 596L122 786L230 596L300 596Q270.2 596 242.6 584.6Q215 573.2 193.9 552.1Q172.8 531 161.4 503.4Q150 475.8 150 446L150 340Q150 310.2 161.4 282.6Q172.8 255 193.9 233.9Q215 212.8 242.6 201.4Q270.2 190 300 190Z',
   );
 
   static final Path _p1 = _svgPath(
-    'M459.5 630L539.1 170L751.2 170Q790.4 170 816.8 182.4Q843.1 194.8 857.5 216.3Q872 237.8 873.9 265.1Q874.5 272.6 874.2 280.5Q873.8 288.4 872.1 296.9Q865.8 332.4 845.9 360.9Q826 389.5 791.2 406.1Q756.3 422.9 704.8 422.9L636.8 422.9L601.2 630ZM653.5 327.3L688 327.3Q705 327.3 715.3 319.2Q725.5 311.1 728 296.9Q729.3 290.9 729 286.3Q727.6 265.6 701.2 265.6L664.3 265.6Z',
+    'M346 666L346 798M280 732L412 732M302.4 679.2Q332.8 732 302.4 784.8M389.6 679.2Q359.2 732 389.6 784.8',
   );
 
   static final Path _p2 = _svgPath(
-    'M75.5 626.8Q106.9 602 146.9 602L853.1 602Q893.1 602 924.5 626.8L935.1 635.2Q977.1 668.5 948.8 721.4L944.1 730.3Q911.1 792 841.1 792L162.9 792Q92.9 792 58.4 731.1L52.5 720.7Q22.9 668.5 64.9 635.2Z',
+    'M510 707.6L533.2 724.5L524.4 751.8L495.6 751.8L486.8 724.5ZM510 683.2L529.9 677.4L540.9 655.5L479.1 655.5L490.1 677.4ZM556.4 716.9L568 734L592.3 737.8L573.2 679L555.8 696.2ZM538.7 771.5L526 787.8L530 812L580 775.7L558.2 764.5ZM481.3 771.5L461.8 764.5L440 775.7L490 812L494 787.8ZM463.6 716.9L464.2 696.2L446.8 679L427.7 737.8L452 734Z',
   );
 
-  static final Path _p3 = _svgPath('M90 -20L220 -20');
+  static final Path _p3 = _svgPath(
+    'M510 707.6L510 683.2M529.9 677.4L555.8 696.2M533.2 724.5L556.4 716.9M568 734L558.2 764.5M524.4 751.8L538.7 771.5M526 787.8L494 787.8M495.6 751.8L481.3 771.5M461.8 764.5L452 734M486.8 724.5L463.6 716.9M464.2 696.2L490.1 677.4',
+  );
 
   static final Path _p4 = _svgPath(
-    'M75.5 626.8L83.5 621L91.8 616L94 614.9M108.6 608.4L109.1 608.2L118.1 605.5L127.4 603.6L129.9 603.3M145.9 602L146.9 602L167.9 602M183.9 602L205.9 602M221.9 602L243.9 602M259.9 602L281.9 602M297.9 602L319.9 602M335.9 602L357.9 602M373.9 602L395.9 602M411.9 602L433.9 602M449.9 602L471.9 602M487.9 602L509.9 602M525.9 602L547.9 602M563.9 602L585.9 602M601.9 602L623.9 602M639.9 602L661.9 602M677.9 602L699.9 602M715.9 602L737.9 602M753.9 602L775.9 602M791.9 602L813.9 602M829.9 602L851.9 602M867.8 603L872.6 603.6L881.9 605.5L889.3 607.7M904 613.8L908.2 616L916.5 621L922.6 625.5M935.2 635.4L944.5 643.9L950.3 651.3M957.4 665.5L959.5 673.4L960.1 684.5L959.8 687.2M956.5 702.8L954.8 708.5L948.8 721.4L948 723M940 736.9L935.3 744.7L927.3 754.8M916 766.1L914.1 767.9L901.8 776.6L897.9 778.5M883.4 785L873.8 788.1L862.1 790.3M846.1 791.7L841.1 792L824.1 792M808.1 792L786.1 792M770.1 792L748.1 792M732.1 792L710.1 792M694.1 792L672.1 792M656.1 792L634.1 792M618.1 792L596.1 792M580.1 792L558.1 792M542.1 792L520.1 792M504.1 792L482.1 792M466.1 792L444.1 792M428.1 792L406.1 792M390.1 792L368.1 792M352.1 792L330.1 792M314.1 792L292.1 792M276.1 792L254.1 792M238.1 792L216.1 792M200.1 792L178.1 792M162.1 792L146 791L140.3 790M124.7 786.4L115.4 783.4L104.4 778.1M91 769.4L89.3 768.2L77.9 757.7L75 754.4M65.2 741.7L58.4 731.1L53.8 723M46.6 708.7L46.2 707.9L42.2 695.8L40.9 687.5M41.2 671.6L43.5 662.9L48.4 653.1L49.6 651.5M60.2 639.6L64.9 635.2L75.5 626.8',
+    'M674 732Q705.7 761.1 741.1 750.5M687.2 771.2Q716.4 776.3 720.7 790.5M674 732Q633 745 624.4 780.8M633.5 723.8Q614.4 746.6 600 743.2M674 732Q683.3 690 656.5 664.6M701.3 701Q691.2 673.1 701.3 662.4',
   );
 
   static final Path _p5 = _svgPath(
-    'M142.9 625L142.9 773M68.9 699L216.9 699M94.1 639.8Q128.1 699 94.1 758.2M191.7 639.8Q157.7 699 191.7 758.2',
+    'M890 772.6L888.2 771.2L886.4 769.6L884.7 768L883 766.3L881.5 764.5L880 762.7L878.6 760.8L877.3 758.8L876.1 756.8L875 754.7L874 752.6L873.1 750.4L872.3 748.2L871.6 746L871 743.7L870.6 741.4L870.2 739L869.9 736.7L869.7 734.4L869.7 732L869.7 729.6L869.9 727.3L870.2 725L870.6 722.6L871 720.3L871.6 718L872.3 715.8L873.1 713.6L874 711.4L875 709.3L876.1 707.2L877.3 705.2L878.6 703.2L880 701.3L881.5 699.5L883 697.7L884.7 696L886.4 694.4L888.2 692.8L890 691.4M786 772.6L787.8 771.2L789.6 769.6L791.3 768L793 766.3L794.5 764.5L796 762.7L797.4 760.8L798.7 758.8L799.9 756.8L801 754.7L802 752.6L802.9 750.4L803.7 748.2L804.4 746L805 743.7L805.4 741.4L805.8 739L806.1 736.7L806.3 734.4L806.3 732L806.3 729.6L806.1 727.3L805.8 725L805.4 722.6L805 720.3L804.4 718L803.7 715.8L802.9 713.6L802 711.4L801 709.3L799.9 707.2L798.7 705.2L797.4 703.2L796 701.3L794.5 699.5L793 697.7L791.3 696L789.6 694.4L787.8 692.8L786 691.4',
   );
 
   static final Path _p6 = _svgPath(
-    'M381 671.6L407 690.5L397.1 721.2L364.9 721.2L355 690.5ZM381 644.2L403.3 637.8L415.7 613.2L346.3 613.2L358.7 637.8ZM433.1 682.1L446.1 701.3L473.3 705.5L451.9 639.5L432.3 658.9ZM413.2 743.3L398.9 761.6L403.4 788.8L459.4 748L435 735.4ZM348.8 743.3L327 735.4L302.6 748L358.6 788.8L363.1 761.6ZM328.9 682.1L329.7 658.9L310.1 639.5L288.7 705.5L315.9 701.3Z',
-  );
-
-  static final Path _p7 = _svgPath(
-    'M381 671.6L381 644.2M403.3 637.8L432.3 658.9M407 690.5L433.1 682.1M446.1 701.3L435 735.4M397.1 721.2L413.2 743.3M398.9 761.6L363.1 761.6M364.9 721.2L348.8 743.3M327 735.4L315.9 701.3M355 690.5L328.9 682.1M329.7 658.9L358.7 637.8',
-  );
-
-  static final Path _p8 = _svgPath(
-    'M619 699Q654.6 731.6 694.2 719.8M633.8 742.9Q666.6 748.7 671.3 764.6M619 699Q573 713.5 563.4 753.8M573.6 689.8Q552.1 715.4 536.1 711.5M619 699Q629.4 651.9 599.4 623.5M649.7 664.2Q638.3 632.9 649.6 620.9',
-  );
-
-  static final Path _p9 = _svgPath(
-    'M915.4 744.6L913.3 742.9L911.3 741.2L909.4 739.4L907.6 737.5L905.9 735.5L904.2 733.4L902.7 731.3L901.2 729.1L899.9 726.8L898.6 724.5L897.5 722.1L896.5 719.6L895.6 717.2L894.8 714.6L894.1 712.1L893.6 709.5L893.2 706.9L892.9 704.3L892.7 701.6L892.6 699L892.7 696.4L892.9 693.7L893.2 691.1L893.6 688.5L894.1 685.9L894.8 683.4L895.6 680.8L896.5 678.4L897.5 675.9L898.6 673.5L899.9 671.2L901.2 668.9L902.7 666.7L904.2 664.6L905.9 662.5L907.6 660.5L909.4 658.6L911.3 656.8L913.3 655.1L915.4 653.4M798.8 744.6L800.9 742.9L802.9 741.2L804.8 739.4L806.6 737.5L808.3 735.5L810 733.4L811.5 731.3L813 729.1L814.3 726.8L815.6 724.5L816.7 722.1L817.7 719.6L818.6 717.2L819.4 714.6L820.1 712.1L820.6 709.5L821 706.9L821.3 704.3L821.5 701.6L821.6 699L821.5 696.4L821.3 693.7L821 691.1L820.6 688.5L820.1 685.9L819.4 683.4L818.6 680.8L817.7 678.4L816.7 675.9L815.6 673.5L814.3 671.2L813 668.9L811.5 666.7L810 664.6L808.3 662.5L806.6 660.5L804.8 658.6L802.9 656.8L800.9 655.1L798.8 653.4',
-  );
-
-  static final Path _p10 = _svgPath(
-    'M906.7 739.8L904.9 752.2M909.9 736.7L922.4 735.5M897.8 727.7L892.9 739.3M901.7 725.6L914.2 727.5M892.3 713.8L884.6 723.8M896.6 712.7L908.1 717.7M890.4 699L880.5 706.7M894.8 699L904.8 706.7M892.3 684.2L880.8 689.2M896.6 685.3L904.2 695.3M897.8 670.3L885.4 672.2M901.7 672.4L906.6 684M906.7 658.2L894.2 657M909.9 661.3L911.8 673.7M807.5 739.8L809.3 752.2M804.3 736.7L791.8 735.5M816.4 727.7L821.3 739.3M812.5 725.6L800 727.5M821.9 713.8L829.6 723.8M817.6 712.7L806.1 717.7M823.8 699L833.7 706.7M819.4 699L809.4 706.7M821.9 684.2L833.4 689.2M817.6 685.3L810 695.3M816.4 670.3L828.8 672.2M812.5 672.4L807.6 684M807.5 658.2L820 657M804.3 661.3L802.4 673.7',
+    'M882.2 768.4L880.6 779.5M885.1 765.6L896.3 764.5M874.3 757.6L870 768M877.8 755.7L888.9 757.4M869.4 745.2L862.6 754.1M873.2 744.2L883.5 748.7M867.7 732L858.9 738.9M871.7 732L880.5 738.9M869.4 718.8L859.1 723.2M873.2 719.8L880 728.7M874.3 706.4L863.3 708.1M877.8 708.3L882.2 718.6M882.2 695.6L871.1 694.5M885.1 698.4L886.8 709.5M793.8 768.4L795.4 779.5M790.9 765.6L779.7 764.5M801.7 757.6L806 768M798.2 755.7L787.1 757.4M806.6 745.2L813.4 754.1M802.8 744.2L792.5 748.7M808.3 732L817.1 738.9M804.3 732L795.5 738.9M806.6 718.8L816.9 723.2M802.8 719.8L796 728.7M801.7 706.4L812.7 708.1M798.2 708.3L793.8 718.6M793.8 695.6L804.9 694.5M790.9 698.4L789.2 709.5',
   );
 
   @override
@@ -80,164 +67,209 @@ class _MarkPainter extends CustomPainter {
       ..save()
       ..scale(size.width / _tile, size.height / _tile)
       ..save()
-      ..translate(-4.5, -2.5)
-      ..scaleAbout(1.1719, 516.5, 514.5)
+      ..translate(-31, 6)
+      ..scaleAbout(1.1264, 543, 506)
       ..save()
-      ..translate(-57, 67.2)
-      ..scaleAbout(0.7725, 569, 444.8)
+      ..translate(-8, 0)
+      ..scaleAbout(1, 520, 512)
       ..save()
-      ..translate(22, 26)
+      ..translate(24, 24)
       ..drawPath(_p0, _fill(const Color(0xFF0B0B0A)))
-      ..drawPath(_p0, _stroke(const Color(0xFF0B0B0A), 52))
-      ..drawPath(_p1, _fill(const Color(0xFF0B0B0A)))
-      ..drawPath(_p1, _stroke(const Color(0xFF0B0B0A), 52))
-      ..drawPath(_p2, _fill(const Color(0xFF0B0B0A)))
-      ..drawPath(_p2, _stroke(const Color(0xFF0B0B0A), 52))
-      ..save()
-      ..translate(787.1, 266)
-      ..rotateAbout(-28, 0, 0)
-      ..drawRRect(_rrect(0, -34, 260, 68, 8), _fill(const Color(0xFF0B0B0A)))
+      ..drawPath(_p0, _stroke(const Color(0xFF0B0B0A), 44))
       ..drawRRect(
-        _rrect(0, -34, 260, 68, 8),
-        _stroke(const Color(0xFF0B0B0A), 52),
+        _rrect(228, 614, 728, 236, 118),
+        _fill(const Color(0xFF0B0B0A)),
       )
-      ..drawRRect(_rrect(236, -50, 84, 100, 16), _fill(const Color(0xFF0B0B0A)))
       ..drawRRect(
-        _rrect(236, -50, 84, 100, 16),
-        _stroke(const Color(0xFF0B0B0A), 52),
+        _rrect(228, 614, 728, 236, 118),
+        _stroke(const Color(0xFF0B0B0A), 44),
+      )
+      ..save()
+      ..translate(640, 310)
+      ..rotateAbout(-24, 0, 0)
+      ..drawRRect(_rrect(0, -30, 268, 60, 7), _fill(const Color(0xFF0B0B0A)))
+      ..drawRRect(
+        _rrect(0, -30, 268, 60, 7),
+        _stroke(const Color(0xFF0B0B0A), 44),
+      )
+      ..drawRRect(_rrect(246, -49, 72, 98, 9), _fill(const Color(0xFF0B0B0A)))
+      ..drawRRect(
+        _rrect(246, -49, 72, 98, 9),
+        _stroke(const Color(0xFF0B0B0A), 44),
       )
       ..restore()
       ..restore()
       ..save()
-      ..translate(787.1, 266)
-      ..rotateAbout(-28, 0, 0)
-      ..drawRRect(_rrect(0, -34, 260, 68, 8), _fill(const Color(0xFF0B0B0A)))
+      ..translate(640, 310)
+      ..rotateAbout(-24, 0, 0)
+      ..drawRRect(_rrect(0, -30, 268, 60, 7), _fill(const Color(0xFF0B0B0A)))
       ..drawRRect(
-        _rrect(0, -34, 260, 68, 8),
-        _stroke(const Color(0xFF0B0B0A), 52),
+        _rrect(0, -30, 268, 60, 7),
+        _stroke(const Color(0xFF0B0B0A), 44),
       )
       ..drawRRect(
-        _rrect(0, -34, 260, 68, 8),
+        _rrect(0, -30, 268, 60, 7),
         _blend(
-          const Offset(0, -34),
-          const Offset(0, 34),
+          const Offset(0, -30),
+          const Offset(0, 30),
           const Color(0xFFFF9480),
           const Color(0xFFE9573F),
         ),
       )
-      ..drawPath(_p3, _stroke(const Color(0x80FFFFFF), 9))
-      ..drawRRect(_rrect(236, -50, 84, 100, 16), _fill(const Color(0xFF0B0B0A)))
+      ..drawRRect(_rrect(246, -49, 72, 98, 9), _fill(const Color(0xFF0B0B0A)))
       ..drawRRect(
-        _rrect(236, -50, 84, 100, 16),
-        _stroke(const Color(0xFF0B0B0A), 52),
+        _rrect(246, -49, 72, 98, 9),
+        _stroke(const Color(0xFF0B0B0A), 44),
       )
-      ..drawRRect(_rrect(236, -50, 84, 100, 16), _fill(const Color(0xFFF2644C)))
+      ..drawRRect(_rrect(246, -49, 72, 98, 9), _fill(const Color(0xFFF2644C)))
       ..restore()
       ..drawPath(_p0, _fill(const Color(0xFF0B0B0A)))
-      ..drawPath(_p0, _stroke(const Color(0xFF0B0B0A), 52))
+      ..drawPath(_p0, _stroke(const Color(0xFF0B0B0A), 44))
       ..drawPath(
         _p0,
         _blend(
-          const Offset(0, 170),
-          const Offset(0, 630),
+          const Offset(0, 190),
+          const Offset(0, 786),
           const Color(0xFFFF9480),
           const Color(0xFFF2644C),
         ),
       )
-      ..drawPath(_p1, _fill(const Color(0xFF0B0B0A)))
-      ..drawPath(_p1, _stroke(const Color(0xFF0B0B0A), 52))
-      ..drawPath(
-        _p1,
-        _blend(
-          const Offset(0, 170),
-          const Offset(0, 630),
-          const Color(0xFFFF9480),
-          const Color(0xFFF2644C),
-        ),
-      )
-      ..drawPath(_p2, _fill(const Color(0xFF0B0B0A)))
-      ..drawPath(_p2, _stroke(const Color(0xFF0B0B0A), 52))
-      ..drawPath(_p2, _fill(const Color(0xFF4A5327)))
-      ..save()
-      ..clipPath(_p2)
-      ..drawPath(_p4, _stroke(const Color(0xFF2F3619), 34))
-      ..restore()
-      ..drawCircle(const Offset(142.9, 699), 74, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(304, 390), 50, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(142.9, 699),
-        74,
+        const Offset(304, 390),
+        50,
+        _stroke(const Color(0xFF0B0B0A), 28),
+      )
+      ..drawCircle(
+        const Offset(304, 390),
+        50,
+        _blend(
+          const Offset(0, 340),
+          const Offset(0, 440),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFEFE3C4),
+        ),
+      )
+      ..drawCircle(const Offset(460, 390), 50, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(
+        const Offset(460, 390),
+        50,
+        _stroke(const Color(0xFF0B0B0A), 28),
+      )
+      ..drawCircle(
+        const Offset(460, 390),
+        50,
+        _blend(
+          const Offset(0, 340),
+          const Offset(0, 440),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFEFE3C4),
+        ),
+      )
+      ..drawCircle(const Offset(616, 390), 50, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(
+        const Offset(616, 390),
+        50,
+        _stroke(const Color(0xFF0B0B0A), 28),
+      )
+      ..drawCircle(
+        const Offset(616, 390),
+        50,
+        _blend(
+          const Offset(0, 340),
+          const Offset(0, 440),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFEFE3C4),
+        ),
+      )
+      ..drawRRect(
+        _rrect(228, 614, 728, 236, 118),
+        _fill(const Color(0xFF0B0B0A)),
+      )
+      ..drawRRect(
+        _rrect(228, 614, 728, 236, 118),
+        _stroke(const Color(0xFF0B0B0A), 44),
+      )
+      ..drawRRect(
+        _rrect(228, 614, 728, 236, 118),
+        _fill(const Color(0xFF4A5327)),
+      )
+      ..drawCircle(const Offset(346, 732), 66, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(
+        const Offset(346, 732),
+        66,
         _stroke(const Color(0xFF0B0B0A), 12),
       )
       ..save()
-      ..clipRRect(_rrect(68.9, 625, 148, 148, 74))
-      ..drawCircle(const Offset(142.9, 699), 74, _fill(const Color(0xFFD9661A)))
+      ..clipRRect(_rrect(280, 666, 132, 132, 66))
+      ..drawCircle(const Offset(346, 732), 66, _fill(const Color(0xFFD9661A)))
       ..drawCircle(
-        const Offset(136.2, 691.6),
-        74,
+        const Offset(340.1, 725.4),
+        66,
         _fill(const Color(0xFFFF9A3C)),
       )
       ..save()
-      ..rotateAbout(-24, 142.9, 699)
-      ..drawPath(_p5, _stroke(const Color(0xFF2A1606), 7))
+      ..rotateAbout(-24, 346, 732)
+      ..drawPath(_p1, _stroke(const Color(0xFF2A1606), 7))
       ..restore()
       ..restore()
-      ..drawCircle(const Offset(381, 699), 74, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(510, 732), 66, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(381, 699),
-        74,
+        const Offset(510, 732),
+        66,
         _stroke(const Color(0xFF0B0B0A), 12),
       )
       ..save()
-      ..clipRRect(_rrect(307, 625, 148, 148, 74))
-      ..drawCircle(const Offset(381, 699), 74, _fill(const Color(0xFFD9DCE0)))
+      ..clipRRect(_rrect(444, 666, 132, 132, 66))
+      ..drawCircle(const Offset(510, 732), 66, _fill(const Color(0xFFD9DCE0)))
       ..drawCircle(
-        const Offset(374.3, 691.6),
-        74,
+        const Offset(504.1, 725.4),
+        66,
         _fill(const Color(0xFFFFFFFF)),
       )
       ..save()
-      ..rotateAbout(14, 381, 699)
-      ..drawPath(_p6, _fill(const Color(0xFF17181B)))
-      ..drawPath(_p7, _stroke(const Color(0xFF17181B), 6))
+      ..rotateAbout(14, 510, 732)
+      ..drawPath(_p2, _fill(const Color(0xFF17181B)))
+      ..drawPath(_p3, _stroke(const Color(0xFF17181B), 6))
       ..restore()
       ..restore()
-      ..drawCircle(const Offset(619, 699), 74, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(674, 732), 66, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(619, 699),
-        74,
+        const Offset(674, 732),
+        66,
         _stroke(const Color(0xFF0B0B0A), 12),
       )
       ..save()
-      ..clipRRect(_rrect(545, 625, 148, 148, 74))
-      ..drawCircle(const Offset(619, 699), 74, _fill(const Color(0xFFD6DCEA)))
+      ..clipRRect(_rrect(608, 666, 132, 132, 66))
+      ..drawCircle(const Offset(674, 732), 66, _fill(const Color(0xFFD6DCEA)))
       ..drawCircle(
-        const Offset(612.3, 691.6),
-        74,
+        const Offset(668.1, 725.4),
+        66,
         _fill(const Color(0xFFFFFFFF)),
       )
       ..save()
-      ..rotateAbout(10, 619, 699)
-      ..drawPath(_p8, _stroke(const Color(0xFF1748D4), 8))
+      ..rotateAbout(10, 674, 732)
+      ..drawPath(_p4, _stroke(const Color(0xFF1748D4), 8))
       ..restore()
       ..restore()
-      ..drawCircle(const Offset(857.1, 699), 74, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(838, 732), 66, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(857.1, 699),
-        74,
+        const Offset(838, 732),
+        66,
         _stroke(const Color(0xFF0B0B0A), 12),
       )
       ..save()
-      ..clipRRect(_rrect(783.1, 625, 148, 148, 74))
-      ..drawCircle(const Offset(857.1, 699), 74, _fill(const Color(0xFFE6DAC0)))
+      ..clipRRect(_rrect(772, 666, 132, 132, 66))
+      ..drawCircle(const Offset(838, 732), 66, _fill(const Color(0xFFE6DAC0)))
       ..drawCircle(
-        const Offset(850.4, 691.6),
-        74,
+        const Offset(832.1, 725.4),
+        66,
         _fill(const Color(0xFFFFF8EA)),
       )
       ..save()
-      ..rotateAbout(64, 857.1, 699)
-      ..drawPath(_p9, _stroke(const Color(0xFFD92B2B), 7))
-      ..drawPath(_p10, _stroke(const Color(0xFFD92B2B), 9))
+      ..rotateAbout(64, 838, 732)
+      ..drawPath(_p5, _stroke(const Color(0xFFD92B2B), 7))
+      ..drawPath(_p6, _stroke(const Color(0xFFD92B2B), 9))
       ..restore()
       ..restore()
       ..restore()
@@ -256,7 +288,7 @@ RRect _rrect(double x, double y, double w, double h, double r) =>
 Paint _fill(Color color) => Paint()..color = color;
 
 /// A fill that runs from one color at [from] into another at [to], as the
-/// SVGs' linear gradients do: the B from its top to its foot, the barrel
+/// SVGs' linear gradients do: the bubble from its top to its tail, the barrel
 /// across it.
 Paint _blend(Offset from, Offset to, Color first, Color last) =>
     Paint()..shader = ui.Gradient.linear(from, to, [first, last]);

@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Draws the BattlePlan mark, BP Tank (SPEC §7.1), in every form it ships.
+"""Draws the BattlePlan mark, Bubble Tank (SPEC §7.1), in every form it ships.
 
-BP Tank is the app's initials as a tank: a heavy leaning coral B and P side by
-side as its body, riding a long track whose four wheels are an orange
-basketball, a soccer ball, a volleyball and a baseball, its gun out of the P's
-shoulder, pointing up and to the right, every part in a thick ink edge on a
-hard ink shadow, on Candy Pop's royal blue tile under a dot grid (the owner's
-pick, 2026-12-06, option 26 of the second round of icon options, #172: "lets
-chagne the app's icon to 26 with it being transparent where possible but royal
-blue background where not possible and where it wont conflict. the app icons
-on iOS and android should be the royal blue backgrounds."). Four balls,
-because the app is for every sport. It follows All Sports (option 25, #119 and
-#121), the same tank with a B alone and three balls on an Army green tile.
+Bubble Tank is a team chat as a tank: a coral chat bubble, typing its three
+dots, as the tank's body, its tail out behind, riding a track whose four
+wheels are an orange basketball, a soccer ball, a volleyball and a baseball,
+its straight, square-ended gun out of the bubble's shoulder, pointing up and
+to the right, every part in a thick ink edge on a hard ink shadow, on Candy
+Pop's royal blue tile under a dot grid (the owner's pick, 2026-12-07, option
+44 of the third round of icon options: "make 44 the new icon on the site,
+favorites, ios app store, and google play store app icons."; of the round's
+first bubble tanks he had asked "can you make the cannon barrel straighter and
+less bubbly? can you add variants that have 4 "wheels" instead of 3?"). No
+letters: the bubble says chat, the tank says battle, and the four balls say
+every sport. It follows BP Tank (option 26 of the second round, #172), the
+same track and balls under a coral B and P, and All Sports (#119, #121).
 
 Run from anywhere; it writes, all on the 1024 grid:
 
@@ -36,9 +38,9 @@ Run from anywhere; it writes, all on the 1024 grid:
   website/favicon.svg          the tank on the rounded tile: the web app's
                                and the website's 32 px favicon PNGs
   website/favicon-small.svg    the browser-tab icon, simplified for 16 px:
-  web/favicon-small.svg        the B and P, the gun, the track and the balls
-                               as plain discs, with heavy edges and no shadow
-                               or tile
+  web/favicon-small.svg        the bubble and its dots, the gun, the track and
+                               the balls as plain discs, with heavy edges and
+                               no shadow or tile
   web/index.html               the web app's loading mark, inline: the logo
                                and the name under it
   lib/core/widgets/brand_mark.dart  BrandMark and BrandWordmark, the logo and
@@ -46,20 +48,20 @@ Run from anywhere; it writes, all on the 1024 grid:
                                shapes (the sign-in screen's)
 
 Only what has to be an app icon sits on the tile, and everything else is
-see-through (the owner: "transparent where possible but royal blue background
-where not possible"): Apple refuses an app icon with any transparency, and
-Android draws every icon on a background layer, so the iOS and Android icons,
-the web app's icons and the PNG favicons are on the royal blue tile; the
-website's logo, its landing page, the sign-in, splash and loading screens are
-not. On the tile the track is black. Off it, the track is Army green
-(OFF_TILE): the logo is mostly seen on black pages (the website's header, the
-splash and loading screens, the sign-in screen in Black), where a black track
-in a black edge would not be seen at all, and the owner didn't want a thin
-light outline round the mark to show it.
+see-through (the owner, of BP Tank: "transparent where possible but royal blue
+background where not possible"): Apple refuses an app icon with any
+transparency, and Android draws every icon on a background layer, so the iOS
+and Android icons, the web app's icons and the PNG favicons are on the royal
+blue tile; the website's logo, its landing page, the sign-in, splash and
+loading screens are not. On the tile the track is black. Off it, the track is
+Army green (OFF_TILE): the logo is mostly seen on black pages (the website's
+header, the splash and loading screens, the sign-in screen in Black), where a
+black track in a black edge would not be seen at all, and the owner didn't
+want a thin light outline round the mark to show it.
 
 tools/brand_icons.sh then renders the SVGs and makes every icon and splash
-size from them. Only the standard library is needed: the B is Kanit Black
-Italic's own outlines of B and P (the P's bowl ending higher, P_BOWL_FOOT) and the name is Lilita One's, all copied in below.
+size from them. Only the standard library is needed: the tank is plain shapes,
+and the name is Lilita One's outlines, copied in below.
 """
 import math
 import pathlib
@@ -69,47 +71,28 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# ---- colors: the app's ink and coral on Candy Pop's royal blue, and the four balls' own ----
+# ---- colors: the app's ink, coral and cream on Candy Pop's royal blue, and the four balls' own ----
 INK = '#0B0B0A'          # every edge, and the hard shadow under the tank
-WHITE = '#FFFFFF'        # the shine on the barrel
+WHITE = '#FFFFFF'        # the themed icon's one color, and the name's letters
 ROYAL = '#1748D4'        # the tile: Candy Pop's royal blue (#172; Army green #4A5327 for All Sports)
 GLOW = '#4A7BFF'         # a lighter blue behind the tank, GLOW_ALPHA at the tile's
 GLOW_ALPHA = 0.70        # centre and gone by GLOW_R of its width
 GLOW_R = 0.66
 DOT = '#0B1640'          # the tile's dot grid, Candy Pop's navy, at DOT_ALPHA
 DOT_ALPHA = 0.25
-LETTER = ('#FF9480', '#F2644C')            # the B and P, from top to foot: the app's coral (#FF7F66) between them
+BUBBLE = ('#FF9480', '#F2644C')            # the chat bubble, from its top to its tail's tip: the app's coral (#FF7F66) between them
+TYPING = ('#FFFFFF', '#EFE3C4')            # the three typing dots, each from top to foot: white into Army green's cream
 BARREL = ('#FF9480', '#E9573F')            # the gun's barrel, across it
 MUZZLE = '#F2644C'
-TRACK, TREAD = '#161612', '#3A3A32'        # on the tile: the track, and the lugs round its inside
-OFF_TILE = dict(track='#4A5327', tread='#2F3619')   # off the tile: the track in Army green, darker lugs
+TRACK = '#161612'                          # on the tile: the track
+OFF_TILE = dict(track='#4A5327')           # off the tile: the track in Army green
 # Each ball: its face, its shade, its markings. The basketball is a basketball's own orange (the
-# owner's ask for option 26: "make the basketball orange"; All Sports had it yellow).
+# owner's ask for BP Tank: "make the basketball orange"; All Sports had it yellow).
 BASKETBALL = ('#FF9A3C', '#D9661A', '#2A1606')
 SOCCER = ('#FFFFFF', '#D9DCE0', '#17181B')
 BASEBALL = ('#FFF8EA', '#E6DAC0', '#D92B2B')
 VOLLEYBALL = ('#FFFFFF', '#D6DCEA', '#1748D4')   # white panels, royal blue seams
 NAVY = '#0B1640'         # the name's hard drop, and its edge on a light page
-
-# ---- the B and P: Kanit Black Italic's glyphs (SIL Open Font License 1.1, Cadson Demak), in font ----
-# units (1000 per em, y up from the baseline), and the box round them. The P starts at P_AT: the B's
-# advance (663) plus the font's kerning (none) less 20, set a little tighter than the font sets them.
-B_GLYPH = ('M-21 0L115 644L497 644Q574 644 622.5 604Q671 564 671 499Q671 479 667 462Q657 414 633.5 380Q610 346 578 326'
-           'Q605 312 621 291.5Q637 271 637 236Q637 227 635.5 216.5Q634 206 632 195Q613 104 548.5 52Q484 0 365 0Z'
-           'M290 397L380 397Q428 397 437 440Q438 444 438 450Q438 480 398 480L308 480Z'
-           'M240 164L330 164Q378 164 387 207Q388 210 388 213Q388 216 388 218Q388 247 348 247L258 247Z')
-P_GLYPH = ('M-21 0L115 644L477 644Q544 644 587.5 619.5Q631 595 653 552.5Q675 510 675 456Q675 441 673.5 425.5Q672 410 668 393'
-           'Q653 323 615.5 266.5Q578 210 516.5 177Q455 144 367 144L251 144L221 0Z'
-           'M291 333L350 333Q379 333 397.5 349Q416 365 422 393Q425 405 425 414Q425 455 380 455L317 455Z')
-P_AT = 643
-BP_BOX = (-21, 0, 1318, 644)
-# Kanit's P has a deep bowl, down to 144 of its 644: with the track over the letters' feet, almost
-# none of its stem showed under the bowl, and small it read as a D (the owner, 2026-12-07: "the icon
-# here looks awkward. almost looks like "BD""). So the bowl ends at P_BOWL_FOOT instead, squeezed up
-# toward the top along the italic's slant (ITALIC: the stem's lean, x across per y up), and the stem
-# shows below it.
-P_BOWL_FOOT = 290
-ITALIC = 136 / 644
 
 # ---- the name: Lilita One's letters for "BattlePlan" (SIL Open Font License 1.1, Juan Montoreano), ----
 # the bubbly title font of the Candy Pop scheme's header before Boot Camp Mix (#85): font units, 1000 per
@@ -151,75 +134,28 @@ def _num(v):
     return '0' if out in ('-0', '') else out
 
 
-def glyph_path(glyph, shift, h, cx, cy, squeeze):
-    """One of the two letters, moved `shift` along the line, as an absolute M/L/Q/Z path: the pair's
-    box h tall and centred on (cx, cy), its width times `squeeze`."""
-    k = h / (BP_BOX[3] - BP_BOX[1])
-    X = lambda x: _num(cx + (x + shift - (BP_BOX[0] + BP_BOX[2]) / 2) * k * squeeze)
-    Y = lambda y: _num(cy - (y - (BP_BOX[1] + BP_BOX[3]) / 2) * k)
-    t, i, d = _tokens(glyph), 0, []
-    while i < len(t):
-        c = t[i]; i += 1
-        if c in 'ML':
-            d.append('%s%s %s' % (c, X(t[i]), Y(t[i + 1]))); i += 2
-        elif c == 'Q':
-            d.append('Q%s %s %s %s' % (X(t[i]), Y(t[i + 1]), X(t[i + 2]), Y(t[i + 3]))); i += 4
-        elif c == 'Z':
-            d.append('Z')
-    return ''.join(d)
-
-
-def _corners(pts, radii):
-    """Each corner of a polygon as (where its curve starts, the corner, where it ends)."""
-    out, m = [], len(pts)
-    for i in range(m):
-        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % m]
-
-        def toward(a, b, dist):
-            length = math.dist(a, b)
-            dist = min(dist, length / 2)
-            return (a[0] + (b[0] - a[0]) * dist / length, a[1] + (b[1] - a[1]) * dist / length)
-        out.append((toward(p1, p0, radii[i]), p1, toward(p1, p2, radii[i])))
-    return out
-
-
-def rounded_polygon(pts, radii):
-    """A polygon with each corner rounded by its own radius, as an absolute M/L/Q/Z path."""
-    d = ''
-    for i, (a, c, b) in enumerate(_corners(pts, radii)):
-        d += '%s%s %s' % ('L' if i else 'M', _num(a[0]), _num(a[1]))
-        d += 'Q%s %s %s %s' % (_num(c[0]), _num(c[1]), _num(b[0]), _num(b[1]))
-    return d + 'Z'
-
-
-def lugs(pts, radii, on, off, steps=8):
-    """Short strokes along a rounded polygon's outline, `on` long with `off` between them, as one
-    M/L path: drawn with a wide round-ended stroke and clipped to the polygon, they're the track's
-    lugs. (The same as a dashed outline, spelled out, so Flutter can draw it too.)"""
-    run = []
-    for a, c, b in _corners(pts, radii):
-        run.append(a)
-        for s in range(1, steps + 1):
-            t = s / steps
-            run.append(((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0],
-                        (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]))
-    run.append(run[0])
-    along = [0.0]
-    for i in range(1, len(run)):
-        along.append(along[-1] + math.dist(run[i - 1], run[i]))
-
-    def at(s):
-        i = max(1, min(len(run) - 1, next(j for j in range(1, len(run)) if along[j] >= s)))
-        f = (s - along[i - 1]) / ((along[i] - along[i - 1]) or 1)
-        return (run[i - 1][0] + (run[i][0] - run[i - 1][0]) * f, run[i - 1][1] + (run[i][1] - run[i - 1][1]) * f)
-
-    d, s = '', 0.0
-    while s < along[-1]:
-        e = min(s + on, along[-1])
-        stroke = [at(s)] + [run[i] for i in range(len(run)) if s < along[i] < e] + [at(e)]
-        d += 'M' + 'L'.join('%s %s' % (_num(x), _num(y)) for x, y in stroke)
-        s += on + off
+def _arc(cx, cy, r, a0, a1, steps=4):
+    """A circle's arc from a0 to a1 degrees (clockwise on the page) as Q curves, `steps` of them: each
+    one's control point is where the tangents at its ends meet. (The painter draws only M, L, Q and Z,
+    and four curves to a quarter turn are within a hundredth of a pixel of the circle.)"""
+    d, da = '', (a1 - a0) / steps
+    for i in range(steps):
+        mid = math.radians(a0 + da * (i + .5)); end = math.radians(a0 + da * (i + 1))
+        rc = r / math.cos(math.radians(da) / 2)
+        d += 'Q%s %s %s %s' % (_num(cx + rc * math.cos(mid)), _num(cy + rc * math.sin(mid)),
+                               _num(cx + r * math.cos(end)), _num(cy + r * math.sin(end)))
     return d
+
+
+def bubble_path(x0, y0, x1, y1, r, tail):
+    """A chat bubble as an absolute M/L/Q/Z path: a box with round corners and, on its bottom edge, a
+    tail from `tail`'s first x to its second, down to its tip (the last two numbers)."""
+    ta, tb, tx, ty = tail
+    return ('M%s %sL%s %s' % (_num(x0 + r), _num(y0), _num(x1 - r), _num(y0)) + _arc(x1 - r, y0 + r, r, -90, 0)
+            + 'L%s %s' % (_num(x1), _num(y1 - r)) + _arc(x1 - r, y1 - r, r, 0, 90)
+            + 'L%s %sL%s %sL%s %sL%s %s' % tuple(_num(v) for v in (tb, y1, tx, ty, ta, y1, x0 + r, y1))
+            + _arc(x0 + r, y1 - r, r, 90, 180) + 'L%s %s' % (_num(x0), _num(y0 + r))
+            + _arc(x0 + r, y0 + r, r, 180, 270) + 'Z')
 
 
 # ---- a tiny display list, so the SVGs and the Dart painter draw the same thing ----
@@ -241,54 +177,39 @@ def edged(shape, fill, edge, ink=INK):
     return [draw(shape, ink, ink, 2 * edge), draw(shape, fill)]
 
 
-# ---- the tank, in the art's own grid: option 26 as the owner picked it, before ART_PLACE fits it to the tile ----
-BP_AT = (460, 475, 400, 0.82)             # the letters: their height, their box's centre, and squeezed to 82% wide
-TRACK_PTS = [(106.9, 602), (893.1, 602), (977.1, 668.5), (911.1, 792), (92.9, 792), (22.9, 668.5)]
-TRACK_RADII = [40, 40, 60, 70, 70, 60]
-GUN_AT = [('t', 787.1, 266), ('r', -28, 0, 0)]   # the gun's own frame: out of the P's shoulder, 28 degrees up
-BARREL_BOX = ('rrect', 0, -34, 260, 68, 8)
-MUZZLE_BOX = ('rrect', 236, -50, 84, 100, 16)
-WHEELS = ((142.9, 699), (381, 699), (619, 699), (857.1, 699))   # where the four balls sit in the track
-WHEEL_R = 74
-EDGE = 26                                 # the ink edge round every part
-SHADOW = (22, 26)                         # the hard shadow, down and to the right
-# The art's grid is wider than the tile (the long track and the gun): scaled by k about this point and
-# moved to the tile's middle, it sits where option 26 had it.
-ART_PLACE = (0.7725, (569.0, 444.8))
+# ---- the tank, in the art's own grid: option 44 as the owner picked it, before ART_PLACE fits it to the tile ----
+BUBBLE_BOX = (150, 190, 770, 596)         # the chat bubble's box
+BUBBLE_R = 150                            # its corners
+BUBBLE_TAIL = (230, 400, 122, 786)        # its tail, out behind: from 230 to 400 along the bubble's foot, down to (122, 786)
+DOTS = ((304, 390), (460, 390), (616, 390))   # the three typing dots
+DOT_R = 50
+DOT_EDGE = 14                             # their ink edge, thinner than the tank's
+TRACK_BOX = ('rrect', 228, 614, 728, 236, 118)   # the track: a long pill, in front of the tail
+GUN_AT = [('t', 640, 310), ('r', -24, 0, 0)]     # the gun's own frame: out of the bubble's shoulder, 24 degrees up
+# Straight and square-ended (the owner, of the first bubble tanks' round-ended gun: "can you make the
+# cannon barrel straighter and less bubbly?"): a flat-sided barrel and a square muzzle block.
+BARREL_BOX = ('rrect', 0, -30, 268, 60, 7)
+MUZZLE_BOX = ('rrect', 246, -49, 72, 98, 9)
+WHEELS = ((346, 732), (510, 732), (674, 732), (838, 732))   # where the four balls sit in the track
+WHEEL_R = 66
+EDGE = 22                                 # the ink edge round every part
+SHADOW = (24, 24)                         # the hard shadow, down and to the right
+# The art is drawn at the tile's own scale, a little right of the middle (the gun reaches further than
+# the tail): this point of the art's grid goes to the tile's middle, where option 44 had it.
+ART_PLACE = (1.0, (520.0, 512.0))
 
 # What the art covers on the tile, shadow and all (measured from a render), and the smallest circle
 # round it: the icons that are cropped to a circle place the art by these.
-ART_BOX = (83, 208, 950, 821)
-ART_CIRCLE = (510, 493.5, 480.5)
+ART_BOX = (92, 116, 994, 896)
+ART_CIRCLE = (546.0, 507.5, 536.0)
 
 
-def raised_bowl(glyph, foot, old=144, top=644):
-    """The P with its bowl ending at `foot` rather than at `old`: every point from `old` up is moved
-    toward `top` in proportion, and across with the italic's lean, so the bowl keeps its slant; the
-    stem's feet stay where they are."""
-    f = (top - foot) / (top - old)
-    t, i, d = _tokens(glyph), 0, []
-    while i < len(t):
-        c = t[i]; i += 1
-        pts = []
-        for _ in range({'M': 1, 'L': 1, 'Q': 2, 'Z': 0}[c]):
-            x, y = t[i], t[i + 1]; i += 2
-            if y >= old:
-                y2 = top - (top - y) * f
-                x, y = x + ITALIC * (y2 - y), y2
-            pts.append('%s %s' % (_num(x), _num(y)))
-        d.append(c + ' '.join(pts))
-    return ''.join(d)
+def _bubble():
+    return ('path', bubble_path(*BUBBLE_BOX, BUBBLE_R, BUBBLE_TAIL))
 
 
-def _letters():
-    h, cx, cy, sq = BP_AT
-    p = raised_bowl(P_GLYPH, P_BOWL_FOOT)
-    return [('path', glyph_path(B_GLYPH, 0, h, cx, cy, sq)), ('path', glyph_path(p, P_AT, h, cx, cy, sq))]
-
-
-def _track():
-    return ('path', rounded_polygon(TRACK_PTS, TRACK_RADII))
+def _dots():
+    return [('circle', x, y, DOT_R) for x, y in DOTS]
 
 
 def _polar(x, y, r, degrees):
@@ -390,35 +311,31 @@ def wheels(plain=False):
             + volleyball(x3, y3, WHEEL_R, 10) + baseball(x4, y4, WHEEL_R, 64))
 
 
-def tank(edge=EDGE, plain=False, track=TRACK, tread=TREAD):
-    """The tank itself: the gun behind, the B and P, the track over their feet, and the wheels. `plain`
-    leaves out what a 16 px drawing can't show: the barrel's shine, the lugs and the balls' markings."""
-    belt = _track()
+def tank(edge=EDGE, plain=False, track=TRACK):
+    """The tank itself: the gun behind, the bubble and its dots, the track over the bubble's foot and
+    its tail, and the wheels. `plain` leaves out what a 16 px drawing can't show: the dots' edges and
+    the balls' markings."""
     ops = [('push', GUN_AT)]
-    ops += edged(BARREL_BOX, ('blend', 0, -34, 0, 34) + BARREL, edge)
-    if not plain:
-        ops.append(draw(('path', 'M90 -20L%g -20' % (BARREL_BOX[3] - 40)), None, WHITE, 9, .5))
+    ops += edged(BARREL_BOX, ('blend', 0, -30, 0, 30) + BARREL, edge)
     ops += edged(MUZZLE_BOX, MUZZLE, edge) + [('pop',)]
-    top, foot = BP_AT[2] - BP_AT[0] / 2, BP_AT[2] + BP_AT[0] / 2
-    for letter in _letters():
-        ops += edged(letter, ('blend', 0, top, 0, foot) + LETTER, edge)
-    ops += edged(belt, track, edge)
-    if not plain:
-        ops += [('push', []), ('clip', belt),
-                draw(('path', lugs(TRACK_PTS, TRACK_RADII, 22, 16)), None, tread, 34), ('pop',)]
+    ops += edged(_bubble(), ('blend', 0, BUBBLE_BOX[1], 0, BUBBLE_TAIL[3]) + BUBBLE, edge)
+    for dot in _dots():
+        face = ('blend', 0, dot[2] - DOT_R, 0, dot[2] + DOT_R) + TYPING
+        ops += [draw(('circle', dot[1], dot[2], DOT_R + 8), TYPING[0])] if plain else edged(dot, face, DOT_EDGE)
+    ops += edged(TRACK_BOX, track, edge)
     return ops + wheels(plain)
 
 
 def under(color, reach, shift=(0, 0)):
     """The tank's whole outline in one color, `reach` out from every part: shifted, its hard shadow."""
-    return [('push', [('t',) + tuple(shift)])] + [draw(l, color, color, 2 * reach) for l in _letters()] + [
-            draw(_track(), color, color, 2 * reach),
+    return [('push', [('t',) + tuple(shift)]), draw(_bubble(), color, color, 2 * reach),
+            draw(TRACK_BOX, color, color, 2 * reach),
             ('push', GUN_AT), draw(BARREL_BOX, color, color, 2 * reach), draw(MUZZLE_BOX, color, color, 2 * reach),
             ('pop',), ('pop',)]
 
 
 def art(**kw):
-    """BP Tank as it's seen everywhere: the tank in its thick ink edge, on its hard ink shadow,
+    """Bubble Tank as it's seen everywhere: the tank in its thick ink edge, on its hard ink shadow,
     fitted to the tile."""
     k, centre = ART_PLACE
     return placed(under(INK, EDGE, SHADOW) + tank(**kw), k, centre)
@@ -458,29 +375,28 @@ def logo():
 
 
 def favicon_small():
-    """For 16 px: the B and P, the gun, the track and the four balls as plain discs, with heavy edges
-    and no shadow, lugs or markings, filling the square."""
+    """For 16 px: the bubble and its dots, the gun, the track and the four balls as plain discs, with
+    heavy edges and no shadow or markings, filling the square."""
     k, centre = SMALL_PLACE
     return placed(tank(edge=40, plain=True, **OFF_TILE), k, centre)
 
 
 def monochrome():
     """Android's themed icon: one color. Every face of the tank is kept and every ink edge is cut
-    away, so the gun, the letters and the track read as parts of their own, with each ball a disc in
-    a hole cut out of the track."""
+    away, so the gun, the bubble and the track read as parts of their own, with the typing dots as
+    holes in the bubble and each ball a disc in a hole cut out of the track."""
     cut = '#000000'   # drawn into a mask: black is cut away, white is kept
     m = [('push', GUN_AT), draw(BARREL_BOX, WHITE), draw(MUZZLE_BOX, cut, cut, 2 * EDGE), draw(MUZZLE_BOX, WHITE), ('pop',)]
-    for letter in _letters():
-        m += [draw(letter, cut, cut, 2 * EDGE), draw(letter, WHITE)]
-    m += [draw(_track(), cut, cut, 2 * EDGE), draw(_track(), WHITE)]
+    m += [draw(_bubble(), cut, cut, 2 * EDGE), draw(_bubble(), WHITE)] + [draw(dot, cut) for dot in _dots()]
+    m += [draw(TRACK_BOX, cut, cut, 2 * EDGE), draw(TRACK_BOX, WHITE)]
     for x, y in WHEELS:
-        m += [draw(('circle', x, y, WHEEL_R - 2), cut), draw(('circle', x, y, WHEEL_R - 26), WHITE)]
+        m += [draw(('circle', x, y, WHEEL_R - 2), cut), draw(('circle', x, y, WHEEL_R - 22), WHITE)]
     k, centre = ART_PLACE
     return in_circle(placed(m, k, centre), FOREGROUND_R)
 
 
 # The 16 px drawing in the art's own grid, scaled about this point to fill the square (measured).
-SMALL_PLACE = (0.9007, (564, 434.5))
+SMALL_PLACE = (1.1116, (539.0, 494.0))
 
 
 # The circles the cropped icons keep, as radii on the 1024 square, each with a little room to spare:
@@ -654,14 +570,15 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// The BattlePlan mark (SPEC §7.1), BP Tank: the app's initials as a tank, a
-/// heavy leaning coral B and P on a track whose four wheels are a basketball,
-/// a soccer ball, a volleyball and a baseball, its gun up and to the right,
-/// every part in a thick ink edge on a hard ink shadow, on no tile: the page
-/// shows around it, so the track is Army green here (it's black on the app
-/// icon's royal blue tile), to be seen on a black page. The same art as
-/// `website/logo.svg`, painted from its shapes so it's sharp at any size and
-/// needs no image to load.
+/// The BattlePlan mark (SPEC §7.1), Bubble Tank: a team chat as a tank, a
+/// coral chat bubble typing its three dots on a track whose four wheels are a
+/// basketball, a soccer ball, a volleyball and a baseball, its straight gun up
+/// and to the right, every part in a thick ink edge on a hard ink shadow, on
+/// no tile: the page shows around it, so the track is Army green here (it's
+/// black on the app icon's royal blue tile), to be seen on a black page. The
+/// same art as
+/// `website/logo.svg`, painted from its shapes so it's sharp at any size and needs
+/// no image to load.
 /// Decorative: screen readers skip it, as the app's name is always written
 /// next to it.
 class BrandMark extends StatelessWidget {
@@ -693,7 +610,7 @@ RRect _rrect(double x, double y, double w, double h, double r) =>
 Paint _fill(Color color) => Paint()..color = color;
 
 /// A fill that runs from one color at [from] into another at [to], as the
-/// SVGs' linear gradients do: the B from its top to its foot, the barrel
+/// SVGs' linear gradients do: the bubble from its top to its tail, the barrel
 /// across it.
 Paint _blend(Offset from, Offset to, Color first, Color last) =>
     Paint()..shader = ui.Gradient.linear(from, to, [first, last]);
@@ -846,18 +763,18 @@ def write_dart(ops):
 
 def main():
     files = {
-        'assets/brand/icon.svg': (tile() + art(), 'bp-icon', "BattlePlan's app icon, BP Tank on its square tile."),
+        'assets/brand/icon.svg': (tile() + art(), 'bp-icon', "BattlePlan's app icon, Bubble Tank on its square tile."),
         'assets/brand/maskable.svg': (tile() + in_circle(art(), MASKABLE_R), 'bp-mask',
-                                      "BattlePlan's maskable web icon: BP Tank inside the 80% circle."),
+                                      "BattlePlan's maskable web icon: Bubble Tank inside the 80% circle."),
         'assets/brand/foreground.svg': (in_circle(art(), FOREGROUND_R), 'bp-fg',
                                         "BattlePlan's adaptive Android icon foreground, on no tile."),
         'assets/brand/background.svg': (background(), 'bp-bg',
                                         "BattlePlan's adaptive Android icon background: the tile, at two thirds."),
         'assets/brand/mark.svg': (in_circle(art(**OFF_TILE), SPLASH_R), 'bp-mark',
-                                  "BattlePlan's splash mark: BP Tank on no tile, inside Android 12's circle."),
-        'website/logo.svg': (logo(), 'bp-logo', "BattlePlan's logo, BP Tank, on no tile."),
+                                  "BattlePlan's splash mark: Bubble Tank on no tile, inside Android 12's circle."),
+        'website/logo.svg': (logo(), 'bp-logo', "BattlePlan's logo, Bubble Tank, on no tile."),
         'website/wordmark.svg': (wordmark(), 'bp-word', "BattlePlan's name as the logo writes it, in Lilita One (OFL).", word_box()),
-        'website/favicon.svg': (tile(True) + art(), 'bp-fav', "BattlePlan's mark, BP Tank, on its rounded tile."),
+        'website/favicon.svg': (tile(True) + art(), 'bp-fav', "BattlePlan's mark, Bubble Tank, on its rounded tile."),
         'website/favicon-small.svg': (favicon_small(), 'bp-small', "BattlePlan's browser-tab icon, drawn for 16 px."),
         'web/favicon-small.svg': (favicon_small(), 'bp-small', "BattlePlan's browser-tab icon, drawn for 16 px."),
     }
