@@ -91,7 +91,7 @@ Dues (2026-11-06, the web app now; iOS from 1.2, ROADMAP task 352) record what e
 
 ## Find places near me: what to change in the consoles
 
-With the release that has it (1.5.4, #164), before it's sent for review:
+With the release that has it (1.5.4, #164), before it's sent for review. Done: App Store Connect listed Coarse Location for App Functionality by 2026-12-07, and Google Play's Data safety got App functionality on 2026-12-07 (sent for review that day):
 
 - **App Store Connect → the app → App Privacy → Edit → Location → Coarse Location:** add **App Functionality** to its purposes, beside Analytics. Linked to the user: Yes, tracking: No, as now. Then **Publish**.
 - **Play Console → App content → Data safety → Location → Approximate location:** add **App functionality** to why it's collected, beside Analytics. Collected, not shared, not processed ephemerally, as now. The new `ACCESS_COARSE_LOCATION` permission needs no declaration of its own (only background location does).
