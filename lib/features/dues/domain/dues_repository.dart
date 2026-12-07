@@ -39,10 +39,13 @@ abstract interface class DuesRepository {
   });
 
   /// Changes a due, and the server copies its title, amount, date and note
-  /// to every one of its charges, keeping what each person paid, and adds
-  /// an owed charge for each of [add] not on it yet (a player who joined
-  /// later). Nobody is taken off. An amount below what someone already
-  /// paid is refused with an `InvalidInput` (`due-amount-below-paid`).
+  /// to every one of its charges, keeping what each person paid and what
+  /// was waived for them (each one's amount is the due's less their
+  /// waivers, #175), and adds an owed charge for each of [add] not on it
+  /// yet (a player who joined later). Nobody is taken off. An amount below
+  /// what someone already paid plus what was waived for them, or that
+  /// their waivers would cover, is refused with an `InvalidInput`
+  /// (`due-amount-below-paid`).
   Future<void> edit(
     Due due, {
     required String title,
@@ -76,6 +79,32 @@ abstract interface class DuesRepository {
   Future<void> undoPayment(
     DueCharge charge,
     String paymentId, {
+    required UserId by,
+  });
+
+  /// Waives [amountCents] of what's left on [charge] (#175), like a
+  /// sibling discount, with a short [note] whoever owes it sees: its
+  /// amount goes down by that much, and the waiver is kept beside it, in
+  /// [by]'s name, on [waivedOn] ("2026-12-07"). [id] is the app's for this
+  /// waiver, the same on every try, so it's never waived twice. Refused
+  /// with an `InvalidInput` naming a [DuePaymentRefusal] when it no longer
+  /// fits the share as it is now: all of what's left or more (that's
+  /// [setStatus] waived), nothing left, or too many waivers.
+  Future<void> waivePart(
+    DueCharge charge, {
+    required String id,
+    required int amountCents,
+    required String waivedOn,
+    required UserId by,
+    String note = '',
+  });
+
+  /// Takes the waiver [waiverId] off [charge] (#175): its amount goes back
+  /// up by it, and it's owed again, so a share that was paid owes that
+  /// much; a waived one stays waived.
+  Future<void> undoWaiver(
+    DueCharge charge,
+    String waiverId, {
     required UserId by,
   });
 

@@ -148,7 +148,7 @@ class FirestoreDuesRepository implements DuesRepository {
     required UserId by,
     int? amountCents,
     String note = '',
-  }) => _change(charge, by, (now, raw) {
+  }) => _change(charge, by, (now, data) {
     // A retry of one already recorded.
     if (now.payments.any((p) => p.id == id)) return null;
     final payment = DuePayment(
@@ -160,7 +160,7 @@ class FirestoreDuesRepository implements DuesRepository {
     );
     return {
       ..._totals(addDuePayment(now, payment), now),
-      'payments': [...raw, _paymentMap(payment)],
+      'payments': [..._list(data, 'payments'), _paymentMap(payment)],
     };
   });
 
@@ -169,17 +169,69 @@ class FirestoreDuesRepository implements DuesRepository {
     DueCharge charge,
     String paymentId, {
     required UserId by,
-  }) => _change(charge, by, (now, raw) {
+  }) => _change(charge, by, (now, data) {
     if (!now.payments.any((p) => p.id == paymentId)) return null;
     return {
       ..._totals(removeDuePayment(now, paymentId), now),
       // As stored, but for the one taken back.
       'payments': [
-        for (final p in raw)
+        for (final p in _list(data, 'payments'))
           if (p is! Map || p['id'] != paymentId) p,
       ],
     };
   });
+
+  @override
+  Future<void> waivePart(
+    DueCharge charge, {
+    required String id,
+    required int amountCents,
+    required String waivedOn,
+    required UserId by,
+    String note = '',
+  }) => _change(charge, by, (now, data) {
+    // A retry of one already waived.
+    if (now.waivers.any((w) => w.id == id)) return null;
+    final waiver = DueWaiver(
+      id: id,
+      amountCents: amountCents,
+      waivedOn: waivedOn,
+      by: by.value,
+      note: _clip(note, Limits.duePaymentNoteMax),
+    );
+    final next = addDueWaiver(now, waiver);
+    return {
+      'amountCents': next.amountCents,
+      'waivedCents': next.waivedCents,
+      'waivers': [..._list(data, 'waivers'), _waiverMap(waiver)],
+    };
+  });
+
+  @override
+  Future<void> undoWaiver(
+    DueCharge charge,
+    String waiverId, {
+    required UserId by,
+  }) => _change(charge, by, (now, data) {
+    if (!now.waivers.any((w) => w.id == waiverId)) return null;
+    final next = removeDueWaiver(now, waiverId);
+    return {
+      'amountCents': next.amountCents,
+      'waivedCents': next.waivedCents,
+      // As stored, but for the one taken back.
+      'waivers': [
+        for (final w in _list(data, 'waivers'))
+          if (w is! Map || w['id'] != waiverId) w,
+      ],
+      if (next.status != now.status) 'status': next.status.value,
+      // Paid no more: it owes what the waiver was.
+      if (now.paid && next.status != DueStatus.paid) 'paidAt': null,
+    };
+  });
+
+  /// [data]'s [field], a list, as stored.
+  static List<Object?> _list(Map<String, dynamic> data, String field) =>
+      List<Object?>.of(data[field] as List? ?? const []);
 
   @override
   Future<void> setStatus(
@@ -204,14 +256,15 @@ class FirestoreDuesRepository implements DuesRepository {
   });
 
   /// Changes [charge] in a transaction: [change] gets the charge as it is
-  /// now, and its payments as stored, and returns the fields to write, or
-  /// null for nothing to do. One refused because another admin changed the
+  /// now, and as stored (its payments and waivers as they are), and
+  /// returns the fields to write, or null for nothing to do. One refused because another admin changed the
   /// share after it was read is read and made again ([retryRefused]). A
   /// refusal becomes [InvalidInput]; a charge that's gone, [NotFound].
   Future<void> _change(
     DueCharge charge,
     UserId by,
-    Map<String, Object?>? Function(DueCharge now, List<Object?> raw) change,
+    Map<String, Object?>? Function(DueCharge now, Map<String, dynamic> data)
+    change,
   ) => _write(() async {
     try {
       await retryRefused(
@@ -220,10 +273,7 @@ class FirestoreDuesRepository implements DuesRepository {
           final snap = await tx.get(ref);
           final data = snap.data();
           if (data == null) throw const NotFound();
-          final fields = change(
-            dueChargeFromFirestore(snap.id, data),
-            List<Object?>.of(data['payments'] as List? ?? const []),
-          );
+          final fields = change(dueChargeFromFirestore(snap.id, data), data);
           if (fields == null) return;
           tx.update(ref, {
             ...fields,
@@ -255,6 +305,14 @@ class FirestoreDuesRepository implements DuesRepository {
     'paidOn': p.paidOn,
     'by': p.by,
     'note': p.note,
+  };
+
+  static Map<String, Object?> _waiverMap(DueWaiver w) => {
+    'id': w.id,
+    'amountCents': w.amountCents,
+    'waivedOn': w.waivedOn,
+    'by': w.by,
+    'note': w.note,
   };
 
   @override
@@ -396,6 +454,11 @@ DueCharge dueChargeFromFirestore(String id, Map<String, dynamic> x) =>
           if (p is Map) duePaymentFromFirestore(p),
       ],
       recordedCents: (x['paidCents'] as num?)?.toInt(),
+      waivers: [
+        for (final w in x['waivers'] as List? ?? const [])
+          if (w is Map) dueWaiverFromFirestore(w),
+      ],
+      waivedCents: (x['waivedCents'] as num?)?.toInt() ?? 0,
     );
 
 /// Reads one payment on a charge (ARCH §6.2).
@@ -403,6 +466,15 @@ DuePayment duePaymentFromFirestore(Map<Object?, Object?> x) => DuePayment(
   id: x['id'] as String? ?? '',
   amountCents: (x['amountCents'] as num?)?.toInt() ?? 0,
   paidOn: x['paidOn'] as String? ?? '',
+  by: x['by'] as String? ?? '',
+  note: x['note'] as String? ?? '',
+);
+
+/// Reads one waiver on a charge (#175, ARCH §6.2).
+DueWaiver dueWaiverFromFirestore(Map<Object?, Object?> x) => DueWaiver(
+  id: x['id'] as String? ?? '',
+  amountCents: (x['amountCents'] as num?)?.toInt() ?? 0,
+  waivedOn: x['waivedOn'] as String? ?? '',
   by: x['by'] as String? ?? '',
   note: x['note'] as String? ?? '',
 );

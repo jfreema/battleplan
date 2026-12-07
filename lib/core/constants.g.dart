@@ -80,6 +80,7 @@ abstract final class Limits {
   static const int duesChargesMax = 100;
   static const int duePaymentsMax = 50;
   static const int duePaymentNoteMax = 60;
+  static const int dueWaiversMax = 20;
   static const int documentNameMax = 100;
   static const int documentDescriptionMax = 500;
   static const int documentUrlMax = 2000;

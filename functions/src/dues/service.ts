@@ -2,9 +2,10 @@
 // (SPEC DUES-1, DUES-2, ARCH §6.2). A due and its charges change together,
 // in one batch or transaction, so nobody sees a due without its charges, or
 // charges with another due's terms. Recording what each person paid, a part
-// at a time or all at once, and how to pay the team, stay in the app under
-// the rules; an edit keeps every payment, and refuses an amount below what
-// someone already paid. The names on charges follow renames, and a deleted
+// at a time or all at once, waiving part of it (#175), and how to pay the
+// team, stay in the app under the rules; an edit keeps every payment and
+// waiver, and refuses an amount below what someone already paid plus what
+// was waived for them. The names on charges follow renames, and a deleted
 // account's own charges read "Deleted user" (AUTH-10).
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -208,13 +209,26 @@ export interface DuePayment {
   note: string;
 }
 
-/** A charge's status and payments, as stored. */
+/** A charge's status, payments, and what was waived of it (#175), as stored. */
 export interface ShareState {
   status: string;
   amountCents: number;
   payments?: DuePayment[];
   paidCents?: number;
   paidAt?: unknown;
+  waivedCents?: number;
+}
+
+/**
+ * A share's own amount when its due's is [dueCents] (#175): the due's less
+ * what was waived of it, which stays waived. Nothing left at all (its
+ * waivers cover the new amount) is `failed-precondition`, as an amount
+ * below what someone paid is: the admin undoes the waiver first.
+ */
+export function shareAmount(share: Pick<ShareState, 'waivedCents'>, dueCents: number): number {
+  const amount = dueCents - (share.waivedCents ?? 0);
+  if (amount < 1) throw new HttpsError('failed-precondition', 'due-amount-below-paid');
+  return amount;
 }
 
 /** The ID of the payment a share marked paid before payments were recorded becomes. */
@@ -257,9 +271,12 @@ export function reamountShare(
  * Changes a due's terms and copies its title, amount, date, and note to
  * every one of its charges, in one transaction, so a payment recorded at
  * the same moment is never lost or left over the amount. Every payment
- * stays: on a new amount, a share is paid when what was paid covers it, or
- * owed the rest (reamountShare), and an amount below what someone already
- * paid is `failed-precondition`. [addIds] are people to add to it (a player
+ * and waiver stays: each share's amount is the due's less what was waived
+ * of it (shareAmount, #175), so an edit that leaves the amount alone (a
+ * new title) changes no share's; on a new amount, a share is paid when
+ * what was paid covers it, or owed the rest (reamountShare), and an
+ * amount below what someone already paid plus what was waived for them
+ * is `failed-precondition`. [addIds] are people to add to it (a player
  * who joined after it was made), each with a new owed charge, checked as a
  * new due's are; anyone already on it is skipped, nobody is taken off, and
  * the due still charges at most duesChargesMax people.
@@ -289,16 +306,20 @@ export async function editDue(
       added = await payersOf(groupId, isGroup, newIds);
     }
     const now = FieldValue.serverTimestamp();
+    const amounts = new Map<string, number>();
     const reamounted = new Map<string, ReturnType<typeof reamountShare>>();
     for (const c of charges.docs) {
-      if (c.get('amountCents') === terms.amountCents) continue;
-      reamounted.set(c.id, reamountShare(c.data() as ShareState, terms.amountCents, today));
+      const share = c.data() as ShareState;
+      const amount = shareAmount(share, terms.amountCents);
+      amounts.set(c.id, amount);
+      if (share.amountCents === amount) continue;
+      reamounted.set(c.id, reamountShare(share, amount, today));
     }
     tx.update(due.ref, { ...terms, updatedAt: now });
     for (const c of charges.docs) {
       tx.update(c.ref, {
         title: terms.title,
-        amountCents: terms.amountCents,
+        amountCents: amounts.get(c.id),
         dueOn: terms.dueOn,
         note: terms.note,
         ...(reamounted.get(c.id) ?? {}),

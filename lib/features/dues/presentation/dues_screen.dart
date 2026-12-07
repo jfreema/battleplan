@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
@@ -239,7 +240,12 @@ class _DueCard extends ConsumerWidget {
                         ),
                         if (due.dueOn case final on?)
                           Text(
-                            dueDateLine(l10n, on, owed: totals.owedCents > 0),
+                            dueDateLine(
+                              l10n,
+                              on,
+                              owed: totals.owedCents > 0,
+                              today: duesToday(ref),
+                            ),
                             style: duesMuted(c),
                           ),
                         const SizedBox(height: 6),
@@ -291,6 +297,11 @@ class _DueCard extends ConsumerWidget {
     );
   }
 }
+
+/// The lowest amount [c]'s due can have (DUES-1, #175): what they paid
+/// plus what was waived for them, and more than what was waived, so
+/// something is left to owe or be paid.
+int _floor(DueCharge c) => c.waivedCents + max(c.paidCents, 1);
 
 /// A due's shares in a line (DUES-2): "4 of 12 paid · 1 partly paid · $90
 /// left", or "All waived".
@@ -467,9 +478,9 @@ class _MyDues extends ConsumerWidget {
                 _ChargeRow(
                   charge: x,
                   showName: several,
-                  // Its payments, to see: each one's amount, day, who
-                  // recorded it, and note (DUES-2).
-                  onTap: x.payments.isEmpty
+                  // Its payments and what was waived, to see: each one's
+                  // amount, day, who recorded it, and note (DUES-2, #175).
+                  onTap: x.payments.isEmpty && x.waivers.isEmpty
                       ? null
                       : () => unawaited(
                           openShareSheet(
@@ -493,12 +504,13 @@ class _MyDues extends ConsumerWidget {
 
 /// One share, on the page (DUES-2): what it's for (and for whom), where it
 /// stands ("$20 of $45 paid · $25 left"), when it's due, the due's note,
-/// and a pill saying Unpaid, Partly paid, Paid, or Waived, with Past due
-/// under it once the date is over with something still owed (#153).
-/// Screen readers hear one sentence: "Uniform fee, for Luke #7, $25 left
-/// of $45, Due Nov 30, Past due". Admins
-/// tap it to record a payment; whoever owes it, to see its payments.
-class _ChargeRow extends StatelessWidget {
+/// and a pill saying Unpaid, Partly paid, Paid, or Waived, with its date
+/// tag under it while something's left (Due soon, Due today, Overdue, or
+/// Past due, #153, #175). Screen readers hear one sentence: "Uniform fee,
+/// for Luke #7, $25 left of $45, Due Nov 30, Past due". Admins tap it to
+/// record a payment or waive some of it; whoever owes it, to see its
+/// payments and what was waived.
+class _ChargeRow extends ConsumerWidget {
   const new({
     required this.charge,
     this.showName = true,
@@ -515,11 +527,12 @@ class _ChargeRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
     final mine = !admin;
     final dueLine = shareDueLine(l10n, charge);
+    final tag = charge.dateTag(duesToday(ref));
     final sub = [
       [
         if (showName && mine) l10n.duesFor(charge.participantName),
@@ -535,7 +548,7 @@ class _ChargeRow extends StatelessWidget {
       if (!mine) charge.participantName,
       shareSpoken(l10n, charge),
       ?dueLine,
-      if (charge.pastDue(DateTime.now())) l10n.duesStatusPastDue,
+      if (tag != null) dateTagName(l10n, tag),
       if (mine && charge.note.isNotEmpty) charge.note,
     ].join(', ');
     return PageRow(
@@ -919,7 +932,12 @@ class DueDetailScreen extends ConsumerWidget {
                       [
                         formatDues(l10n, due.amountCents),
                         if (due.dueOn case final on?)
-                          dueDateLine(l10n, on, owed: totals.owedCents > 0),
+                          dueDateLine(
+                            l10n,
+                            on,
+                            owed: totals.owedCents > 0,
+                            today: duesToday(ref),
+                          ),
                       ].join(' · '),
                       style: TextStyle(
                         fontFamily: AppFonts.body,
@@ -951,8 +969,12 @@ class DueDetailScreen extends ConsumerWidget {
                             _ChargeRow(
                               charge: x,
                               admin: true,
-                              // On an archived team, only to see payments.
-                              onTap: canEdit || x.payments.isNotEmpty
+                              // On an archived team, only to see payments
+                              // and what was waived.
+                              onTap:
+                                  canEdit ||
+                                      x.payments.isNotEmpty ||
+                                      x.waivers.isNotEmpty
                                   ? () => unawaited(
                                       openShareSheet(
                                         context,
@@ -1226,15 +1248,26 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
     setState(() => _error = error);
     if (error != null || cents == null) return;
     if (editing != null && cents != editing.amountCents) {
-      // Never below what someone already paid (DUES-1, DUES-2).
+      // Never below what someone already paid plus what was waived for
+      // them, nor so low their waivers cover it all (DUES-1, DUES-2, #175).
       final most = charges.isEmpty
           ? null
-          : charges.reduce((a, b) => b.paidCents > a.paidCents ? b : a);
-      if (most != null && most.paidCents > cents) {
+          : charges.reduce((a, b) => _floor(b) > _floor(a) ? b : a);
+      if (most != null && _floor(most) > cents) {
         final name = most.participantName;
-        final paid = formatDues(l10n, most.paidCents);
+        String d(int x) => formatDues(l10n, x);
+        final paid = d(most.paidCents);
         setState(
-          () => _error = most.recordsPayments
+          () => _error = most.waivedCents > 0 && most.paidCents > 0
+              ? l10n.duesAmountBelowWaived(
+                  name,
+                  paid,
+                  d(most.waivedCents),
+                  d(_floor(most)),
+                )
+              : most.waivedCents > 0
+              ? l10n.duesAmountBelowWaivedOnly(name, d(most.waivedCents))
+              : most.recordsPayments
               ? l10n.duesAmountBelowPaid(name, paid)
               // Marked paid before payments were recorded: no payment to
               // undo, so it's marked not paid.
@@ -1242,13 +1275,19 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
         );
         return;
       }
-      // What people paid stays, and they owe the rest: say so first.
+      // What people paid, and what was waived for them, stays: say so
+      // first.
       final paid = charges.where((x) => x.paidCents > 0).length;
-      if (paid > 0) {
+      final waived = charges.any((x) => x.waivedCents > 0);
+      if (paid > 0 || waived) {
         final ok = await showConfirmDialog(
           context,
           title: l10n.duesAmountChangedTitle,
-          message: l10n.duesAmountChangedBody(paid, formatDues(l10n, cents)),
+          message: [
+            if (paid > 0)
+              l10n.duesAmountChangedBody(paid, formatDues(l10n, cents)),
+            if (waived) l10n.duesAmountChangedWaivers,
+          ].join(' '),
           confirmLabel: l10n.save,
           cancelLabel: l10n.cancel,
         );

@@ -86,15 +86,16 @@ class DuesPeopleScreen extends ConsumerWidget {
 
 /// One person across every due: their name and what's left, what they've
 /// paid of what they owe in all, and a row for each due.
-class _Person extends StatelessWidget {
+class _Person extends ConsumerWidget {
   const new({required this.groupId, required this.person});
 
   final GroupId groupId;
   final DuePerson person;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final today = duesToday(ref);
     final c = GumdropColors.of(context);
     String d(int cents) => formatDues(l10n, cents);
     final t = person.totals;
@@ -172,7 +173,8 @@ class _Person extends StatelessWidget {
                   person.name,
                   share.title,
                   shareSpoken(l10n, share),
-                  if (share.pastDue(DateTime.now())) l10n.duesStatusPastDue,
+                  if (share.dateTag(today) case final tag?)
+                    dateTagName(l10n, tag),
                 ].join(', '),
                 leading: Icon(
                   share.paid ? AppIcons.going : AppIcons.payments,

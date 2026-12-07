@@ -8,6 +8,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
@@ -23,6 +24,7 @@ import 'package:battleplan/l10n/gen/app_localizations_en.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +65,7 @@ void main() {
       expect(formatDues(l10n, 4550), r'$45.50');
     });
 
-    test('totals leave out waived shares', () {
+    test('totals leave out waived shares, but for what was waived', () {
       DueCharge c(DueStatus s) => DueCharge(
         id: 'x',
         groupId: const GroupId('a'),
@@ -88,6 +90,7 @@ void main() {
         chargedCents: 3000,
         paidCents: 1000,
         owedCents: 2000,
+        waivedCents: 1000,
       ));
       expect(venmoUser('@thunder-u14'), 'thunder-u14');
       expect(cashTag(r'$Thunder'), 'Thunder');
@@ -166,6 +169,7 @@ void main() {
           chargedCents: 4500 * 3 + 1000,
           paidCents: 2000 + 4500 + 1000,
           owedCents: 2500 + 4500,
+          waivedCents: 3500,
         ));
       });
 
@@ -234,6 +238,166 @@ void main() {
           DueStatus.owed,
         );
         expect(unwaivedStatus(c(status: DueStatus.waived)), DueStatus.owed);
+      });
+
+      group('waiving part (#175)', () {
+        const w = DueWaiver(
+          id: 'waive-1',
+          amountCents: 1000,
+          waivedOn: '2026-12-07',
+          by: 'coach',
+          note: 'Sibling discount',
+        );
+        DueCharge waived(DueCharge x, List<int> parts) {
+          var next = x;
+          for (final (i, cents) in parts.indexed) {
+            final r = addDueWaiver(
+              next,
+              w.copyWith(id: 'waive-$i', amountCents: cents),
+            );
+            next = next.copyWith(
+              waivers: r.waivers,
+              waivedCents: r.waivedCents,
+              amountCents: r.amountCents,
+              status: r.status,
+            );
+          }
+          return next;
+        }
+
+        test("lowers the share's amount, keeps the waiver, and owes the rest; "
+            'a waived part alone is not paid', () {
+          final next = addDueWaiver(c(), w);
+          expect(
+            (next.amountCents, next.waivedCents, next.status),
+            (3500, 1000, DueStatus.owed),
+          );
+          expect(next.waivers.single, w);
+          final share = waived(c(), [1000]);
+          expect(share.fullCents, 4500);
+          expect(share.owedCents, 3500);
+          expect(share.state, DueShareState.owes);
+          expect(share.partlyPaid, isFalse);
+          // A retry changes nothing.
+          final again = addDueWaiver(share, w.copyWith(id: 'waive-0'));
+          expect((again.amountCents, again.waivers.length), (3500, 1));
+          // Paid against the lowered amount: paid in full.
+          final paid = addDuePayment(
+            share,
+            const DuePayment(id: 'p', amountCents: 3500, paidOn: '2026-12-08'),
+          );
+          expect(paid.status, DueStatus.paid);
+        });
+
+        test('less than what is left, only while owed, and at most '
+            '${Limits.dueWaiversMax}, apart from the payments', () {
+          for (final (charge, amount, why) in [
+            (c(), 4500, DuePaymentRefusal.tooMuch),
+            (c(paid: [2000]), 2500, DuePaymentRefusal.tooMuch),
+            (c(), 0, DuePaymentRefusal.tooMuch),
+            (c(status: DueStatus.paid), 100, DuePaymentRefusal.nothingLeft),
+            (c(status: DueStatus.waived), 100, DuePaymentRefusal.nothingLeft),
+            (
+              waived(c(amount: 100000), List.filled(Limits.dueWaiversMax, 1)),
+              1,
+              DuePaymentRefusal.full,
+            ),
+          ]) {
+            expect(
+              () => addDueWaiver(
+                charge,
+                w.copyWith(id: 'waive-new', amountCents: amount),
+              ),
+              throwsA(why),
+            );
+          }
+          expect(
+            addDueWaiver(
+              c(paid: [2000]),
+              w.copyWith(amountCents: 2499),
+            ).amountCents,
+            2001,
+          );
+          // A full list of payments takes a waiver still.
+          final payments = c(
+            amount: 100000,
+            paid: List.filled(Limits.duePaymentsMax, 1),
+          );
+          expect(addDueWaiver(payments, w).waivers, hasLength(1));
+        });
+
+        test('taken back, the amount goes back up and a paid share owes it; '
+            'a waived one stays waived', () {
+          final paid = waived(c(), [1000, 500]).copyWith(
+            status: DueStatus.paid,
+            payments: const [
+              DuePayment(id: 'p', amountCents: 3000, paidOn: '2026-12-08'),
+            ],
+            recordedCents: 3000,
+          );
+          final next = removeDueWaiver(paid, 'waive-0');
+          expect(next.waivers.map((x) => x.id), ['waive-1']);
+          expect(
+            (next.amountCents, next.waivedCents, next.status),
+            (4000, 500, DueStatus.owed),
+          );
+          expect(
+            removeDueWaiver(
+              waived(c(), [1000]).copyWith(status: DueStatus.waived),
+              'waive-0',
+            ).status,
+            DueStatus.waived,
+          );
+          final same = removeDueWaiver(paid, 'gone');
+          expect((same.amountCents, same.status), (3000, DueStatus.paid));
+        });
+
+        test('totals keep what was waived apart from what was paid', () {
+          final t = dueTotals([
+            waived(c(paid: [2000]), [1000]),
+            waived(c(), [500]).copyWith(status: DueStatus.waived),
+            c(),
+          ]);
+          expect(t, (
+            paid: 0,
+            partly: 1,
+            count: 2,
+            chargedCents: 3500 + 4500,
+            paidCents: 2000,
+            owedCents: 1500 + 4500,
+            waivedCents: 1000 + 4500,
+          ));
+        });
+
+        test('in words, for the row and for screen readers', () {
+          final l10n = AppLocalizationsEn();
+          final owes = waived(c(), [1000]);
+          expect(shareLine(l10n, owes), r'$10 waived · $35 left');
+          expect(shareSpoken(l10n, owes), r'$35 unpaid, $10 waived');
+          final partly = waived(c(paid: [2000]), [1000]);
+          expect(
+            shareLine(l10n, partly),
+            r'$20 of $35 paid · $15 left · $10 waived',
+          );
+          expect(shareSpoken(l10n, partly), r'$15 left of $35, $10 waived');
+          final paid = owes.copyWith(
+            status: DueStatus.paid,
+            payments: const [
+              DuePayment(id: 'p', amountCents: 3500, paidOn: '2026-12-08'),
+            ],
+            recordedCents: 3500,
+          );
+          expect(shareLine(l10n, paid), r'$35 paid · $10 waived');
+          expect(shareSpoken(l10n, paid), r'$35 paid, $10 waived');
+          // All of the rest let go: the due's whole amount.
+          final rest = partly.copyWith(status: DueStatus.waived);
+          expect(shareLine(l10n, rest), r'$20 of $45 paid · rest waived');
+          expect(shareSpoken(l10n, rest), r'$20 paid, rest waived');
+          expect(
+            shareLine(l10n, owes.copyWith(status: DueStatus.waived)),
+            r'$45',
+          );
+        });
       });
 
       test('each person across every due, who owes most first', () {
@@ -326,17 +490,39 @@ void main() {
       expect(venmoUser('https://venmo.com/'), '');
     });
 
-    test('a due date has passed once its day is over', () {
-      final today = DateTime(2026, 11, 6, 9);
-      expect(duePassed('2026-11-05', today), isTrue);
-      expect(duePassed('2026-11-06', today), isFalse);
-      expect(duePassed('2026-12-01', today), isFalse);
-      expect(duePassed('soon', today), isFalse);
+    test("a due's date tag, by the date on the phone (#175)", () {
+      for (final (today, tag) in [
+        (DateTime(2026, 12, 7, 9), null),
+        (DateTime(2026, 12, 8), DueDateTag.dueSoon),
+        (DateTime(2026, 12, 14, 23, 59), DueDateTag.dueSoon),
+        (DateTime(2026, 12, 15), DueDateTag.dueToday),
+        (DateTime(2026, 12, 15, 23, 59), DueDateTag.dueToday),
+        (DateTime(2026, 12, 16), DueDateTag.overdue),
+        (DateTime(2026, 12, 24, 23), DueDateTag.overdue),
+        (DateTime(2026, 12, 25), DueDateTag.pastDue),
+        (DateTime(2027, 6), DueDateTag.pastDue),
+      ]) {
+        expect(dueDateTag('2026-12-15', today), tag, reason: '$today');
+      }
+      // A clock change in between is never a day (US time ends Nov 1).
+      expect(
+        dueDateTag('2026-11-08', DateTime(2026, 11, 1, 12)),
+        DueDateTag.dueSoon,
+      );
+      expect(
+        dueDateTag('2026-11-01', DateTime(2026, 11, 10, 23)),
+        DueDateTag.overdue,
+      );
+      expect(
+        dueDateTag('2026-11-01', DateTime(2026, 11, 11, 0, 1)),
+        DueDateTag.pastDue,
+      );
+      expect(dueDateTag('soon', DateTime(2026, 12, 7)), isNull);
     });
 
-    test('a share is past due once its day is over with something still '
-        'owed, all of it or the rest (#153)', () {
-      final today = DateTime(2026, 11, 6, 9);
+    test("a share's date tag shows only while something's left on it, all of "
+        'it or the rest (#153, #175)', () {
+      final today = DateTime(2026, 11, 20, 9);
       DueCharge on(String? day, {DueStatus status = DueStatus.owed}) =>
           DueCharge(
             id: 'd0_emma',
@@ -356,20 +542,19 @@ void main() {
         ],
         recordedCents: 2000,
       );
-      expect(on('2026-11-05').pastDue(today), isTrue);
-      expect(partlyOn('2026-11-05').pastDue(today), isTrue);
-      expect(on('2026-11-06').pastDue(today), isFalse);
-      expect(partlyOn('2026-12-01').pastDue(today), isFalse);
-      expect(on(null).pastDue(today), isFalse);
-      expect(on('2026-11-05', status: DueStatus.paid).pastDue(today), isFalse);
-      expect(
-        on('2026-11-05', status: DueStatus.waived).pastDue(today),
-        isFalse,
-      );
+      expect(on('2026-11-05').dateTag(today), DueDateTag.pastDue);
+      expect(partlyOn('2026-11-05').dateTag(today), DueDateTag.pastDue);
+      expect(on('2026-11-15').dateTag(today), DueDateTag.overdue);
+      expect(partlyOn('2026-11-20').dateTag(today), DueDateTag.dueToday);
+      expect(on('2026-11-27').dateTag(today), DueDateTag.dueSoon);
+      expect(partlyOn('2026-12-01').dateTag(today), isNull);
+      expect(on(null).dateTag(today), isNull);
+      expect(on('2026-11-05', status: DueStatus.paid).dateTag(today), isNull);
+      expect(on('2026-11-05', status: DueStatus.waived).dateTag(today), isNull);
       // Paid in full by payments, though still marked owed: nothing left.
       expect(
-        on('2026-11-05').copyWith(recordedCents: 4500).pastDue(today),
-        isFalse,
+        on('2026-11-05').copyWith(recordedCents: 4500).dateTag(today),
+        isNull,
       );
     });
 
@@ -431,10 +616,16 @@ void main() {
     amountCents: 4500,
   );
 
+  /// The date on the phone, for the dues' date tags (#175).
+  List<Override> on(DateTime? today) => [
+    if (today != null) clockProvider.overrideWithValue(() => today),
+  ];
+
   Future<void> pumpCoach(
     WidgetTester tester,
     FakeDuesRepository dues, {
     MemberRole role = MemberRole.owner,
+    DateTime? today,
   }) => pumpApp(
     tester,
     auth: FakeAuthRepository(user: coach),
@@ -442,6 +633,7 @@ void main() {
     memberships: [testMembership('a', 'coach', role: role)],
     playerRepo: players,
     duesRepo: dues,
+    overrides: on(today),
   );
 
   testWidgets('editing changes the due and never adds one', (tester) async {
@@ -753,6 +945,7 @@ void main() {
     FakePlayerRepository? playerRepo,
     FakeLinkOpener? linkOpener,
     Size size = const Size(400, 1600),
+    DateTime? today,
   }) => pumpApp(
     tester,
     auth: FakeAuthRepository(user: coach),
@@ -765,6 +958,7 @@ void main() {
     duesRepo: dues,
     linkOpener: linkOpener,
     size: size,
+    overrides: on(today),
   );
 
   DueCharge memberShare(String uid, String name, {String due = 'dO'}) =>
@@ -1419,7 +1613,7 @@ void main() {
       await go(tester, '/g/a/dues/d0');
       expect(
         find.text(
-          'Tap someone to record a payment, mark them paid, or waive the rest.',
+          "Tap someone to record a payment, mark them paid, or waive some or all of what's left.",
         ),
         findsOneWidget,
       );
@@ -1738,8 +1932,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Someone has already paid more than that. Undo a payment on their '
-          'share first.',
+          'Someone has already paid, or has waived, more than that. Undo a '
+          'payment or a waiver on their share first.',
         ),
         findsOneWidget,
       );
@@ -1832,6 +2026,359 @@ void main() {
         find.text(r'For Emma #7 · $20 of $45 paid · $25 left · Partly paid'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('waiving part of a share (#175)', () {
+    Finder inDialog(Finder f) =>
+        find.descendant(of: find.byType(AlertDialog), matching: f);
+
+    DueCharge withWaiver(DueCharge c, int cents, {String note = ''}) =>
+        c.copyWith(
+          amountCents: c.amountCents - cents,
+          waivedCents: c.waivedCents + cents,
+          waivers: [
+            ...c.waivers,
+            DueWaiver(
+              id: 'waive-$cents',
+              amountCents: cents,
+              waivedOn: '2026-12-07',
+              by: 'coach',
+              note: note,
+            ),
+          ],
+        );
+
+    testWidgets('an admin waives part, like a sibling discount: the share '
+        'owes less, keeps the waiver, and can take it back', (tester) async {
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms)
+        ..charges.addAll([share('emma', 'Emma #7'), share('liam', 'Liam #9')]);
+      await pumpCoach(tester, dues, today: DateTime(2026, 12, 7, 9));
+      await go(tester, '/g/a/dues/d0');
+      tester.takeAnnouncements();
+      await tester.tap(find.text('Emma #7'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("Lowers what's owed, like a sibling discount"),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Waive part'));
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text(r'Less than $45')), findsOneWidget);
+      expect(inDialog(find.text('Like "Sibling discount"')), findsOneWidget);
+      expect(
+        inDialog(find.text('Whoever owes it can see this too.')),
+        findsOneWidget,
+      );
+      // All of what's left is Waive, not a part.
+      await tester.enterText(inDialog(find.byType(TextField)).at(0), '45');
+      await tester.tap(
+        inDialog(find.widgetWithText(FilledButton, 'Waive part')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        inDialog(
+          find.text(
+            r'Enter less than the $45 left. To let all of it go, use Waive.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(dues.calls, isEmpty);
+      await tester.enterText(inDialog(find.byType(TextField)).at(0), '10');
+      await tester.enterText(
+        inDialog(find.byType(TextField)).at(1),
+        'Sibling discount',
+      );
+      await tester.tap(
+        inDialog(find.widgetWithText(FilledButton, 'Waive part')),
+      );
+      await tester.pumpAndSettle();
+      expect(dues.calls, ['waive part d0_emma 1000 Sibling discount']);
+      expect(find.byType(AlertDialog), findsNothing);
+      final emma = dues.charges.first;
+      expect((emma.amountCents, emma.waivedCents), (3500, 1000));
+      expect(emma.waivers.single.waivedOn, '2026-12-07');
+      // Still Unpaid: a waived part isn't paid.
+      expect(find.text(r'$10 waived · $35 left'), findsOneWidget);
+      expect(find.text('Unpaid'), findsNWidgets(2));
+      expect(find.text('Partly paid'), findsNothing);
+      expect(find.text(r'0 of 2 paid · $80 left'), findsOneWidget);
+      // Waived apart from what was paid.
+      expect(find.text('WAIVED'), findsOneWidget);
+      expect(
+        tester.takeAnnouncements(),
+        contains(
+          isAccessibilityAnnouncement(r'Emma #7: $35 unpaid, $10 waived'),
+        ),
+      );
+
+      // Paid against what's left, it's paid in full.
+      await tester.tap(find.text('Emma #7'));
+      await tester.pumpAndSettle();
+      expect(find.text('Waived'), findsOneWidget);
+      expect(find.text(r'$10 waived · Dec 7'), findsOneWidget);
+      expect(find.text('Waived by coach\nSibling discount'), findsOneWidget);
+      expect(find.text('Waive the rest'), findsOneWidget);
+      await tester.tap(find.text('Mark paid in full'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$35 paid · $10 waived'), findsOneWidget);
+      expect(dues.charges.first.status, DueStatus.paid);
+
+      // Taken back, it owes the $10 again.
+      await tester.tap(find.text('Emma #7'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(r'Undo the $10 waiver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo this waiver?'), findsOneWidget);
+      expect(find.text(r'Emma #7 owes $10 more again.'), findsOneWidget);
+      await tester.tap(find.text('Undo waiver'));
+      await tester.pumpAndSettle();
+      expect(
+        dues.calls.last,
+        'undo waiver d0_emma waive-0'.replaceFirst(
+          'waive-0',
+          emma.waivers.single.id,
+        ),
+      );
+      expect(find.text(r'$35 of $45 paid · $10 left'), findsOneWidget);
+      expect(dues.charges.first.status, DueStatus.owed);
+      expect(find.text('WAIVED'), findsNothing);
+    });
+
+    testWidgets('Waive part is only for what is still owed, with more than a '
+        'cent left', (tester) async {
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms)
+        ..charges.addAll([
+          share('emma', 'Emma #7').copyWith(status: DueStatus.waived),
+          share('liam', 'Liam #9').copyWith(amountCents: 1),
+        ]);
+      await pumpCoach(tester, dues);
+      await go(tester, '/g/a/dues/d0');
+      for (final name in ['Emma #7', 'Liam #9']) {
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        expect(find.text('Waive part'), findsNothing, reason: name);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('at the most waivers a share holds, it says so', (
+      tester,
+    ) async {
+      var emma = share('emma', 'Emma #7').copyWith(amountCents: 100000);
+      for (var i = 0; i < Limits.dueWaiversMax; i++) {
+        emma = withWaiver(emma, 1).copyWith(
+          waivers: [
+            for (final (j, w) in withWaiver(emma, 1).waivers.indexed)
+              w.copyWith(id: 'waive-$j'),
+          ],
+        );
+      }
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms.copyWith(amountCents: 100000))
+        ..charges.add(emma);
+      await pumpCoach(tester, dues);
+      await go(tester, '/g/a/dues/d0');
+      await tester.tap(find.text('Emma #7'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Waive part'));
+      await tester.pumpAndSettle();
+      await tester.enterText(inDialog(find.byType(TextField)).at(0), '5');
+      await tester.tap(
+        inDialog(find.widgetWithText(FilledButton, 'Waive part')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        inDialog(
+          find.text(
+            'This share has ${Limits.dueWaiversMax} waivers, the most it can '
+            'hold. Undo one and waive both together, or waive the rest.',
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a guardian sees what was waived and its note, and changes '
+        'nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      final dues = FakeDuesRepository()
+        ..charges.add(
+          withWaiver(share('emma', 'Emma #7'), 1000, note: 'Sibling discount'),
+        );
+      await pumpDues(tester, dues, playerRepo: linkedToEmma());
+      await go(tester, '/g/a/dues');
+      expect(find.text(r'$35 owed'), findsOneWidget);
+      expect(find.text(r'$10 waived · $35 left'), findsOneWidget);
+      // With only a waiver, the share still opens to show it.
+      expect(
+        tester.getSemantics(find.text('Uniform fee')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      await tester.tap(find.text('Uniform fee'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$10 waived · Dec 7'), findsOneWidget);
+      expect(
+        find.text('Waived by Coach Lee\nSibling discount'),
+        findsOneWidget,
+      );
+      expect(find.text('Waive part'), findsNothing);
+      expect(find.byTooltip(r'Undo the $10 waiver'), findsNothing);
+      expect(dues.calls, isEmpty);
+      handle.dispose();
+    });
+
+    testWidgets("editing the due keeps each person's waiver, and never goes "
+        'below what was paid plus waived', (tester) async {
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms)
+        ..charges.addAll([
+          withWaiver(
+            share('emma', 'Emma #7').copyWith(
+              payments: const [
+                DuePayment(id: 'p', amountCents: 2000, paidOn: '2026-12-01'),
+              ],
+              recordedCents: 2000,
+            ),
+            1000,
+          ),
+          withWaiver(share('liam', 'Liam #9'), 500),
+        ]);
+      await pumpCoach(tester, dues);
+      await go(tester, '/g/a/dues/d0/edit');
+      Finder amount() => find.byType(TextField).at(1);
+      await tester.enterText(amount(), '29.99');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          r'Emma #7 has paid $20, and $10 of their share is waived. Undo a '
+          r'payment or the waiver first, or keep the amount at least $30.',
+        ),
+        findsOneWidget,
+      );
+      expect(dues.calls, isEmpty);
+      await tester.enterText(amount(), '50');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          '1 person has paid some or all of it. What they paid stays '
+          r'recorded, and anyone who paid less than $50 will owe the rest. '
+          'What was waived for anyone stays waived, so they owe the new '
+          'amount less that.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Save').last);
+      await tester.pumpAndSettle();
+      expect(dues.calls, ['edit d0 Uniform fee 5000']);
+      expect([for (final c in dues.charges) c.amountCents], [4000, 4500]);
+      expect([for (final c in dues.charges) c.waivedCents], [1000, 500]);
+    });
+
+    testWidgets('a waiver that would cover the new amount is said so', (
+      tester,
+    ) async {
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms)
+        ..charges.add(withWaiver(share('liam', 'Liam #9'), 4000));
+      await pumpCoach(tester, dues);
+      await go(tester, '/g/a/dues/d0/edit');
+      await tester.enterText(find.byType(TextField).at(1), '40');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          r"$40 of Liam #9's share is waived. Undo the waiver first, or keep "
+          'the amount more than that.',
+        ),
+        findsOneWidget,
+      );
+      expect(dues.calls, isEmpty);
+    });
+  });
+
+  group('date tags (#175)', () {
+    // Due Dec 15, by the date on the phone.
+    FakeDuesRepository fall() => FakeDuesRepository()
+      ..dues.add(uniforms.copyWith(dueOn: '2026-12-15'))
+      ..charges.addAll([
+        share('emma', 'Emma #7').copyWith(dueOn: '2026-12-15'),
+        share(
+          'liam',
+          'Liam #9',
+        ).copyWith(dueOn: '2026-12-15', status: DueStatus.paid),
+      ]);
+
+    for (final (today, tag, line) in [
+      (DateTime(2026, 12, 7), null, 'Due Dec 15'),
+      (DateTime(2026, 12, 8), 'Due soon', 'Due Dec 15'),
+      (DateTime(2026, 12, 14), 'Due soon', 'Due Dec 15'),
+      (DateTime(2026, 12, 15, 20), 'Due today', 'Due Dec 15'),
+      (DateTime(2026, 12, 16), 'Overdue', 'Due Dec 15'),
+      (DateTime(2026, 12, 24), 'Overdue', 'Due Dec 15'),
+      (DateTime(2026, 12, 25), 'Past due', 'Past due since Dec 15'),
+    ]) {
+      testWidgets('on ${dayKey(today)}: ${tag ?? 'no tag'}, under Unpaid, '
+          'and none on the one paid', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpCoach(tester, fall(), today: today);
+        await go(tester, '/g/a/dues');
+        expect(find.text(line), findsOneWidget);
+        await go(tester, '/g/a/dues/d0');
+        // The due's line, and Emma's own date while it isn't Past due.
+        expect(
+          find.text('\$45 · $line'),
+          tag == 'Past due' ? findsOneWidget : findsNWidgets(2),
+        );
+        for (final other in ['Due soon', 'Due today', 'Overdue', 'Past due']) {
+          expect(
+            find.text(other),
+            other == tag ? findsOneWidget : findsNothing,
+            reason: other,
+          );
+        }
+        if (tag != null) {
+          expect(
+            tester.getTopLeft(find.text(tag)).dy,
+            greaterThan(tester.getTopLeft(find.text('Unpaid')).dy),
+          );
+          expect(
+            find.bySemanticsLabel('Emma #7, \$45 unpaid, Due Dec 15, $tag'),
+            findsOneWidget,
+          );
+        }
+        handle.dispose();
+      });
+    }
+
+    testWidgets('a partly paid share is tagged too; one waived is not', (
+      tester,
+    ) async {
+      final repo = fall()
+        ..charges.add(
+          share(
+            'ava',
+            'Ava #12',
+          ).copyWith(dueOn: '2026-12-15', status: DueStatus.waived),
+        );
+      repo.charges[0] = repo.charges[0].copyWith(
+        payments: const [
+          DuePayment(id: 'p', amountCents: 2000, paidOn: '2026-12-01'),
+        ],
+        recordedCents: 2000,
+      );
+      await pumpCoach(tester, repo, today: DateTime(2026, 12, 15));
+      await go(tester, '/g/a/dues/d0');
+      expect(find.text('Partly paid'), findsOneWidget);
+      expect(find.text('Due today'), findsOneWidget);
+      await go(tester, '/g/a/dues/people');
+      expect(find.text('Due today'), findsOneWidget);
     });
   });
 

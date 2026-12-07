@@ -412,6 +412,121 @@ void main() {
     );
   });
 
+  group('waiving part of a share (#175)', () {
+    Future<Map<String, dynamic>> doc(
+      FakeFirebaseFirestore db,
+      String id,
+    ) async => (await db.doc('dueCharges/$id').get()).data()!;
+
+    test("lowers the share's amount and keeps the waiver, from the share as "
+        'it is now; taken back, the amount goes back up', () async {
+      final db = FakeFirebaseFirestore();
+      final repo = FirestoreDuesRepository(db, FakeFunctions());
+      await db.doc('dueCharges/d1_emma').set(charge('d1', 'emma'));
+      final stale = (await repo.watchDueCharges(g, 'd1').first).single;
+      await repo.waivePart(
+        stale,
+        id: 'waive-aaaaaaaa',
+        amountCents: 1000,
+        waivedOn: '2026-12-07',
+        note: '  Sibling discount  ',
+        by: by,
+      );
+      var x = await doc(db, 'd1_emma');
+      expect(x['waivers'], [
+        {
+          'id': 'waive-aaaaaaaa',
+          'amountCents': 1000,
+          'waivedOn': '2026-12-07',
+          'by': 'coach',
+          'note': 'Sibling discount',
+        },
+      ]);
+      expect(
+        (x['amountCents'], x['waivedCents'], x['status']),
+        (3500, 1000, 'owed'),
+      );
+      expect(x.containsKey('payments'), isFalse);
+      // A retry waives nothing more.
+      await repo.waivePart(
+        stale,
+        id: 'waive-aaaaaaaa',
+        amountCents: 1000,
+        waivedOn: '2026-12-07',
+        by: by,
+      );
+      expect((await doc(db, 'd1_emma'))['amountCents'], 3500);
+      // All of the $35 left now, though the stale copy shows $45.
+      await expectLater(
+        repo.waivePart(
+          stale,
+          id: 'waive-bbbbbbbb',
+          amountCents: 3500,
+          waivedOn: '2026-12-07',
+          by: by,
+        ),
+        throwsA(
+          isA<InvalidInput>().having((e) => e.message, 'message', 'tooMuch'),
+        ),
+      );
+      // Read back, with the waiver beside it.
+      final read = (await repo.watchDueCharges(g, 'd1').first).single;
+      expect(
+        (read.amountCents, read.waivedCents, read.fullCents),
+        (3500, 1000, 4500),
+      );
+      expect(read.waivers.single.note, 'Sibling discount');
+
+      // Paid in full against the lowered amount, then the waiver taken
+      // back: it owes the $10 again.
+      await repo.recordPayment(
+        read,
+        id: 'pay-aaaaaaaa',
+        paidOn: '2026-12-08',
+        by: by,
+      );
+      x = await doc(db, 'd1_emma');
+      expect((x['status'], x['paidCents']), ('paid', 3500));
+      expect(x['paidAt'], isNotNull);
+      await repo.undoWaiver(stale, 'waive-aaaaaaaa', by: by);
+      x = await doc(db, 'd1_emma');
+      expect(x['waivers'], isEmpty);
+      expect(
+        (x['amountCents'], x['waivedCents'], x['status']),
+        (4500, 0, 'owed'),
+      );
+      expect(x['paidAt'], isNull);
+      // One already taken back changes nothing.
+      await repo.undoWaiver(stale, 'waive-aaaaaaaa', by: by);
+      expect((await doc(db, 'd1_emma'))['amountCents'], 4500);
+    });
+
+    test('a waived share stays waived when a waiver is taken back', () async {
+      final db = FakeFirebaseFirestore();
+      final repo = FirestoreDuesRepository(db, FakeFunctions());
+      await db.doc('dueCharges/d1_emma').set({
+        ...charge('d1', 'emma'),
+        'status': 'waived',
+        'amountCents': 3500,
+        'waivedCents': 1000,
+        'waivers': [
+          {
+            'id': 'waive-aaaaaaaa',
+            'amountCents': 1000,
+            'waivedOn': '2026-12-07',
+            'by': 'coach',
+            'note': '',
+          },
+        ],
+      });
+      final share = (await repo.watchDueCharges(g, 'd1').first).single;
+      await repo.undoWaiver(share, 'waive-aaaaaaaa', by: by);
+      final x = await doc(db, 'd1_emma');
+      expect((x['amountCents'], x['status']), (4500, 'waived'));
+      expect(x.containsKey('paidAt'), isTrue);
+    });
+  });
+
   test('past the limit, the newest dues show, newest first', () async {
     final db = FakeFirebaseFirestore();
     final repo = FirestoreDuesRepository(db, FakeFunctions());

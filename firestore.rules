@@ -1125,7 +1125,8 @@ service cloud.firestore {
     // ask its players, or a basic group's members, to pay, and who paid.
     // No money moves through the app: admins, and coaches, share how to
     // pay (duesPayments); admins record what each person paid, all at once
-    // or a part at a time, or waive it. The team's admins, and super admins
+    // or a part at a time, or waive it, all of what's left or a part of it
+    // (#175). The team's admins, and super admins
     // (§3), see every due and charge; everyone else sees only their own
     // charge, or their player's, so nobody learns what someone else owes or
     // paid. Dues and their charges are created, edited, and deleted only by
@@ -1170,18 +1171,21 @@ service cloud.firestore {
     // One person's share of a due, whose ID is the due's and the person's
     // (dueId_participantId): a player on a team, or a member of a basic
     // group. Its admins record what was paid, mark it owed again, or waive
-    // it.
+    // it, or waive a part of it (#175).
     match /dueCharges/{chargeId} {
       allow get: if dueChargeReader(resource.data);
       allow list: if boundedQuery() && dueChargeReader(resource.data);
       // Created, re-termed, and deleted with their due by the callables.
       allow create, delete: if false;
-      // Admins record a payment, take one back, or change the status;
+      // Admins record a payment, take one back, change the status, or
+      // waive a part or take a waiver back, which moves the amount;
       // everything else stays.
       allow update: if duesAdmin(resource.data.groupId)
-        && onlyChanges(['status', 'paidAt', 'payments', 'paidCents', 'updatedBy', 'updatedAt'])
+        && onlyChanges(['status', 'paidAt', 'payments', 'paidCents', 'amountCents',
+                        'waivers', 'waivedCents', 'updatedBy', 'updatedAt'])
         && validDueCharge(incoming())
-        && duePaymentsChangeOk(resource.data, incoming());
+        && duePaymentsChangeOk(resource.data, incoming())
+        && dueWaiversChangeOk(resource.data, incoming());
     }
 
     // Who sees a charge: the team's admins and super admins (archived teams
@@ -1204,12 +1208,15 @@ service cloud.firestore {
     // their total, from 0 up to the charge's amount: Paid when that's all
     // of it, owed (partly paid) when it's less, or waived, the rest let go.
     // A charge without them is from before payments were recorded, where
-    // Paid means paid in full.
+    // Paid means paid in full. Once a part is waived (#175), the charge has
+    // its waivers, at most 20 (Limits.dueWaiversMax), and waivedCents,
+    // their total, which its amount is lowered by.
     function validDueCharge(c) {
       let fields = ['groupId', 'dueId', 'title', 'amountCents', 'dueOn', 'participantType',
                     'participantId', 'participantName', 'status', 'paidAt',
                     'updatedBy', 'updatedAt'];
-      return c.keys().hasAll(fields) && c.keys().hasOnly(fields.concat(['note', 'payments', 'paidCents']))
+      return c.keys().hasAll(fields)
+        && c.keys().hasOnly(fields.concat(['note', 'payments', 'paidCents', 'waivers', 'waivedCents']))
         && (!('note' in c) || (c.note is string && c.note.size() <= 280))
         && dueTermsOk(c)
         && c.participantId is string
@@ -1221,6 +1228,10 @@ service cloud.firestore {
             || (c.payments is list && c.payments.size() <= 50
                 && c.paidCents is int && c.paidCents >= 0 && c.paidCents <= c.amountCents
                 && (c.status == 'waived' || ((c.status == 'paid') == (c.paidCents == c.amountCents)))))
+        && (('waivers' in c) == ('waivedCents' in c))
+        && (!('waivers' in c)
+            || (c.waivers is list && c.waivers.size() <= 20
+                && c.waivedCents is int && c.waivedCents >= 0))
         && c.updatedBy == uid()
         && c.updatedAt == request.time;
     }
@@ -1263,6 +1274,54 @@ service cloud.firestore {
         || (now.size() == was.size() - 1 && gone.size() == 1
             && was.removeAll(gone) == now
             && paidNow == paidWas - gone[0].amountCents);
+    }
+
+    // One part of a share waived as an admin records it (#175): an ID (the
+    // app's, 8 to 40 characters), a whole number of cents from 1 up, the
+    // day it was waived ('YYYY-MM-DD'), who waived it (them), and a note
+    // of up to 60 characters, maybe empty, which whoever owes it reads.
+    function dueWaiverOk(w) {
+      return w is map
+        && w.keys().hasAll(['id', 'amountCents', 'waivedOn', 'by', 'note'])
+        && w.keys().hasOnly(['id', 'amountCents', 'waivedOn', 'by', 'note'])
+        && w.id is string && w.id.size() >= 8 && w.id.size() <= 40
+        && w.amountCents is int && w.amountCents >= 1
+        && w.waivedOn is string && w.waivedOn.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && w.by == uid()
+        && w.note is string && w.note.size() <= 60;
+    }
+
+    // What a write does to a charge's waivers and amount (#175): nothing
+    // to either; or one waiver added at the end of an owed charge's list
+    // with its payments as they were, the amount down by it and
+    // waivedCents up by it, less than what was left, so it stays owed
+    // (waiving all of what's left is the status Waived); or one taken out,
+    // the rest unchanged and in order, the amount back up by it and
+    // waivedCents down by it. So the amount plus waivedCents is always the
+    // due's, as saveDue set it. As with payments, a write made from an
+    // older copy of the list is refused, and the app tries again on the
+    // newer one.
+    function dueWaiversChangeOk(b, a) {
+      let was = b.get('waivers', []);
+      let now = a.get('waivers', []);
+      let waivedWas = b.get('waivedCents', 0);
+      let waivedNow = a.get('waivedCents', 0);
+      let gone = was.removeAll(now);
+      return (now == was && waivedNow == waivedWas && a.amountCents == b.amountCents)
+        || (b.status == 'owed' && a.status == 'owed'
+            && a.get('payments', []) == b.get('payments', [])
+            && now.size() == was.size() + 1
+            && (was.size() == 0 || now[0:was.size()] == was)
+            && dueWaiverOk(now[was.size()])
+            && !(now[was.size()] in was)
+            && waivedNow == waivedWas + now[was.size()].amountCents
+            && a.amountCents == b.amountCents - now[was.size()].amountCents
+            && a.amountCents > a.get('paidCents', 0))
+        || (a.get('payments', []) == b.get('payments', [])
+            && now.size() == was.size() - 1 && gone.size() == 1
+            && was.removeAll(gone) == now
+            && waivedNow == waivedWas - gone[0].amountCents
+            && a.amountCents == b.amountCents + gone[0].amountCents);
     }
 
     // How to pay the team, one doc per team named by its ID: Venmo, Cash

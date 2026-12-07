@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/env.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/about_battleplan.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
@@ -243,6 +244,104 @@ FakeDuesRepository sceneDues() {
           recordedCents: payments?.fold<int>(0, (a, p) => a + p.amountCents),
         ),
       );
+    }
+  }
+  return repo;
+}
+
+/// The morning the tag scene is drawn on (#175): Monday, Dec 7, 2026.
+final sceneTagsToday = DateTime(2026, 12, 7, 10);
+
+/// Every tag a share can have (#175), on [sceneTagsToday]: the uniform
+/// fee due Friday (Due soon), Leo's $10 waived for a sibling and $20 of
+/// the rest paid, Mia's paid; team photos due today, Ava's unpaid, Noah's
+/// paid; the tournament fee due five days ago (Overdue), Ava's unpaid; and
+/// the fall league fee due 17 days ago (Past due), Leo's unpaid and Mia's
+/// waived.
+FakeDuesRepository sceneTagDues() {
+  final repo = FakeDuesRepository();
+  final labels = {for (final p in scenePlayers) p.id.value: p.label};
+  const pay = DuePayment(
+    id: 'pay-leo-0001',
+    amountCents: 2000,
+    paidOn: '2026-12-02',
+    by: 'coach',
+    note: 'Venmo',
+  );
+  const waiver = DueWaiver(
+    id: 'waive-leo-0001',
+    amountCents: 1000,
+    waivedOn: '2026-12-01',
+    by: 'coach',
+    note: 'Sibling discount',
+  );
+  for (final (dueId, title, amount, dueOn, shares) in [
+    (
+      'd0',
+      'Uniform fee',
+      4500,
+      '2026-12-11',
+      [('leo', DueStatus.owed), ('mia', DueStatus.paid)],
+    ),
+    (
+      'd1',
+      'Team photos',
+      2000,
+      '2026-12-07',
+      [('ava', DueStatus.owed), ('noah', DueStatus.paid)],
+    ),
+    ('d2', 'Tournament fee', 3000, '2026-12-02', [('ava', DueStatus.owed)]),
+    (
+      'd3',
+      'Fall league',
+      9000,
+      '2026-11-20',
+      [('leo', DueStatus.owed), ('mia', DueStatus.waived)],
+    ),
+  ]) {
+    repo.dues.add(
+      Due(
+        id: dueId,
+        groupId: _team,
+        title: title,
+        amountCents: amount,
+        dueOn: dueOn,
+      ),
+    );
+    for (final (id, status) in shares) {
+      final paidInFull = status == DueStatus.paid;
+      var share = DueCharge(
+        id: '${dueId}_$id',
+        groupId: _team,
+        dueId: dueId,
+        title: title,
+        amountCents: amount,
+        dueOn: dueOn,
+        participantType: ParticipantType.player,
+        participantId: id,
+        participantName: labels[id]!,
+        status: status,
+        payments: [
+          if (paidInFull)
+            DuePayment(
+              id: 'pay-$id-$dueId',
+              amountCents: amount,
+              paidOn: '2026-12-01',
+              by: 'coach',
+            ),
+        ],
+        recordedCents: paidInFull ? amount : null,
+      );
+      if (dueId == 'd0' && id == 'leo') {
+        share = share.copyWith(
+          amountCents: amount - waiver.amountCents,
+          waivedCents: waiver.amountCents,
+          waivers: const [waiver],
+          payments: const [pay],
+          recordedCents: pay.amountCents,
+        );
+      }
+      repo.charges.add(share);
     }
   }
   return repo;
@@ -915,6 +1014,43 @@ goldenScreens = {
   'dues_people': (tester, {required scheme}) async {
     await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
     await pushTo(tester, '/g/a/dues/people');
+  },
+  // Every tag a share can have (#175): Who owes what on a Monday, with a
+  // share due Friday (Due soon), one due today, one 5 days ago (Overdue)
+  // and one 17 days ago (Past due), each beside Unpaid, Partly paid, Paid
+  // or Waived, and what was waived apart from what was paid.
+  'dues_tags': (tester, {required scheme}) async {
+    await pumpTeam(
+      tester,
+      scheme: scheme,
+      dues: sceneTagDues(),
+      overrides: [clockProvider.overrideWithValue(() => sceneTagsToday)],
+    );
+    await openTeamTab(tester);
+    await pushTo(tester, '/g/a/dues');
+    await pushTo(tester, '/g/a/dues/people');
+  },
+  // Leo's uniform fee, as an admin opens it (#175): $10 waived for a
+  // sibling, $20 paid, and Waive part beside Record a payment.
+  'dues_share': (tester, {required scheme}) async {
+    await pumpTeam(
+      tester,
+      scheme: scheme,
+      dues: sceneTagDues(),
+      overrides: [clockProvider.overrideWithValue(() => sceneTagsToday)],
+    );
+    await openTeamTab(tester);
+    await pushTo(tester, '/g/a/dues');
+    await pushTo(tester, '/g/a/dues/d0');
+    // At large text Leo's row can start past what the list has built.
+    await tester.scrollUntilVisible(
+      find.text('Leo #9'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leo #9'));
+    await tester.pumpAndSettle();
   },
   // What a parent sees (DUES-2, DUES-3): Leo's dues, and how to pay.
   'dues_member': (tester, {required scheme}) async {

@@ -6,6 +6,7 @@ import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
@@ -46,6 +47,16 @@ final class _Undo extends _ShareAction {
   final DuePayment payment;
 }
 
+final class _WaivePart extends _ShareAction {
+  const new();
+}
+
+final class _UndoWaiver extends _ShareAction {
+  const new(this.waiver);
+
+  final DueWaiver waiver;
+}
+
 /// [charge] as it will be after [next], for what screen readers hear.
 DueCharge _after(DueCharge charge, DueChargePayments next) => charge.copyWith(
   payments: next.payments,
@@ -53,14 +64,25 @@ DueCharge _after(DueCharge charge, DueChargePayments next) => charge.copyWith(
   status: next.status,
 );
 
+/// [charge] as it will be after a change to its waivers ([next], #175).
+DueCharge _afterWaivers(DueCharge charge, DueChargeWaivers next) =>
+    charge.copyWith(
+      waivers: next.waivers,
+      waivedCents: next.waivedCents,
+      amountCents: next.amountCents,
+      status: next.status,
+    );
+
 /// One person's share of a due (DUES-2): where it stands, then, with
 /// [canEdit] (its admins), Record a payment, Mark paid in full (what's
-/// left, in one tap), and Waive the rest, or Undo waive, or, on a share
-/// marked paid before payments were recorded, Mark not paid; and its
-/// payments, each with who recorded it, its note, and, with [canEdit],
-/// Undo. Screen readers hear each change. With [mine], it's opened from
-/// What you owe, to see the payments on your own share or your player's:
-/// headed by what it's for, and, with [showName], whose it is.
+/// left, in one tap), Waive part (some of what's left, like a sibling
+/// discount, #175), and Waive the rest, or Undo waive, or, on a share
+/// marked paid before payments were recorded, Mark not paid; then its
+/// payments and what was waived, each with who recorded it, its note,
+/// and, with [canEdit], Undo. Screen readers hear each change. With
+/// [mine], it's opened from What you owe, to see the payments and waivers
+/// on your own share or your player's: headed by what it's for, and,
+/// with [showName], whose it is.
 Future<void> openShareSheet(
   BuildContext context,
   WidgetRef ref,
@@ -146,6 +168,27 @@ Future<void> openShareSheet(
         if (!ok || !context.mounted) return;
         await repo.undoPayment(charge, payment.id, by: by);
         announce(_after(charge, removeDuePayment(charge, payment.id)));
+      case _WaivePart():
+        final after = await showCardDialog<DueCharge>(
+          context: context,
+          builder: (_) => _WaivePartDialog(charge: charge),
+        );
+        if (after != null) announce(after);
+      case _UndoWaiver(:final waiver):
+        final ok = await showConfirmDialog(
+          context,
+          title: l10n.duesUndoWaiverTitle,
+          message: l10n.duesUndoWaiverBody(
+            charge.participantName,
+            formatDues(l10n, waiver.amountCents),
+          ),
+          confirmLabel: l10n.duesUndoWaiver,
+          cancelLabel: l10n.cancel,
+          destructive: true,
+        );
+        if (!ok || !context.mounted) return;
+        await repo.undoWaiver(charge, waiver.id, by: by);
+        announce(_afterWaivers(charge, removeDueWaiver(charge, waiver.id)));
     }
   } on InvalidInput catch (e) {
     if (!context.mounted) return;
@@ -195,14 +238,19 @@ class _ShareSheet extends ConsumerWidget {
       subtitle: subtitle == null ? null : Text(subtitle),
       onTap: () => pick(a),
     );
-    String recorder(String uid) {
+    String recorder(String uid, {bool waiver = false}) {
       final m = ref.watch(memberProvider(charge.groupId, UserId(uid)));
       if (!m.hasValue) return '';
       final who = m.value;
-      return who == null
-          ? l10n.duesPaymentByFormer
-          : l10n.duesPaymentBy(who.displayName);
+      return switch ((who, waiver)) {
+        (null, false) => l10n.duesPaymentByFormer,
+        (null, true) => l10n.duesWaiverByFormer,
+        (final w?, false) => l10n.duesPaymentBy(w.displayName),
+        (final w?, true) => l10n.duesWaiverBy(w.displayName),
+      };
     }
+
+    final tag = charge.dateTag(duesToday(ref));
 
     return SingleChildScrollView(
       child: Column(
@@ -234,8 +282,7 @@ class _ShareSheet extends ConsumerWidget {
                           l10n.duesFor(charge.participantName),
                         shareLine(l10n, charge),
                         shareStateName(l10n, charge.state),
-                        if (charge.pastDue(DateTime.now()))
-                          l10n.duesStatusPastDue,
+                        if (tag != null) dateTagName(l10n, tag),
                       ].join(' · '),
                       style: duesMuted(c),
                     ),
@@ -257,9 +304,19 @@ class _ShareSheet extends ConsumerWidget {
                 const _PaidInFull(),
                 subtitle: l10n.duesPaidInFullSub(left),
               ),
+              // Some of what's left, never all of it: that's Waive.
+              if (charge.owedCents > 1)
+                action(
+                  AppIcons.waivePart,
+                  l10n.duesWaivePart,
+                  const _WaivePart(),
+                  subtitle: l10n.duesWaivePartSub,
+                ),
               action(
                 AppIcons.block,
-                charge.partlyPaid ? l10n.duesWaiveRest : l10n.duesWaive,
+                charge.partlyPaid || charge.waivedCents > 0
+                    ? l10n.duesWaiveRest
+                    : l10n.duesWaive,
                 const _SetStatus(DueStatus.waived),
               ),
             ],
@@ -306,6 +363,41 @@ class _ShareSheet extends ConsumerWidget {
                           ),
                           icon: const Icon(AppIcons.undo, size: 22),
                           onPressed: () => pick(_Undo(p)),
+                        )
+                      : null,
+                ),
+              ),
+          ],
+          // Parts let go (#175), each with who waived it and its note,
+          // which whoever owes it sees too.
+          if (charge.waivers.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: SectionLabel(l10n.duesWaivers),
+            ),
+            for (final w in charge.waivers.reversed)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: PageRow(
+                  title: [
+                    l10n.duesAmountWaived(formatDues(l10n, w.amountCents)),
+                    duesDay(l10n, w.waivedOn),
+                  ].join(' · '),
+                  subtitle: [
+                    if (w.by.isNotEmpty) recorder(w.by, waiver: true),
+                    if (w.note.isNotEmpty) w.note,
+                  ].where((x) => x.isNotEmpty).join('\n'),
+                  subtitleMaxLines: null,
+                  icon: AppIcons.waivePart,
+                  chevron: false,
+                  trailingActions: canEdit,
+                  trailing: canEdit
+                      ? IconButton(
+                          tooltip: l10n.duesUndoWaiverTip(
+                            formatDues(l10n, w.amountCents),
+                          ),
+                          icon: const Icon(AppIcons.undo, size: 22),
+                          onPressed: () => pick(_UndoWaiver(w)),
                         )
                       : null,
                 ),
@@ -497,6 +589,166 @@ class _RecordPaymentDialogState extends ConsumerState<_RecordPaymentDialog> {
         FilledButton(
           onPressed: _saving ? null : () => unawaited(_save()),
           child: Text(l10n.save),
+        ),
+      ],
+    );
+  }
+}
+
+/// Waive part (#175): some of what's left on a share, less than all of it
+/// (that's Waive), like a sibling discount, with a short note whoever owes
+/// it sees. The share's amount goes down by it, and the waiver is kept
+/// beside it, dated today. It saves itself, trying again with the same
+/// waiver if a try fails, so it's never waived twice, and closes with the
+/// share as it will be.
+class _WaivePartDialog extends ConsumerStatefulWidget {
+  const new({required this.charge});
+
+  final DueCharge charge;
+
+  @override
+  ConsumerState<_WaivePartDialog> createState() => _WaivePartDialogState();
+}
+
+class _WaivePartDialogState extends ConsumerState<_WaivePartDialog> {
+  final _amount = TextEditingController();
+  final _note = TextEditingController();
+
+  /// One per waiver, the same on every try.
+  final String _id = newRequestId();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
+    final charge = widget.charge;
+    final left = formatDues(l10n, charge.owedCents);
+    final cents = parseDollars(_amount.text);
+    if (cents == null || cents >= charge.owedCents) {
+      setState(() => _error = l10n.duesWaivePartTooMuch(left));
+      return;
+    }
+    final uid = ref.read(authUserProvider).value?.uid;
+    if (uid == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final waiver = DueWaiver(
+      id: _id,
+      amountCents: cents,
+      waivedOn: dayKey(ref.read(clockProvider)()),
+      by: uid,
+      note: _note.text.trim(),
+    );
+    try {
+      await ref
+          .read(duesRepositoryProvider)
+          .waivePart(
+            charge,
+            id: _id,
+            amountCents: cents,
+            waivedOn: waiver.waivedOn,
+            note: waiver.note,
+            by: UserId(uid),
+          );
+      if (mounted) {
+        Navigator.of(context)
+            .pop(_afterWaivers(charge, addDueWaiver(charge, waiver)));
+      }
+    } on InvalidInput catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = e.message == DuePaymentRefusal.full.name
+              ? l10n.duesWaiversFull(Limits.dueWaiversMax)
+              : l10n.duesPaymentChanged,
+        );
+      }
+    } on AppFailure {
+      if (mounted) setState(() => _error = l10n.duesSaveFailed);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = GumdropColors.of(context);
+    final charge = widget.charge;
+    final left = formatDues(l10n, charge.owedCents);
+    return AlertDialog(
+      title: Text(l10n.duesWaivePart),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              [charge.participantName, charge.title].join(' · '),
+              style: duesMuted(c),
+            ),
+            // "$20 of $45 paid · $25 left", or "$45 left".
+            Text(
+              charge.partlyPaid || charge.waivedCents > 0
+                  ? shareLine(l10n, charge)
+                  : l10n.duesLeft(left),
+              style: duesMuted(c),
+            ),
+            const SizedBox(height: 12),
+            LabeledField(
+              label: l10n.duesFieldAmount,
+              child: TextField(
+                controller: _amount,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,$]')),
+                ],
+                style: gumdropFieldText(context),
+                decoration: gumdropField(hint: l10n.duesWaivePartHint(left)),
+                onSubmitted: (_) => unawaited(_save()),
+              ),
+            ),
+            const SizedBox(height: 12),
+            LabeledField(
+              label: l10n.duesPaymentNote,
+              child: TextField(
+                controller: _note,
+                maxLength: Limits.duePaymentNoteMax,
+                textCapitalization: TextCapitalization.sentences,
+                style: gumdropFieldText(context),
+                decoration: gumdropField(hint: l10n.duesWaivePartNoteHint),
+              ),
+            ),
+            Text(
+              l10n.duesPaymentNoteWho,
+              style: duesMuted(c).copyWith(fontSize: 14),
+            ),
+            if (_error case final e?) ...[
+              const SizedBox(height: 8),
+              Text(e, style: TextStyle(color: c.cherry.text)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : () => unawaited(_save()),
+          child: Text(l10n.duesWaivePart),
         ),
       ],
     );

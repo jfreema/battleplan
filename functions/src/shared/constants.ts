@@ -77,6 +77,7 @@ export const Limits = {
   duesChargesMax: 100,
   duePaymentsMax: 50,
   duePaymentNoteMax: 60,
+  dueWaiversMax: 20,
   documentNameMax: 100,
   documentDescriptionMax: 500,
   documentUrlMax: 2000,

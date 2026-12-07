@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:battleplan/core/camp_theme.dart';
@@ -4876,6 +4877,15 @@ class FakeDuesRepository implements DuesRepository {
       'edit ${due.id} $title $amountCents'
       '${add.isEmpty ? '' : ' +${[for (final p in add) p.id].join(',')}'}',
     );
+    // As the server does: each share's amount is the due's less what was
+    // waived for them (#175), never below what they paid or nothing.
+    if (charges.any(
+      (c) =>
+          c.dueId == due.id &&
+          amountCents - c.waivedCents < math.max(c.paidCents, 1),
+    )) {
+      throw const InvalidInput('due-amount-below-paid');
+    }
     final i = dues.indexWhere((d) => d.id == due.id);
     dues[i] = due.copyWith(
       title: title.trim(),
@@ -4888,7 +4898,7 @@ class FakeDuesRepository implements DuesRepository {
       if (c.dueId == due.id) {
         charges[j] = c.copyWith(
           title: title.trim(),
-          amountCents: amountCents,
+          amountCents: amountCents - c.waivedCents,
           dueOn: dueOn,
           note: note.trim(),
         );
@@ -4989,6 +4999,58 @@ class FakeDuesRepository implements DuesRepository {
     _check();
     calls.add('undo ${charge.id} $paymentId');
     _change(charge, (now) => _applied(now, removeDuePayment(now, paymentId)));
+  }
+
+  static DueCharge _waived(DueCharge now, DueChargeWaivers next) =>
+      now.copyWith(
+        waivers: next.waivers,
+        waivedCents: next.waivedCents,
+        amountCents: next.amountCents,
+        status: next.status,
+        paidAt: next.status == DueStatus.paid ? now.paidAt : null,
+      );
+
+  @override
+  Future<void> waivePart(
+    DueCharge charge, {
+    required String id,
+    required int amountCents,
+    required String waivedOn,
+    required UserId by,
+    String note = '',
+  }) async {
+    _check();
+    calls.add(
+      'waive part ${charge.id} $amountCents'
+      '${note.isEmpty ? '' : ' $note'}',
+    );
+    _change(
+      charge,
+      (now) => _waived(
+        now,
+        addDueWaiver(
+          now,
+          DueWaiver(
+            id: id,
+            amountCents: amountCents,
+            waivedOn: waivedOn,
+            by: by.value,
+            note: note.trim(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> undoWaiver(
+    DueCharge charge,
+    String waiverId, {
+    required UserId by,
+  }) async {
+    _check();
+    calls.add('undo waiver ${charge.id} $waiverId');
+    _change(charge, (now) => _waived(now, removeDueWaiver(now, waiverId)));
   }
 
   @override

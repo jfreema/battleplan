@@ -67,7 +67,8 @@ void main() {
     for (final scheme in bootCampSchemes) {
       testWidgets('${scheme.value}: Canceled takes the red, Past due '
           "cherry, Can't go the salmon, Unpaid tangerine and Partly paid "
-          'lemon (#153), each lettered to read', (tester) async {
+          'lemon (#153), Due soon light grey and Due today and Overdue pink '
+          '(#175), each lettered to read', (tester) async {
         final c = GumdropColors.forScheme(scheme);
         await _pumpThemed(
           tester,
@@ -81,10 +82,14 @@ void main() {
                 compact: true,
               ),
               CanceledBadge(),
-              DuePastDuePill(),
+              DueDateTagPill(tag: DueDateTag.pastDue),
+              DueDateTagPill(tag: DueDateTag.dueSoon),
+              DueDateTagPill(tag: DueDateTag.dueToday),
+              DueDateTagPill(tag: DueDateTag.overdue),
               DueStatePill(state: DueShareState.owes),
               DueStatePill(state: DueShareState.partlyPaid),
               DueStatePill(state: DueShareState.paid),
+              DueStatePill(state: DueShareState.waived),
             ],
           ),
           scheme: scheme,
@@ -96,8 +101,10 @@ void main() {
         // Past due is cherry in every scheme, even where the warnings
         // aren't red (#153).
         expect(_textColor(tester, 'Past due'), CandyFaces.cherryInk);
+        Finder tag(DueDateTag t) =>
+            find.byWidgetPredicate((w) => w is DueDateTagPill && w.tag == t);
         expect(
-          _filled(find.byType(DuePastDuePill), CandyFaces.cherry, tester),
+          _filled(tag(DueDateTag.pastDue), CandyFaces.cherry, tester),
           isNotEmpty,
         );
         expect(
@@ -134,6 +141,46 @@ void main() {
         expect(GumdropColors.reads(c.ink, CandyFaces.tangerine), isTrue);
         expect(GumdropColors.reads(c.ink, CandyFaces.lemon), isTrue);
         expect(_textColor(tester, 'Paid'), c.ink);
+        // Due soon is a light grey, filled, with an edge, so it's never
+        // Waived's outline; Due today and Overdue are pink, never the red or
+        // your own coral (#175). Each takes the ink, and it reads.
+        expect(
+          _filled(tag(DueDateTag.dueSoon), DueTagColors.soon, tester),
+          isNotEmpty,
+        );
+        for (final t in [DueDateTag.dueToday, DueDateTag.overdue]) {
+          expect(_filled(tag(t), DueTagColors.pink, tester), isNotEmpty);
+        }
+        expect(_textColor(tester, 'Due soon'), c.ink);
+        expect(_textColor(tester, 'Due today'), c.ink);
+        expect(_textColor(tester, 'Overdue'), c.ink);
+        expect(GumdropColors.reads(c.ink, DueTagColors.soon), isTrue);
+        expect(GumdropColors.reads(c.ink, DueTagColors.pink), isTrue);
+        for (final other in [
+          CandyFaces.cherry,
+          CandyFaces.coral,
+          c.roles.palette.red,
+        ]) {
+          expect(DueTagColors.pink, isNot(other));
+        }
+        final waived =
+            tester
+                    .widgetList<Container>(
+                      find.descendant(
+                        of: find.byWidgetPredicate(
+                          (w) =>
+                              w is DueStatePill &&
+                              w.state == DueShareState.waived,
+                        ),
+                        matching: find.byType(Container),
+                      ),
+                    )
+                    .single
+                    .decoration!
+                as BoxDecoration;
+        expect(waived.color, isNull);
+        expect(_textColor(tester, 'Waived'), c.textMutedOnPage);
+        expect(_textColor(tester, 'Waived'), isNot(c.ink));
         expect(
           _filled(find.byType(CanceledBadge), c.cherry.face, tester),
           isNotEmpty,

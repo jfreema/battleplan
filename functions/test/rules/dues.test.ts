@@ -1,7 +1,8 @@
 // Security rules for dues (SPEC DUES-1..DUES-4): what a team's admins ask
 // its players, or a basic group's members, to pay, and who paid. Admins, and
 // super admins (§3), see every due and charge and record what each person
-// paid, all at once or a part at a time, or waive it; everyone else sees
+// paid, all at once or a part at a time, or waive it, all of what's left
+// or a part of it (#175); everyone else sees
 // only their own charge, or their player's. Dues and
 // charges are created, edited, and deleted only by the saveDue and deleteDue
 // callables (test/emulator/dues.test.ts). Everyone on the team reads how
@@ -483,6 +484,169 @@ describe('payments: a part at a time, or all of it (DUES-2)', () => {
     await assertSucceeds(as('dan').doc('dueCharges/d1_emma').get());
     await assertFails(as('erin').doc('dueCharges/d1_emma').get());
     await assertFails(as('bob').doc('dueCharges/d1_emma').get());
+  });
+});
+
+/** One part of a share waived, as the app writes it (#175). */
+const waiver = (by: string, amountCents: number, extra: object = {}) => ({
+  id: `waive-${by}-${amountCents}-${Math.random().toString(36).slice(2, 8)}`,
+  amountCents,
+  waivedOn: '2026-12-07',
+  by,
+  note: 'Sibling discount',
+  ...extra,
+});
+
+/** The charge's waivers, their total, and its amount and status now, as the app reads them before writing. */
+const currentWaivers = async (id: string) => {
+  let data: firebase.firestore.DocumentData = {};
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    data = (await ctx.firestore().doc(`dueCharges/${id}`).get()).data()!;
+  });
+  return {
+    waivers: (data.waivers ?? []) as Record<string, unknown>[],
+    waivedCents: (data.waivedCents ?? 0) as number,
+    amountCents: data.amountCents as number,
+    status: data.status as string,
+  };
+};
+
+/** Waives [w] on charge [id] as the app does: added at the end, the amount down by it. */
+const waive = async (db: Db, uid: string, id: string, w: { amountCents: number }, extra: object = {}) => {
+  const c = await currentWaivers(id);
+  return editCharge(db, uid, id, {
+    waivers: [...c.waivers, w],
+    waivedCents: c.waivedCents + w.amountCents,
+    amountCents: c.amountCents - w.amountCents,
+    ...extra,
+  });
+};
+
+/** Takes waiver [i] back, as the app does: the amount back up by it, owed again. */
+const unwaive = async (db: Db, uid: string, id: string, i: number, extra: object = {}) => {
+  const c = await currentWaivers(id);
+  const gone = c.waivers[i] as { amountCents: number };
+  return editCharge(db, uid, id, {
+    waivers: c.waivers.filter((_, j) => j !== i),
+    waivedCents: c.waivedCents - gone.amountCents,
+    amountCents: c.amountCents + gone.amountCents,
+    ...extra,
+  });
+};
+
+describe('waiving part of a share (#175)', () => {
+  it('admins and super admins waive parts, each lowering the amount, and it stays owed the rest', async () => {
+    await assertSucceeds(waive(as('carol'), 'carol', 'd1_emma', waiver('carol', 1000)));
+    await assertSucceeds(waive(root(), 'root', 'd1_emma', waiver('root', 500)));
+    const c = await currentWaivers('d1_emma');
+    expect(c).toMatchObject({ amountCents: 3000, waivedCents: 1500, status: 'owed' });
+    expect(c.waivers.map((w) => w.amountCents)).toEqual([1000, 500]);
+    await assertSucceeds(waive(as('hana'), 'hana', 'dC_ivan', waiver('hana', 2000)));
+    // Paid against the lowered amount, it's paid in full.
+    await assertSucceeds(record(as('carol'), 'carol', 'd1_emma', pay('carol', 3000)));
+    expect((await current('d1_emma')).paidCents).toBe(3000);
+  });
+
+  it('less than what is left, never all of it (that is Waived), and only while it is owed', async () => {
+    await storedPayments('d1_emma', [pay('alice', 2000)]);
+    // $25 left: waiving $25 or more is refused.
+    for (const amountCents of [2500, 2600, 0, -100, 12.5]) {
+      await assertFails(waive(as('carol'), 'carol', 'd1_emma', waiver('carol', amountCents)));
+    }
+    await assertSucceeds(waive(as('carol'), 'carol', 'd1_emma', waiver('carol', 2499)));
+    // Paid in full, or waived: nothing left to waive part of.
+    await assertFails(waive(as('carol'), 'carol', 'd1_finn', waiver('carol', 100)));
+    await assertSucceeds(editCharge(as('carol'), 'carol', 'd1_gus', { status: 'waived' }));
+    await assertFails(waive(as('carol'), 'carol', 'd1_gus', waiver('carol', 100), { status: 'waived' }));
+    await assertFails(waive(as('carol'), 'carol', 'd1_gus', waiver('carol', 100), { status: 'owed' }));
+  });
+
+  it('keeps the amount, the total and the list in step', async () => {
+    const w = waiver('carol', 1000);
+    // The amount not lowered, lowered by more or less, or the total wrong.
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [w], waivedCents: 1000 }));
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [w], waivedCents: 1000, amountCents: 3000 }));
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [w], waivedCents: 500, amountCents: 3500 }));
+    // One without the other, or the amount alone.
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [w], amountCents: 3500 }));
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivedCents: 1000, amountCents: 3500 }));
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { amountCents: 3500 }));
+    // With a payment in the same write.
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', {
+      waivers: [w], waivedCents: 1000, amountCents: 3500, payments: [pay('carol', 500)], paidCents: 500,
+    }));
+    await assertSucceeds(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [w], waivedCents: 1000, amountCents: 3500 }));
+  });
+
+  it("refuses a waiver in someone else's name, a bad day, a long note, or extra fields; one at a time, at the end", async () => {
+    for (const w of [
+      waiver('alice', 1000),
+      waiver('carol', 1000, { waivedOn: '12/07/2026' }),
+      waiver('carol', 1000, { note: 'n'.repeat(Limits.duePaymentNoteMax + 1) }),
+      waiver('carol', 1000, { note: null }),
+      waiver('carol', 1000, { id: 'short' }),
+      waiver('carol', 1000, { reason: 'sibling' }),
+      { amountCents: 1000, waivedOn: '2026-12-07', by: 'carol', note: '' },
+    ]) {
+      await assertFails(waive(as('carol'), 'carol', 'd1_emma', w));
+    }
+    const first = waiver('alice', 1000);
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('dueCharges/d1_emma').update({ waivers: [first], waivedCents: 1000, amountCents: 3500 }));
+    // Two at once, in front, or changing the one there.
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', {
+      waivers: [first, waiver('carol', 500), waiver('carol', 500)], waivedCents: 2000, amountCents: 2500,
+    }));
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [waiver('carol', 500), first], waivedCents: 1500, amountCents: 3000 }));
+    await assertFails(editCharge(as('carol'), 'carol', 'd1_emma', { waivers: [{ ...first, amountCents: 1500 }], waivedCents: 1500, amountCents: 3000 }));
+    await assertSucceeds(waive(as('carol'), 'carol', 'd1_emma', waiver('carol', 500, { note: 'n'.repeat(Limits.duePaymentNoteMax) })));
+  });
+
+  it(`holds at most ${Limits.dueWaiversMax} waivers, apart from the ${Limits.duePaymentsMax} payments`, async () => {
+    const seeded = Array.from({ length: Limits.dueWaiversMax - 1 }, (_, i) => waiver('alice', 100, { id: `seeded-${i}` }));
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('dueCharges/d1_emma').update({
+      waivers: seeded, waivedCents: seeded.length * 100, amountCents: 100000,
+    }));
+    await storedPayments('d1_emma', Array.from({ length: Limits.duePaymentsMax }, (_, i) => pay('alice', 100, { id: `paid-${i}` })));
+    await assertSucceeds(waive(as('carol'), 'carol', 'd1_emma', waiver('carol', 100)));
+    await assertFails(waive(as('carol'), 'carol', 'd1_emma', waiver('carol', 100)));
+  });
+
+  it('a waiver is taken back, from anywhere in the list: the amount goes back up, and a paid share owes it', async () => {
+    const [a, b] = [waiver('alice', 1000), waiver('carol', 500)];
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('dueCharges/d1_emma').update({
+      waivers: [a, b], waivedCents: 1500, amountCents: 3000,
+    }));
+    await storedPayments('d1_emma', [pay('alice', 3000)], { status: 'paid', paidAt: OLD });
+    // Still paid, or the amount not back up.
+    await assertFails(unwaive(as('carol'), 'carol', 'd1_emma', 0));
+    await assertFails(unwaive(as('carol'), 'carol', 'd1_emma', 0, { status: 'owed', paidAt: null, amountCents: 3000 }));
+    await assertSucceeds(unwaive(as('carol'), 'carol', 'd1_emma', 0, { status: 'owed', paidAt: null }));
+    expect(await currentWaivers('d1_emma')).toMatchObject({ waivers: [b], waivedCents: 500, amountCents: 4000, status: 'owed' });
+    await assertSucceeds(unwaive(root(), 'root', 'd1_emma', 0));
+    expect(await currentWaivers('d1_emma')).toMatchObject({ waivers: [], waivedCents: 0, amountCents: 4500 });
+    // On a waived share it stays waived.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('dueCharges/d1_gus').update({
+      waivers: [a], waivedCents: 1000, amountCents: 3500, status: 'waived',
+    }));
+    await assertSucceeds(unwaive(as('carol'), 'carol', 'd1_gus', 0));
+  });
+
+  it('an app from before waivers still records payments and waives the rest of a share with some waived', async () => {
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('dueCharges/d1_emma').update({
+      waivers: [waiver('alice', 1000)], waivedCents: 1000, amountCents: 3500,
+    }));
+    await assertSucceeds(record(as('carol'), 'carol', 'd1_emma', pay('carol', 2000)));
+    await assertSucceeds(record(as('carol'), 'carol', 'd1_emma', pay('carol', 1500)));
+    expect(await currentWaivers('d1_emma')).toMatchObject({ status: 'paid', waivedCents: 1000, amountCents: 3500 });
+    await assertSucceeds(undo(as('carol'), 'carol', 'd1_emma', 1));
+    await assertSucceeds(editCharge(as('carol'), 'carol', 'd1_emma', { status: 'waived' }));
+  });
+
+  it('members, guardians, coaches, and other teams waive none, their own included', async () => {
+    for (const [uid, id] of [['dan', 'd1_emma'], ['erin', 'd1_finn'], ['bob', 'd1_emma'], ['kim', 'd1_emma'], ['gina', 'd1_emma'], ['ivan', 'dC_ivan'], ['bob', 'dO_bob']]) {
+      await assertFails(waive(as(uid), uid, id, waiver(uid, 100)));
+    }
   });
 });
 

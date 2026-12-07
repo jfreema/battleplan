@@ -53,9 +53,63 @@ abstract class DuePayment with _$DuePayment {
   }) = _DuePayment;
 }
 
+/// Part of a share let go (DUES-2, #175), like a sibling discount: the
+/// share's amount goes down by it, and it's kept beside the share, with
+/// its note, for whoever owes it to see. Never money collected.
+@freezed
+abstract class DueWaiver with _$DueWaiver {
+  const factory({
+    /// The app's ID for it, the same on every try ([newRequestId]).
+    required String id,
+
+    /// In cents, from 1 up to less than what was left.
+    required int amountCents,
+
+    /// The day it was waived, "2026-12-07".
+    required String waivedOn,
+
+    /// Who waived it (a uid).
+    @Default('') String by,
+
+    /// A short note, like "Sibling discount" (up to
+    /// [Limits.duePaymentNoteMax]), which whoever owes it sees.
+    @Default('') String note,
+  }) = _DueWaiver;
+}
+
 /// Where a share stands (DUES-2), as everyone sees it: owes all of it
-/// (Unpaid, #153), partly paid, paid in full, or waived.
+/// (Unpaid, #153), partly paid, paid in full, or waived. One money tag;
+/// a waived part alone isn't paid (#175).
 enum DueShareState { owes, partlyPaid, paid, waived }
+
+/// Where a share stands against its date (#175), by the date on the
+/// viewer's phone, while something's still left on it: due within the
+/// week (Due soon, from 7 days before through the day before), due today,
+/// overdue (1 to 9 days after), or past due (from 10 days after until
+/// it's paid or waived). One date tag beside the money tag.
+enum DueDateTag { dueSoon, dueToday, overdue, pastDue }
+
+/// The date tag for a share due on [dueOn] ("2026-11-30"), on [today],
+/// with something still left on it; null more than a week ahead, or for
+/// a date that isn't one.
+DueDateTag? dueDateTag(String dueOn, DateTime today) {
+  final d = DateTime.tryParse(dueOn);
+  if (d == null) return null;
+  // Whole days between the two dates, in UTC so a clock change is never
+  // a day.
+  final after = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+  return switch (after) {
+    >= 10 => DueDateTag.pastDue,
+    >= 1 => DueDateTag.overdue,
+    0 => DueDateTag.dueToday,
+    >= -7 => DueDateTag.dueSoon,
+    _ => null,
+  };
+}
 
 /// One person's share of a [Due] (DUES-2): a player on a team, or a member
 /// of a basic group. Admins see everyone's; a member sees their own, and a
@@ -85,9 +139,19 @@ abstract class DueCharge with _$DueCharge {
     /// Their total, in cents, as stored; null on a share from before
     /// payments were recorded, where Paid means paid in full.
     int? recordedCents,
+
+    /// Parts of it let go, oldest first (#175), which [amountCents] is
+    /// already lowered by.
+    @Default(<DueWaiver>[]) List<DueWaiver> waivers,
+
+    /// Their total, in cents: the due's amount is [amountCents] plus this.
+    @Default(0) int waivedCents,
   }) = _DueCharge;
 
   const new _();
+
+  /// The due's amount, before any part of it was waived (#175).
+  int get fullCents => amountCents + waivedCents;
 
   /// Paid in full.
   bool get paid => status == DueStatus.paid;
@@ -113,12 +177,12 @@ abstract class DueCharge with _$DueCharge {
   /// Owed, with some of it paid.
   bool get partlyPaid => status == DueStatus.owed && paidCents > 0;
 
-  /// Past due (#153): its date is over, with something still owed, all of
-  /// it or the rest.
-  bool pastDue(DateTime today) {
-    final on = dueOn;
-    return owedCents > 0 && on != null && duePassed(on, today);
-  }
+  /// Its date tag on [today] (#175): only while something's still owed,
+  /// all of it or the rest, and only with a date.
+  DueDateTag? dateTag(DateTime today) => switch (dueOn) {
+    final on? when owedCents > 0 => dueDateTag(on, today),
+    _ => null,
+  };
 
   DueShareState get state => switch (status) {
     DueStatus.paid => DueShareState.paid,
@@ -206,6 +270,71 @@ DueStatus unwaivedStatus(DueCharge charge) =>
     ? DueStatus.paid
     : DueStatus.owed;
 
+/// A share's waivers, their total, its amount, and its status after a
+/// change to them (#175), as the app writes them.
+typedef DueChargeWaivers = ({
+  List<DueWaiver> waivers,
+  int waivedCents,
+  int amountCents,
+  DueStatus status,
+});
+
+DueChargeWaivers _waiversOf(DueCharge charge) => (
+  waivers: charge.waivers,
+  waivedCents: charge.waivedCents,
+  amountCents: charge.amountCents,
+  status: charge.status,
+);
+
+/// [charge] with [waiver] let go (#175): its amount down by it, the waiver
+/// kept at the end of its list, still owed the rest. Less than what's
+/// left, since waiving all of it is Waive; never on a share that's paid
+/// or waived. A waiver already on it (a retry) leaves it as it is.
+/// Refused with a [DuePaymentRefusal] otherwise: [DuePaymentRefusal.full]
+/// at [Limits.dueWaiversMax] waivers.
+DueChargeWaivers addDueWaiver(DueCharge charge, DueWaiver waiver) {
+  if (charge.waivers.any((w) => w.id == waiver.id)) return _waiversOf(charge);
+  if (charge.status != DueStatus.owed || charge.owedCents == 0) {
+    throw DuePaymentRefusal.nothingLeft;
+  }
+  if (waiver.amountCents < 1 || waiver.amountCents >= charge.owedCents) {
+    throw DuePaymentRefusal.tooMuch;
+  }
+  if (charge.waivers.length >= Limits.dueWaiversMax) {
+    throw DuePaymentRefusal.full;
+  }
+  return (
+    waivers: [...charge.waivers, waiver],
+    waivedCents: charge.waivedCents + waiver.amountCents,
+    amountCents: charge.amountCents - waiver.amountCents,
+    status: DueStatus.owed,
+  );
+}
+
+/// [charge] without the waiver [waiverId] (#175), taken back: its amount
+/// up by it, owed again, so a share that was paid owes the difference; a
+/// waived one stays waived. One that isn't there (already taken back)
+/// leaves it as it is.
+DueChargeWaivers removeDueWaiver(DueCharge charge, String waiverId) {
+  final gone = charge.waivers.where((w) => w.id == waiverId).firstOrNull;
+  if (gone == null) return _waiversOf(charge);
+  return (
+    waivers: [
+      for (final w in charge.waivers)
+        if (w.id != waiverId) w,
+    ],
+    waivedCents: charge.waivedCents - gone.amountCents,
+    amountCents: charge.amountCents + gone.amountCents,
+    status: switch (charge.status) {
+      // Marked paid before payments were recorded: paid in full at any
+      // amount.
+      DueStatus.paid when !charge.recordsPayments => DueStatus.paid,
+      DueStatus.waived => DueStatus.waived,
+      _ => DueStatus.owed,
+    },
+  );
+}
+
 /// Who a new due is for (DUES-1): a player, or a member of a group.
 typedef DuePayer = ({ParticipantType type, String id, String name});
 
@@ -231,8 +360,10 @@ abstract class DuesPayments with _$DuesPayments {
 
 /// Totals across shares (DUES-2): how many are paid in full and partly
 /// paid, of how many not waived, and in cents what's owed in all, what's
-/// been paid, and what's still owed. A waived share counts only what was
-/// paid before the rest was let go.
+/// been paid, what's still owed, and what was waived (#175), apart from
+/// what was paid. A waived share counts only what was paid before the
+/// rest was let go, and the rest as waived; a waived part comes off what's
+/// owed in all.
 typedef DueTotals = ({
   int paid,
   int partly,
@@ -240,6 +371,7 @@ typedef DueTotals = ({
   int chargedCents,
   int paidCents,
   int owedCents,
+  int waivedCents,
 });
 
 /// The totals of [charges].
@@ -250,11 +382,16 @@ DueTotals dueTotals(Iterable<DueCharge> charges) {
   var charged = 0;
   var paidCents = 0;
   var owed = 0;
+  var waived = 0;
   for (final c in charges) {
     charged += c.chargedCents;
     paidCents += c.paidCents;
     owed += c.owedCents;
-    if (c.status == DueStatus.waived) continue;
+    waived += c.waivedCents;
+    if (c.status == DueStatus.waived) {
+      waived += c.amountCents - c.paidCents;
+      continue;
+    }
     count++;
     if (c.paid) paid++;
     if (c.partlyPaid) partly++;
@@ -266,6 +403,7 @@ DueTotals dueTotals(Iterable<DueCharge> charges) {
     chargedCents: charged,
     paidCents: paidCents,
     owedCents: owed,
+    waivedCents: waived,
   );
 }
 
@@ -359,12 +497,6 @@ String cashTag(String handle) =>
         .replaceAll(RegExp(r'/+$'), '')
         .replaceFirst(RegExp(r'^\$'), '')
         .replaceAll(RegExp(r'\s'), '');
-
-/// [dueOn] ("2026-11-30") is before [today]'s date: past due.
-bool duePassed(String dueOn, DateTime today) {
-  final d = DateTime.tryParse(dueOn);
-  return d != null && d.isBefore(DateTime(today.year, today.month, today.day));
-}
 
 /// [text] as an amount in cents, 1 to [Limits.dueAmountMaxCents], or null
 /// when it isn't one (DUES-1). "$" and spaces are ignored. With both "."

@@ -4,7 +4,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { describe, expect, it } from 'vitest';
-import { DeleteDueInput, dueIdFor, dueTerms, MARKED_PAID_ID, playerLabel, reamountShare, SaveDueInput } from '../../src/dues/service.js';
+import { DeleteDueInput, dueIdFor, dueTerms, MARKED_PAID_ID, playerLabel, reamountShare, SaveDueInput, shareAmount } from '../../src/dues/service.js';
 import { Limits } from '../../src/shared/constants.js';
 
 const input = { groupId: 'teamA', title: 'Fee', amountCents: 4500, dueOn: '2026-11-30', note: '' };
@@ -107,6 +107,27 @@ describe('reamountShare', () => {
     ]) {
       try {
         reamountShare(share, 2500, '2026-11-07');
+        expect.unreachable();
+      } catch (e) {
+        expect((e as HttpsError).code).toBe('failed-precondition');
+        expect((e as HttpsError).message).toBe('due-amount-below-paid');
+      }
+    }
+  });
+});
+
+describe('shareAmount (#175)', () => {
+  it("is the due's amount less what was waived of the share", () => {
+    expect(shareAmount({}, 4500)).toBe(4500);
+    expect(shareAmount({ waivedCents: 0 }, 4500)).toBe(4500);
+    expect(shareAmount({ waivedCents: 1000 }, 4500)).toBe(3500);
+    expect(shareAmount({ waivedCents: 1000 }, 1001)).toBe(1);
+  });
+
+  it('refuses an amount the waivers cover', () => {
+    for (const due of [1000, 999]) {
+      try {
+        shareAmount({ waivedCents: 1000 }, due);
         expect.unreachable();
       } catch (e) {
         expect((e as HttpsError).code).toBe('failed-precondition');

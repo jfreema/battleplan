@@ -58,6 +58,9 @@ abstract final class AppIcons {
   static const IconData addReaction = Symbols.add_reaction_rounded;
   static const IconData copy = Symbols.content_copy_rounded;
   static const IconData payments = Symbols.payments_rounded;
+
+  /// Waive part of a share (#175): some of what's owed let go.
+  static const IconData waivePart = Symbols.money_off_rounded;
   static const IconData openInNew = Symbols.open_in_new_rounded;
   static const IconData reply = Symbols.reply_rounded;
   static const IconData delete = Symbols.delete_rounded;

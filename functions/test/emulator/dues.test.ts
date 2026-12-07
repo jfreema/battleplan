@@ -1,8 +1,9 @@
 // Dues on the server (SPEC DUES-1 to DUES-3): the saveDue and deleteDue
 // callables create, edit, and delete a due with all its charges in one
 // batch or transaction, for team admins and super admins only, and add
-// people to a due; an edit keeps every payment recorded, and refuses an
-// amount below what someone paid; the names on charges follow renames; and
+// people to a due; an edit keeps every payment recorded and every part
+// waived (#175), and refuses an amount below what someone paid plus what
+// was waived for them; the names on charges follow renames; and
 // Functions delete dues with their team (TEAM-9). Runs against the
 // Firestore and Storage emulators:
 //   npm --prefix functions run emulators:test
@@ -285,6 +286,57 @@ describe('saveDue keeps every payment when the amount changes (DUES-2)', () => {
     await save('alice', { groupId: G, dueId, title: 'Uniforms', amountCents: 6000, dueOn: null, note: '' });
     expect(await share(dueId, a)).toMatchObject({ status: 'waived', paidCents: 1000, amountCents: 6000 });
     expect(await refusal(save('alice', { groupId: G, dueId, title: 'Uniforms', amountCents: 500, dueOn: null, note: '' }))).toBe('failed-precondition');
+  });
+});
+
+describe('saveDue keeps what was waived of each share (#175)', () => {
+  const pay = (amountCents: number, id = `pay-${amountCents}`) => ({ id, amountCents, paidOn: '2026-11-05', by: 'carol', note: '' });
+  const waiver = (amountCents: number, id = `waive-${amountCents}`) =>
+    ({ id, amountCents, waivedOn: '2026-12-07', by: 'carol', note: 'Sibling discount' });
+  const share = async (dueId: string, id: string) => (await db().collection(Collections.dueCharges).doc(`${dueId}_${id}`).get()).data()!;
+  const setShare = (dueId: string, id: string, fields: object) =>
+    db().collection(Collections.dueCharges).doc(`${dueId}_${id}`).update(fields);
+  const edit = (dueId: string, amountCents: number, title = 'Uniforms') =>
+    save('alice', { groupId: G, dueId, title, amountCents, dueOn: null, note: '' });
+
+  it("a new title leaves each share's amount, waivers and all; a new amount is the due's less what was waived", async () => {
+    const [a, b, c] = players(3).map((p) => p.id);
+    const { dueId } = await save('carol', { ...terms, participantIds: [a, b, c] });
+    // $10 of $45 waived for a, and b paid $20 of a $35 left after a $10 waiver.
+    await setShare(dueId, a, { amountCents: 3500, waivers: [waiver(1000)], waivedCents: 1000 });
+    await setShare(dueId, b, { amountCents: 3500, waivers: [waiver(1000)], waivedCents: 1000, payments: [pay(2000)], paidCents: 2000 });
+    await edit(dueId, 4500, 'Jerseys');
+    expect(await share(dueId, a)).toMatchObject({ title: 'Jerseys', amountCents: 3500, waivedCents: 1000, waivers: [waiver(1000)], status: 'owed' });
+    expect(await share(dueId, b)).toMatchObject({ amountCents: 3500, waivedCents: 1000, paidCents: 2000, status: 'owed' });
+    expect(await share(dueId, c)).toMatchObject({ amountCents: 4500 });
+    // $50: $40 for each with a waiver, and $50 for c.
+    await edit(dueId, 5000);
+    expect(await share(dueId, a)).toMatchObject({ amountCents: 4000, waivedCents: 1000, waivers: [waiver(1000)] });
+    expect(await share(dueId, b)).toMatchObject({ amountCents: 4000, paidCents: 2000, status: 'owed' });
+    expect(await share(dueId, c)).toMatchObject({ amountCents: 5000 });
+    // $30: b's $20 paid and $10 waived cover it, so b is paid.
+    await edit(dueId, 3000);
+    const paid = await share(dueId, b);
+    expect(paid).toMatchObject({ amountCents: 2000, paidCents: 2000, waivedCents: 1000, status: 'paid' });
+    expect(paid.paidAt).toBeInstanceOf(Timestamp);
+    expect(await share(dueId, a)).toMatchObject({ amountCents: 2000, status: 'owed' });
+  });
+
+  it('refuses an amount below what someone paid plus what was waived, or one their waivers cover, and changes nothing', async () => {
+    const [a, b] = players(2).map((p) => p.id);
+    const { dueId } = await save('carol', { ...terms, participantIds: [a, b] });
+    await setShare(dueId, a, { amountCents: 3500, waivers: [waiver(1000)], waivedCents: 1000, payments: [pay(2000)], paidCents: 2000 });
+    await setShare(dueId, b, { amountCents: 500, waivers: [waiver(4000)], waivedCents: 4000 });
+    // $29.99 is less than a's $20 paid and $10 waived.
+    expect(await refusal(edit(dueId, 2999))).toBe('failed-precondition');
+    // $40 leaves nothing of b's after the $40 waived.
+    expect(await refusal(edit(dueId, 4000))).toBe('failed-precondition');
+    expect((await db().collection(Collections.dues).doc(dueId).get()).data()).toMatchObject({ title: 'Uniform fee', amountCents: 4500 });
+    expect(await share(dueId, a)).toMatchObject({ title: 'Uniform fee', amountCents: 3500, waivedCents: 1000, paidCents: 2000 });
+    expect(await share(dueId, b)).toMatchObject({ title: 'Uniform fee', amountCents: 500, waivedCents: 4000 });
+    // $40.01 is fine: a cent left for b.
+    await edit(dueId, 4001);
+    expect(await share(dueId, b)).toMatchObject({ amountCents: 1, waivedCents: 4000, status: 'owed' });
   });
 });
 
