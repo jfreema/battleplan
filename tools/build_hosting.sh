@@ -162,6 +162,37 @@ for main in main.dart.wasm main.dart.mjs main.dart.js; do
   mv "$app/$main" "$app/$new"
   rename_in "$app/flutter_bootstrap.js" "$main" "$new"
 done
+# The fonts get hashed names too, renamed in assets/FontManifest.json, which
+# names them and stays no-cache. The icon fonts hold only the icons a build
+# uses (Flutter's icon tree shaking), so a build that adds an icon changes
+# them under the same name: kept a day by that name, a browser that had the
+# app open the day before drew the new icon from the old font, as nothing
+# (#170's smiley beside Send, 2026-12-07). A font two families share (Black
+# in Battleplan Sans and Battleplan Sans Black) is renamed once.
+python3 - "$app/assets" <<'PY'
+import hashlib, json, os, sys
+assets = sys.argv[1]
+manifest_path = os.path.join(assets, "FontManifest.json")
+with open(manifest_path) as f:
+    manifest = json.load(f)
+renamed = {}
+for family in manifest:
+    for font in family["fonts"]:
+        old = font["asset"]
+        if old not in renamed:
+            path = os.path.join(assets, old)
+            with open(path, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()[:8]
+            stem, ext = os.path.splitext(old)
+            renamed[old] = f"{stem}.{digest}{ext}"
+            os.rename(path, os.path.join(assets, renamed[old]))
+        font["asset"] = renamed[old]
+if not renamed:
+    sys.exit(f"{manifest_path} names no fonts.")
+with open(manifest_path, "w") as f:
+    json.dump(manifest, f, separators=(",", ":"))
+print(f"Gave {len(renamed)} fonts hashed names in {manifest_path}.")
+PY
 grep -q '<base href="/app/">' "$app/index.html" || {
   echo "$app/index.html doesn't have base href /app/." >&2
   exit 1
