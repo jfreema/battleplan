@@ -544,7 +544,7 @@ section { padding: 64px 0; }
 }
 .lp-look:disabled { cursor: default; }
 .lp-look img {
-  display: block; width: 100%; height: auto; aspect-ratio: 360 / 422;
+  display: block; width: 100%; height: auto; aspect-ratio: 360 / 460;
   border: 3px solid var(--ink); border-radius: 12px;
   box-shadow: 4px 4px 0 var(--drop);
 }
@@ -626,8 +626,8 @@ section { padding: 64px 0; }
 .lp-aside { margin: 20px 0 0; color: var(--text); font-size: 1.08rem; }
 .lp-scene-sched { aspect-ratio: 100 / 112; max-width: 520px; }
 .lp-scene-sched .phone { --pw: 50%; left: 0; top: 0; }
-.lp-clip-rows { --ar: 600 / 433; --oy: 62.4%; right: 0; top: 7%; width: 60%; z-index: 2; transform: rotate(2deg); }
-.lp-clip-yours { --ar: 600 / 560; --oy: 85.1%; right: 3%; top: 50%; width: 54%; z-index: 3; transform: rotate(-2.5deg); }
+.lp-clip-rows { --ar: 600 / 433; --oy: 68.8%; right: 0; top: 7%; width: 60%; z-index: 2; transform: rotate(2deg); }
+.lp-clip-yours { --ar: 600 / 510; --oy: 84.8%; right: 3%; top: 50%; width: 54%; z-index: 3; transform: rotate(-2.5deg); }
 
 /* 3. The whiteboard, on an Army green camouflage band. */
 .home section.lp-board {
