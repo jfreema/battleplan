@@ -497,8 +497,9 @@ void main() {
         (DateTime(2026, 12, 14, 23, 59), DueDateTag.dueSoon),
         (DateTime(2026, 12, 15), DueDateTag.dueToday),
         (DateTime(2026, 12, 15, 23, 59), DueDateTag.dueToday),
-        (DateTime(2026, 12, 16), DueDateTag.overdue),
-        (DateTime(2026, 12, 24, 23), DueDateTag.overdue),
+        // No tag from 1 to 9 days after (owner, #175).
+        (DateTime(2026, 12, 16), null),
+        (DateTime(2026, 12, 24, 23), null),
         (DateTime(2026, 12, 25), DueDateTag.pastDue),
         (DateTime(2027, 6), DueDateTag.pastDue),
       ]) {
@@ -509,10 +510,7 @@ void main() {
         dueDateTag('2026-11-08', DateTime(2026, 11, 1, 12)),
         DueDateTag.dueSoon,
       );
-      expect(
-        dueDateTag('2026-11-01', DateTime(2026, 11, 10, 23)),
-        DueDateTag.overdue,
-      );
+      expect(dueDateTag('2026-11-01', DateTime(2026, 11, 10, 23)), isNull);
       expect(
         dueDateTag('2026-11-01', DateTime(2026, 11, 11, 0, 1)),
         DueDateTag.pastDue,
@@ -544,7 +542,7 @@ void main() {
       );
       expect(on('2026-11-05').dateTag(today), DueDateTag.pastDue);
       expect(partlyOn('2026-11-05').dateTag(today), DueDateTag.pastDue);
-      expect(on('2026-11-15').dateTag(today), DueDateTag.overdue);
+      expect(on('2026-11-15').dateTag(today), isNull);
       expect(partlyOn('2026-11-20').dateTag(today), DueDateTag.dueToday);
       expect(on('2026-11-27').dateTag(today), DueDateTag.dueSoon);
       expect(partlyOn('2026-12-01').dateTag(today), isNull);
@@ -2320,8 +2318,8 @@ void main() {
       (DateTime(2026, 12, 8), 'Due soon', 'Due Dec 15'),
       (DateTime(2026, 12, 14), 'Due soon', 'Due Dec 15'),
       (DateTime(2026, 12, 15, 20), 'Due today', 'Due Dec 15'),
-      (DateTime(2026, 12, 16), 'Overdue', 'Due Dec 15'),
-      (DateTime(2026, 12, 24), 'Overdue', 'Due Dec 15'),
+      (DateTime(2026, 12, 16), null, 'Due Dec 15'),
+      (DateTime(2026, 12, 24), null, 'Due Dec 15'),
       (DateTime(2026, 12, 25), 'Past due', 'Past due since Dec 15'),
     ]) {
       testWidgets('on ${dayKey(today)}: ${tag ?? 'no tag'}, under Unpaid, '

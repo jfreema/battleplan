@@ -167,11 +167,11 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.7** (ROADMAP tasks 568 and 569; 165 characters; owner, 2026-12-07: "make this part of 1.5.7, which is the next release." It follows 676 (1.5.6, `5c287642`). Add anything else that lands before it's built. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+**1.5.7** (ROADMAP tasks 568 and 569; 156 characters; owner, 2026-12-07: "make this part of 1.5.7, which is the next release." It follows 676 (1.5.6, `5c287642`). Add anything else that lands before it's built. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```
 • Team admins can waive part of what someone owes on a due, like a sibling discount
-• Dues still owed show when they're due: Due soon, Due today, Overdue or Past due
+• Dues still owed show when they're due: Due soon, Due today or Past due
 ```
 
 **1.5.6** (ROADMAP tasks 562 to 564 and 566; 184 characters; owner, 2026-12-07: "these updates can go in the next release, 1.5.6". It follows 668 (1.5.5, `62b94630`); release `676 (1.5.6)` (Release Android #39 on `5c287642`) went for review with these notes on 2026-12-07. The web app's font names (561) change nothing in the apps. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New):

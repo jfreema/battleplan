@@ -85,13 +85,13 @@ enum DueShareState { owes, partlyPaid, paid, waived }
 /// Where a share stands against its date (#175), by the date on the
 /// viewer's phone, while something's still left on it: due within the
 /// week (Due soon, from 7 days before through the day before), due today,
-/// overdue (1 to 9 days after), or past due (from 10 days after until
-/// it's paid or waived). One date tag beside the money tag.
-enum DueDateTag { dueSoon, dueToday, overdue, pastDue }
+/// or past due (from 10 days after until it's paid or waived). One date
+/// tag beside the money tag; none from 1 to 9 days after (owner, #175).
+enum DueDateTag { dueSoon, dueToday, pastDue }
 
 /// The date tag for a share due on [dueOn] ("2026-11-30"), on [today],
-/// with something still left on it; null more than a week ahead, or for
-/// a date that isn't one.
+/// with something still left on it; null more than a week ahead, from 1
+/// to 9 days after, or for a date that isn't one.
 DueDateTag? dueDateTag(String dueOn, DateTime today) {
   final d = DateTime.tryParse(dueOn);
   if (d == null) return null;
@@ -104,9 +104,8 @@ DueDateTag? dueDateTag(String dueOn, DateTime today) {
   ).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
   return switch (after) {
     >= 10 => DueDateTag.pastDue,
-    >= 1 => DueDateTag.overdue,
     0 => DueDateTag.dueToday,
-    >= -7 => DueDateTag.dueSoon,
+    >= -7 && < 0 => DueDateTag.dueSoon,
     _ => null,
   };
 }

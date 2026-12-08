@@ -324,8 +324,8 @@ void main() {
       expect(find.text('Ava #12'), findsOneWidget);
     },
     // Every money and date tag (#175): Due soon's light grey, Due today
-    // and Overdue in pink, Past due in red, beside Unpaid, Partly paid,
-    // Paid and Waived; then a share with part waived, and Waive part.
+    // in pink, Past due in red, beside Unpaid, Partly paid, Paid and
+    // Waived; then a share with part waived, and Waive part.
     'dues tags': (WidgetTester tester, {required TeamScheme scheme}) async {
       await goldenScreens['dues_tags']!(tester, scheme: scheme);
       expect(find.text('Who owes what'), findsOneWidget);

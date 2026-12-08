@@ -505,8 +505,8 @@ class _MyDues extends ConsumerWidget {
 /// One share, on the page (DUES-2): what it's for (and for whom), where it
 /// stands ("$20 of $45 paid · $25 left"), when it's due, the due's note,
 /// and a pill saying Unpaid, Partly paid, Paid, or Waived, with its date
-/// tag under it while something's left (Due soon, Due today, Overdue, or
-/// Past due, #153, #175). Screen readers hear one sentence: "Uniform fee,
+/// tag under it while something's left (Due soon, Due today, or Past
+/// due, #153, #175). Screen readers hear one sentence: "Uniform fee,
 /// for Luke #7, $25 left of $45, Due Nov 30, Past due". Admins tap it to
 /// record a payment or waive some of it; whoever owes it, to see its
 /// payments and what was waived.

@@ -93,12 +93,11 @@ String shareStateName(AppLocalizations l10n, DueShareState s) => switch (s) {
   DueShareState.waived => l10n.duesStatusWaived,
 };
 
-/// A share's date tag in a word or two (#175): Due soon, Due today,
-/// Overdue, or Past due.
+/// A share's date tag in a word or two (#175): Due soon, Due today, or
+/// Past due.
 String dateTagName(AppLocalizations l10n, DueDateTag t) => switch (t) {
   DueDateTag.dueSoon => l10n.duesStatusDueSoon,
   DueDateTag.dueToday => l10n.duesStatusDueToday,
-  DueDateTag.overdue => l10n.duesStatusOverdue,
   DueDateTag.pastDue => l10n.duesStatusPastDue,
 };
 
@@ -196,8 +195,8 @@ abstract final class DueTagColors {
   static const soon = Color(0xFFDCDFE4);
   static const soonEdge = Color(0xFFA3A9B2);
 
-  /// Due today and Overdue: a pink, never Past due's red (cherry) or your
-  /// own color (coral).
+  /// Due today: a pink, never Past due's red (cherry) or your own color
+  /// (coral).
   static const pink = Color(0xFFF58BC2);
 }
 
@@ -261,12 +260,12 @@ class _Pill extends StatelessWidget {
   );
 }
 
-/// A share's date tag as a pill (#175): Due soon light grey, Due today and
-/// Overdue pink, lettered in the scheme's ink; Past due (#153) cherry,
-/// lettered white, in every scheme, even where the scheme's warnings
-/// aren't red (Army green's are yellow, Geaux Tigahs' purple), so it's
-/// always the red asked for (owner: "Add another red bubble with "past
-/// due"") and never near Partly paid's lemon.
+/// A share's date tag as a pill (#175): Due soon light grey, Due today
+/// pink, lettered in the scheme's ink; Past due (#153) cherry, lettered
+/// white, in every scheme, even where the scheme's warnings aren't red
+/// (Army green's are yellow, Geaux Tigahs' purple), so it's always the
+/// red asked for (owner: "Add another red bubble with "past due"") and
+/// never near Partly paid's lemon.
 class DueDateTagPill extends StatelessWidget {
   const new({required this.tag, super.key});
 
@@ -277,8 +276,7 @@ class DueDateTagPill extends StatelessWidget {
     final c = GumdropColors.of(context);
     final (face, text, edge) = switch (tag) {
       DueDateTag.dueSoon => (DueTagColors.soon, c.ink, DueTagColors.soonEdge),
-      DueDateTag.dueToday ||
-      DueDateTag.overdue => (DueTagColors.pink, c.ink, null),
+      DueDateTag.dueToday => (DueTagColors.pink, c.ink, null),
       DueDateTag.pastDue => (CandyFaces.cherry, CandyFaces.cherryInk, null),
     };
     return _Pill(
@@ -292,8 +290,8 @@ class DueDateTagPill extends StatelessWidget {
 
 /// A share's tags (DUES-2, #175): one for its money (Unpaid, Partly paid,
 /// Paid, or Waived), and under it one for its date while something's
-/// still left on it (Due soon, Due today, Overdue, or Past due), by the
-/// date on this phone ([duesToday]).
+/// still left on it (Due soon, Due today, or Past due), by the date on
+/// this phone ([duesToday]).
 class DueSharePills extends ConsumerWidget {
   const new({required this.charge, super.key});
 

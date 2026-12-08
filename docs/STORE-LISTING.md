@@ -51,7 +51,7 @@ Also new:
 
 ```
 • Team admins can waive part of what someone owes on a due, like a sibling discount
-• Dues still owed show when they're due: Due soon, Due today, Overdue or Past due
+• Dues still owed show when they're due: Due soon, Due today or Past due
 ```
 
 **What's New in 1.5.6** (ROADMAP task 563; owner, 2026-12-07: "these updates can go in the next release, 1.5.6". What people see since 1.5.5 (668, `62b94630`): 😂 👍 👎 🔥 always first under Recent in the emoji panel (562), and the new app icon, Bubble Tank (566, #174; it replaces BP Tank, whose clearer P, 564, never reached the stores). The web app's font names (561) change nothing in the apps, so they aren't listed. Built as 679 from `461f9faa` (Release iOS on GitHub's `macos-26`, task 567). App Store Connect refused the emoji, so the first line names them in words, as entered on 2026-12-07. The description stays as 1.5.2's):

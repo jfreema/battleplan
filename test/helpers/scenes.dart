@@ -255,9 +255,9 @@ final sceneTagsToday = DateTime(2026, 12, 7, 10);
 /// Every tag a share can have (#175), on [sceneTagsToday]: the uniform
 /// fee due Friday (Due soon), Leo's $10 waived for a sibling and $20 of
 /// the rest paid, Mia's paid; team photos due today, Ava's unpaid, Noah's
-/// paid; the tournament fee due five days ago (Overdue), Ava's unpaid; and
-/// the fall league fee due 17 days ago (Past due), Leo's unpaid and Mia's
-/// waived.
+/// paid; the tournament fee due five days ago, Ava's unpaid, with no date
+/// tag (none from 1 to 9 days after); and the fall league fee due 17 days
+/// ago (Past due), Leo's unpaid and Mia's waived.
 FakeDuesRepository sceneTagDues() {
   final repo = FakeDuesRepository();
   final labels = {for (final p in scenePlayers) p.id.value: p.label};
@@ -1016,9 +1016,9 @@ goldenScreens = {
     await pushTo(tester, '/g/a/dues/people');
   },
   // Every tag a share can have (#175): Who owes what on a Monday, with a
-  // share due Friday (Due soon), one due today, one 5 days ago (Overdue)
-  // and one 17 days ago (Past due), each beside Unpaid, Partly paid, Paid
-  // or Waived, and what was waived apart from what was paid.
+  // share due Friday (Due soon), one due today, one 5 days ago (no date
+  // tag) and one 17 days ago (Past due), each beside Unpaid, Partly paid,
+  // Paid or Waived, and what was waived apart from what was paid.
   'dues_tags': (tester, {required scheme}) async {
     await pumpTeam(
       tester,
