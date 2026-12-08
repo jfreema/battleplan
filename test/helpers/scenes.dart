@@ -932,8 +932,8 @@ const wideSize = Size(1280, 800);
 /// settings, invite, both Color scheme screens, a group's schedule, Dues (an
 /// admin's, a due, Who owes what, and a member's and a guardian's own), Your
 /// icon, the chat and schedule of a parent who hasn't picked their player
-/// yet, the wide rail layout, the theme editor, and the coach's whiteboard
-/// on a baseball and a volleyball team.
+/// yet, the wide rail layout, the theme editor, the dues tags (#176), and
+/// the coach's whiteboard on a baseball and a volleyball team.
 final Map<
   String,
   Future<void> Function(WidgetTester, {required TeamScheme scheme})
@@ -1093,6 +1093,12 @@ goldenScreens = {
     await pumpTeam(tester, scheme: scheme, user: boss);
     await goTo(tester, '/admin/themes');
     await pushTo(tester, '/admin/themes/${scheme.value}');
+  },
+  // The dues tags (#176, ADMIN-12): the preview of every tag in all twelve
+  // schemes, then each tag's words and colors, as a super admin opens it.
+  'admin_due_tags': (tester, {required scheme}) async {
+    await pumpTeam(tester, scheme: scheme, user: boss);
+    await goTo(tester, '/admin/dues-tags');
   },
   // The coach's whiteboard (BOARD-2) on a baseball team, with the mockup's
   // relay on it: Boot Camp's board pieces (#87).

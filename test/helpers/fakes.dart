@@ -28,6 +28,7 @@ import 'package:battleplan/features/chat/domain/search_words.dart';
 import 'package:battleplan/features/documents/domain/document.dart';
 import 'package:battleplan/features/documents/domain/document_repository.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/dues/domain/dues_repository.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/group_repository.dart';
@@ -4185,6 +4186,16 @@ class FakeAdminRepository implements AdminRepository {
     config = _config.copyWith(
       campThemes: {..._config.campThemes}..remove(scheme),
     );
+  }
+
+  /// The dues tags saved, in order (#176).
+  final List<DueTagSettings> savedDueTags = [];
+
+  @override
+  Future<void> saveDueTags(DueTagSettings tags) async {
+    await _act('saveDueTags');
+    savedDueTags.add(tags);
+    config = _config.copyWith(dueTags: tags);
   }
 
   /// Every save of a scheme's custom colors, in order (#128).

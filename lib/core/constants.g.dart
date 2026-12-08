@@ -81,6 +81,12 @@ abstract final class Limits {
   static const int duePaymentsMax = 50;
   static const int duePaymentNoteMax = 60;
   static const int dueWaiversMax = 20;
+  static const int dueTagLabelMax = 20;
+  static const int dueTagLanguagesMax = 20;
+  static const int dueSoonDays = 7;
+  static const int dueSoonDaysMax = 30;
+  static const int duePastDueDays = 10;
+  static const int duePastDueDaysMax = 90;
   static const int documentNameMax = 100;
   static const int documentDescriptionMax = 500;
   static const int documentUrlMax = 2000;
@@ -223,6 +229,28 @@ enum DueStatus {
   final String value;
 
   static DueStatus? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum DueTag {
+  unpaid('unpaid'),
+  partlyPaid('partlyPaid'),
+  paid('paid'),
+  waived('waived'),
+  dueSoon('dueSoon'),
+  dueToday('dueToday'),
+  pastDue('pastDue');
+
+  const DueTag(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static DueTag? tryParse(String? value) {
     for (final e in values) {
       if (e.value == value) return e;
     }

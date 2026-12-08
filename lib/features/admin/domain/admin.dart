@@ -3,6 +3,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
@@ -471,6 +472,11 @@ abstract class AppConfig with _$AppConfig {
     /// drawn.
     @Default(<TeamScheme, CampCustomColors>{})
     Map<TeamScheme, CampCustomColors> campCustomColors,
+
+    /// The dues tags' words, colors and days as super admins set them for
+    /// everyone (#176), `config/app.dueTags`; as the app ships until set.
+    /// Saved apart from the rest, by saveDueTags.
+    @Default(DueTagSettings()) DueTagSettings dueTags,
   }) = _AppConfig;
 
   const new _();

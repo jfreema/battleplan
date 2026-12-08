@@ -184,6 +184,7 @@ describe('only super admins (ADMIN-8)', () => {
     ['resetCampTheme', { scheme: 'dark' }],
     ['saveCampCustomColors', { scheme: 'dark', colors: ['#F45B5B', null, null, null, null, null, null, null, null, null, null, null] }],
     ['setGroupQuota', { groupId: 'thunder', quotaMb: 2048 }],
+    ['saveDueTags', { soonDays: 7, pastDueDays: 10 }],
   ];
 
   it('lists every op', () => {
@@ -1412,6 +1413,101 @@ describe("a scheme's twelve custom colors (#128)", () => {
     }
     expect(await custom()).toEqual({});
     expect(await audits('saveCampCustomColors')).toEqual([]);
+  });
+});
+
+describe('the dues tags for everyone (#176)', () => {
+  const config = () => db().collection(Collections.config).doc('app');
+  const dueTags = async () => (await config().get()).get('dueTags') ?? null;
+  const shipped = { soonDays: 7, pastDueDays: 10 };
+
+  it('saves words, colors for light and dark schemes, and days over a fresh config, colors upper-cased and blanks left out, and audits it', async () => {
+    await asRoot(adminOp('saveDueTags'), {
+      labels: { en: { pastDue: '  Late ', unpaid: 'Owes', paid: '   ' }, es: { dueToday: '' } },
+      colors: { light: { pastDue: '#b91c1c' }, dark: { pastDue: '#ff6259' } },
+      soonDays: 3,
+      pastDueDays: 2,
+    });
+    const saved = {
+      labels: { en: { pastDue: 'Late', unpaid: 'Owes' } },
+      colors: { light: { pastDue: '#B91C1C' }, dark: { pastDue: '#FF6259' } },
+      soonDays: 3,
+      pastDueDays: 2,
+    };
+    expect(await dueTags()).toEqual(saved);
+    expect((await config().get()).get('updatedAt')).toBeInstanceOf(Timestamp);
+    const [entry] = await audits('saveDueTags');
+    expect(entry).toMatchObject({ actorId: 'root', targetType: 'config', targetId: 'dueTags', after: saved });
+    expect(entry.before ?? null).toBeNull();
+  });
+
+  it('replaces them whole, keeps the rest of the config, and takes them away when all are as the app ships', async () => {
+    await config().set({ maxUploadMb: 10, campThemes: { noir: { red: '#F45B5B' } } });
+    await asRoot(adminOp('saveDueTags'), { colors: { light: { paid: '#15803D' } }, ...shipped });
+    await asRoot(adminOp('saveDueTags'), { labels: { en: { waived: 'Excused' } }, ...shipped });
+    expect(await dueTags()).toEqual({ labels: { en: { waived: 'Excused' } }, ...shipped });
+    // Days alone aren't as the app ships.
+    await asRoot(adminOp('saveDueTags'), { soonDays: 0, pastDueDays: 10 });
+    expect(await dueTags()).toEqual({ soonDays: 0, pastDueDays: 10 });
+    await asRoot(adminOp('saveDueTags'), { labels: { en: { paid: ' ' } }, colors: { light: {}, dark: {} }, ...shipped });
+    const saved = (await config().get()).data()!;
+    expect(saved.dueTags).toBeUndefined();
+    expect(saved).toMatchObject({ maxUploadMb: 10, campThemes: { noir: { red: '#F45B5B' } } });
+    const latest = (await audits('saveDueTags')).at(-1)!;
+    expect(latest.before).toEqual({ soonDays: 0, pastDueDays: 10 });
+    expect(latest.after ?? null).toBeNull();
+    // As the app ships on a project with no config yet: nothing is made.
+    await config().delete();
+    await asRoot(adminOp('saveDueTags'), shipped);
+    expect((await config().get()).exists).toBe(false);
+  });
+
+  it('Platform settings, saved from any version of the app, leave them as they were', async () => {
+    await asRoot(adminOp('saveDueTags'), { labels: { en: { pastDue: 'Late' } }, soonDays: 5, pastDueDays: 14 });
+    await asRoot(adminOp('updateConfig'), {
+      allowUserGroupCreation: true,
+      maxGroupsCreatedPerUserPerDay: 5,
+      defaultStorageQuotaMb: 500,
+      maxUploadMb: 10,
+      supportEmail: 'support@getbattleplan.app',
+      announcementBanner: null,
+    });
+    expect(await dueTags()).toEqual({ labels: { en: { pastDue: 'Late' } }, soonDays: 5, pastDueDays: 14 });
+  });
+
+  it('refuses days out of range or not whole, words too long or with line breaks, colors that are not #RRGGBB, unknown tags or languages, and too many languages', async () => {
+    const languages = Object.fromEntries(
+      Array.from({ length: 21 }, (_, i) => [`l${String.fromCharCode(97 + i)}`, { paid: 'Paid' }]),
+    );
+    for (const bad of [
+      { soonDays: -1, pastDueDays: 10 },
+      { soonDays: 31, pastDueDays: 10 },
+      { soonDays: 7, pastDueDays: 0 },
+      { soonDays: 7, pastDueDays: 91 },
+      { soonDays: 2.5, pastDueDays: 10 },
+      { soonDays: 7, pastDueDays: '10' },
+      { soonDays: 7 },
+      { labels: { en: { pastDue: 'x'.repeat(21) } }, ...shipped },
+      { labels: { en: { pastDue: 'Past\ndue' } }, ...shipped },
+      { labels: { en: { pastDue: 'Past\u0000due' } }, ...shipped },
+      { labels: { en: { pastDue: 7 } }, ...shipped },
+      { labels: { en: { overdue: 'Overdue' } }, ...shipped },
+      { labels: { English: { pastDue: 'Late' } }, ...shipped },
+      { labels: languages, ...shipped },
+      { colors: { light: { pastDue: 'red' } }, ...shipped },
+      { colors: { dark: { pastDue: '#12345' } }, ...shipped },
+      { colors: { dark: { waived: '' } }, ...shipped },
+      { colors: { light: { overdue: '#FF0000' } }, ...shipped },
+    ]) {
+      await expect(asRoot(adminOp('saveDueTags'), bad), JSON.stringify(bad)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    expect(await dueTags()).toBeNull();
+    expect(await audits('saveDueTags')).toEqual([]);
+    // Twenty languages and twenty letters are fine.
+    const twenty = Object.fromEntries(Object.entries(languages).slice(0, 20));
+    await asRoot(adminOp('saveDueTags'), { labels: twenty, ...shipped });
+    await asRoot(adminOp('saveDueTags'), { labels: { en: { pastDue: 'x'.repeat(20) } }, ...shipped });
+    expect(await dueTags()).toEqual({ labels: { en: { pastDue: 'x'.repeat(20) } }, ...shipped });
   });
 });
 

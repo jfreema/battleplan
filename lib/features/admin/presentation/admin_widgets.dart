@@ -32,6 +32,7 @@ enum AdminSection {
   reports('/admin/reports'),
   audit('/admin/audit'),
   themes('/admin/themes'),
+  dues('/admin/dues-tags'),
   backups('/admin/backups'),
   settings('/admin/settings');
 
@@ -70,6 +71,7 @@ class AdminScaffold extends StatelessWidget {
     AdminSection.reports => AppIcons.report,
     AdminSection.audit => AppIcons.history,
     AdminSection.themes => AppIcons.colorScheme,
+    AdminSection.dues => AppIcons.payments,
     AdminSection.backups => AppIcons.backup,
     AdminSection.settings => AppIcons.tune,
   };
@@ -201,6 +203,7 @@ String adminSectionLabel(AppLocalizations l10n, AdminSection s) => switch (s) {
   AdminSection.reports => l10n.reportsTitle,
   AdminSection.audit => l10n.adminAuditLog,
   AdminSection.themes => l10n.adminThemes,
+  AdminSection.dues => l10n.adminDueTags,
   AdminSection.backups => l10n.adminBackups,
   AdminSection.settings => l10n.adminSettings,
 };

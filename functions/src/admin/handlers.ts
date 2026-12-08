@@ -23,6 +23,7 @@ import { eraseMessage } from '../chat/service.js';
 import { deleteDocumentOf } from '../documents/service.js';
 import { resendApiKey } from '../email/service.js';
 import { alertTeamDeleted } from './alerts.js';
+import { SaveDueTagsInput, saveDueTags } from './due_tags.js';
 import {
   ResetCampThemeInput,
   SaveCampCustomColorsInput,
@@ -618,6 +619,21 @@ async function adminSaveCampCustomColors(actor: string, data: unknown) {
   return { ok: true };
 }
 
+/** #176: saves the dues tags' words, colors and days for everyone. */
+async function adminSaveDueTags(actor: string, data: unknown) {
+  const input = parse(SaveDueTagsInput, data);
+  const { before, after } = await saveDueTags(input);
+  await audit({
+    actorId: actor,
+    action: 'saveDueTags',
+    targetType: 'config',
+    targetId: 'dueTags',
+    before: before ?? undefined,
+    after: after ?? undefined,
+  });
+  return { ok: true };
+}
+
 // ---- The one callable (#54) ----------------------------------------------------
 
 /**
@@ -652,6 +668,7 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   saveCampTheme: adminSaveCampTheme,
   resetCampTheme: adminResetCampTheme,
   saveCampCustomColors: adminSaveCampCustomColors,
+  saveDueTags: adminSaveDueTags,
 };
 
 /**

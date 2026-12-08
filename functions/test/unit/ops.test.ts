@@ -46,7 +46,7 @@ describe('runOp', () => {
 });
 
 // The admin ops added since #54, which were never callables of their own.
-const ADMIN_OPS_SINCE = ['saveCampCustomColors'];
+const ADMIN_OPS_SINCE = ['saveCampCustomColors', 'saveDueTags'];
 const ADMIN_OPS_THEN = () => Object.keys(ADMIN_OPS).filter((op) => !ADMIN_OPS_SINCE.includes(op));
 
 describe('the admin callable (#54)', () => {

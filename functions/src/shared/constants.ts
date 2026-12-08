@@ -78,6 +78,12 @@ export const Limits = {
   duePaymentsMax: 50,
   duePaymentNoteMax: 60,
   dueWaiversMax: 20,
+  dueTagLabelMax: 20,
+  dueTagLanguagesMax: 20,
+  dueSoonDays: 7,
+  dueSoonDaysMax: 30,
+  duePastDueDays: 10,
+  duePastDueDaysMax: 90,
   documentNameMax: 100,
   documentDescriptionMax: 500,
   documentUrlMax: 2000,
@@ -201,6 +207,9 @@ export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'ima
 
 export const dueStatusValues = ['owed', 'paid', 'waived'] as const;
 export type DueStatus = (typeof dueStatusValues)[number];
+
+export const dueTagValues = ['unpaid', 'partlyPaid', 'paid', 'waived', 'dueSoon', 'dueToday', 'pastDue'] as const;
+export type DueTag = (typeof dueTagValues)[number];
 
 export const userStatusValues = ['provisioned', 'active', 'disabled'] as const;
 export type UserStatus = (typeof userStatusValues)[number];

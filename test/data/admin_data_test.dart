@@ -5,6 +5,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/data/functions_admin_repository.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -697,5 +698,98 @@ void main() {
         card: 0xFF202A44,
       ),
     });
+  });
+
+  group('the dues tags (#176)', () {
+    test('reads config/app.dueTags, leaving out whatever is unreadable, '
+        'and the defaults without it', () async {
+      expect((await repo.watchConfig().first).dueTags, const DueTagSettings());
+      await db.doc('config/app').set({
+        'dueTags': {
+          'labels': {
+            'en': {
+              'pastDue': '  Late  ',
+              'unpaid': '',
+              'dueSoon': 'Way too long for a tag, really',
+              'dueToday': 'Two\nlines',
+              'paid': 7,
+              'nope': 'Unknown tag',
+            },
+            'es': {'pastDue': 'Atrasado'},
+            'fr': 'not a map',
+          },
+          'colors': {
+            'light': {
+              'pastDue': '#b91c1c',
+              'paid': 'green',
+              'waived': '#12345',
+            },
+            'dark': {'dueToday': '#FF8FC8'},
+            'sepia': {'paid': '#000000'},
+          },
+          'soonDays': 3,
+          'pastDueDays': 120,
+        },
+      });
+      expect(
+        (await repo.watchConfig().first).dueTags,
+        const DueTagSettings(
+          labels: {
+            'en': {DueTag.pastDue: 'Late'},
+            'es': {DueTag.pastDue: 'Atrasado'},
+          },
+          lightColors: {DueTag.pastDue: 0xFFB91C1C},
+          darkColors: {DueTag.dueToday: 0xFFFF8FC8},
+          soonDays: 3,
+          // pastDueDays 120 is out of range, so it's as it ships (10).
+        ),
+      );
+      // Not a map at all, or days that aren't whole numbers: as it ships.
+      expect(dueTagsFromConfig('junk'), const DueTagSettings());
+      expect(
+        dueTagsFromConfig(const {
+          'soonDays': 2.5,
+          'pastDueDays': '4',
+          'labels': 3,
+          'colors': {'light': 'x'},
+        }),
+        const DueTagSettings(),
+      );
+    });
+
+    test(
+      'saves them through the admin callable, as the server takes them',
+      () async {
+        await repo.saveDueTags(
+          const DueTagSettings(
+            labels: {
+              'en': {DueTag.pastDue: ' Late '},
+            },
+            lightColors: {DueTag.pastDue: 0xFFB91C1C},
+            darkColors: {DueTag.dueToday: 0xFFFF8FC8},
+            soonDays: 0,
+            pastDueDays: 5,
+          ),
+        );
+        expect(functions.lastData('admin.saveDueTags'), {
+          'labels': {
+            'en': {'pastDue': 'Late'},
+          },
+          'colors': {
+            'light': {'pastDue': '#B91C1C'},
+            'dark': {'dueToday': '#FF8FC8'},
+          },
+          'soonDays': 0,
+          'pastDueDays': 5,
+        });
+        await repo.saveDueTags(const DueTagSettings());
+        expect(functions.lastData('admin.saveDueTags'), {
+          'labels': <String, Object?>{},
+          'colors': {'light': <String, Object?>{}, 'dark': <String, Object?>{}},
+          'soonDays': 7,
+          'pastDueDays': 10,
+        });
+      },
+    );
   });
 }

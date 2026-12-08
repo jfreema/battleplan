@@ -87,12 +87,20 @@ enum DueShareState { owes, partlyPaid, paid, waived }
 /// week (Due soon, from 7 days before through the day before), due today,
 /// or past due (from 10 days after until it's paid or waived). One date
 /// tag beside the money tag; none from 1 to 9 days after (owner, #175).
+/// Super admins can move both lines for everyone (#176,
+/// `DueTagSettings`); 7 and 10 are how the app ships.
 enum DueDateTag { dueSoon, dueToday, pastDue }
 
 /// The date tag for a share due on [dueOn] ("2026-11-30"), on [today],
-/// with something still left on it; null more than a week ahead, from 1
-/// to 9 days after, or for a date that isn't one.
-DueDateTag? dueDateTag(String dueOn, DateTime today) {
+/// with something still left on it; null more than [soonDays] ahead, from
+/// the day after to the day before [pastDueDays] after, or for a date
+/// that isn't one. [soonDays] 0 never says Due soon (#176).
+DueDateTag? dueDateTag(
+  String dueOn,
+  DateTime today, {
+  int soonDays = Limits.dueSoonDays,
+  int pastDueDays = Limits.duePastDueDays,
+}) {
   final d = DateTime.tryParse(dueOn);
   if (d == null) return null;
   // Whole days between the two dates, in UTC so a clock change is never
@@ -102,12 +110,14 @@ DueDateTag? dueDateTag(String dueOn, DateTime today) {
     today.month,
     today.day,
   ).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
-  return switch (after) {
-    >= 10 => DueDateTag.pastDue,
-    0 => DueDateTag.dueToday,
-    >= -7 && < 0 => DueDateTag.dueSoon,
-    _ => null,
-  };
+  // Past due never starts before the day after (#176: the server allows
+  // 1 to 90, and anything else read is put back in range).
+  final past = pastDueDays.clamp(1, Limits.duePastDueDaysMax);
+  final soon = soonDays.clamp(0, Limits.dueSoonDaysMax);
+  if (after >= past) return DueDateTag.pastDue;
+  if (after == 0) return DueDateTag.dueToday;
+  if (after < 0 && after >= -soon) return DueDateTag.dueSoon;
+  return null;
 }
 
 /// One person's share of a [Due] (DUES-2): a player on a team, or a member
@@ -177,9 +187,20 @@ abstract class DueCharge with _$DueCharge {
   bool get partlyPaid => status == DueStatus.owed && paidCents > 0;
 
   /// Its date tag on [today] (#175): only while something's still owed,
-  /// all of it or the rest, and only with a date.
-  DueDateTag? dateTag(DateTime today) => switch (dueOn) {
-    final on? when owedCents > 0 => dueDateTag(on, today),
+  /// all of it or the rest, and only with a date; Due soon from
+  /// [soonDays] before and Past due from [pastDueDays] after, as a super
+  /// admin set them (#176).
+  DueDateTag? dateTag(
+    DateTime today, {
+    int soonDays = Limits.dueSoonDays,
+    int pastDueDays = Limits.duePastDueDays,
+  }) => switch (dueOn) {
+    final on? when owedCents > 0 => dueDateTag(
+      on,
+      today,
+      soonDays: soonDays,
+      pastDueDays: pastDueDays,
+    ),
     _ => null,
   };
 

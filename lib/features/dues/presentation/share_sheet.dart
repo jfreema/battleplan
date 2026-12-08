@@ -250,7 +250,8 @@ class _ShareSheet extends ConsumerWidget {
       };
     }
 
-    final tag = charge.dateTag(duesToday(ref));
+    final tags = duesTags(ref);
+    final tag = tags.dateTag(charge, duesToday(ref));
 
     return SingleChildScrollView(
       child: Column(
@@ -281,8 +282,8 @@ class _ShareSheet extends ConsumerWidget {
                         if (mine && showName)
                           l10n.duesFor(charge.participantName),
                         shareLine(l10n, charge),
-                        shareStateName(l10n, charge.state),
-                        if (tag != null) dateTagName(l10n, tag),
+                        shareStateName(l10n, charge.state, tags),
+                        if (tag != null) dateTagName(l10n, tag, tags),
                       ].join(' · '),
                       style: duesMuted(c),
                     ),

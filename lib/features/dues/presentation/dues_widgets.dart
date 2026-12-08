@@ -1,16 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/color_math.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/schemes.dart' show CandyFaces;
+import 'package:battleplan/core/design/theme_readability.dart' show nearlySame;
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
+import 'package:battleplan/features/admin/application/providers.dart'
+    show appConfigProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -35,20 +42,28 @@ String duesDay(AppLocalizations l10n, String day) {
 }
 
 /// A due's date (DUES-2): "Due Nov 30", or "Past due since Nov 30" once
-/// anyone on it is Past due (#153, #175): 10 days after the date, by
-/// [today], with something still [owed].
+/// anyone on it is Past due (#153, #175): 10 days after the date, or as
+/// [tags] set it (#176), by [today], with something still [owed].
 String dueDateLine(
   AppLocalizations l10n,
   String dueOn, {
   required bool owed,
   required DateTime today,
-}) => owed && dueDateTag(dueOn, today) == DueDateTag.pastDue
+  required DueTagSettings tags,
+}) => owed && tags.pastDue(dueOn, today)
     ? l10n.duesPastDueSince(duesDay(l10n, dueOn))
     : l10n.duesDueOn(duesDay(l10n, dueOn));
 
 /// Today, as the dues read it (#175): the date on this phone, or the
 /// test's ([clockProvider]).
 DateTime duesToday(WidgetRef ref) => ref.watch(clockProvider)();
+
+/// The dues tags as super admins set them for everyone (#176), live: as
+/// the app ships until they're set, and while the settings haven't loaded
+/// (signed out, or offline with nothing kept on this phone).
+DueTagSettings duesTags(WidgetRef ref) => ref.watch(
+  appConfigProvider.select((c) => c.value?.dueTags ?? const DueTagSettings()),
+);
 
 /// A share's date while something's left on it, "Due Nov 30", whether or
 /// not it has passed: its date tag says where it stands (#153, #175).
@@ -84,22 +99,42 @@ class DuesLoadError extends StatelessWidget {
       LoadError(onRetry: onRetry, inline: inline);
 }
 
-/// A share's state in a word or two (DUES-2): Unpaid (#153), Partly paid,
-/// Paid, or Waived.
-String shareStateName(AppLocalizations l10n, DueShareState s) => switch (s) {
-  DueShareState.owes => l10n.duesStatusOwed,
-  DueShareState.partlyPaid => l10n.duesStatusPartly,
-  DueShareState.paid => l10n.duesStatusPaid,
-  DueShareState.waived => l10n.duesStatusWaived,
+/// What [tag] says (DUES-2, #175): the words a super admin gave it in
+/// this language (#176), or the app's own.
+String dueTagName(
+  AppLocalizations l10n,
+  DueTag tag, [
+  DueTagSettings tags = const DueTagSettings(),
+]) =>
+    tags.label(tag, l10n.localeName.split('_').first) ??
+    shippedDueTagName(l10n, tag);
+
+/// What [tag] says as the app ships it.
+String shippedDueTagName(AppLocalizations l10n, DueTag tag) => switch (tag) {
+  DueTag.unpaid => l10n.duesStatusOwed,
+  DueTag.partlyPaid => l10n.duesStatusPartly,
+  DueTag.paid => l10n.duesStatusPaid,
+  DueTag.waived => l10n.duesStatusWaived,
+  DueTag.dueSoon => l10n.duesStatusDueSoon,
+  DueTag.dueToday => l10n.duesStatusDueToday,
+  DueTag.pastDue => l10n.duesStatusPastDue,
 };
 
+/// A share's state in a word or two (DUES-2): Unpaid (#153), Partly paid,
+/// Paid, or Waived, or as [tags] name them (#176).
+String shareStateName(
+  AppLocalizations l10n,
+  DueShareState s, [
+  DueTagSettings tags = const DueTagSettings(),
+]) => dueTagName(l10n, moneyTag(s), tags);
+
 /// A share's date tag in a word or two (#175): Due soon, Due today, or
-/// Past due.
-String dateTagName(AppLocalizations l10n, DueDateTag t) => switch (t) {
-  DueDateTag.dueSoon => l10n.duesStatusDueSoon,
-  DueDateTag.dueToday => l10n.duesStatusDueToday,
-  DueDateTag.pastDue => l10n.duesStatusPastDue,
-};
+/// Past due, or as [tags] name them (#176).
+String dateTagName(
+  AppLocalizations l10n,
+  DueDateTag t, [
+  DueTagSettings tags = const DueTagSettings(),
+]) => dueTagName(l10n, dateTagOf(t), tags);
 
 /// Where a share stands, for its row (DUES-2): "$45", "$20 of $45 paid ·
 /// $25 left", "$45 paid", or on a waived share with some paid, "$20 of $45
@@ -200,98 +235,149 @@ abstract final class DueTagColors {
   static const pink = Color(0xFFF58BC2);
 }
 
-/// A share's state as a pill (DUES-2): Paid in the scheme's green; Partly
-/// paid lemon and Unpaid tangerine, the same in every scheme, so the two
-/// never look alike and neither looks like Past due's red
-/// ([DueDateTagPill], #153, owner: "make the Unpaid bubble orange");
-/// Waived quiet, in an outline.
-class DueStatePill extends StatelessWidget {
-  const new({required this.state, super.key});
+/// Whether a pill drawn in [c] sits on a dark page or card (#176), which
+/// takes a tag's dark-scheme color: every scheme but Light, Sky Blue,
+/// Desert Tan and Sugar Rush as they ship. Every scheme's cards are the
+/// same way round as its page, so a tag takes the same color on both.
+bool tagOnDark(GumdropColors c) =>
+    ThemeData.estimateBrightnessForColor(c.onCard ? c.surface : c.page) ==
+    Brightness.dark;
 
-  final DueShareState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final c = GumdropColors.of(context);
-    final (face, text) = switch (state) {
-      DueShareState.paid => (c.mint.face, c.ink),
-      DueShareState.partlyPaid => (CandyFaces.lemon, c.ink),
-      DueShareState.owes => (CandyFaces.tangerine, c.ink),
-      DueShareState.waived => (null, c.textMutedOnPage),
-    };
-    return _Pill(text: shareStateName(l10n, state), face: face, color: text);
+/// A tag's face, lettering and edge in a color a super admin gave it
+/// (#176), on [c]'s page or card: lettered in the scheme's ink where that
+/// reads 4.5:1, as the shipped tags are, else black or white, whichever
+/// reads better (one always reads 4.5:1 or more); with an edge a shade
+/// off its face where the face is nearly the color it sits on, so its
+/// shape still shows, as Due soon's light grey has.
+({Color face, Color text, Color? edge}) customTagLook(
+  GumdropColors c,
+  Color face,
+) {
+  final text = ColorMath.contrast(c.ink, face) >= 4.5
+      ? c.ink
+      : ColorMath.onColor(face, dark: const Color(0xFF000000));
+  final behind = c.onCard ? c.surface : c.page;
+  Color? edge;
+  if (ColorMath.deltaE(face, behind) < nearlySame) {
+    final lch = ColorMath.lch(face);
+    // A darker or a lighter shade of the face, whichever stands further
+    // from what it sits on (the darker on a tie, as on a white face), so
+    // the edge never sinks into the page as a mid-tone face's could.
+    final darker = ColorMath.fromLch(math.max(lch.l - 25, 0), lch.c, lch.h);
+    final lighter = ColorMath.fromLch(math.min(lch.l + 30, 100), lch.c, lch.h);
+    edge = ColorMath.deltaE(darker, behind) >= ColorMath.deltaE(lighter, behind)
+        ? darker
+        : lighter;
   }
+  return (face: face, text: text, edge: edge);
 }
 
-/// A pill: [text] on [face], or with no face, in an outline; with [edge],
-/// a thin edge around its face.
-class _Pill extends StatelessWidget {
-  const new({
-    required this.text,
-    required this.face,
-    required this.color,
-    this.edge,
-  });
-
-  final String text;
-  final Color? face;
-  final Color color;
-  final Color? edge;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: face,
-      borderRadius: BorderRadius.circular(12),
-      border: face == null
-          ? Border.all(color: GumdropColors.of(context).outline, width: 1.5)
-          : edge == null
-          ? null
-          : Border.all(color: edge!),
+/// How [tag] is drawn on [c]'s page or card: its face (null for an
+/// outline), lettering, and edge. As it ships: Paid in the scheme's green;
+/// Partly paid lemon and Unpaid tangerine, the same in every scheme, so the
+/// two never look alike and neither looks like Past due's red (#153,
+/// owner: "make the Unpaid bubble orange"); Waived quiet, in an outline;
+/// Due soon light grey, Due today pink, lettered in the scheme's ink; Past
+/// due (#153) cherry, lettered white, in every scheme, even where the
+/// scheme's warnings aren't red (Army green's are yellow, Geaux Tigahs'
+/// purple), so it's always the red asked for (owner: "Add another red
+/// bubble with "past due"") and never near Partly paid's lemon. A color a
+/// super admin gave it for light or dark schemes wins ([tags], #176), drawn
+/// as [customTagLook] has it.
+({Color? face, Color text, Color? edge}) dueTagLook(
+  GumdropColors c,
+  DueTag tag, [
+  DueTagSettings tags = const DueTagSettings(),
+]) {
+  if (tags.color(tag, dark: tagOnDark(c)) case final own?) {
+    return customTagLook(c, Color(own));
+  }
+  return switch (tag) {
+    DueTag.paid => (face: c.mint.face, text: c.ink, edge: null),
+    DueTag.partlyPaid => (face: CandyFaces.lemon, text: c.ink, edge: null),
+    DueTag.unpaid => (face: CandyFaces.tangerine, text: c.ink, edge: null),
+    DueTag.waived => (face: null, text: c.textMutedOnPage, edge: null),
+    DueTag.dueSoon => (
+      face: DueTagColors.soon,
+      text: c.ink,
+      edge: DueTagColors.soonEdge,
     ),
-    child: Text(
-      text,
-      // The plain face's Black at 12 (Team Shirt, #104).
-      style: GumdropStyle.of(context)
-          .label(TextStyle(fontSize: 12, height: 16 / 12, color: color)),
+    DueTag.dueToday => (face: DueTagColors.pink, text: c.ink, edge: null),
+    DueTag.pastDue => (
+      face: CandyFaces.cherry,
+      text: CandyFaces.cherryInk,
+      edge: null,
     ),
-  );
+  };
 }
 
-/// A share's date tag as a pill (#175): Due soon light grey, Due today
-/// pink, lettered in the scheme's ink; Past due (#153) cherry, lettered
-/// white, in every scheme, even where the scheme's warnings aren't red
-/// (Army green's are yellow, Geaux Tigahs' purple), so it's always the
-/// red asked for (owner: "Add another red bubble with "past due"") and
-/// never near Partly paid's lemon.
-class DueDateTagPill extends StatelessWidget {
-  const new({required this.tag, super.key});
+/// One of the dues tags as a pill (DUES-2, #175), in its words and colors
+/// ([dueTagName], [dueTagLook]), as [tags] set them (#176).
+class DueTagPill extends StatelessWidget {
+  const new({required this.tag, this.tags = const DueTagSettings(), super.key});
 
-  final DueDateTag tag;
+  final DueTag tag;
+  final DueTagSettings tags;
 
   @override
   Widget build(BuildContext context) {
-    final c = GumdropColors.of(context);
-    final (face, text, edge) = switch (tag) {
-      DueDateTag.dueSoon => (DueTagColors.soon, c.ink, DueTagColors.soonEdge),
-      DueDateTag.dueToday => (DueTagColors.pink, c.ink, null),
-      DueDateTag.pastDue => (CandyFaces.cherry, CandyFaces.cherryInk, null),
-    };
-    return _Pill(
-      text: dateTagName(AppLocalizations.of(context), tag),
-      face: face,
-      color: text,
-      edge: edge,
+    final look = dueTagLook(GumdropColors.of(context), tag, tags);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: look.face,
+        borderRadius: BorderRadius.circular(12),
+        border: look.face == null
+            ? Border.all(color: GumdropColors.of(context).outline, width: 1.5)
+            : look.edge == null
+            ? null
+            : Border.all(color: look.edge!),
+      ),
+      child: Text(
+        dueTagName(AppLocalizations.of(context), tag, tags),
+        // The plain face's Black at 12 (Team Shirt, #104).
+        style: GumdropStyle.of(context)
+            .label(TextStyle(fontSize: 12, height: 16 / 12, color: look.text)),
+      ),
     );
   }
+}
+
+/// A share's state as a pill (DUES-2): Unpaid, Partly paid, Paid or
+/// Waived ([dueTagLook]).
+class DueStatePill extends StatelessWidget {
+  const new({
+    required this.state,
+    this.tags = const DueTagSettings(),
+    super.key,
+  });
+
+  final DueShareState state;
+  final DueTagSettings tags;
+
+  @override
+  Widget build(BuildContext context) =>
+      DueTagPill(tag: moneyTag(state), tags: tags);
+}
+
+/// A share's date tag as a pill (#175): Due soon, Due today or Past due
+/// ([dueTagLook]).
+class DueDateTagPill extends StatelessWidget {
+  const new({required this.tag, this.tags = const DueTagSettings(), super.key});
+
+  final DueDateTag tag;
+  final DueTagSettings tags;
+
+  @override
+  Widget build(BuildContext context) =>
+      DueTagPill(tag: dateTagOf(tag), tags: tags);
 }
 
 /// A share's tags (DUES-2, #175): one for its money (Unpaid, Partly paid,
 /// Paid, or Waived), and under it one for its date while something's
 /// still left on it (Due soon, Due today, or Past due), by the date on
-/// this phone ([duesToday]).
+/// this phone ([duesToday]), in the words, colors and days super admins
+/// set (#176, [duesTags]).
 class DueSharePills extends ConsumerWidget {
   const new({required this.charge, super.key});
 
@@ -299,8 +385,9 @@ class DueSharePills extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = DueStatePill(state: charge.state);
-    final tag = charge.dateTag(duesToday(ref));
+    final tags = duesTags(ref);
+    final state = DueStatePill(state: charge.state, tags: tags);
+    final tag = tags.dateTag(charge, duesToday(ref));
     if (tag == null) return state;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -308,7 +395,7 @@ class DueSharePills extends ConsumerWidget {
       children: [
         state,
         const SizedBox(height: 4),
-        DueDateTagPill(tag: tag),
+        DueDateTagPill(tag: tag, tags: tags),
       ],
     );
   }

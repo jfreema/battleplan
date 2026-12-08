@@ -287,6 +287,9 @@ describe('the audit log, reports, and settings (ADMIN-5 to ADMIN-7)', () => {
     // Super admins save settings through adminUpdateConfig, which audits it.
     await assertFails(root().doc('config/app').update({ allowUserGroupCreation: false }));
     await assertFails(as('bob').doc('config/app').update({ allowUserGroupCreation: false }));
+    // The dues tags too (#176): through the admin callable's saveDueTags.
+    await assertFails(root().doc('config/app').update({ dueTags: { soonDays: 3, pastDueDays: 2 } }));
+    await assertFails(root().doc('config/app').set({ dueTags: { soonDays: 3, pastDueDays: 2 } }, { merge: true }));
   });
 
   it("keeps the other config docs (the super-admin lock) to Functions", async () => {

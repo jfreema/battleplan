@@ -245,6 +245,7 @@ class _DueCard extends ConsumerWidget {
                               on,
                               owed: totals.owedCents > 0,
                               today: duesToday(ref),
+                              tags: duesTags(ref),
                             ),
                             style: duesMuted(c),
                           ),
@@ -532,7 +533,8 @@ class _ChargeRow extends ConsumerWidget {
     final c = GumdropColors.of(context);
     final mine = !admin;
     final dueLine = shareDueLine(l10n, charge);
-    final tag = charge.dateTag(duesToday(ref));
+    final tags = duesTags(ref);
+    final tag = tags.dateTag(charge, duesToday(ref));
     final sub = [
       [
         if (showName && mine) l10n.duesFor(charge.participantName),
@@ -548,7 +550,7 @@ class _ChargeRow extends ConsumerWidget {
       if (!mine) charge.participantName,
       shareSpoken(l10n, charge),
       ?dueLine,
-      if (tag != null) dateTagName(l10n, tag),
+      if (tag != null) dateTagName(l10n, tag, tags),
       if (mine && charge.note.isNotEmpty) charge.note,
     ].join(', ');
     return PageRow(
@@ -937,6 +939,7 @@ class DueDetailScreen extends ConsumerWidget {
                             on,
                             owed: totals.owedCents > 0,
                             today: duesToday(ref),
+                            tags: duesTags(ref),
                           ),
                       ].join(' · '),
                       style: TextStyle(

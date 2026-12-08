@@ -6,13 +6,16 @@ import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/dues/presentation/dues_screen.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -624,6 +627,7 @@ void main() {
     FakeDuesRepository dues, {
     MemberRole role = MemberRole.owner,
     DateTime? today,
+    DueTagSettings? tags,
   }) => pumpApp(
     tester,
     auth: FakeAuthRepository(user: coach),
@@ -631,6 +635,9 @@ void main() {
     memberships: [testMembership('a', 'coach', role: role)],
     playerRepo: players,
     duesRepo: dues,
+    admin: tags == null
+        ? null
+        : FakeAdminRepository(config: AppConfig(dueTags: tags)),
     overrides: on(today),
   );
 
@@ -2377,6 +2384,136 @@ void main() {
       expect(find.text('Due today'), findsOneWidget);
       await go(tester, '/g/a/dues/people');
       expect(find.text('Due today'), findsOneWidget);
+    });
+  });
+
+  group('the tags as a super admin set them (#176)', () {
+    // Due Dec 15; Past due 2 days after, Due soon 3 days before, in words
+    // and colors of the admin's own.
+    const tags = DueTagSettings(
+      labels: {
+        'en': {DueTag.pastDue: 'Late', DueTag.unpaid: 'Owes'},
+      },
+      lightColors: {DueTag.pastDue: 0xFF7F1D1D},
+      darkColors: {DueTag.pastDue: 0xFF000000},
+      soonDays: 3,
+      pastDueDays: 2,
+    );
+    FakeDuesRepository fall() => FakeDuesRepository()
+      ..dues.add(uniforms.copyWith(dueOn: '2026-12-15'))
+      ..charges.add(share('emma', 'Emma #7').copyWith(dueOn: '2026-12-15'));
+
+    for (final (today, tag, line) in [
+      (DateTime(2026, 12, 11), null, 'Due Dec 15'),
+      (DateTime(2026, 12, 12), 'Due soon', 'Due Dec 15'),
+      (DateTime(2026, 12, 15), 'Due today', 'Due Dec 15'),
+      (DateTime(2026, 12, 16), null, 'Due Dec 15'),
+      (DateTime(2026, 12, 17), 'Late', 'Past due since Dec 15'),
+    ]) {
+      testWidgets('on ${dayKey(today)}: ${tag ?? 'no tag'}, beside Owes', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpCoach(tester, fall(), today: today, tags: tags);
+        await go(tester, '/g/a/dues');
+        expect(find.text(line), findsOneWidget);
+        await go(tester, '/g/a/dues/d0');
+        expect(find.text('Owes'), findsOneWidget);
+        expect(find.text('Unpaid'), findsNothing);
+        for (final other in ['Due soon', 'Due today', 'Late', 'Past due']) {
+          expect(
+            find.text(other),
+            other == tag ? findsOneWidget : findsNothing,
+            reason: other,
+          );
+        }
+        if (tag != null) {
+          expect(
+            find.bySemanticsLabel(RegExp('^Emma #7, .*, $tag\$')),
+            findsOneWidget,
+          );
+        }
+        await go(tester, '/g/a/dues/people');
+        expect(find.text('Owes'), findsOneWidget);
+        if (tag != null) expect(find.text(tag), findsOneWidget);
+        handle.dispose();
+      });
+    }
+
+    testWidgets("on the app's dark scheme, Late takes the dark schemes' "
+        'black, lettered white, with an edge so it shows on a black page', (
+      tester,
+    ) async {
+      await pumpCoach(
+        tester,
+        fall(),
+        today: DateTime(2026, 12, 20),
+        tags: tags,
+      );
+      await go(tester, '/g/a/dues/d0');
+      final context = tester.element(find.text('Late'));
+      expect(tagOnDark(GumdropColors.of(context)), isTrue);
+      final pill = find.ancestor(
+        of: find.text('Late'),
+        matching: find.byType(DueTagPill),
+      );
+      final box =
+          tester
+                  .widget<Container>(
+                    find
+                        .descendant(of: pill, matching: find.byType(Container))
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      expect(box.color, const Color(0xFF000000));
+      expect(box.border, isNotNull);
+      expect(
+        tester.widget<Text>(find.text('Late')).style?.color,
+        const Color(0xFFFFFFFF),
+      );
+    });
+
+    testWidgets('as they ship, the shipped words, colors and days', (
+      tester,
+    ) async {
+      await pumpCoach(
+        tester,
+        fall(),
+        today: DateTime(2026, 12, 17),
+        tags: const DueTagSettings(),
+      );
+      await go(tester, '/g/a/dues/d0');
+      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Late'), findsNothing);
+      expect(find.text('Past due'), findsNothing);
+    });
+
+    test('custom days move the tags, and days out of range are held in '
+        'range', () {
+      for (final (today, soon, past, tag) in [
+        // Due soon 0 days before: never.
+        (DateTime(2026, 12, 14), 0, 10, null),
+        (DateTime(2026, 12, 15), 0, 10, DueDateTag.dueToday),
+        // Past due the day after.
+        (DateTime(2026, 12, 16), 7, 1, DueDateTag.pastDue),
+        (DateTime(2026, 11, 15), 30, 10, DueDateTag.dueSoon),
+        (DateTime(2026, 11, 14), 30, 10, null),
+        (DateTime(2027, 3, 15), 7, 90, DueDateTag.pastDue),
+        (DateTime(2027, 3, 14), 7, 90, null),
+        // Out of range: Past due never before the day after, Due soon
+        // never more than 30 days before.
+        (DateTime(2026, 12, 15), 7, 0, DueDateTag.dueToday),
+        (DateTime(2026, 12, 16), 7, -3, DueDateTag.pastDue),
+        (DateTime(2026, 11, 14), 400, 10, null),
+        (DateTime(2026, 12, 14), -5, 10, null),
+      ]) {
+        expect(
+          dueDateTag('2026-12-15', today, soonDays: soon, pastDueDays: past),
+          tag,
+          reason: '${dayKey(today)} $soon $past',
+        );
+      }
     });
   });
 

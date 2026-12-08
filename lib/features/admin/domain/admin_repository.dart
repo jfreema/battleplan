@@ -3,6 +3,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 
 /// Owns `auditLogs`, `config`, and the admin callables (ARCH §5.2). Every
@@ -157,4 +158,9 @@ abstract interface class AdminRepository {
   /// of what was saved, in `config/app.campCustomColors`; every slot empty
   /// takes them away. Its look is untouched.
   Future<void> saveCampCustomColors(TeamScheme scheme, CampCustomColors colors);
+
+  /// Saves the dues tags' words, colors and days for everyone (#176) in
+  /// place of what was saved, in `config/app.dueTags`; as the app ships
+  /// takes them away. Refused when a value is out of range.
+  Future<void> saveDueTags(DueTagSettings tags);
 }

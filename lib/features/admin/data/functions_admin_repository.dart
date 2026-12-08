@@ -6,6 +6,7 @@ import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
+import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/players/domain/player.dart';
@@ -509,6 +510,10 @@ class FunctionsAdminRepository implements AdminRepository {
       _call('resetCampTheme', {'scheme': scheme.value});
 
   @override
+  Future<void> saveDueTags(DueTagSettings tags) =>
+      _call('saveDueTags', dueTagsToConfig(tags));
+
+  @override
   Future<void> saveCampCustomColors(
     TeamScheme scheme,
     CampCustomColors colors,
@@ -555,6 +560,7 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
     themes: themesFromConfig(d['themes']),
     campThemes: campThemesFromConfig(d['campThemes']),
     campCustomColors: campCustomColorsFromConfig(d['campCustomColors']),
+    dueTags: dueTagsFromConfig(d['dueTags']),
   );
 }
 

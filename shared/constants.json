@@ -45,6 +45,15 @@
       "paid",
       "waived"
     ],
+    "dueTag": [
+      "unpaid",
+      "partlyPaid",
+      "paid",
+      "waived",
+      "dueSoon",
+      "dueToday",
+      "pastDue"
+    ],
     "userStatus": [
       "provisioned",
       "active",
@@ -333,6 +342,12 @@
     "duePaymentsMax": 50,
     "duePaymentNoteMax": 60,
     "dueWaiversMax": 20,
+    "dueTagLabelMax": 20,
+    "dueTagLanguagesMax": 20,
+    "dueSoonDays": 7,
+    "dueSoonDaysMax": 30,
+    "duePastDueDays": 10,
+    "duePastDueDaysMax": 90,
     "documentNameMax": 100,
     "documentDescriptionMax": 500,
     "documentUrlMax": 2000,
