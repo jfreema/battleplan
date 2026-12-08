@@ -167,7 +167,7 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.7** (ROADMAP tasks 568 and 569; 156 characters; owner, 2026-12-07: "make this part of 1.5.7, which is the next release." It follows 676 (1.5.6, `5c287642`). Add anything else that lands before it's built. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+**1.5.7** (ROADMAP tasks 568 and 569; 156 characters; owner, 2026-12-07: "make this part of 1.5.7, which is the next release." It follows 676 (1.5.6, `5c287642`), published on 2026-12-07; release `683 (1.5.7)` (Release Android on `18cc28ab`) went for review with these notes on 2026-12-08, full rollout once approved, with no devices dropped. The Super Admin Panel's Dues tags (570, #176) are for super admins only, so they're left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```
 • Team admins can waive part of what someone owes on a due, like a sibling discount
