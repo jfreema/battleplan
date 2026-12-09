@@ -1,7 +1,12 @@
 // Exports only, no logic (ARCH §6.4).
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { runtimeServiceAccount } from './shared/project.js';
 
-setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
+// Every function runs as functions-runtime@<project>, which holds only what
+// the functions use (ARCH §6.9, #5). A new Google API, or a secret read by
+// hand rather than declared, needs its role added in
+// tools/setup_functions_service_account.sh, run again in dev and prod.
+setGlobalOptions({ region: 'us-central1', maxInstances: 10, serviceAccount: runtimeServiceAccount() });
 
 export {
   deleteAccount,

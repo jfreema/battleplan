@@ -51,8 +51,9 @@ if ! gcloud firestore databases describe --database='(default)' --project "$PROJ
   gcloud firestore databases create --location="$REGION" --type=firestore-native --project "$PROJECT"
 fi
 
-say "Point-in-time recovery, and daily backups kept 7 days (ARCH §6.12)"
+say "Point-in-time recovery, daily backups kept 7 days (ARCH §6.12), and delete protection (§6.9)"
 gcloud firestore databases update --database='(default)' --enable-pitr --project "$PROJECT" >/dev/null
+gcloud firestore databases update --database='(default)' --delete-protection --project "$PROJECT" >/dev/null
 if [ -z "$(gcloud firestore backups schedules list --database='(default)' --project "$PROJECT" --format='value(name)')" ]; then
   gcloud firestore backups schedules create --database='(default)' --recurrence=daily \
     --retention=7d --project "$PROJECT"

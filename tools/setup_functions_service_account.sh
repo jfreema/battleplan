@@ -17,9 +17,10 @@
 #   FCM, for pushes                              roles/firebasecloudmessaging.admin
 #   Storage: team files, logos, chat photos and
 #     backgrounds, in the project's own bucket   roles/storage.objectAdmin on that bucket
-#   The Resend key and the server's Google key
-#     for address lookups (#165), and only them  roles/secretmanager.secretAccessor on RESEND_API_KEY
-#                                                  and GEOCODING_API_KEY
+#   The Resend key, the server's Google key
+#     for address lookups (#165) and the team
+#     backups' settings (#162), and only them     roles/secretmanager.secretAccessor on RESEND_API_KEY,
+#                                                  GEOCODING_API_KEY and BACKUPS
 #   Google's count of the day's place searches,
 #     for the Dashboard (#166)                   roles/monitoring.viewer
 #   Firestore and Storage triggers (Eventarc)    roles/eventarc.eventReceiver
@@ -66,13 +67,17 @@ echo "Granted roles/storage.objectAdmin on $BUCKET"
 gcloud secrets add-iam-policy-binding RESEND_API_KEY --project "$PROJECT" \
   --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor >/dev/null
 echo "Granted roles/secretmanager.secretAccessor on RESEND_API_KEY"
-# The server's Google key (#165): made by hand in each project (TODO.md,
-# "Where keys and secrets go").
-if gcloud secrets describe GEOCODING_API_KEY --project "$PROJECT" >/dev/null 2>&1; then
-  gcloud secrets add-iam-policy-binding GEOCODING_API_KEY --project "$PROJECT" \
-    --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor >/dev/null
-  echo "Granted roles/secretmanager.secretAccessor on GEOCODING_API_KEY"
-fi
+# The server's Google key (#165), made by hand in each project (TODO.md,
+# "Where keys and secrets go"), and the backups' settings (#162), which
+# tools/setup_backups.sh makes once there's a bucket (and grants this
+# account itself when it runs after this script).
+for secret in GEOCODING_API_KEY BACKUPS; do
+  if gcloud secrets describe "$secret" --project "$PROJECT" >/dev/null 2>&1; then
+    gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+      --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor >/dev/null
+    echo "Granted roles/secretmanager.secretAccessor on $secret"
+  fi
+done
 if gcloud iam service-accounts describe "$DEPLOYER" --project "$PROJECT" >/dev/null 2>&1; then
   gcloud iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT" \
     --member="serviceAccount:$DEPLOYER" --role=roles/iam.serviceAccountUser >/dev/null
