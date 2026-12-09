@@ -167,7 +167,7 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.9** (ROADMAP tasks 575, 577 and 578; 260 characters. It follows `688 (1.5.8)` (`bd5883b6`), available on Google Play by 2026-12-09. Full names in chat (577, #181) and Notify team when an event's date, time or place changes (575, #179); the reminders fix (576, #180) is the server's alone, so it's left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines, after 1.5.8's ranked choice line if 1.5.8 is taken out of Apple's review):
+**1.5.9** (ROADMAP tasks 575, 577 and 578; 260 characters. It follows `688 (1.5.8)` (`bd5883b6`), available on Google Play by 2026-12-09. Full names in chat (577, #181) and Notify team when an event's date, time or place changes (575, #179); the reminders fix (576, #180) is the server's alone, so it's left out. Release `693 (1.5.9)` (Release Android on `cc9a38e3`) went for review with these notes (checked by SHA-256) at about 3:15 PM Central (21:15 UTC) on 2026-12-09, full rollout once approved, with no devices dropped. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```
 • Chat shows each person's full name, with their players beside it, like "Maria Rodriguez · Emma #7". Last initials are just for the RSVP card
