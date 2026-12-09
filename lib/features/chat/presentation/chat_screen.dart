@@ -33,7 +33,6 @@ import 'package:battleplan/features/chat/presentation/sprinkles.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/application/team_setup.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
-import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/domain/team_setup.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/players.dart';
@@ -1382,12 +1381,12 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
                           child: Text.rich(
                             TextSpan(
                               children: [
-                                // Short, so a long name leaves room for
-                                // the text; screen readers get it in full.
+                                // The whole name, as the chat shows it
+                                // (#181); a long one ends the line in
+                                // "…" sooner, and screen readers get it all.
                                 if (author.isNotEmpty)
                                   TextSpan(
-                                    text:
-                                        '${author == deletedUserName ? author : shortNameOf(author)}: ',
+                                    text: '${author.trim()}: ',
                                     style: const TextStyle(
                                       fontWeight: AppFonts.bold,
                                     ),

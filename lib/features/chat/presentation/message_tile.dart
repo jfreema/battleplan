@@ -803,7 +803,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                   bubbleColor: mine ? widget.bubbleColor : null,
                   asked: mine
                       ? l10n.pollYouAsked
-                      : l10n.pollPersonAsked(shortNameOf(m.authorName)),
+                      // The whole name, as the chat shows it (#181).
+                      : l10n.pollPersonAsked(m.authorName.trim()),
                   time: [
                     ?time,
                     if (headerMarks.isNotEmpty) headerMarks,
@@ -1095,12 +1096,13 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     );
   }
 
-  /// The sender's name in the plain face's Black (Team Shirt, #104), and
-  /// their players beside it in small muted type ("Claire D." then "· Luke
-  /// #7"), as the design has it (#85).
+  /// The sender's whole name in the plain face's Black (Team Shirt, #104),
+  /// and their players beside it in small muted type ("Claire Dunn" then
+  /// "· Luke #7"), as the design has it (#85). The whole name, not "Claire
+  /// D." (#181).
   List<InlineSpan> _nameSpans(Message m, Color name, Color muted) {
     final full = nameWithPlayersOf(m.authorName, m.authorPlayerSummary);
-    final short = shortNameOf(m.authorName);
+    final short = m.authorName.trim();
     final split =
         full != m.authorName && full.startsWith(short) && full != short;
     final nameStyle = TextStyle(

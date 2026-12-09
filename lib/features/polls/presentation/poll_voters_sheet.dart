@@ -51,7 +51,7 @@ class PollVotersSheet extends ConsumerWidget {
     );
     Widget person(String uid, {String? ranking}) => ListTile(
       dense: true,
-      // Initials from the name alone, not "A#" from "Andy D. #12".
+      // Initials from the name alone, not "A#" from "Andy Dunn #12".
       leading: Avatar(
         name: memberOf(uid)?.displayName ?? nameOf(uid),
         colorKey: uid,

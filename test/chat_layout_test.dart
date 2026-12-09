@@ -236,7 +236,7 @@ void main() {
       );
       await tester.tap(find.text('See votes'));
       await tester.pumpAndSettle();
-      expect(find.text('Sam R. #12'), findsWidgets);
+      expect(find.text('Sam Rivera #12'), findsWidgets);
       final names = tester
           .widgetList<Avatar>(find.byType(Avatar))
           .map((a) => a.name);
@@ -246,6 +246,41 @@ void main() {
   });
 
   group("others' messages in balloons (#85)", () {
+    testWidgets("a parent's messages and poll show their whole name, their "
+        'player beside it, never "Jacob M." (PLAYER-8, #181)', (tester) async {
+      await openChat(
+        tester,
+        [
+          // Far enough after the poll to start its own run, with the
+          // name above it.
+          msg(
+            't1',
+            30,
+            name: 'Jacob Miller',
+            text: 'In',
+          ).copyWith(authorPlayerSummary: 'Riley #26'),
+          msg(
+            'p1',
+            1,
+            name: 'Jacob Miller',
+            type: MessageType.poll,
+            text: 'Dinner?',
+            pollId: 'p1',
+          ).copyWith(authorPlayerSummary: 'Riley #26'),
+        ],
+        polls: [poll('p1', 'sam')],
+      );
+      expect(
+        find.textContaining('Jacob Miller · Riley #26', findRichText: true),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Jacob Miller asked', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Jacob M.', findRichText: true), findsNothing);
+    });
+
     testWidgets('each one-line message is its own balloon, a 48 px target '
         'with the menu on long-press', (tester) async {
       final handle = tester.ensureSemantics();

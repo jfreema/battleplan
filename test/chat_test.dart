@@ -758,7 +758,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.pins, ['m1 pinned']);
       // The pinned row: the author and the message, by the pin.
-      expect(find.text('Sam R.: Message 1'), findsOneWidget);
+      expect(find.text('Sam Rivera: Message 1'), findsOneWidget);
       // A screen reader can open it too.
       final semantics = tester.ensureSemantics();
       expect(
@@ -774,7 +774,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.pins, ['m1 pinned', 'm1 unpinned']);
       // Back to the search entry.
-      expect(find.text('Sam R.: Message 1'), findsNothing);
+      expect(find.text('Sam Rivera: Message 1'), findsNothing);
       expect(find.text('Search Thunder'), findsOneWidget);
     });
 
@@ -826,11 +826,11 @@ void main() {
         ).copyWith(pinnedMessageIds: ['m1', 'm2']),
       );
       expect(find.bySemanticsLabel(RegExp('^Pinned 1 of 2')), findsOneWidget);
-      expect(find.text('Sam R.: Message 2'), findsOneWidget);
-      await tester.tap(find.text('Sam R.: Message 2'));
+      expect(find.text('Sam Rivera: Message 2'), findsOneWidget);
+      await tester.tap(find.text('Sam Rivera: Message 2'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(RegExp('^Pinned 2 of 2')), findsOneWidget);
-      expect(find.text('Sam R.: Message 1'), findsWidgets);
+      expect(find.text('Sam Rivera: Message 1'), findsWidgets);
       semantics.dispose();
     });
 

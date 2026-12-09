@@ -79,12 +79,14 @@ abstract class Membership with _$Membership {
 
   const new _();
 
-  /// "Maria R." from "Maria Rodriguez": first name and last initial.
+  /// "Maria R." from "Maria Rodriguez": first name and last initial. Only
+  /// the RSVP card's "Answered by Maria R." uses it; chat and everywhere
+  /// else show the full name (#181).
   String get shortName => shortNameOf(displayName);
 
-  /// Who's who (PLAYER-8): "Maria R. · Emma #7" for a guardian, "Jared F.
-  /// #12" for a member who is a player, or just the name. The roster shows
-  /// the full name with "Parent of …" instead.
+  /// Who's who (PLAYER-8): "Maria Rodriguez · Emma #7" for a guardian,
+  /// "Jared Freeman #12" for a member who is a player, or just the name.
+  /// The roster shows the full name with "Parent of …" instead.
   String get nameWithPlayers => nameWithPlayersOf(displayName, playerSummary);
 
   /// Owners and admins manage the team (SPEC §3).
@@ -121,24 +123,27 @@ abstract class Membership with _$Membership {
 bool looksLikeEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
 
-/// "Maria R." from "Maria Rodriguez": first name and last initial.
+/// "Maria R." from "Maria Rodriguez": first name and last initial, for the
+/// RSVP card only (#181).
 String shortNameOf(String displayName) {
   final parts = displayName.trim().split(RegExp(r'\s+'));
   if (parts.length < 2 || parts.last.isEmpty) return displayName.trim();
   return '${parts.first} ${String.fromCharCode(parts.last.runes.first).toUpperCase()}.';
 }
 
-/// "Maria R. · Emma #7" for a guardian, "Jared F. #12" for a member who is
-/// a player, and "Jared F. #12 · Emma #7" for both (PLAYER-8); otherwise
-/// the name. [playerSummary] lists the member's own number first ("#12,
-/// Emma #7"). Chat uses it with the author snapshot on each message.
+/// "Maria Rodriguez · Emma #7" for a guardian, "Jared Freeman #12" for a
+/// member who is a player, and "Jared Freeman #12 · Emma #7" for both
+/// (PLAYER-8); otherwise the name. The whole name, not "Maria R.": the
+/// last initial is for the RSVP card alone (#181). [playerSummary] lists
+/// the member's own number first ("#12, Emma #7"). Chat uses it with the
+/// author snapshot on each message.
 String nameWithPlayersOf(String displayName, String? playerSummary) {
   final summary = playerSummary?.trim() ?? '';
   if (summary.isEmpty) return displayName;
-  final short = shortNameOf(displayName);
-  if (!summary.startsWith('#')) return '$short · $summary';
+  final name = displayName.trim();
+  if (!summary.startsWith('#')) return '$name · $summary';
   final comma = summary.indexOf(', ');
-  if (comma < 0) return '$short $summary';
-  return '$short ${summary.substring(0, comma)} · '
+  if (comma < 0) return '$name $summary';
+  return '$name ${summary.substring(0, comma)} · '
       '${summary.substring(comma + 2)}';
 }
