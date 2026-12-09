@@ -167,7 +167,7 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.8** (ROADMAP tasks 572 and 574; 193 characters. It follows `683 (1.5.7)` (`18cc28ab`), sent for review on 2026-12-08. Super admins seeing who voted on anonymous polls (571, #177) is for super admins only, and #5's security work (573) changes nothing in the app, so they're left out. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same line):
+**1.5.8** (ROADMAP tasks 572 and 574; 193 characters. It follows `683 (1.5.7)` (`18cc28ab`), sent for review on 2026-12-08. Super admins seeing who voted on anonymous polls (571, #177) is for super admins only, and #5's security work (573) changes nothing in the app, so they're left out. Release `688 (1.5.8)` (Release Android on `bd5883b6`) went for review with these notes on 2026-12-09, full rollout once approved, with no devices dropped. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same line):
 
 ```
 • Ranked choice polls: turn on Ranked choice when making a poll, and voters drag the options into order. 1st place gets the most points, and the results list each option's points, highest first
