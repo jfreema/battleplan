@@ -101,7 +101,8 @@ class EventFormRoute extends ConsumerWidget {
 /// a game is "vs. Opponent" and a Practice, Meeting or Social its type's
 /// name), date, times or all day, time zone, place, notes,
 /// game fields, RSVPs and deadline, reminders, Notify team, Post to chat,
-/// and Repeat with its dates, which a tap skips.
+/// and Repeat with its dates, which a tap skips. An edit shows Notify team
+/// once its date, time, or place changes (#179).
 class EventFormScreen extends ConsumerStatefulWidget {
   const new({
     required this.group,
@@ -147,6 +148,11 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   final _repeatFocus = FocusNode();
   bool _saving = false;
   bool _tried = false;
+
+  /// Notify team on an edit (#179): checked, so a new date, time, or place
+  /// tells the team as it always has, until the person editing unchecks
+  /// it (a late-night fix that shouldn't wake anyone).
+  bool _notifyChange = true;
 
   /// A team event's title, picked from the list (#138); null on a group,
   /// whose titles are typed.
@@ -293,6 +299,26 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       _set((d) => d.copyWith(repeat: change(d.repeat ?? const RepeatRule())));
 
   bool get _touched => _current != _initial;
+
+  /// Whether saving [d] over the event it edits would tell the team
+  /// (SCHED-6), as the server decides: a new date, start or end time, all
+  /// day, or place (its pin and location note too), or on "This and
+  /// following" a new repeat rule, which adds or removes dates. Only then
+  /// does the edit form show Notify team (#179); a title or notes edit
+  /// tells nobody anyway, and nor does any edit of a canceled event.
+  bool _announcesChange(EventDraft d) {
+    if (_isNew || (_editing?.isCanceled ?? false)) return false;
+    final was = _initial;
+    return d.startAt != was.startAt ||
+        d.endAt != was.endAt ||
+        d.allDay != was.allDay ||
+        d.location != was.location ||
+        (_following && d.savedRecurrence != was.savedRecurrence);
+  }
+
+  /// Whether this edit tells the team of its change (#179): always, unless
+  /// Notify team is showing and unchecked.
+  bool _notifies(EventDraft d) => !_announcesChange(d) || _notifyChange;
 
   Future<void> _leave() async {
     if (!_touched) {
@@ -586,14 +612,16 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         }
         return;
       }
+      final notify = _notifies(draft);
       if (!editing.inSeries) {
-        await repo.updateEvent(editing, draft);
+        await repo.updateEvent(editing, draft, notify: notify);
       } else if (!_following) {
         await repo.updateSeries(
           editing.id,
           SeriesScope.thisEvent,
           draft.template,
           date: dateKey(draft.date!),
+          notify: notify,
         );
       } else {
         // Say what goes before it goes (SCHED-6).
@@ -622,6 +650,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
           SeriesScope.following,
           draft.template,
           recurrence: draft.recurrence,
+          notify: notify,
         );
       }
       if (mounted) Navigator.of(context).pop();
@@ -1153,6 +1182,19 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                       value: d.postToChat,
                       onChanged: (v) =>
                           _set((d) => d.copyWith(postToChat: v ?? false)),
+                    ),
+                  ] else if (_announcesChange(d)) ...[
+                    // An edit's own Notify team (#179), once the date,
+                    // time, or place has changed: checked, as a change
+                    // always told the team; unchecked, nobody hears.
+                    const SizedBox(height: Space.md),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(l10n.eventNotifyTeam),
+                      value: _notifyChange,
+                      onChanged: (v) =>
+                          setState(() => _notifyChange = v ?? false),
                     ),
                   ],
                 ],

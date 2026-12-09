@@ -734,6 +734,19 @@ export function cancelOptionsOf(d: DocumentData): CancelOptions {
   return { notify: d.cancelNotify !== false, postToChat: d.cancelPost === true };
 }
 
+/**
+ * Whether the write that left a one-off event as [d] asked for its change
+ * of date, time or place to tell nobody (#179). The edit form writes
+ * quietChangeAt with the edit when Notify team is unchecked, and the rules
+ * hold it to the write's own time, as they hold updatedAt, so the two are
+ * equal only on the write that set it. A later edit moves updatedAt on and
+ * tells the team as always, from any app, an older one included, which
+ * never writes the field.
+ */
+export function quietChange(d: DocumentData): boolean {
+  return d.quietChangeAt instanceof Timestamp && d.updatedAt instanceof Timestamp && d.quietChangeAt.isEqual(d.updatedAt);
+}
+
 /** Who a reminder posted by hand notifies (SCHED-8). */
 export type RepostAudience = 'everyone' | 'unanswered';
 
@@ -890,7 +903,8 @@ export function startedBefore(e: EventView, nowMs: number): boolean {
  * wants to be done (#171, [cancelOptionsOf]): with cancelNotify false
  * nobody is told, and with cancelPost true the chat gets the event's card
  * again, from the person who canceled it; that card sends no push of its
- * own.
+ * own. An edit saved with Notify team unchecked ([quietChange], #179)
+ * tells nobody of its new date, time or place either.
  */
 export async function followUpEventWrite(
   eventId: string,
@@ -954,8 +968,11 @@ export async function followUpEventWrite(
         canceledCount: 1,
       });
     }
-    // A cancel is quiet when the person canceling it said so (#171).
-    if (line && !(canceling && !how.notify)) {
+    // A cancel is quiet when the person canceling it said so (#171), and
+    // a change of date, time or place when the person editing it
+    // unchecked Notify team (#179).
+    const quiet = canceling ? !how.notify : quietChange(after);
+    if (line && !quiet) {
       await notifyEventAudience({
         kind: 'eventChanged',
         groupId,

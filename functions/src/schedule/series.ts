@@ -134,6 +134,10 @@ export const SaveSeriesInput = z.discriminatedUnion('action', [
     scope: Scope,
     template: TemplateWithDate,
     recurrence: RecurrenceSchema.optional(),
+    // Notify team on the edit form (#179): false tells nobody of the new
+    // dates, times or places. An app from before this sends nothing, and
+    // the team is told as always.
+    notify: z.boolean().default(true),
     dryRun: z.boolean().default(false),
   }),
   // A cancel says how it's done (#171): whether the team is told (as
@@ -357,8 +361,8 @@ export async function saveSeries(input: SaveSeriesInput, caller: Caller, nowMs =
   const result =
     input.action === 'update'
       ? input.scope === 'this'
-        ? await updateThis(run, normalizeTemplate(input.template), input.dryRun)
-        : await updateFollowing(run, normalizeTemplate(input.template), input.recurrence, input.dryRun)
+        ? await updateThis(run, normalizeTemplate(input.template), input.dryRun, input.notify)
+        : await updateFollowing(run, normalizeTemplate(input.template), input.recurrence, input.dryRun, input.notify)
       : input.action === 'cancel'
         ? await cancelEvents(run, input.scope, input.dryRun, {
             notify: input.notify,
@@ -508,12 +512,14 @@ async function createSeries(
 /**
  * "This event" (SCHED-6): changes only that event, which stays in the
  * series; the fields it changed go in seriesOverrides so later series
- * edits leave them alone.
+ * edits leave them alone. With [notify] false (Notify team unchecked,
+ * #179), a new date, time or place tells nobody.
  */
 async function updateThis(
   run: Run,
   template: z.infer<typeof TemplateWithDate>,
   dryRun: boolean,
+  notify = true,
 ): Promise<SeriesResult> {
   const { target, nowMs } = run;
   const cur = target.data()!;
@@ -537,7 +543,7 @@ async function updateThis(
   const before = eventView(cur);
   const after = eventView(updates);
   const line = eventChangedBody(before, after);
-  if (line) {
+  if (line && notify) {
     await notifyEventAudience({
       kind: 'eventChanged',
       groupId: String(cur.groupId),
@@ -581,13 +587,15 @@ export function followingRule(old: Recurrence, input: Recurrence | undefined, fr
  * others go with their RSVPs and assignments; new dates get new events.
  * Past events are never touched.
  * When nothing of the series comes before this event, the series itself
- * is updated instead of split.
+ * is updated instead of split. With [notify] false (Notify team unchecked,
+ * #179), the team isn't told of the change.
  */
 async function updateFollowing(
   run: Run,
   template: TemplateInput,
   input: Recurrence | undefined,
   dryRun: boolean,
+  notify = true,
 ): Promise<SeriesResult> {
   const { target, series, ctx, caller, nowMs } = run;
   const groupId = String(target.get('groupId'));
@@ -684,11 +692,11 @@ async function updateFollowing(
   if (moved.size) await refreshRsvpStartTimes(moved);
 
   // One notification for the whole change (SCHED-6), when the dates,
-  // times, or places changed.
+  // times, or places changed, unless the edit said not to (#179).
   const upcoming = [...updates.map((u) => ({ id: u.doc.id, data: u.data })), ...createdRefs.map((c) => ({ id: c.ref.id, data: c.data }))].sort(
     (a, b) => startMsOf(a.data) - startMsOf(b.data),
   );
-  if ((changed || creates.length || removed.length) && upcoming.length) {
+  if (notify && (changed || creates.length || removed.length) && upcoming.length) {
     const summary = seriesSummary(
       recurrence,
       template,

@@ -229,11 +229,22 @@ class FirestoreEventRepository implements EventRepository {
   }
 
   @override
-  Future<void> updateEvent(Event event, EventDraft draft) => _write(() {
+  Future<void> updateEvent(
+    Event event,
+    EventDraft draft, {
+    bool notify = true,
+  }) => _write(() {
     // notifyTeam and postToChat are read once, on create; the rules keep
     // them as they were.
     final fields = _fields(draft);
-    return _events.doc(event.id.value).update(fields);
+    return _events.doc(event.id.value).update({
+      ...fields,
+      // Notify team unchecked (#179): the events trigger tells nobody of
+      // this edit's new date, time, or place when quietChangeAt is the
+      // write's own time, as updatedAt is. A later edit moves updatedAt
+      // on, so it tells the team again unless it says so too.
+      if (!notify) 'quietChangeAt': FieldValue.serverTimestamp(),
+    });
   });
 
   @override
@@ -354,6 +365,7 @@ class FirestoreEventRepository implements EventRepository {
     EventTemplate template, {
     Recurrence? recurrence,
     String? date,
+    bool notify = true,
     bool dryRun = false,
   }) => _callSeries({
     'action': 'update',
@@ -362,6 +374,9 @@ class FirestoreEventRepository implements EventRepository {
     'template': {...templateToJson(template), 'date': ?date},
     if (scope == SeriesScope.following && recurrence != null)
       'recurrence': recurrenceToJson(recurrence),
+    // Notify team on the edit form (#179); a server from before it drops
+    // the key and tells the team, as it always did.
+    'notify': notify,
     'dryRun': dryRun,
   });
 

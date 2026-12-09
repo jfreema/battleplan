@@ -243,6 +243,8 @@ describe('creating events (SCHED-3, Q12)', () => {
       { cancelNotify: false },
       { cancelPost: true },
       { cancelNote: 'Rained out' },
+      // Only an edit can be quiet about its change (#179).
+      { quietChangeAt: now() },
       { createdBy: 'bob' },
       { updatedAt: ts('2026-01-01T00:00:00Z') },
     ];
@@ -366,6 +368,25 @@ describe('editing, canceling, and deleting events (SCHED-6, SCHED-7)', () => {
     for (const how of [{ cancelNotify: false }, { cancelPost: true }, { cancelNote: 'Late' }]) {
       await assertFails(edit('alice', 'eGone', how));
     }
+  });
+
+  it("takes a quiet change only as the edit's own time, and leaves it alone otherwise (#179)", async () => {
+    const moved = { startAt: ts('2030-06-01T22:00:00Z'), endAt: ts('2030-06-01T23:30:00Z') };
+    // Notify team unchecked: the time of the write, as updatedAt.
+    await assertSucceeds(edit('alice', 'eA', { ...moved, quietChangeAt: now() }));
+    // Any other time, or anything else, is refused: an earlier time would
+    // make a later edit quiet, and a later one is no write's.
+    for (const quietChangeAt of [ts('2026-10-01T00:00:00Z'), ts('2030-01-01T00:00:00Z'), true, 'now']) {
+      await assertFails(edit('alice', 'eA', { ...moved, quietChangeAt }));
+    }
+    // An edit that says nothing of it, as an older app's, leaves it be,
+    // and the server tells the team about that one.
+    await assertSucceeds(edit('alice', 'eA', { startAt: ts('2030-06-01T21:00:00Z') }));
+    // A member's own event (§3 "own only"); someone else's can't be edited at all.
+    await assertSucceeds(edit('bob', 'eA', { ...moved, quietChangeAt: now() }));
+    await assertFails(edit('frank', 'eY', { ...moved, quietChangeAt: now() }));
+    // Series events change through saveEventSeries, which takes notify instead.
+    await assertFails(edit('alice', 'eS', { quietChangeAt: now() }));
   });
 
   it('leaves series events to saveEventSeries', async () => {

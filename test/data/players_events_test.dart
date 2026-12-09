@@ -688,6 +688,12 @@ void main() {
       final updated = (await db.doc('events/${id.value}').get()).data()!;
       expect(updated['allDay'], isTrue);
       expect(updated['startDate'], '2026-10-20');
+      // An edit tells the team of its change unless asked not to (#179).
+      expect(updated.containsKey('quietChangeAt'), isFalse);
+      await repo.updateEvent(e, draft(), notify: false);
+      final quiet = (await db.doc('events/${id.value}').get()).data()!;
+      expect(quiet['quietChangeAt'], isA<Timestamp>());
+      expect(quiet['allDay'], isFalse);
 
       await repo.cancelEvent(e, const UserId('coach'));
       expect((await repo.watchEvent(id).first)!.canceledBy, 'coach');
@@ -915,18 +921,18 @@ void main() {
       expect(update['scope'], 'following');
       expect((update['template'] as Map)['date'], '2026-10-08');
       expect(update.containsKey('recurrence'), isTrue);
+      // Notify team, checked unless the edit unchecked it (#179).
+      expect(update['notify'], isTrue);
       await repo.updateSeries(
         const EventId('e1'),
         SeriesScope.thisEvent,
         template,
         recurrence: rule,
+        notify: false,
       );
-      expect(
-        (functions.lastData('saveEventSeries')! as Map).containsKey(
-          'recurrence',
-        ),
-        isFalse,
-      );
+      final quiet = functions.lastData('saveEventSeries')! as Map;
+      expect(quiet.containsKey('recurrence'), isFalse);
+      expect(quiet['notify'], isFalse);
       await repo.cancelSeries(const EventId('e1'), SeriesScope.thisEvent);
       expect(functions.lastData('saveEventSeries'), {
         'action': 'cancel',

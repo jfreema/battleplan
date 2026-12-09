@@ -277,6 +277,14 @@ describe('"This event" (SCHED-6)', () => {
     expect(await body(changes[0], 'sam')).toMatch(/^Scrimmage moved to \w{3}, \w{3} \d+ at 6:30 PM$/);
   });
 
+  it('keeps quiet about a new time when Notify team was unchecked (#179)', async () => {
+    const { upcoming } = await runningSeries();
+    const target = upcoming[upcoming.length - 1];
+    await save('alex', { action: 'update', eventId: target, scope: 'this', notify: false, template: template({ startTime: '18:30', endTime: '20:00' }) });
+    expect(ms((await eventData(target))?.startAt)).toBe(wallTimeToMs(day(7), '18:30', CHI));
+    expect(await sends('eventChanged')).toEqual([]);
+  });
+
   it('moves an event to another date, keeping its place in the series', async () => {
     const { upcoming } = await runningSeries();
     const target = upcoming[upcoming.length - 1];
@@ -372,6 +380,17 @@ describe('"This and following" (SCHED-6)', () => {
     const out = await save('alex', { action: 'update', eventId: first.id, scope: 'following', template: template({ title: 'Camp' }) });
     expect(out).toMatchObject({ seriesId: res.seriesId, updated: 4, created: 0, removed: 0 });
     expect((await db().collection(Collections.eventSeries).get()).size).toBe(1);
+  });
+
+  it('changes the times and the days without telling anyone when Notify team was unchecked (#179)', async () => {
+    const { upcoming } = await runningSeries();
+    const edit = { action: 'update', eventId: upcoming[1], scope: 'following', template: template({ startTime: '19:00', endTime: '20:30' }) };
+    const res = await save('alex', { ...edit, notify: false, recurrence: { ...daily(2, 8), interval: 2 } });
+    expect(res).toMatchObject({ updated: 3, removed: 3 });
+    expect(await sends('eventChanged')).toEqual([]);
+    // Checked, as an older app's edit is: one notification, as always.
+    await save('alex', { ...edit, eventId: upcoming[3], template: template({ startTime: '17:00', endTime: '18:30' }) });
+    expect(await sends('eventChanged')).toHaveLength(1);
   });
 });
 
@@ -691,6 +710,27 @@ describe('the events trigger (ARCH §6.4)', () => {
     expect(await centerFor(changes[0])).toEqual(['alex', 'lee', 'pat', 'sam']);
     expect(await body(changes[0], 'sam')).toMatch(/^Practice moved to /);
     expect(ms((await db().collection(Collections.rsvps).doc('e1_sam').get()).get('eventStartAt'))).toBe(ms(later));
+  });
+
+  it('keeps quiet about a move saved with Notify team unchecked, and tells the team about the next one (#179)', async () => {
+    const data = oneOff(3 * DAY, { messageId: 'e1' });
+    await writeEvent('e1', data);
+    await rsvp('e1', 'sam', 'going');
+    // The app writes quietChangeAt as the write's own time, as updatedAt.
+    const at = Timestamp.now();
+    const later = Timestamp.fromMillis(ms(data.startAt) + 1_800_000);
+    const moved = { startAt: later, endAt: Timestamp.fromMillis(ms(later) + 3_600_000) };
+    await writeEvent('e1', { ...(await eventData('e1')), ...moved, location: { name: 'Field 3', address: '' }, quietChangeAt: at, updatedAt: at });
+    expect(await sends('eventChanged')).toEqual([]);
+    // Everything else still follows the move: the answers and the reminder.
+    expect(ms((await db().collection(Collections.rsvps).doc('e1_sam').get()).get('eventStartAt'))).toBe(ms(later));
+    expect(ms((await eventData('e1'))?.nextReminderAt)).toBe(ms(later) - 1440 * 60_000);
+    // The next move, from an app that writes nothing of it, tells the team.
+    const again = Timestamp.fromMillis(ms(later) + 1_800_000);
+    await writeEvent('e1', { ...(await eventData('e1')), startAt: again, endAt: Timestamp.fromMillis(ms(again) + 3_600_000), updatedAt: Timestamp.fromMillis(ms(at) + 1000) });
+    const changes = await sends('eventChanged');
+    expect(changes).toHaveLength(1);
+    expect(await body(changes[0], 'sam')).toMatch(/^Practice moved to /);
   });
 
   it('cancels with a notification and no more reminders', async () => {

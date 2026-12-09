@@ -35,6 +35,7 @@ import {
   locationLabel,
   startedBefore,
   nextReminderAtMs,
+  quietChange,
   reminderTimes,
   reminderBody,
   reminderDedupeKey,
@@ -312,6 +313,18 @@ describe('notification wording (NOTIF-5)', () => {
     expect(cancelOptionsOf({ cancelNotify: true, cancelPost: false })).toEqual({ notify: true, postToChat: false });
     expect(cancelOptionsOf({ cancelNotify: 'no', cancelPost: 'yes' })).toEqual({ notify: true, postToChat: false });
     expect(cancelCardId('e1')).toBe('e1_canceled');
+  });
+
+  it('keeps quiet only about the edit that asked to, saved with Notify team unchecked (#179)', () => {
+    const at = Timestamp.fromMillis(1_900_000_000_000);
+    const later = Timestamp.fromMillis(1_900_000_060_000);
+    expect(quietChange({ quietChangeAt: at, updatedAt: at })).toBe(true);
+    // A later edit, from any app, moved updatedAt on: the team is told.
+    expect(quietChange({ quietChangeAt: at, updatedAt: later })).toBe(false);
+    // Never asked, or not a time (only the server could write one).
+    expect(quietChange({ updatedAt: at })).toBe(false);
+    expect(quietChange({ quietChangeAt: true, updatedAt: at })).toBe(false);
+    expect(quietChange({ quietChangeAt: at })).toBe(false);
   });
 
   it('previews an event card in the switcher', () => {
@@ -874,6 +887,13 @@ describe('saveEventSeries input', () => {
     expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', note: 'x'.repeat(201) })).toBe(false);
     expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', notify: 'no' })).toBe(false);
     expect(ok({ action: 'cancel', eventId: 'e1', scope: 'this', postToChat: 1 })).toBe(false);
+  });
+
+  it('takes Notify team with an edit, and tells the team when an older app sends none (#179)', () => {
+    const update = { action: 'update', eventId: 'e1', scope: 'this', template };
+    expect(SaveSeriesInput.parse(update)).toMatchObject({ notify: true });
+    expect(SaveSeriesInput.parse({ ...update, scope: 'following', notify: false })).toMatchObject({ notify: false });
+    expect(ok({ ...update, notify: 'no' })).toBe(false);
   });
 
   it('keeps game fields to games and times off all-day events', () => {

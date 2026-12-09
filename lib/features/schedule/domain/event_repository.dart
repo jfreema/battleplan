@@ -65,8 +65,10 @@ abstract interface class EventRepository {
     required UserId createdBy,
   });
 
-  /// Saves the form over a one-off event (SCHED-6).
-  Future<void> updateEvent(Event event, EventDraft draft);
+  /// Saves the form over a one-off event (SCHED-6). With [notify] false
+  /// (Notify team unchecked, #179), a new date, time, or place tells
+  /// nobody.
+  Future<void> updateEvent(Event event, EventDraft draft, {bool notify});
 
   /// Cancels a one-off event (SCHED-7): it stays, struck through.
   /// [options] say whether the team is told, whether the chat gets its
@@ -109,13 +111,16 @@ abstract interface class EventRepository {
   });
 
   /// Edits a series event: this one ([date] moves it), or this and the
-  /// following ones with a new [recurrence] (SCHED-6).
+  /// following ones with a new [recurrence] (SCHED-6). With [notify] false
+  /// (Notify team unchecked, #179), the team isn't told of new dates,
+  /// times, or places.
   Future<SeriesResult> updateSeries(
     EventId eventId,
     SeriesScope scope,
     EventTemplate template, {
     Recurrence? recurrence,
     String? date,
+    bool notify,
     bool dryRun,
   });
 

@@ -2909,8 +2909,16 @@ class FakeEventRepository implements EventRepository {
     return EventId(id);
   }
 
+  /// Whether the last edit asked to tell the team (#179).
+  bool? lastNotify;
+
   @override
-  Future<void> updateEvent(Event event, EventDraft draft) async {
+  Future<void> updateEvent(
+    Event event,
+    EventDraft draft, {
+    bool notify = true,
+  }) async {
+    lastNotify = notify;
     calls.add('update ${event.id.value}');
     put(
       _fromDraft(
@@ -3058,9 +3066,11 @@ class FakeEventRepository implements EventRepository {
     EventTemplate template, {
     Recurrence? recurrence,
     String? date,
+    bool notify = true,
     bool dryRun = false,
   }) async {
     lastTemplate = template;
+    if (!dryRun) lastNotify = notify;
     calls.add('updateSeries ${scope.value}${dryRun ? ' dry' : ''}');
     if (dryRun) return dryRunResult;
     for (final e in _scope(eventId, scope).toList()) {

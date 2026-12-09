@@ -4170,6 +4170,118 @@ void main() {
       expect(rsvps.events.calls, ['updateSeries this']);
       expect(rsvps.events.lastTemplate?.title, 'Hitting');
     });
+
+    testWidgets('an edit shows Notify team once the place or time changes, '
+        'checked; unchecked, the change tells nobody (#179)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [event('e1')],
+      );
+      final box = find.widgetWithText(CheckboxListTile, 'Notify team');
+      Future<void> place(String from, String to) async {
+        await tester.enterText(find.widgetWithText(TextField, from), to);
+        await tester.pumpAndSettle();
+      }
+
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Edit');
+      // Nothing the team would hear about has changed yet, and Post to
+      // chat is only for new events.
+      expect(box, findsNothing);
+      expect(find.text('Post to chat'), findsNothing);
+      await place('Riverside Park', 'Field 3');
+      await tester.ensureVisible(box);
+      expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+      // Put back as it was, there's nothing to tell.
+      await place('Field 3', 'Riverside Park');
+      expect(box, findsNothing);
+      await place('Riverside Park', 'Field 3');
+      await tester.ensureVisible(box);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls.last, 'update e1');
+      expect(rsvps.events.lastNotify, isFalse);
+      expect(rsvps.events.events['e1']!.location?.name, 'Field 3');
+
+      // The next edit starts checked again: a move tells the team unless
+      // it's unchecked each time.
+      await menu(tester, 'Edit');
+      await place('Field 3', 'Field 4');
+      await tester.ensureVisible(box);
+      expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.lastNotify, isTrue);
+
+      // A new title tells nobody anyway: no box.
+      await menu(tester, 'Edit');
+      await typeTitle(tester, 'Hitting');
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.events['e1']!.title, 'Hitting');
+      expect(rsvps.events.lastNotify, isTrue);
+    });
+
+    testWidgets("a canceled event's edit tells nobody, so it shows no Notify "
+        'team (#179)', (tester) async {
+      await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [event('e1', canceledAt: DateTime.utc(2026))],
+      );
+      await openDetails(tester, 'Practice');
+      await menu(tester, 'Edit');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Riverside Park'),
+        'Field 3',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Notify team'), findsNothing);
+    });
+
+    testWidgets('a series edit, of this event or the following ones, keeps '
+        'quiet when Notify team is unchecked (#179)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          event('s-1', days: 10, seriesId: 's'),
+          event('s-2', days: 12, seriesId: 's'),
+        ],
+      );
+      final box = find.widgetWithText(CheckboxListTile, 'Notify team');
+      await openDetails(tester, 'Practice');
+      // Saving goes back to the event's page, where the next edit starts.
+      for (final scope in ['This event', 'This and following events']) {
+        await menu(tester, 'Edit');
+        await tester.tap(find.text(scope));
+        await tester.pumpAndSettle();
+        expect(box, findsNothing);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Riverside Park'),
+          'Field 3',
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(box);
+        await tester.tap(box);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(rsvps.events.lastNotify, isFalse, reason: scope);
+        rsvps.events.lastNotify = null;
+      }
+      expect(rsvps.events.calls, [
+        'updateSeries this',
+        'updateSeries following dry',
+        'updateSeries following',
+      ]);
+    });
   });
 
   testWidgets("a team's schedule shows only its own events, and its filter "
