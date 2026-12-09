@@ -15,7 +15,8 @@ abstract interface class PollRepository {
   /// once and goes out when the connection allows.
   Future<void> setVote(Poll poll, UserId uid, Set<String> optionIds);
 
-  /// Everyone's votes on a poll that isn't anonymous (POLL-3).
+  /// Everyone's votes on a poll that isn't anonymous (POLL-3), or on any
+  /// poll for a super admin (#177).
   Future<List<PollVote>> loadVotes(PollId pollId);
 
   /// Closes the poll early through the `closePoll` callable (POLL-4).
@@ -29,7 +30,8 @@ abstract interface class PollRepository {
   );
 
   /// Every player's vote on a one-vote-per-player poll that isn't
-  /// anonymous (#96), for the results by player.
+  /// anonymous (#96), or on any for a super admin (#177), for the results
+  /// by player.
   Future<List<PlayerPollVote>> loadPlayerVotes(PollId pollId);
 
   /// Votes for my players on a one-vote-per-player poll (#96) through the

@@ -1,6 +1,6 @@
 // Security rules for super admins (SPEC §3, ADMIN-3, ADMIN-6, ADMIN-7; ARCH
 // §6.3): "View team" reads every team collection and Storage folder
-// without joining, anonymous poll votes stay private, super admins can't
+// without joining, anonymous poll votes too (#177), super admins can't
 // post, vote, or RSVP in teams they haven't joined, and the audit log and
 // settings are theirs alone. Run against the emulators:
 //   npm --prefix functions run emulators:test
@@ -156,12 +156,50 @@ describe('View team: super admins read any team without joining (ADMIN-3)', () =
     for (const path of TEAM_FILES) await assertSucceeds(storage.ref(path).getDownloadURL());
   });
 
-  it('keeps anonymous poll votes private, super admins included (POLL-3)', async () => {
-    await assertFails(root().doc('pollVotes/pAnon_alice').get());
-    await assertFails(root().collection('pollVotes').where('pollId', '==', 'pAnon').limit(50).get());
-    // Teammates can't either; only the voter reads their own.
+  it('reads who voted on an anonymous poll, which teammates and team admins can\'t (POLL-3, #177)', async () => {
+    await assertSucceeds(root().doc('pollVotes/pAnon_alice').get());
+    await assertSucceeds(root().collection('pollVotes').where('pollId', '==', 'pAnon').limit(50).get());
+    await assertFails(root().collection('pollVotes').where('pollId', '==', 'pAnon').get());
+    // A teammate can't, nor the team's owner; the voter reads their own.
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('pollVotes/pAnon_bob').set({ pollId: 'pAnon', groupId: 'teamA', uid: 'bob', optionIds: ['1'] }),
+    );
     await assertFails(as('bob').doc('pollVotes/pAnon_alice').get());
+    await assertFails(as('alice').doc('pollVotes/pAnon_bob').get());
+    await assertFails(as('alice').collection('pollVotes').where('pollId', '==', 'pAnon').limit(50).get());
     await assertSucceeds(as('alice').doc('pollVotes/pAnon_alice').get());
+    // An admin of another team is nobody here.
+    await assertFails(as('gina').doc('pollVotes/pAnon_alice').get());
+  });
+
+  it("reads players' votes on an anonymous one-vote-per-player poll (#96, #177)", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc('polls/pAnon').update({ perPlayer: true });
+      await db.doc('pollPlayerVotes/pAnon_emma').set({ pollId: 'pAnon', groupId: 'teamA', playerId: 'emma', optionIds: ['0'], uid: 'alice' });
+    });
+    await assertSucceeds(root().doc('pollPlayerVotes/pAnon_emma').get());
+    await assertSucceeds(root().collection('pollPlayerVotes').where('pollId', '==', 'pAnon').limit(50).get());
+    await assertFails(as('bob').doc('pollPlayerVotes/pAnon_emma').get());
+    await assertFails(as('bob').collection('pollPlayerVotes').where('pollId', '==', 'pAnon').limit(50).get());
+  });
+
+  it('still reads no votes in a direct conversation, anonymous or not (CHAT-19)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc('groups/dm1').set({ name: '', nameLower: '', kind: 'direct', uids: ['alice', 'bob'], settings: {} });
+      for (const [id, anonymous] of [['dOpen', false], ['dAnon', true]] as const) {
+        await db.doc(`polls/${id}`).set({
+          groupId: 'dm1', messageId: id, createdBy: 'alice', question: 'When?', anonymous, allowMultiple: false,
+          options: [{ id: '0', text: 'Sat' }, { id: '1', text: 'Sun' }], closesAt: null, closedAt: null,
+          voteCounts: {}, voterCount: 0,
+        });
+        await db.doc(`pollVotes/${id}_alice`).set({ pollId: id, groupId: 'dm1', uid: 'alice', optionIds: ['0'] });
+      }
+    });
+    await assertFails(root().doc('pollVotes/dOpen_alice').get());
+    await assertFails(root().doc('pollVotes/dAnon_alice').get());
+    await assertFails(root().collection('pollVotes').where('pollId', '==', 'dAnon').limit(50).get());
   });
 });
 

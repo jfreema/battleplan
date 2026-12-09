@@ -844,7 +844,7 @@ Players that others answer for never get accounts, and every account belongs to 
   - Results are always visible.
 - **POLL-3 · MVP · Who voted.**
   - On regular polls, tap an option to see who chose it, and see who hasn't voted yet.
-  - On anonymous polls only counts are shown. Nobody in the app can see individual votes, admins included.
+  - On anonymous polls members and team admins see only counts; the Anonymous voting switch says "Only counts are shown." Super admins still see who chose what, with See votes and an option's count as on a regular poll, so the switch no longer promises that nobody can (#177, the owner, 2026-12-08: "it is standard practice for administrators to be able to see activity and not normal to spell it out at every turn."). Not in a direct conversation, which super admins don't read (CHAT-19).
 - **POLL-4 · MVP · Closing.**
   - The creator or an admin can close a poll early. Polls with a close time close by themselves.
   - Voters get a "Poll closed" notification with the result.
@@ -860,7 +860,7 @@ Players that others answer for never get accounts, and every account belongs to 
   - **Who votes:** each player's parents and guardians, and the player themselves when they're a member (PLAYER-3). A tap votes for all of the person's players at once ("Voting for Luke and Alex" under the question): on a one-answer poll it picks that answer for each, or takes their votes back when it's already every one's; with multiple answers it adds that option to each one's, or takes it off when every one has it. Where their players' votes differ, because another guardian voted for one of them, each shows: "Luke: Sunday · Alex: no vote". Someone with no players on the team, such as a coach, sees "Players and their parents or guardians vote." and can't vote. Admins answer for nobody here, unlike RSVPs.
   - **Replacing another guardian's vote:** when a tap would change a vote another of the player's people cast (a different answer, or taking it back), it asks first: "Replace Pat's vote?", "Pat Kim voted Sunday for Luke.", "They'll get a notification that you changed it.", with **Replace vote** (or **Take back vote**) and Cancel. The same answer changes nothing and asks nothing, and the vote stays theirs.
   - **The other guardian is told,** in the notification center and as a push (NOTIF-2): "Sam Rivera voted Saturday for Luke on “Which day?”, replacing your vote (Sunday)", or "… took back the vote for Luke on “Which day?” (yours was Sunday)", one notification for siblings changed alike ("for Luke and Alex"), opening the poll.
-  - **Results:** counts are players ("2 of 12 players voted"); See votes, and an option's count, list the players under each option, "Luke #7" with "Voted by Claire Dunphy", then the roster's players who haven't voted. An anonymous one shows only counts, as POLL-3 says, though a player's people still see their own player's vote.
+  - **Results:** counts are players ("2 of 12 players voted"); See votes, and an option's count, list the players under each option, "Luke #7" with "Voted by Claire Dunphy", then the roster's players who haven't voted. An anonymous one shows only counts, as POLL-3 says, though a player's people still see their own player's vote, and super admins see every player's (#177).
   - Closing works as POLL-4; whoever cast a player's vote gets "Poll closed". A player taken off the roster loses their votes on open polls; closed polls keep theirs.
 
 ### 6.7 Schedule and RSVPs (SCHED)

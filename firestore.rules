@@ -761,15 +761,15 @@ service cloud.firestore {
     }
 
     // POLL-2, POLL-3: one vote doc per person per poll. You always read your
-    // own; teammates (and super admins viewing the team) read the others
-    // only on polls that aren't anonymous, so nobody in the app sees who
-    // chose what on an anonymous poll, admins and super admins included. A
+    // own; teammates (and super admins viewing the team) read the others on
+    // polls that aren't anonymous. On an anonymous poll only super admins
+    // read who chose what (#177); teammates and team admins see counts. A
     // missing vote of your own reads as not found.
     match /pollVotes/{voteId} {
       allow get: if voteId.matches('[A-Za-z0-9]+_' + uid())
-        || openBallot(resource.data.pollId);
+        || ballotVisible(resource.data.pollId);
       allow list: if boundedQuery()
-        && (resource.data.uid == uid() || openBallot(resource.data.pollId));
+        && (resource.data.uid == uid() || ballotVisible(resource.data.pollId));
       allow create, update: if voteOk(voteId);
       // Tapping your only choice again removes your vote, while it's open,
       // with the same team checks as voting (archived teams are read-only).
@@ -781,12 +781,16 @@ service cloud.firestore {
       return isMember(p.groupId) && active(p.groupId) && pollOpen(p);
     }
 
-    // A teammate (or a super admin) may see who chose what: the poll isn't
-    // anonymous. Read from the poll, so a list query needs only the pollId
-    // filter.
-    function openBallot(pollId) {
+    // Who may see who chose what on a poll: a teammate (or a super admin
+    // viewing the team) when the poll isn't anonymous, and a super admin
+    // on any poll, anonymous ones too (#177), but never in a direct
+    // conversation, which super admins don't read (CHAT-19). Team admins
+    // get no more than members. Read from the poll, so a list query needs
+    // only the pollId filter.
+    function ballotVisible(pollId) {
       let p = get(pollPath(pollId)).data;
-      return !p.anonymous && canRead(p.groupId);
+      return (!p.anonymous && canRead(p.groupId))
+        || (superAdmin() && !isDirect(p.groupId));
     }
 
     // Your choices on an open poll of your team: one, or several on a
@@ -814,11 +818,12 @@ service cloud.firestore {
     // writes them. The player's own people (a parent, guardian, or the
     // player) read their player's vote on any poll, anonymous ones too, so
     // they see what was voted for them; teammates (and super admins viewing
-    // the team) read every player's on a poll that isn't anonymous, as for
-    // pollVotes. A missing vote of my player's reads as not found.
+    // the team) read every player's on a poll that isn't anonymous, and
+    // super admins on an anonymous one too (#177), as for pollVotes. A
+    // missing vote of my player's reads as not found.
     match /pollPlayerVotes/{voteId} {
-      allow get: if myPlayersVote(voteId) || openBallot(resource.data.pollId);
-      allow list: if boundedQuery() && openBallot(resource.data.pollId);
+      allow get: if myPlayersVote(voteId) || ballotVisible(resource.data.pollId);
+      allow list: if boundedQuery() && ballotVisible(resource.data.pollId);
     }
 
     // The vote is for one of my players: its ID ends in the player's ID,

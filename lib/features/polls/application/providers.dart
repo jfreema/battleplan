@@ -27,8 +27,9 @@ Stream<Set<String>> myPollVote(Ref ref, PollId pollId) {
   return ref.watch(pollRepositoryProvider).watchMyVote(pollId, UserId(uid));
 }
 
-/// Everyone's votes on a regular poll, for "who voted" (POLL-3). Read when
-/// the sheet opens, not kept live.
+/// Everyone's votes on a regular poll, or an anonymous one for a super
+/// admin (#177), for "who voted" (POLL-3). Read when the sheet opens, not
+/// kept live.
 @riverpod
 Future<List<PollVote>> pollVotes(Ref ref, PollId pollId) =>
     ref.watch(pollRepositoryProvider).loadVotes(pollId);
@@ -74,8 +75,8 @@ Stream<Map<PlayerId, PlayerPollVote>> myPlayersPollVotes(
 }
 
 /// Every player's vote on a one-vote-per-player poll that isn't anonymous
-/// (#96), for the results by player. Read when the sheet opens, not kept
-/// live.
+/// (#96), or any for a super admin (#177), for the results by player. Read
+/// when the sheet opens, not kept live.
 @riverpod
 Future<List<PlayerPollVote>> pollPlayerVotes(Ref ref, PollId pollId) =>
     ref.watch(pollRepositoryProvider).loadPlayerVotes(pollId);

@@ -33,7 +33,8 @@ import 'package:material_ui/material_ui.dart';
 /// it again removes the vote. Results are always visible. On polls that
 /// aren't anonymous, tapping an option's count (or long-pressing the
 /// option) shows who chose it, and See votes shows everyone, including who
-/// hasn't voted (POLL-3).
+/// hasn't voted (POLL-3). On an anonymous poll only super admins get
+/// these (#177); members and team admins see counts.
 ///
 /// Drawn as Gumdrop Pop's poll card (§3.10): a POLL tag, who asked and
 /// when, the question, each option a gumdrop with its bar, and the footer.
@@ -205,9 +206,14 @@ class _PollCardState extends ConsumerState<PollCard> {
         ? {for (final v in players.values) ...v}
         : ref.watch(myPollVoteProvider(pollId)).value ?? const <String>{};
     final me = ref.watch(authUserProvider).value?.uid;
+    final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final isAdmin =
         (ref.watch(myMembershipProvider(groupId))?.isAdmin ?? false) ||
-        (ref.watch(authUserProvider).value?.isSuperAdmin ?? false);
+        superAdmin;
+    // Who chose what: anyone on a poll that isn't anonymous, and only super
+    // admins on an anonymous one (#177), as the rules allow. Team admins
+    // see counts like everyone else.
+    final showsVoters = !value.anonymous || superAdmin;
     // Archived teams are read-only (TEAM-9): results show, nothing changes.
     final archived =
         ref.watch(groupProvider(groupId).select((g) => g.value?.isArchived)) ??
@@ -394,7 +400,7 @@ class _PollCardState extends ConsumerState<PollCard> {
                       : () => unawaited(
                           _vote(context, ref, value, mine, option.id),
                         ),
-                  onShowVoters: value.anonymous
+                  onShowVoters: !showsVoters
                       ? null
                       : () => unawaited(
                           _showVoters(context, value, optionId: option.id),
@@ -422,7 +428,7 @@ class _PollCardState extends ConsumerState<PollCard> {
                       children: [
                         // Even before anyone votes: it lists who hasn't
                         // (POLL-3).
-                        if (!value.anonymous)
+                        if (showsVoters)
                           TextButton(
                             style: TextButton.styleFrom(
                               minimumSize: const Size(48, 48),

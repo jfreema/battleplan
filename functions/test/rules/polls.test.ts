@@ -287,7 +287,8 @@ describe('who voted (POLL-3)', () => {
     await assertFails(votesOf('carol', 'p1'));
   });
 
-  it('shows nobody else your vote on an anonymous poll, admins included', async () => {
+  // Super admins are the exception (#177), in admin.test.ts.
+  it('shows nobody else your vote on an anonymous poll, team admins included', async () => {
     await assertFails(as('bob').doc('pollVotes/p2_alice').get());
     await assertFails(votesOf('bob', 'p2'));
     await env.withSecurityRulesDisabled((ctx) =>

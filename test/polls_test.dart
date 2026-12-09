@@ -141,13 +141,16 @@ void main() {
       Poll? existing,
       MemberRole role = MemberRole.member,
       bool membersCanCreatePolls = true,
+      bool superAdmin = false,
       FakeMessageRepository? messages,
     }) async {
       final polls = FakePollRepository();
       if (existing != null) polls.put(existing);
       await pumpApp(
         tester,
-        auth: FakeAuthRepository(user: coach),
+        auth: FakeAuthRepository(
+          user: coach.copyWith(isSuperAdmin: superAdmin),
+        ),
         groups: {
           'a': testGroup('a', 'Thunder').copyWith(
             settings: GroupSettings(
@@ -308,16 +311,64 @@ void main() {
       expect(find.text("Hasn't voted · 3"), findsOneWidget);
     });
 
-    testWidgets('anonymous polls show only counts (POLL-3)', (tester) async {
-      final polls = await openChat(tester, existing: poll(anonymous: true));
+    testWidgets('anonymous polls show only counts, team admins included '
+        '(POLL-3)', (tester) async {
+      for (final role in [MemberRole.member, MemberRole.owner]) {
+        final polls = await openChat(
+          tester,
+          existing: poll(anonymous: true),
+          role: role,
+        );
+        await polls.setVote(poll(anonymous: true), const UserId('sam'), {'0'});
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Anonymous'), findsOneWidget);
+        expect(find.text('1 vote · 100%'), findsOneWidget);
+        expect(find.text('See votes'), findsNothing);
+        await tester.longPress(find.text('Saturday'));
+        await tester.pumpAndSettle();
+        expect(find.text('Votes'), findsNothing);
+      }
+    });
+
+    testWidgets('super admins see who voted on anonymous polls (#177)', (
+      tester,
+    ) async {
+      final polls = await openChat(
+        tester,
+        existing: poll(anonymous: true),
+        superAdmin: true,
+      );
       await polls.setVote(poll(anonymous: true), const UserId('sam'), {'0'});
       await tester.pumpAndSettle();
       expect(find.textContaining('Anonymous'), findsOneWidget);
-      expect(find.text('1 vote · 100%'), findsOneWidget);
-      expect(find.text('See votes'), findsNothing);
-      await tester.longPress(find.text('Saturday'));
+      await tester.tap(find.text('See votes'));
       await tester.pumpAndSettle();
-      expect(find.text('Votes'), findsNothing);
+      expect(find.text('Saturday · 1 vote'), findsOneWidget);
+      expect(find.text('Sam Rivera'), findsWidgets);
+      expect(find.text("Hasn't voted · 2"), findsOneWidget);
+      // An option's count shows who chose it too.
+      final again = await openChat(
+        tester,
+        existing: poll(anonymous: true),
+        superAdmin: true,
+      );
+      await again.setVote(poll(anonymous: true), const UserId('sam'), {'0'});
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 vote · 100%'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saturday · 1 vote'), findsOneWidget);
+      expect(find.text('Sunday · 0 votes'), findsNothing);
+    });
+
+    testWidgets('the anonymous switch says only counts show, and nothing '
+        'about who can see votes (#177)', (tester) async {
+      await openChat(tester);
+      await tester.tap(find.byTooltip('Add photos or a poll'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create poll'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anonymous voting'), findsOneWidget);
+      expect(find.text('Only counts are shown.'), findsOneWidget);
     });
 
     testWidgets('the creator or an admin can close it; closed polls take no '

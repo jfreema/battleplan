@@ -1447,7 +1447,7 @@
   "pollRemoveOption": "Remove option",
   "pollAllowMultiple": "Allow multiple answers",
   "pollAnonymousVoting": "Anonymous voting",
-  "pollAnonymousHelp": "Only counts are shown. Nobody can see who voted for what, admins included.",
+  "pollAnonymousHelp": "Only counts are shown.",
   "pollCloseAutomatically": "Close automatically",
   "pollClosesOn": "Closes",
   "pollSendFailed": "The poll didn't post. Check your connection and try again.",

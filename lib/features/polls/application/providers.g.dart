@@ -216,14 +216,16 @@ final class MyPollVoteFamily extends $Family
   String toString() => r'myPollVoteProvider';
 }
 
-/// Everyone's votes on a regular poll, for "who voted" (POLL-3). Read when
-/// the sheet opens, not kept live.
+/// Everyone's votes on a regular poll, or an anonymous one for a super
+/// admin (#177), for "who voted" (POLL-3). Read when the sheet opens, not
+/// kept live.
 
 @ProviderFor(pollVotes)
 final pollVotesProvider = PollVotesFamily._();
 
-/// Everyone's votes on a regular poll, for "who voted" (POLL-3). Read when
-/// the sheet opens, not kept live.
+/// Everyone's votes on a regular poll, or an anonymous one for a super
+/// admin (#177), for "who voted" (POLL-3). Read when the sheet opens, not
+/// kept live.
 
 final class PollVotesProvider
     extends
@@ -233,8 +235,9 @@ final class PollVotesProvider
           FutureOr<List<PollVote>>
         >
     with $FutureModifier<List<PollVote>>, $FutureProvider<List<PollVote>> {
-  /// Everyone's votes on a regular poll, for "who voted" (POLL-3). Read when
-  /// the sheet opens, not kept live.
+  /// Everyone's votes on a regular poll, or an anonymous one for a super
+  /// admin (#177), for "who voted" (POLL-3). Read when the sheet opens, not
+  /// kept live.
   PollVotesProvider._({
     required PollVotesFamily super.from,
     required PollId super.argument,
@@ -281,8 +284,9 @@ final class PollVotesProvider
 
 String _$pollVotesHash() => r'5db86f831f504a5e180340d22290be8d3a3d29c2';
 
-/// Everyone's votes on a regular poll, for "who voted" (POLL-3). Read when
-/// the sheet opens, not kept live.
+/// Everyone's votes on a regular poll, or an anonymous one for a super
+/// admin (#177), for "who voted" (POLL-3). Read when the sheet opens, not
+/// kept live.
 
 final class PollVotesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<PollVote>>, PollId> {
@@ -295,8 +299,9 @@ final class PollVotesFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Everyone's votes on a regular poll, for "who voted" (POLL-3). Read when
-  /// the sheet opens, not kept live.
+  /// Everyone's votes on a regular poll, or an anonymous one for a super
+  /// admin (#177), for "who voted" (POLL-3). Read when the sheet opens, not
+  /// kept live.
 
   PollVotesProvider call(PollId pollId) =>
       PollVotesProvider._(argument: pollId, from: this);
@@ -508,15 +513,15 @@ final class MyPlayersPollVotesFamily extends $Family
 }
 
 /// Every player's vote on a one-vote-per-player poll that isn't anonymous
-/// (#96), for the results by player. Read when the sheet opens, not kept
-/// live.
+/// (#96), or any for a super admin (#177), for the results by player. Read
+/// when the sheet opens, not kept live.
 
 @ProviderFor(pollPlayerVotes)
 final pollPlayerVotesProvider = PollPlayerVotesFamily._();
 
 /// Every player's vote on a one-vote-per-player poll that isn't anonymous
-/// (#96), for the results by player. Read when the sheet opens, not kept
-/// live.
+/// (#96), or any for a super admin (#177), for the results by player. Read
+/// when the sheet opens, not kept live.
 
 final class PollPlayerVotesProvider
     extends
@@ -529,8 +534,8 @@ final class PollPlayerVotesProvider
         $FutureModifier<List<PlayerPollVote>>,
         $FutureProvider<List<PlayerPollVote>> {
   /// Every player's vote on a one-vote-per-player poll that isn't anonymous
-  /// (#96), for the results by player. Read when the sheet opens, not kept
-  /// live.
+  /// (#96), or any for a super admin (#177), for the results by player. Read
+  /// when the sheet opens, not kept live.
   PollPlayerVotesProvider._({
     required PollPlayerVotesFamily super.from,
     required PollId super.argument,
@@ -578,8 +583,8 @@ final class PollPlayerVotesProvider
 String _$pollPlayerVotesHash() => r'75e551158a5bd85d8cc2a07c83a4011ba5f8bb69';
 
 /// Every player's vote on a one-vote-per-player poll that isn't anonymous
-/// (#96), for the results by player. Read when the sheet opens, not kept
-/// live.
+/// (#96), or any for a super admin (#177), for the results by player. Read
+/// when the sheet opens, not kept live.
 
 final class PollPlayerVotesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<PlayerPollVote>>, PollId> {
@@ -593,8 +598,8 @@ final class PollPlayerVotesFamily extends $Family
       );
 
   /// Every player's vote on a one-vote-per-player poll that isn't anonymous
-  /// (#96), for the results by player. Read when the sheet opens, not kept
-  /// live.
+  /// (#96), or any for a super admin (#177), for the results by player. Read
+  /// when the sheet opens, not kept live.
 
   PollPlayerVotesProvider call(PollId pollId) =>
       PollPlayerVotesProvider._(argument: pollId, from: this);

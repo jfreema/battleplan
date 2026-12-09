@@ -13,9 +13,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Who chose each option, or just [optionId] when an option was tapped, and
-/// who hasn't voted yet (POLL-3). Only for polls that aren't anonymous; the
-/// rules refuse the read otherwise. On a one-vote-per-player poll (#96),
-/// the players, each with who voted for them.
+/// who hasn't voted yet (POLL-3). Only for polls that aren't anonymous, and
+/// for super admins on anonymous ones too (#177); the rules refuse the read
+/// otherwise. On a one-vote-per-player poll (#96), the players, each with
+/// who voted for them.
 class PollVotersSheet extends ConsumerWidget {
   const new({required this.poll, this.optionId, super.key});
 
