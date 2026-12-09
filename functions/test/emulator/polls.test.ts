@@ -7,7 +7,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eraseMessage, notifyNewMessage } from '../../src/chat/service.js';
 import { closePoll, votePollForPlayers } from '../../src/polls/handlers.js';
-import { closeDuePolls, recountPoll, removePlayerPollVotes } from '../../src/polls/service.js';
+import { closeDuePolls, placesOf, recountPoll, removePlayerPollVotes } from '../../src/polls/service.js';
 import { removePlayer } from '../../src/players/service.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
@@ -95,6 +95,33 @@ describe('tallies (POLL-2)', () => {
   it('does nothing for a deleted poll', async () => {
     await vote('gone', 'sam', ['0']);
     await expect(recountPoll('gone')).resolves.toBeUndefined();
+  });
+});
+
+describe('ranked choice (#178)', () => {
+  const ranked = (pollId: string, uid: string, ...ranking: string[]) =>
+    db().collection(Collections.pollVotes).doc(`${pollId}_${uid}`).set({ pollId, groupId: G, uid, optionIds: ranking, places: placesOf(ranking) });
+
+  it('totals the points from each place, and counts first places and voters', async () => {
+    await poll('r1', { ranked: true, allowMultiple: false });
+    await ranked('r1', 'alex', '1', '0', '2');
+    await ranked('r1', 'sam', '1', '2', '0');
+    await ranked('r1', 'lee', '0', '1', '2');
+    await recountPoll('r1');
+    expect(await pollData('r1')).toMatchObject({ points: { 0: 6, 1: 8, 2: 4 }, voteCounts: { 0: 1, 1: 2, 2: 0 }, voterCount: 3 });
+
+    await db().collection(Collections.pollVotes).doc('r1_sam').delete();
+    await recountPoll('r1');
+    expect(await pollData('r1')).toMatchObject({ points: { 0: 5, 1: 5, 2: 2 }, voteCounts: { 0: 1, 1: 1, 2: 0 }, voterCount: 2 });
+  });
+
+  it('says the winner and its points when it closes', async () => {
+    await poll('r1', { ranked: true, allowMultiple: false });
+    await ranked('r1', 'alex', '2', '0', '1');
+    await ranked('r1', 'sam', '2', '1', '0');
+    await closePoll.run(call('pat', { pollId: 'r1' }));
+    const item = await db().collection(Collections.notifications).doc('r1_closed_sam').get();
+    expect(item.get('body')).toBe('Poll closed: Saturday or Sunday? Either (6 points)');
   });
 });
 
@@ -272,6 +299,24 @@ describe('one vote per player (#96)', () => {
     await expect(vote('sam', { luke: ['0'] })).rejects.toMatchObject({ code: 'failed-precondition', message: 'team-archived' });
     await db().collection(Collections.groups).doc(G).update({ archivedAt: null, suspendedAt: Timestamp.now() });
     await expect(vote('sam', { luke: ['0'] })).rejects.toMatchObject({ code: 'permission-denied', message: 'team-suspended' });
+  });
+
+  it('ranks for each player on a ranked poll, keeping the order, and words the replacement as rankings (#178)', async () => {
+    await poll('rp', { perPlayer: true, allowMultiple: false, ranked: true });
+    await vote('lee', { luke: ['0', '1', '2'] }, 'rp');
+    expect(await playerVote('luke', 'rp')).toMatchObject({ optionIds: ['0', '1', '2'], places: ['0@1', '1@2', '2@3'], uid: 'lee' });
+    // The same ranking replaces nothing; another order does.
+    expect(await vote('sam', { luke: ['0', '1', '2'] }, 'rp')).toEqual({ ok: true, replaced: 0 });
+    expect(await vote('sam', { luke: ['2', '0', '1'], alex: ['2', '0', '1'] }, 'rp')).toEqual({ ok: true, replaced: 1 });
+    expect(await playerVote('luke', 'rp')).toMatchObject({ optionIds: ['2', '0', '1'], places: ['2@1', '0@2', '1@3'], uid: 'sam' });
+    expect(await pollData('rp')).toMatchObject({ points: { 0: 4, 1: 2, 2: 6 }, voteCounts: { 0: 0, 1: 0, 2: 2 }, voterCount: 2 });
+    expect(await toldTo('lee')).toEqual([
+      'Sam ranked Either, Saturday, Sunday for Luke on “Saturday or Sunday?”, replacing your ranking (Saturday, Sunday, Either)',
+    ]);
+    // Every option, or none to take it back.
+    await expect(vote('sam', { luke: ['2', '0'] }, 'rp')).rejects.toMatchObject({ code: 'invalid-argument', message: 'rank-all' });
+    await vote('sam', { alex: [] }, 'rp');
+    expect(await pollData('rp')).toMatchObject({ points: { 0: 2, 1: 1, 2: 3 }, voterCount: 1 });
   });
 
   it('tells whoever cast a vote when it closes, once each', async () => {

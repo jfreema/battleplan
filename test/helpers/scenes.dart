@@ -528,6 +528,81 @@ Poll get scenePoll => const Poll(
   voterCount: 9,
 );
 
+/// A chat with two ranked choice polls (#178): Sam's open one, which I've
+/// ranked, as a card, and my own, closed, in my bubble with its winner.
+Future<void> pumpRankedPolls(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  const options = [
+    PollOption(id: '0', text: 'Thunder'),
+    PollOption(id: '1', text: 'Storm Chasers'),
+    PollOption(id: '2', text: 'Lightning Bolts'),
+  ];
+  final polls = FakePollRepository()
+    ..put(
+      const Poll(
+        id: PollId('r1'),
+        groupId: _team,
+        createdBy: 'sam',
+        question: 'New team name?',
+        options: options,
+        ranked: true,
+        voteCounts: {'1': 4, '2': 3, '0': 1},
+        voterCount: 8,
+        points: {'0': 13, '1': 19, '2': 16},
+      ),
+    )
+    ..put(
+      Poll(
+        id: const PollId('r2'),
+        groupId: _team,
+        createdBy: 'coach',
+        question: 'Which spring tournament?',
+        options: const [
+          PollOption(id: '0', text: 'Lakeside Classic'),
+          PollOption(id: '1', text: 'River City Cup'),
+        ],
+        ranked: true,
+        closedAt: _chatAt(8, 8, 0),
+        voteCounts: const {'0': 6, '1': 3},
+        voterCount: 9,
+        points: const {'0': 15, '1': 12},
+      ),
+    )
+    ..votes['r1'] = {
+      'coach': ['2', '1', '0'],
+    }
+    ..votes['r2'] = {
+      'coach': ['1', '0'],
+    };
+  await pumpTeam(
+    tester,
+    scheme: scheme,
+    pollRepo: polls,
+    messages: FakeMessageRepository([
+      _msg(
+        'r1',
+        'sam',
+        'Sam Rivera',
+        _chatAt(8, 9, 5),
+        type: MessageType.poll,
+        text: 'New team name?',
+        pollId: 'r1',
+      ),
+      _msg(
+        'r2',
+        'coach',
+        'Coach Lee',
+        _chatAt(7, 18, 0),
+        type: MessageType.poll,
+        text: 'Which spring tournament?',
+        pollId: 'r2',
+      ),
+    ]),
+  );
+}
+
 List<Document> get sceneDocuments => [
   Document(
     id: const DocumentId('d1'),
@@ -625,7 +700,7 @@ Future<void> pumpTeam(
       (FakePollRepository()
         ..put(scenePoll)
         ..votes['m2'] = {
-          'coach': {'0'},
+          'coach': ['0'],
         });
   await pumpApp(
     tester,
@@ -932,8 +1007,9 @@ const wideSize = Size(1280, 800);
 /// settings, invite, both Color scheme screens, a group's schedule, Dues (an
 /// admin's, a due, Who owes what, and a member's and a guardian's own), Your
 /// icon, the chat and schedule of a parent who hasn't picked their player
-/// yet, the wide rail layout, the theme editor, the dues tags (#176), and
-/// the coach's whiteboard on a baseball and a volleyball team.
+/// yet, the wide rail layout, the theme editor, the dues tags (#176), ranked
+/// choice polls and their ranking sheet (#178), and the coach's whiteboard
+/// on a baseball and a volleyball team.
 final Map<
   String,
   Future<void> Function(WidgetTester, {required TeamScheme scheme})
@@ -994,6 +1070,14 @@ goldenScreens = {
       pumpTeam(tester, scheme: scheme, size: wideSize),
   // The emoji panel in the keyboard's place (CHAT-2, #170).
   'chat_emoji': pumpChatEmoji,
+  // Ranked choice polls (#178): an open one's points, high to low, with my
+  // places, and my closed one's winner; then the sheet to change my order.
+  'poll_ranked': pumpRankedPolls,
+  'poll_rank_sheet': (tester, {required scheme}) async {
+    await pumpRankedPolls(tester, scheme: scheme);
+    await tester.tap(find.text('Change ranking'));
+    await tester.pumpAndSettle();
+  },
   // Color scheme: how I see a team, and my default (SET-2).
   'color_scheme': (tester, {required scheme}) =>
       pumpFromTeamSettings(tester, scheme: scheme, path: '/g/a/scheme'),

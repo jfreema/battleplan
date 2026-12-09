@@ -16,7 +16,10 @@ import 'package:material_ui/material_ui.dart';
 /// who hasn't voted yet (POLL-3). Only for polls that aren't anonymous, and
 /// for super admins on anonymous ones too (#177); the rules refuse the read
 /// otherwise. On a one-vote-per-player poll (#96), the players, each with
-/// who voted for them.
+/// who voted for them. On a ranked poll (#178), each voter (or player) once,
+/// with their ranking under the name ("1. Storm · 2. Thunder · 3.
+/// Lightning"); from an option's points, the option and its points head
+/// the list, which is ordered by where each ranked it, best first.
 class PollVotersSheet extends ConsumerWidget {
   const new({required this.poll, this.optionId, super.key});
 
@@ -46,7 +49,7 @@ class PollVotersSheet extends ConsumerWidget {
       ),
       child: Text(text, style: theme.textTheme.titleSmall),
     );
-    Widget person(String uid) => ListTile(
+    Widget person(String uid, {String? ranking}) => ListTile(
       dense: true,
       // Initials from the name alone, not "A#" from "Andy D. #12".
       leading: Avatar(
@@ -56,6 +59,7 @@ class PollVotersSheet extends ConsumerWidget {
         size: 32,
       ),
       title: Text(nameOf(uid)),
+      subtitle: ranking == null ? null : Text(ranking),
     );
 
     final list = votes.value;
@@ -72,14 +76,21 @@ class PollVotersSheet extends ConsumerWidget {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: Space.lg),
       children: [
-        heading(l10n.pollVotesTitle),
-        for (final option in poll.options)
-          if (optionId == null || option.id == optionId)
-            if (list.where((v) => v.optionIds.contains(option.id)).toList()
-                case final chose) ...[
-              heading('${option.text} · ${l10n.pollOptionVotes(chose.length)}'),
-              for (final v in chose) person(v.uid),
-            ],
+        heading(rankedHeading(l10n, poll, optionId) ?? l10n.pollVotesTitle),
+        // Ranked (#178): each person once, with their ranking.
+        if (poll.ranked)
+          for (final v in byPlace(list, (v) => v.ranking, optionId))
+            person(v.uid, ranking: rankingLine(l10n, poll, v.ranking))
+        else
+          for (final option in poll.options)
+            if (optionId == null || option.id == optionId)
+              if (list.where((v) => v.optionIds.contains(option.id)).toList()
+                  case final chose) ...[
+                heading(
+                  '${option.text} · ${l10n.pollOptionVotes(chose.length)}',
+                ),
+                for (final v in chose) person(v.uid),
+              ],
         if (notVoted.isNotEmpty) ...[
           heading('${l10n.pollNotVoted} · ${notVoted.length}'),
           for (final uid in notVoted) person(uid),
@@ -120,9 +131,10 @@ class _PlayerVoters extends ConsumerWidget {
       ),
       child: Text(text, style: theme.textTheme.titleSmall),
     );
-    Widget player(PlayerId id, {String? votedBy}) {
+    Widget player(PlayerId id, {String? votedBy, String? ranking}) {
       final p = playerOf(id);
       final name = p?.label ?? l10n.pollFormerPlayer;
+      final lines = [if (votedBy != null) l10n.pollVotedBy(votedBy), ?ranking];
       return ListTile(
         dense: true,
         leading: Avatar(
@@ -131,7 +143,7 @@ class _PlayerVoters extends ConsumerWidget {
           size: 32,
         ),
         title: Text(name),
-        subtitle: votedBy == null ? null : Text(l10n.pollVotedBy(votedBy)),
+        subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
       );
     }
 
@@ -158,16 +170,33 @@ class _PlayerVoters extends ConsumerWidget {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: Space.lg),
       children: [
-        heading(l10n.pollVotesTitle),
-        for (final option in poll.options)
-          if (optionId == null || option.id == optionId)
-            if (list.where((v) => v.optionIds.contains(option.id)).toList()
-                  ..sort((a, b) => order(a) - order(b))
-                case final chose) ...[
-              heading('${option.text} · ${l10n.pollOptionVotes(chose.length)}'),
-              for (final v in chose)
-                player(v.playerId, votedBy: voterName(v.uid)),
-            ],
+        heading(rankedHeading(l10n, poll, optionId) ?? l10n.pollVotesTitle),
+        // Ranked (#178): each player once, in roster order (or by where
+        // they ranked the option tapped), with their ranking.
+        if (poll.ranked)
+          for (final v in byPlace(
+            [...list.where((v) => v.optionIds.isNotEmpty)]
+              ..sort((a, b) => order(a) - order(b)),
+            (v) => v.ranking,
+            optionId,
+          ))
+            player(
+              v.playerId,
+              votedBy: voterName(v.uid),
+              ranking: rankingLine(l10n, poll, v.ranking),
+            )
+        else
+          for (final option in poll.options)
+            if (optionId == null || option.id == optionId)
+              if (list.where((v) => v.optionIds.contains(option.id)).toList()
+                    ..sort((a, b) => order(a) - order(b))
+                  case final chose) ...[
+                heading(
+                  '${option.text} · ${l10n.pollOptionVotes(chose.length)}',
+                ),
+                for (final v in chose)
+                  player(v.playerId, votedBy: voterName(v.uid)),
+              ],
         if (notVoted.isNotEmpty) ...[
           heading('${l10n.pollNotVoted} · ${notVoted.length}'),
           for (final id in notVoted) player(id),
@@ -175,4 +204,45 @@ class _PlayerVoters extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The heading of a ranked poll's list from an option's points (#178):
+/// "Storm · 14 points". Null otherwise.
+String? rankedHeading(AppLocalizations l10n, Poll poll, String? optionId) {
+  if (!poll.ranked || optionId == null) return null;
+  final option = poll.options.where((o) => o.id == optionId).firstOrNull;
+  if (option == null) return null;
+  return '${option.text} · ${l10n.pollOptionPoints(poll.pointsFor(optionId))}';
+}
+
+/// A ranking as a line (#178), 1st place first: "1. Storm · 2. Thunder · 3.
+/// Lightning".
+String rankingLine(AppLocalizations l10n, Poll poll, List<String> ranking) {
+  final textOf = {for (final o in poll.options) o.id: o.text};
+  return [
+    for (final (i, id) in ranking.indexed)
+      if (textOf[id] case final text?) l10n.pollRankPlace(i + 1, text),
+  ].join(' · ');
+}
+
+/// [votes] in their order, or, from an option's points ([optionId]), by
+/// where each ranked it, best first; a stable sort, so ties keep their
+/// order (#178).
+List<T> byPlace<T>(
+  List<T> votes,
+  List<String> Function(T) ranking,
+  String? optionId,
+) {
+  if (optionId == null) return votes;
+  int place(T v) {
+    final i = ranking(v).indexOf(optionId);
+    return i < 0 ? 1 << 20 : i;
+  }
+
+  final indexed = [...votes.indexed]
+    ..sort((a, b) {
+      final by = place(a.$2).compareTo(place(b.$2));
+      return by != 0 ? by : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, v) in indexed) v];
 }

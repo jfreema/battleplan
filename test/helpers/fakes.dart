@@ -2099,6 +2099,7 @@ class FakeMessageRepository implements MessageRepository {
         allowMultiple: p.allowMultiple,
         anonymous: p.anonymous,
         perPlayer: p.perPlayer,
+        ranked: p.ranked,
         closesAt: p.closesAt,
       ),
     );
@@ -2555,8 +2556,9 @@ class FakeMediaRepository implements MediaRepository {
 class FakePollRepository implements PollRepository {
   final Map<String, Poll> polls = {};
 
-  /// Votes by poll ID, then uid.
-  final Map<String, Map<String, Set<String>>> votes = {};
+  /// Votes by poll ID, then uid, in the order kept: the poll's, or on a
+  /// ranked poll (#178) the voter's ranking, 1st place first.
+  final Map<String, Map<String, List<String>>> votes = {};
   final List<String> closed = [];
   final _changes = StreamController<void>.broadcast();
 
@@ -2584,11 +2586,15 @@ class FakePollRepository implements PollRepository {
   Stream<Poll?> watchPoll(PollId pollId) => _live(() => polls[pollId.value]);
 
   @override
-  Stream<Set<String>> watchMyVote(PollId pollId, UserId uid) =>
-      _live(() => votes[pollId.value]?[uid.value] ?? const {});
+  Stream<List<String>> watchMyVote(PollId pollId, UserId uid) =>
+      _live(() => votes[pollId.value]?[uid.value] ?? const []);
 
   @override
-  Future<void> setVote(Poll poll, UserId uid, Set<String> optionIds) async {
+  Future<void> setVote(
+    Poll poll,
+    UserId uid,
+    Iterable<String> optionIds,
+  ) async {
     final current = polls[poll.id.value]!;
     if (refuseVotes || current.isClosedAt(DateTime.now())) {
       throw const PermissionDenied('closed');
@@ -2597,23 +2603,46 @@ class FakePollRepository implements PollRepository {
     if (optionIds.isEmpty) {
       byUid.remove(uid.value);
     } else {
-      byUid[uid.value] = optionIds;
+      byUid[uid.value] = current.ranked
+          ? [...optionIds]
+          : [
+              for (final o in current.options)
+                if (optionIds.contains(o.id)) o.id,
+            ];
     }
-    put(
-      current.copyWith(
-        voteCounts: {
-          for (final o in current.options)
-            o.id: byUid.values.where((v) => v.contains(o.id)).length,
-        },
-        voterCount: byUid.length,
-      ),
+    put(_counted(current, byUid.values));
+  }
+
+  /// [poll] with its counts from [votes], as the server's recount does: on
+  /// a ranked poll (#178), first places, and points for each place.
+  static Poll _counted(Poll poll, Iterable<List<String>> votes) {
+    final n = poll.options.length;
+    return poll.copyWith(
+      voteCounts: {
+        for (final o in poll.options)
+          o.id: poll.ranked
+              ? votes.where((v) => v.firstOrNull == o.id).length
+              : votes.where((v) => v.contains(o.id)).length,
+      },
+      voterCount: votes.where((v) => v.isNotEmpty).length,
+      points: poll.ranked
+          ? {
+              for (final o in poll.options)
+                o.id: votes.fold(
+                  0,
+                  (sum, v) => v.contains(o.id)
+                      ? sum + placePoints(v.indexOf(o.id) + 1, n)
+                      : sum,
+                ),
+            }
+          : const {},
     );
   }
 
   @override
   Future<List<PollVote>> loadVotes(PollId pollId) async => [
     for (final e in (votes[pollId.value] ?? const {}).entries)
-      PollVote(uid: e.key, optionIds: e.value),
+      PollVote(uid: e.key, optionIds: e.value.toSet(), ranking: e.value),
   ];
 
   @override
@@ -2630,7 +2659,8 @@ class FakePollRepository implements PollRepository {
   /// takes it from the call.
   String playerVoter = 'coach';
 
-  /// What [setPlayerVotes] was sent: `pollId player=0,1` per player.
+  /// What [setPlayerVotes] was sent: `pollId player=0,1` per player, in
+  /// order on a ranked poll (#178).
   final List<String> playerVoteCalls = [];
 
   /// Set to fail the next player votes, as offline would.
@@ -2656,11 +2686,13 @@ class FakePollRepository implements PollRepository {
   @override
   Future<int> setPlayerVotes(
     Poll poll,
-    Map<PlayerId, Set<String>> votes,
+    Map<PlayerId, Iterable<String>> votes,
   ) async {
+    String sent(Iterable<String> ids) =>
+        (poll.ranked ? ids.toList() : (ids.toList()..sort())).join(',');
     playerVoteCalls.add(
       '${poll.id.value} '
-      '${[for (final e in votes.entries) '${e.key.value}=${(e.value.toList()..sort()).join(',')}'].join(' ')}',
+      '${[for (final e in votes.entries) '${e.key.value}=${sent(e.value)}'].join(' ')}',
     );
     if (holdPlayerVotes case final hold?) await hold.future;
     if (playerVoteFailure case final failure?) throw failure;
@@ -2670,11 +2702,14 @@ class FakePollRepository implements PollRepository {
     }
     final byPlayer = playerVotes.putIfAbsent(poll.id.value, () => {});
     var replaced = 0;
-    for (final MapEntry(key: player, value: choices) in votes.entries) {
+    for (final MapEntry(key: player, value: given) in votes.entries) {
+      final choices = given.toSet();
       final before = byPlayer[player];
       if (before != null &&
-          before.optionIds.length == choices.length &&
-          before.optionIds.containsAll(choices)) {
+          (current.ranked
+              ? sameRanking(before.ranking, [...given])
+              : before.optionIds.length == choices.length &&
+                    before.optionIds.containsAll(choices))) {
         continue;
       }
       if (before != null &&
@@ -2689,19 +2724,20 @@ class FakePollRepository implements PollRepository {
           playerId: player,
           optionIds: choices,
           uid: playerVoter,
+          ranking: current.ranked
+              ? [...given]
+              : [
+                  for (final o in current.options)
+                    if (choices.contains(o.id)) o.id,
+                ],
         );
       }
     }
     put(
-      current.copyWith(
-        voteCounts: {
-          for (final o in current.options)
-            o.id: byPlayer.values
-                .where((v) => v.optionIds.contains(o.id))
-                .length,
-        },
-        voterCount: byPlayer.length,
-      ),
+      _counted(current, [
+        for (final v in byPlayer.values)
+          if (v.ranking.isNotEmpty) v.ranking else [...v.optionIds],
+      ]),
     );
     return replaced;
   }

@@ -20,6 +20,34 @@ export interface PollOption {
 export interface PollTally {
   voteCounts: Record<string, number>;
   voterCount: number;
+  /**
+   * On a ranked poll (#178), each option's points; its voteCounts are then
+   * how many put each option first.
+   */
+  points?: Record<string, number>;
+}
+
+/**
+ * A ranked vote's place for one option (#178): `'2@1'` is option 2 in 1st
+ * place. A vote keeps one per option in `places`, so count() queries can
+ * total the points (see [recountPoll]).
+ */
+export function placeToken(optionId: string, place: number): string {
+  return `${optionId}@${place}`;
+}
+
+/** The `places` of a ranked vote whose [ranking] is 1st place first (#178). */
+export function placesOf(ranking: string[]): string[] {
+  return ranking.map((id, i) => placeToken(id, i + 1));
+}
+
+/**
+ * Points for a place on a ranked poll of [optionCount] options (#178), a
+ * Borda count: 1st place gets as many points as there are options, 2nd
+ * one fewer, and last gets 1.
+ */
+export function pointsFor(place: number, optionCount: number): number {
+  return optionCount - place + 1;
 }
 
 /**
@@ -40,11 +68,42 @@ export function tallyOf(options: PollOption[], votes: { optionIds?: unknown }[])
   return { voteCounts, voterCount };
 }
 
+/**
+ * Counts ranked [votes] against [options] (#178), as [recountPoll] does
+ * from their `places`: each option's points (1st place gets as many as
+ * there are options, down to 1 for last, [pointsFor]), how many put it
+ * first (voteCounts), and how many voted. Places for options the poll
+ * hasn't got, or past its last place, count for nothing.
+ */
+export function rankedTallyOf(options: PollOption[], votes: { optionIds?: unknown; places?: unknown }[]): PollTally {
+  const n = options.length;
+  const voteCounts: Record<string, number> = Object.fromEntries(options.map((o) => [o.id, 0]));
+  const points: Record<string, number> = Object.fromEntries(options.map((o) => [o.id, 0]));
+  let voterCount = 0;
+  for (const v of votes) {
+    const ids = Array.isArray(v.optionIds) ? v.optionIds : [];
+    if (ids.some((id) => typeof id === 'string' && id in points)) voterCount++;
+    const places = Array.isArray(v.places) ? [...new Set(v.places)] : [];
+    for (const o of options) {
+      for (let place = 1; place <= n; place++) {
+        if (!places.includes(placeToken(o.id, place))) continue;
+        points[o.id] += pointsFor(place, n);
+        if (place === 1) voteCounts[o.id]++;
+      }
+    }
+  }
+  return { voteCounts, voterCount, points };
+}
+
+function sameCounts(a: Record<string, number>, b: Record<string, number> = {}): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((k) => a[k] === b[k]);
+}
+
 function sameTally(a: PollTally, b: Partial<PollTally>): boolean {
   if (a.voterCount !== b.voterCount) return false;
-  const counts = b.voteCounts ?? {};
-  const keys = new Set([...Object.keys(a.voteCounts), ...Object.keys(counts)]);
-  return [...keys].every((k) => a.voteCounts[k] === counts[k]);
+  if (a.points && !sameCounts(a.points, b.points)) return false;
+  return sameCounts(a.voteCounts, b.voteCounts);
 }
 
 /**
@@ -54,7 +113,9 @@ function sameTally(a: PollTally, b: Partial<PollTally>): boolean {
  * queries, one for the voters and one per option, a read each however
  * many voted (up to 500 in a group), rather than reading every vote (ARCH
  * §10.2). The counts match [tallyOf]: choices that aren't options count
- * for nothing, and a vote with none of them isn't a voter.
+ * for nothing, and a vote with none of them isn't a voter. A ranked poll
+ * (#178) counts each option at each place instead, from the votes'
+ * `places`, and totals the points as [rankedTallyOf] does.
  */
 export async function recountPoll(pollId: string): Promise<void> {
   const pollRef = db().collection(Collections.polls).doc(pollId);
@@ -67,38 +128,68 @@ export async function recountPoll(pollId: string): Promise<void> {
       .collection(poll.get('perPlayer') === true ? Collections.pollPlayerVotes : Collections.pollVotes)
       .where('pollId', '==', pollId);
     const options = (poll.get('options') as PollOption[] | undefined) ?? [];
+    const count = (q: FirebaseFirestore.Query) => tx.get(q.count()).then((s) => s.data().count);
     // A voter is a vote with at least one of the poll's options (up to 10).
     const ids = options.map((o) => o.id);
-    const [voterCount, ...perOption] = await Promise.all([
-      ids.length ? tx.get(votes.where('optionIds', 'array-contains-any', ids).count()).then((s) => s.data().count) : 0,
-      ...options.map((o) => tx.get(votes.where('optionIds', 'array-contains', o.id).count()).then((s) => s.data().count)),
-    ]);
-    const tally: PollTally = {
-      voteCounts: Object.fromEntries(options.map((o, i) => [o.id, perOption[i]])),
-      voterCount,
-    };
+    const voters = ids.length ? count(votes.where('optionIds', 'array-contains-any', ids)) : Promise.resolve(0);
+    let tally: PollTally;
+    if (poll.get('ranked') === true) {
+      // Ranked (#178): how many put each option at each place, one count
+      // each (up to 100 for 10 options, still a read each however many
+      // voted), and the points from those.
+      const n = options.length;
+      const cells = options.flatMap((o) => Array.from({ length: n }, (_, i) => ({ id: o.id, place: i + 1 })));
+      const [voterCount, ...perCell] = await Promise.all([
+        voters,
+        ...cells.map((c) => count(votes.where('places', 'array-contains', placeToken(c.id, c.place)))),
+      ]);
+      const voteCounts: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+      const points: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+      cells.forEach((c, i) => {
+        points[c.id] += perCell[i] * pointsFor(c.place, n);
+        if (c.place === 1) voteCounts[c.id] += perCell[i];
+      });
+      tally = { voteCounts, voterCount, points };
+    } else {
+      const [voterCount, ...perOption] = await Promise.all([
+        voters,
+        ...options.map((o) => count(votes.where('optionIds', 'array-contains', o.id))),
+      ]);
+      tally = {
+        voteCounts: Object.fromEntries(options.map((o, i) => [o.id, perOption[i]])),
+        voterCount,
+      };
+    }
     if (sameTally(tally, poll.data() as Partial<PollTally>)) return;
-    tx.update(pollRef, { voteCounts: tally.voteCounts, voterCount: tally.voterCount });
+    tx.update(pollRef, {
+      voteCounts: tally.voteCounts,
+      voterCount: tally.voterCount,
+      ...(tally.points ? { points: tally.points } : {}),
+    });
   });
 }
 
 /**
  * The result line of a "Poll closed" notification (POLL-4): the leading
- * option, or the tied ones, with their votes.
+ * option, or the tied ones, with their votes, or on a ranked poll (#178)
+ * their points.
  */
-export function resultPhrase(options: PollOption[], counts: Record<string, number>): string {
+export function resultPhrase(options: PollOption[], counts: Record<string, number>, unit: 'vote' | 'point' = 'vote'): string {
   const top = Math.max(0, ...options.map((o) => counts[o.id] ?? 0));
   if (top === 0) return 'No votes';
   const leaders = options.filter((o) => (counts[o.id] ?? 0) === top).map((o) => o.text);
-  const votes = top === 1 ? '1 vote' : `${top} votes`;
+  const votes = top === 1 ? `1 ${unit}` : `${top} ${unit}s`;
   if (leaders.length === 1) return `${leaders[0]} (${votes})`;
   const names = leaders.length === 2 ? leaders.join(' and ') : `${leaders.slice(0, -1).join(', ')}, and ${leaders.at(-1)}`;
   return `Tie: ${names} (${votes} each)`;
 }
 
-/** "Poll closed: Saturday or Sunday? Saturday (5 votes)" (NOTIF-5). */
-export function pollClosedBody(question: string, options: PollOption[], counts: Record<string, number>): string {
-  return `Poll closed: ${question.trim()} ${resultPhrase(options, counts)}`;
+/**
+ * "Poll closed: Saturday or Sunday? Saturday (5 votes)" (NOTIF-5); a
+ * ranked poll (#178) gives its winner's points: "… Saturday (14 points)".
+ */
+export function pollClosedBody(question: string, options: PollOption[], counts: Record<string, number>, ranked = false): string {
+  return `Poll closed: ${question.trim()} ${resultPhrase(options, counts, ranked ? 'point' : 'vote')}`;
 }
 
 /** "Alex created a poll: Saturday or Sunday?" (NOTIF-5). */
@@ -146,7 +237,10 @@ export async function closePollNow(pollId: string, closer: Closer): Promise<bool
     target: { type: 'message', id: messageId },
     route: `/g/${groupId}/chat/m/${messageId}`,
     params: { question },
-    body: pollClosedBody(question, (fresh.options as PollOption[]) ?? [], (fresh.voteCounts as Record<string, number>) ?? {}),
+    body:
+      fresh.ranked === true
+        ? pollClosedBody(question, (fresh.options as PollOption[]) ?? [], (fresh.points as Record<string, number>) ?? {}, true)
+        : pollClosedBody(question, (fresh.options as PollOption[]) ?? [], (fresh.voteCounts as Record<string, number>) ?? {}),
     dedupeKey: `${pollId}_closed`,
   });
   return true;
@@ -196,14 +290,20 @@ export function pollIsOpen(poll: FirebaseFirestore.DocumentData, now = Timestamp
 
 /**
  * [optionIds] as a vote on a poll with [options] (#96): each an option,
- * none twice, one at most unless [allowMultiple], in the poll's order. An
- * empty list takes the vote back. Throws invalid-argument otherwise.
+ * none twice, one at most unless [allowMultiple], in the poll's order. On
+ * a [ranked] poll (#178), every option once, kept in the order given, 1st
+ * place first. An empty list takes the vote back. Throws
+ * invalid-argument otherwise.
  */
-export function cleanChoices(optionIds: string[], options: PollOption[], allowMultiple: boolean): string[] {
+export function cleanChoices(optionIds: string[], options: PollOption[], allowMultiple: boolean, ranked = false): string[] {
   const ids = options.map((o) => o.id);
   const picked = new Set(optionIds);
   if (picked.size !== optionIds.length || optionIds.some((id) => !ids.includes(id))) {
     throw new HttpsError('invalid-argument', 'bad-choice');
+  }
+  if (ranked) {
+    if (picked.size && picked.size !== ids.length) throw new HttpsError('invalid-argument', 'rank-all');
+    return [...optionIds];
   }
   if (!allowMultiple && picked.size > 1) throw new HttpsError('invalid-argument', 'one-choice');
   return ids.filter((id) => picked.has(id));
@@ -218,8 +318,16 @@ export interface ReplacedVote {
   after: string[];
 }
 
-/** The options' texts for [optionIds]: "Pizza", "Pizza and Tacos". */
-export function answerOf(optionIds: string[], options: PollOption[]): string {
+/**
+ * The options' texts for [optionIds]: "Pizza", "Pizza and Tacos". A
+ * [ranked] vote (#178) keeps its order, 1st place first: "Tacos, Pizza,
+ * Burgers".
+ */
+export function answerOf(optionIds: string[], options: PollOption[], ranked = false): string {
+  if (ranked) {
+    const text = new Map(options.map((o) => [o.id, o.text.trim()]));
+    return optionIds.flatMap((id) => (text.has(id) ? [text.get(id)!] : [])).join(', ');
+  }
   return joinNames(options.filter((o) => optionIds.includes(o.id)).map((o) => o.text.trim()));
 }
 
@@ -228,7 +336,10 @@ export function answerOf(optionIds: string[], options: PollOption[]): string {
  * "Phil D. voted Sunday for Luke on “Which day?”, replacing your vote
  * (Saturday)", "… for Luke and Alex …", or, when they took it back, "Phil
  * D. took back the vote for Luke on “Which day?” (yours was Saturday)".
- * [players] are the first names, in roster order.
+ * On a [ranked] poll (#178) the answers are rankings: "Phil D. ranked
+ * Sunday, Saturday, Friday for Luke on “Which day?”, replacing your
+ * ranking (Saturday, Sunday, Friday)". [players] are the first names, in
+ * roster order.
  */
 export function voteReplacedBody(
   actorName: string,
@@ -236,11 +347,13 @@ export function voteReplacedBody(
   players: string[],
   before: string,
   after: string,
+  ranked = false,
 ): string {
   const who = actorName.trim() || 'Another guardian';
   const q = `“${question.trim()}”`;
   const names = joinNames(players);
   if (!after) return `${who} took back the vote for ${names} on ${q} (yours was ${before})`;
+  if (ranked) return `${who} ranked ${after} for ${names} on ${q}, replacing your ranking (${before})`;
   return `${who} voted ${after} for ${names} on ${q}, replacing your vote (${before})`;
 }
 
@@ -251,6 +364,8 @@ export function voteReplacedBody(
  * guardian, or the player themselves, while the poll is open. Each player
  * keeps one vote, `pollPlayerVotes/{pollId}_{playerId}`, with who cast it;
  * the same answer again changes nothing, so it stays the first guardian's.
+ * On a ranked poll (#178) an answer is a ranking of every option, kept
+ * with its `places`, and the same ranking in the same order is the same.
  * Written in one transaction, then counted. Returns the votes it replaced
  * that another guardian had cast, so they can be told.
  */
@@ -270,7 +385,8 @@ export async function setPlayerVotes(
   const groupId = String(data.groupId);
   const options = (data.options as PollOption[] | undefined) ?? [];
   const allowMultiple = data.allowMultiple === true;
-  const chosen = new Map(playerIds.map((p) => [p, cleanChoices(votes[p] ?? [], options, allowMultiple)]));
+  const ranked = data.ranked === true;
+  const chosen = new Map(playerIds.map((p) => [p, cleanChoices(votes[p] ?? [], options, allowMultiple, ranked)]));
   // Their own players: a link of theirs (either relation) on this team.
   const links = await db().getAll(...playerIds.map((p) => db().collection(Collections.playerGuardians).doc(compositeId(p, uid))));
   if (links.some((l) => !l.exists || l.get('groupId') !== groupId)) {
@@ -293,7 +409,7 @@ export async function setPlayerVotes(
     playerIds.forEach((playerId, i) => {
       const before = current[i].exists ? ((current[i].get('optionIds') as string[] | undefined) ?? []) : [];
       const after = chosen.get(playerId)!;
-      if (same(before, after)) return; // The same answer: theirs stays theirs.
+      if (same(before, after, ranked)) return; // The same answer: theirs stays theirs.
       const castBy = current[i].exists ? String(current[i].get('uid') ?? '') : '';
       if (before.length && castBy && castBy !== uid) {
         out.push({ uid: castBy, playerName: nameOf.get(playerId)!, before, after });
@@ -302,7 +418,16 @@ export async function setPlayerVotes(
       if (!after.length) {
         tx.delete(ref);
       } else {
-        tx.set(ref, { pollId, groupId, playerId, optionIds: after, uid, updatedAt: FieldValue.serverTimestamp() });
+        tx.set(ref, {
+          pollId,
+          groupId,
+          playerId,
+          optionIds: after,
+          // Each option's place, counted for the points (#178).
+          ...(ranked ? { places: placesOf(after) } : {}),
+          uid,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
       }
     });
     return out;
@@ -311,8 +436,9 @@ export async function setPlayerVotes(
   return { poll: data, replaced };
 }
 
-function same(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id));
+/** The same answer: the same choices, or on a [ranked] poll the same order (#178). */
+function same(a: string[], b: string[], ranked = false): boolean {
+  return a.length === b.length && a.every((id, i) => (ranked ? b[i] === id : b.includes(id)));
 }
 
 /**
@@ -328,10 +454,11 @@ export async function tellVotesReplaced(input: {
   replaced: ReplacedVote[];
 }): Promise<void> {
   const options = (input.poll.options as PollOption[] | undefined) ?? [];
+  const ranked = input.poll.ranked === true;
   const groups = new Map<string, { uid: string; players: string[]; before: string; after: string }>();
   for (const r of input.replaced) {
-    const before = answerOf(r.before, options);
-    const after = answerOf(r.after, options);
+    const before = answerOf(r.before, options, ranked);
+    const after = answerOf(r.after, options, ranked);
     const key = `${r.uid}|${before}|${after}`;
     const group = groups.get(key) ?? { uid: r.uid, players: [], before, after };
     group.players.push(r.playerName);
@@ -350,7 +477,7 @@ export async function tellVotesReplaced(input: {
       target: { type: 'message', id: messageId },
       route: `/g/${groupId}/chat/m/${messageId}`,
       params: { question, players: joinNames(g.players), answer: g.after },
-      body: voteReplacedBody(input.actor.name, question, g.players, g.before, g.after),
+      body: voteReplacedBody(input.actor.name, question, g.players, g.before, g.after, ranked),
       dedupeKey: randomUUID(),
     });
   }

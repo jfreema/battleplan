@@ -193,6 +193,14 @@ describe('creating a poll (POLL-1)', () => {
     await assertSucceeds(create('bob', 'Bob', { perPlayer: false }));
   });
 
+  it('takes ranked choice, never with multiple answers (#178)', async () => {
+    await assertFails(create('bob', 'Bob', { ranked: 'yes' }));
+    await assertFails(create('bob', 'Bob', { ranked: true, allowMultiple: true }));
+    // The points are the server's to keep.
+    await assertFails(create('bob', 'Bob', { ranked: true, points: {} }));
+    await assertSucceeds(create('bob', 'Bob', { ranked: true, anonymous: true, perPlayer: true }));
+  });
+
   it('refuses new polls on an archived team (TEAM-9)', async () => {
     await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-02-01T00:00:00Z') }));
     await assertFails(create('bob', 'Bob'));
@@ -264,6 +272,49 @@ describe('voting (POLL-2)', () => {
   it("refuses a person's own vote on a one-vote-per-player poll, whose votes are the players' (#96)", async () => {
     await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('polls/p1').update({ perPlayer: true }));
     await assertFails(vote('bob', 'p1', ['0']));
+  });
+
+  describe('on a ranked poll (#178)', () => {
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled((ctx) =>
+        ctx.firestore().doc('polls/p5').set({
+          groupId: 'teamA', messageId: 'p5', createdBy: 'alice', question: 'Team name?',
+          options: options('Thunder', 'Lightning', 'Storm'), allowMultiple: false, anonymous: false,
+          ranked: true, closesAt: null, closedAt: null, voteCounts: {}, voterCount: 0,
+        }),
+      );
+    });
+
+    it('takes every option once, 1st place first, with their places', async () => {
+      await assertSucceeds(vote('bob', 'p5', ['2', '0', '1'], { places: ['2@1', '0@2', '1@3'] }));
+      await assertSucceeds(vote('bob', 'p5', ['0', '1', '2'], { places: ['0@1', '1@2', '2@3'] })); // changed
+      await assertSucceeds(as('bob').doc('pollVotes/p5_bob').delete());
+    });
+
+    it('refuses a partial ranking, repeats, missing or wrong places', async () => {
+      await assertFails(vote('bob', 'p5', ['2'], { places: ['2@1'] }));
+      await assertFails(vote('bob', 'p5', ['2', '0'], { places: ['2@1', '0@2'] }));
+      await assertFails(vote('bob', 'p5', ['2', '2', '1'], { places: ['2@1', '2@2', '1@3'] }));
+      await assertFails(vote('bob', 'p5', ['2', '0', '1']));
+      await assertFails(vote('bob', 'p5', ['2', '0', '1'], { places: ['0@1', '2@2', '1@3'] }));
+      await assertFails(vote('bob', 'p5', ['2', '0', '1'], { places: ['2@1', '0@2', '1@2'] }));
+      await assertFails(vote('bob', 'p5', ['2', '0', '1'], { places: ['2@1', '0@2', '1@3', '1@4'] }));
+      await assertFails(vote('bob', 'p5', ['2', '0', '1', '3'], { places: ['2@1', '0@2', '1@3', '3@4'] }));
+    });
+
+    it('takes ten options ranked, and keeps places off other polls', async () => {
+      const ten = Array.from({ length: 10 }, (_, i) => String(9 - i));
+      await env.withSecurityRulesDisabled((ctx) =>
+        ctx.firestore().doc('polls/p5').update({ options: options(...'ABCDEFGHIJ'.split('')) }),
+      );
+      await assertSucceeds(vote('bob', 'p5', ten, { places: ten.map((id, i) => `${id}@${i + 1}`) }));
+      await assertFails(vote('bob', 'p1', ['0'], { places: ['0@1'] }));
+    });
+
+    it('closes like any poll (POLL-4)', async () => {
+      await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('polls/p5').update({ closedAt: ts('2026-01-01T00:00:00Z') }));
+      await assertFails(vote('bob', 'p5', ['2', '0', '1'], { places: ['2@1', '0@2', '1@3'] }));
+    });
   });
 
   it('refuses votes in another name, under another ID, or from another team', async () => {

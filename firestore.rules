@@ -711,7 +711,10 @@ service cloud.firestore {
         && pollMessageOk(pollId)
         && validPoll(incoming())
         // One vote per player (#96) needs players: a team, not a basic group.
-        && (incoming().get('perPlayer', false) == false || !isGroupKind(incoming().groupId));
+        && (incoming().get('perPlayer', false) == false || !isGroupKind(incoming().groupId))
+        // Ranked choice (#178) takes one ranking from each voter, never
+        // multiple answers.
+        && (incoming().get('ranked', false) == false || incoming().allowMultiple == false);
     }
 
     // The poll's message: same team, same author, and its text is the
@@ -729,9 +732,9 @@ service cloud.firestore {
     // close time within a year.
     function validPoll(p) {
       return p.keys().hasOnly(['groupId', 'messageId', 'createdBy', 'question', 'options',
-             'allowMultiple', 'anonymous', 'perPlayer', 'closesAt', 'closedAt', 'voteCounts',
-             'voterCount', 'createdAt'])
-        && p.get('perPlayer', false) is bool
+             'allowMultiple', 'anonymous', 'perPlayer', 'ranked', 'closesAt', 'closedAt',
+             'voteCounts', 'voterCount', 'createdAt'])
+        && p.get('perPlayer', false) is bool && p.get('ranked', false) is bool
         && p.question is string && p.question.trim().size() > 0 && p.question.size() <= 200
         && p.options is list && p.options.size() >= 2 && p.options.size() <= 10
         && optionOk(p.options, 0) && optionOk(p.options, 1) && optionOk(p.options, 2)
@@ -794,8 +797,9 @@ service cloud.firestore {
     }
 
     // Your choices on an open poll of your team: one, or several on a
-    // multiple-answer poll, each an option of that poll. Not on a
-    // one-vote-per-player poll (#96), whose votes are the players'.
+    // multiple-answer poll, each an option of that poll; on a ranked poll
+    // (#178), every option once in your order, with their places. Not on
+    // a one-vote-per-player poll (#96), whose votes are the players'.
     function voteOk(voteId) {
       let v = incoming();
       let p = get(pollPath(v.pollId)).data;
@@ -805,12 +809,28 @@ service cloud.firestore {
         && p.get('perPlayer', false) == false
         && isMember(p.groupId) && active(p.groupId)
         && pollOpen(p)
-        && v.keys().hasOnly(['pollId', 'groupId', 'uid', 'optionIds', 'updatedAt'])
+        && v.keys().hasOnly(['pollId', 'groupId', 'uid', 'optionIds', 'places', 'updatedAt'])
         && v.optionIds is list && v.optionIds.size() >= 1
-        && v.optionIds.size() <= (p.allowMultiple ? p.options.size() : 1)
         && v.optionIds.toSet().size() == v.optionIds.size()
         && v.optionIds.hasOnly(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'][0:p.options.size()])
+        && (p.get('ranked', false) == true
+            ? rankingOk(v, p.options.size())
+            : !('places' in v) && v.optionIds.size() <= (p.allowMultiple ? p.options.size() : 1))
         && v.updatedAt == request.time;
+    }
+
+    // A ranked vote (#178): all n options, 1st place first, and `places`
+    // giving each its place in the same order ('2@1' is option 2 in 1st),
+    // which the server counts for the points. With no option twice, all n
+    // is the whole poll.
+    function rankingOk(v, n) {
+      return v.optionIds.size() == n && v.places is list && v.places.size() == n
+        && placeOk(v, 0) && placeOk(v, 1) && placeOk(v, 2) && placeOk(v, 3)
+        && placeOk(v, 4) && placeOk(v, 5) && placeOk(v, 6) && placeOk(v, 7)
+        && placeOk(v, 8) && placeOk(v, 9);
+    }
+    function placeOk(v, i) {
+      return v.optionIds.size() <= i || v.places[i] == v.optionIds[i] + '@' + string(i + 1);
     }
 
     // #96: on a one-vote-per-player poll, each player's vote,

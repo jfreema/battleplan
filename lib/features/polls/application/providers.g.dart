@@ -132,22 +132,25 @@ final class PollFamily extends $Family
   String toString() => r'pollProvider';
 }
 
-/// My choices on a poll, live, including a vote still on its way.
+/// My choices on a poll, live, including a vote still on its way, in the
+/// order kept: on a ranked poll (#178), my ranking, 1st place first.
 
 @ProviderFor(myPollVote)
 final myPollVoteProvider = MyPollVoteFamily._();
 
-/// My choices on a poll, live, including a vote still on its way.
+/// My choices on a poll, live, including a vote still on its way, in the
+/// order kept: on a ranked poll (#178), my ranking, 1st place first.
 
 final class MyPollVoteProvider
     extends
         $FunctionalProvider<
-          AsyncValue<Set<String>>,
-          Set<String>,
-          Stream<Set<String>>
+          AsyncValue<List<String>>,
+          List<String>,
+          Stream<List<String>>
         >
-    with $FutureModifier<Set<String>>, $StreamProvider<Set<String>> {
-  /// My choices on a poll, live, including a vote still on its way.
+    with $FutureModifier<List<String>>, $StreamProvider<List<String>> {
+  /// My choices on a poll, live, including a vote still on its way, in the
+  /// order kept: on a ranked poll (#178), my ranking, 1st place first.
   MyPollVoteProvider._({
     required MyPollVoteFamily super.from,
     required PollId super.argument,
@@ -171,12 +174,12 @@ final class MyPollVoteProvider
 
   @$internal
   @override
-  $StreamProviderElement<Set<String>> $createElement(
+  $StreamProviderElement<List<String>> $createElement(
     $ProviderPointer pointer,
   ) => $StreamProviderElement(pointer);
 
   @override
-  Stream<Set<String>> create(Ref ref) {
+  Stream<List<String>> create(Ref ref) {
     final argument = this.argument as PollId;
     return myPollVote(ref, argument);
   }
@@ -192,12 +195,13 @@ final class MyPollVoteProvider
   }
 }
 
-String _$myPollVoteHash() => r'169c28e145f2d6309b7eefa446330318814fa5c2';
+String _$myPollVoteHash() => r'833ae74409641377b3e55bccc9d1bb83dd09ed55';
 
-/// My choices on a poll, live, including a vote still on its way.
+/// My choices on a poll, live, including a vote still on its way, in the
+/// order kept: on a ranked poll (#178), my ranking, 1st place first.
 
 final class MyPollVoteFamily extends $Family
-    with $FunctionalFamilyOverride<Stream<Set<String>>, PollId> {
+    with $FunctionalFamilyOverride<Stream<List<String>>, PollId> {
   MyPollVoteFamily._()
     : super(
         retry: null,
@@ -207,7 +211,8 @@ final class MyPollVoteFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// My choices on a poll, live, including a vote still on its way.
+  /// My choices on a poll, live, including a vote still on its way, in the
+  /// order kept: on a ranked poll (#178), my ranking, 1st place first.
 
   MyPollVoteProvider call(PollId pollId) =>
       MyPollVoteProvider._(argument: pollId, from: this);

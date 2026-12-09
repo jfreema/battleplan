@@ -432,6 +432,8 @@ class FirestoreMessageRepository implements MessageRepository {
             'anonymous': p.anonymous,
             // Only when on, so older rules and builds read it as off (#96).
             if (p.perPlayer) 'perPlayer': true,
+            // The same for ranked choice (#178).
+            if (p.ranked) 'ranked': true,
             'closesAt': p.closesAt == null
                 ? null
                 : Timestamp.fromDate(p.closesAt!),

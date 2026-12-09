@@ -22,6 +22,7 @@ import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/polls/application/providers.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/polls/presentation/poll_voters_sheet.dart';
+import 'package:battleplan/features/polls/presentation/rank_poll_sheet.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -35,6 +36,12 @@ import 'package:material_ui/material_ui.dart';
 /// option) shows who chose it, and See votes shows everyone, including who
 /// hasn't voted (POLL-3). On an anonymous poll only super admins get
 /// these (#177); members and team admins see counts.
+///
+/// A ranked poll (#178) lists the options by their points, high to low,
+/// each with its points and a bar for its share of the most it could get,
+/// and my place for it in the ring. Tapping an option, or Rank options
+/// (Change ranking once I've voted), opens the sheet to drag every option
+/// into my order.
 ///
 /// Drawn as Gumdrop Pop's poll card (§3.10): a POLL tag, who asked and
 /// when, the question, each option a gumdrop with its bar, and the footer.
@@ -80,6 +87,9 @@ class _PollCardState extends ConsumerState<PollCard> {
   /// On a one-vote-per-player poll (#96), my players' votes as I just cast
   /// them, shown until the server's come back, so a tap answers at once.
   Map<PlayerId, Set<String>>? _pending;
+
+  /// The same for their rankings on a ranked poll (#178).
+  Map<PlayerId, List<String>>? _pendingRanking;
   Timer? _pendingTimer;
 
   @override
@@ -197,14 +207,56 @@ class _PollCardState extends ConsumerState<PollCard> {
         }
       });
     }
-    final players = {
+    // Ranked (#178): each of my players' rankings, 1st place first, as I
+    // just cast them until the server's come back.
+    final ranked = value.ranked;
+    final pendingRanking = _pendingRanking;
+    if (pendingRanking != null &&
+        pendingRanking.entries.every(
+          (e) => sameRanking(
+            e.value,
+            playerVotes[e.key]?.ranking ?? const <String>[],
+          ),
+        )) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_pendingRanking, pendingRanking)) {
+          setState(() => _pendingRanking = null);
+        }
+      });
+    }
+    final rankings = {
       for (final p in myPlayers)
         p.id:
-            pending?[p.id] ?? playerVotes[p.id]?.optionIds ?? const <String>{},
+            pendingRanking?[p.id] ??
+            playerVotes[p.id]?.ranking ??
+            const <String>[],
     };
+    final players = {
+      for (final p in myPlayers)
+        p.id: ranked
+            ? rankings[p.id]!.toSet()
+            : pending?[p.id] ??
+                  playerVotes[p.id]?.optionIds ??
+                  const <String>{},
+    };
+    final myVote = perPlayer
+        ? const <String>[]
+        : ref.watch(myPollVoteProvider(pollId)).value ?? const <String>[];
     final mine = perPlayer
         ? {for (final v in players.values) ...v}
-        : ref.watch(myPollVoteProvider(pollId)).value ?? const <String>{};
+        : myVote.toSet();
+    // My ranking on a ranked poll (#178): my own, or my players' when
+    // they're all the same; otherwise each one's shows under the question.
+    final myRanking = !ranked
+        ? const <String>[]
+        : !perPlayer
+        ? myVote
+        : rankings.values.isNotEmpty &&
+              rankings.values.every(
+                (r) => sameRanking(r, rankings.values.first),
+              )
+        ? rankings.values.first
+        : const <String>[];
     final me = ref.watch(authUserProvider).value?.uid;
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final isAdmin =
@@ -227,6 +279,7 @@ class _PollCardState extends ConsumerState<PollCard> {
 
     final tags = [
       ?widget.asked,
+      if (ranked) l10n.pollRanked,
       if (perPlayer) l10n.pollPerPlayer,
       if (value.anonymous) l10n.pollAnonymous,
       if (value.allowMultiple) l10n.pollChooseAny,
@@ -239,6 +292,9 @@ class _PollCardState extends ConsumerState<PollCard> {
             for (final o in value.options)
               if (ids.contains(o.id)) o.text,
           ]);
+    // A player's ranking (#178), 1st place first: "Sunday, Saturday, Friday".
+    String rankingOf(List<String> ids) =>
+        ids.isEmpty ? l10n.pollPlayerNoVote : rankingText(value, ids);
     final voting = !perPlayer
         ? null
         : myPlayers.isEmpty
@@ -250,13 +306,38 @@ class _PollCardState extends ConsumerState<PollCard> {
     // voted for one of them): "Luke: Saturday · Alex: Sunday".
     final differ =
         myPlayers.length > 1 &&
-        players.values.any((v) => !_same(v, players.values.first));
+        (ranked
+            ? rankings.values.any((r) => !sameRanking(r, rankings.values.first))
+            : players.values.any((v) => !_same(v, players.values.first)));
     final each = differ
         ? [
             for (final p in myPlayers)
-              l10n.pollPlayerChoice(p.firstName, answerOf(players[p.id]!)),
+              l10n.pollPlayerChoice(
+                p.firstName,
+                ranked ? rankingOf(rankings[p.id]!) : answerOf(players[p.id]!),
+              ),
           ].join(' · ')
         : null;
+    // Someone with no players can't vote on a one-vote-per-player poll
+    // (#96).
+    final cantVote =
+        closed || archived || viewing || (perPlayer && myPlayers.isEmpty);
+    // Whether I (or one of my players) have a ranking to change or take
+    // back (#178).
+    final rankedVote = perPlayer
+        ? rankings.values.any((r) => r.isNotEmpty)
+        : myVote.isNotEmpty;
+    void rank() => unawaited(
+      _rank(
+        context,
+        value,
+        mine: myRanking,
+        voted: rankedVote,
+        players: myPlayers,
+        rankings: rankings,
+        votes: playerVotes,
+      ),
+    );
     final playerCount =
         ref.watch(groupProvider(groupId).select((g) => g.value?.playerCount)) ??
         0;
@@ -367,25 +448,25 @@ class _PollCardState extends ConsumerState<PollCard> {
               ],
               if (each != null) Text(each, style: small),
               const SizedBox(height: 4),
-              for (final option in value.options)
+              // By points, high to low, on a ranked poll (#178).
+              for (final option in value.resultOrder)
                 _OptionRow(
                   poll: value,
                   option: option,
-                  chosen: mine.contains(option.id),
+                  chosen: !ranked && mine.contains(option.id),
+                  place: myRanking.contains(option.id)
+                      ? myRanking.indexOf(option.id) + 1
+                      : null,
                   leading: leaders.contains(option.id),
                   // Grays the other bars once there's a result (#53).
                   decided: leaders.isNotEmpty,
                   onCoral: widget.mine,
                   bubbleInk: widget.mine ? ink : null,
                   bubbleFill: widget.bubbleColor,
-                  // Someone with no players can't vote on a
-                  // one-vote-per-player poll (#96).
-                  onTap:
-                      closed ||
-                          archived ||
-                          viewing ||
-                          (perPlayer && myPlayers.isEmpty)
+                  onTap: cantVote
                       ? null
+                      : ranked
+                      ? rank
                       : perPlayer
                       ? () => unawaited(
                           _votePlayers(
@@ -406,6 +487,19 @@ class _PollCardState extends ConsumerState<PollCard> {
                           _showVoters(context, value, optionId: option.id),
                         ),
                 ),
+              // Ranked (#178): the sheet to put every option in order, or
+              // change my order, as a button under the options, where it's
+              // easy to find (a tap on an option opens it too).
+              if (ranked && !cantVote) ...[
+                const SizedBox(height: Space.sm),
+                OutlinedButton(
+                  onPressed: rank,
+                  child: Text(
+                    rankedVote ? l10n.pollChangeRanking : l10n.pollRank,
+                  ),
+                ),
+                const SizedBox(height: Space.xs),
+              ],
               // The footer, on a rule: how many voted, then the links.
               const SizedBox(height: 6),
               Container(height: 1.5, color: rule),
@@ -516,7 +610,7 @@ class _PollCardState extends ConsumerState<PollCard> {
     if (changes.isEmpty) return;
     final replaced = replacedVotes(votes, changes, uid);
     if (replaced.isNotEmpty &&
-        !await _confirmReplace(context, poll, players, replaced)) {
+        !await _confirmReplace(context, poll, players, replaced, votes)) {
       return;
     }
     if (!mounted) return;
@@ -541,13 +635,90 @@ class _PollCardState extends ConsumerState<PollCard> {
     }
   }
 
+  /// Opens the ranking sheet of a ranked poll (#178) from [mine], my
+  /// ranking (empty if I haven't one), and votes what it returns: a
+  /// ranking, or none to take the vote back. On a one-vote-per-player poll
+  /// it's for all of [players], my players, whose rankings are
+  /// [rankings] as shown; where it would change a ranking another
+  /// guardian cast ([votes] are the server's), it asks first, as a tap
+  /// does on other polls.
+  Future<void> _rank(
+    BuildContext context,
+    Poll poll, {
+    required List<String> mine,
+    required bool voted,
+    required List<Player> players,
+    required Map<PlayerId, List<String>> rankings,
+    required Map<PlayerId, PlayerPollVote> votes,
+  }) async {
+    final uid = ref.read(authUserProvider).value?.uid;
+    if (uid == null) return;
+    final l10n = AppLocalizations.of(context);
+    final ranking = await showRankPoll(
+      context,
+      poll: poll,
+      // Where my players' rankings differ, the first one's.
+      initial: mine.isNotEmpty
+          ? mine
+          : rankings.values.where((r) => r.isNotEmpty).firstOrNull ?? const [],
+      voted: voted,
+      votingFor: poll.perPlayer
+          ? l10n.pollVotingFor(
+              joinAnd(l10n, [for (final p in players) p.firstName]),
+            )
+          : null,
+    );
+    if (ranking == null || !context.mounted) return;
+    void failed(AppFailure e) => showAppSnackBar(
+      context,
+      // Refused: it closed while this screen showed it open.
+      e is PermissionDenied ? l10n.pollVoteClosed : l10n.pollVoteFailed,
+    );
+    if (!poll.perPlayer) {
+      try {
+        await ref
+            .read(pollRepositoryProvider)
+            .setVote(poll, UserId(uid), ranking);
+      } on AppFailure catch (e) {
+        if (context.mounted) failed(e);
+      }
+      return;
+    }
+    final changes = {
+      for (final p in players)
+        if (!sameRanking(rankings[p.id] ?? const [], ranking)) p.id: ranking,
+    };
+    if (changes.isEmpty) return;
+    final replaced = replacedRankings(votes, [...changes.keys], ranking, uid);
+    if (replaced.isNotEmpty &&
+        !await _confirmReplace(context, poll, players, replaced, votes)) {
+      return;
+    }
+    if (!mounted) return;
+    _pendingTimer?.cancel();
+    setState(() => _pendingRanking = {...rankings, ...changes});
+    try {
+      await ref.read(pollRepositoryProvider).setPlayerVotes(poll, changes);
+      // Should the server's come back otherwise, they show anyway.
+      _pendingTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _pendingRanking = null);
+      });
+    } on AppFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _pendingRanking = null);
+      if (context.mounted) failed(e);
+    }
+  }
+
   /// "Replace Phil's vote?" (#96): whose votes for which players my vote
-  /// changes, and that they'll be told. True to go ahead.
+  /// changes, and that they'll be told. On a ranked poll (#178) each line
+  /// gives their ranking from [votes]. True to go ahead.
   Future<bool> _confirmReplace(
     BuildContext context,
     Poll poll,
     List<Player> players,
     List<ReplacedVote> replaced,
+    Map<PlayerId, PlayerPollVote> votes,
   ) {
     final l10n = AppLocalizations.of(context);
     final roster = ref.read(rosterProvider(groupId)).value ?? const [];
@@ -575,11 +746,18 @@ class _PollCardState extends ConsumerState<PollCard> {
       },
       message: [
         for (final r in replaced)
-          l10n.pollReplaceLine(
-            nameOf(r.uid),
-            answerOf(r.before),
-            playerOf(r.playerId),
-          ),
+          if (poll.ranked)
+            l10n.pollRankedReplaceLine(
+              nameOf(r.uid),
+              playerOf(r.playerId),
+              rankingText(poll, votes[r.playerId]?.ranking ?? [...r.before]),
+            )
+          else
+            l10n.pollReplaceLine(
+              nameOf(r.uid),
+              answerOf(r.before),
+              playerOf(r.playerId),
+            ),
         l10n.pollReplaceNotice,
       ].join('\n'),
       confirmLabel: takingBack
@@ -620,6 +798,13 @@ class _PollCardState extends ConsumerState<PollCard> {
 bool _same(Set<String> a, Set<String> b) =>
     a.length == b.length && a.containsAll(b);
 
+/// A ranking's options in its order, 1st place first (#178): "Sunday,
+/// Saturday, Friday".
+String rankingText(Poll poll, List<String> ranking) {
+  final textOf = {for (final o in poll.options) o.id: o.text};
+  return [for (final id in ranking) ?textOf[id]].join(', ');
+}
+
 /// When a poll closes, short: "5:00 PM" today, "Fri 5:00 PM" this week,
 /// "Fri, Oct 23 5:00 PM" further out; in the viewer's [zone] (SET-7).
 String closesLabel(
@@ -652,6 +837,10 @@ String closesLabel(
 /// only a plain check for my choice, and no ripple or focus. On a closed
 /// poll the most votes ([leading]) get a trophy after the text and keep
 /// their mint bar, while the others' bars go gray ([decided]).
+///
+/// On a ranked poll (#178) it shows the option's points, its bar filled to
+/// its share of the most it could get, and in the ring my [place] for it;
+/// a tap opens the ranking sheet rather than picking it.
 class _OptionRow extends StatelessWidget {
   const new({
     required this.poll,
@@ -661,6 +850,7 @@ class _OptionRow extends StatelessWidget {
     required this.decided,
     required this.onTap,
     required this.onShowVoters,
+    this.place,
     this.onCoral = false,
     this.bubbleInk,
     this.bubbleFill,
@@ -673,6 +863,10 @@ class _OptionRow extends StatelessWidget {
   final Poll poll;
   final PollOption option;
   final bool chosen;
+
+  /// On a ranked poll (#178), where I ranked it, 1 being first; null if I
+  /// haven't ranked.
+  final int? place;
 
   /// Ahead once the poll has closed.
   final bool leading;
@@ -689,8 +883,14 @@ class _OptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final share = poll.shareOf(option.id);
+    final ranked = poll.ranked;
+    // Ranked (#178): points, and their share of the most it could get.
+    final share = ranked
+        ? poll.pointShareOf(option.id)
+        : poll.shareOf(option.id);
     final votes = poll.votesFor(option.id);
+    final points = poll.pointsFor(option.id);
+    final mark = place;
     final ink = onCoral ? bubbleInk ?? c.inkOn(c.you) : c.textPrimary;
     final track = onCoral ? ink.withValues(alpha: 0.18) : c.cardTrack;
     final locked = onTap == null;
@@ -704,14 +904,39 @@ class _OptionRow extends StatelessWidget {
         : c.mint.face;
     final shape = poll.allowMultiple ? BoxShape.rectangle : BoxShape.circle;
     final radius = poll.allowMultiple ? BorderRadius.circular(5) : null;
+    // My place for it on a ranked poll (#178), drawn at a fixed size: the
+    // row's label says it in words.
+    Widget placeNumber(Color color) => Center(
+      child: Text(
+        '$mark',
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontFamily: AppFonts.body,
+          fontWeight: AppFonts.bold,
+          fontSize: 11,
+          height: 1,
+          color: color,
+        ),
+      ),
+    );
     final marker = locked
-        // Nothing to pick: my choice's plain check, else the ring's room,
-        // so the options still line up.
+        // Nothing to pick: my choice's plain check (or my place), else the
+        // ring's room, so the options still line up.
         ? SizedBox.square(
             dimension: 18,
-            child: chosen
+            child: mark != null
+                ? placeNumber(ink)
+                : chosen
                 ? Icon(AppIcons.check, size: 18, weight: 800, color: ink)
                 : null,
+          )
+        : mark != null
+        // My place in the filled ring.
+        ? Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+            child: placeNumber(onCoral ? bubbleFill ?? c.you.face : c.surface),
           )
         : Container(
             width: 18,
@@ -733,7 +958,9 @@ class _OptionRow extends StatelessWidget {
           );
     final percent = (share * 100).round();
     final count = Text(
-      l10n.pollOptionVotesShare(votes, (share * 100).round()),
+      ranked
+          ? l10n.pollOptionPoints(points)
+          : l10n.pollOptionVotesShare(votes, (share * 100).round()),
       style: TextStyle(
         fontFamily: AppFonts.body,
         fontWeight: AppFonts.reading,
@@ -742,12 +969,24 @@ class _OptionRow extends StatelessWidget {
         color: ink,
       ),
     );
+    final yourPlace = mark == null
+        ? null
+        : l10n.pollYourPlace(mark, poll.options.length);
     return Semantics(
       button: !locked,
       // A result says the choice in words: "Saturday, 8 votes, 73%, your
-      // choice, most votes" (#53).
-      selected: locked ? null : chosen,
-      label: locked
+      // choice, most votes" (#53); a ranked one, "Saturday, 14 points, you
+      // ranked it 1 of 4, most points" (#178), and opens the ranking
+      // sheet rather than being picked.
+      selected: locked || ranked ? null : chosen,
+      label: ranked
+          ? [
+              option.text,
+              l10n.pollOptionPoints(points),
+              ?yourPlace,
+              if (leading) l10n.pollMostPoints,
+            ].join(', ')
+          : locked
           ? [
               option.text,
               l10n.pollOptionVotes(votes),

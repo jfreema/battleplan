@@ -7,7 +7,10 @@ import {
   cleanChoices,
   pollClosedBody,
   pollCreatedBody,
+  placesOf,
+  pointsFor,
   pollIsOpen,
+  rankedTallyOf,
   resultPhrase,
   tallyOf,
   voteReplacedBody,
@@ -73,6 +76,44 @@ describe('one vote per player (#96)', () => {
     );
     expect(voteReplacedBody(' ', 'Which day?', ['Luke'], 'Saturday', '')).toBe(
       'Another guardian took back the vote for Luke on “Which day?” (yours was Saturday)',
+    );
+  });
+});
+
+describe('ranked choice (#178)', () => {
+  it('gives 1st place as many points as there are options, down to 1 for last', () => {
+    expect([1, 2, 3].map((place) => pointsFor(place, 3))).toEqual([3, 2, 1]);
+    expect(placesOf(['2', '0', '1'])).toEqual(['2@1', '0@2', '1@3']);
+  });
+
+  it('totals the points, counts first places and voters, and skips places the poll has not got', () => {
+    const vote = (...ranking: string[]) => ({ optionIds: ranking, places: placesOf(ranking) });
+    expect(
+      rankedTallyOf(options, [vote('1', '0', '2'), vote('1', '2', '0'), vote('0', '1', '2'), { optionIds: ['9'], places: ['9@1', '0@4'] }]),
+    ).toEqual({
+      voteCounts: { 0: 1, 1: 2, 2: 0 },
+      // Sunday 3 + 3 + 2, Saturday 2 + 1 + 3, Either 1 + 2 + 1.
+      points: { 0: 6, 1: 8, 2: 4 },
+      voterCount: 3,
+    });
+  });
+
+  it('keeps a ranking whole and in its order', () => {
+    expect(cleanChoices(['2', '0', '1'], options, false, true)).toEqual(['2', '0', '1']);
+    expect(cleanChoices([], options, false, true)).toEqual([]);
+    expect(() => cleanChoices(['2', '0'], options, false, true)).toThrow('rank-all');
+    expect(() => cleanChoices(['2', '0', '0'], options, false, true)).toThrow('bad-choice');
+  });
+
+  it('words the result and what the other guardian hears', () => {
+    expect(pollClosedBody('Which day?', options, { 0: 6, 1: 8, 2: 4 }, true)).toBe('Poll closed: Which day? Sunday (8 points)');
+    expect(resultPhrase(options, { 0: 5, 1: 5 }, 'point')).toBe('Tie: Saturday and Sunday (5 points each)');
+    expect(answerOf(['2', '0', '1'], options, true)).toBe('Either, Saturday, Sunday');
+    expect(voteReplacedBody('Phil D.', 'Which day?', ['Luke'], 'Saturday, Sunday, Either', 'Sunday, Saturday, Either', true)).toBe(
+      'Phil D. ranked Sunday, Saturday, Either for Luke on “Which day?”, replacing your ranking (Saturday, Sunday, Either)',
+    );
+    expect(voteReplacedBody('Phil D.', 'Which day?', ['Luke'], 'Saturday, Sunday, Either', '', true)).toBe(
+      'Phil D. took back the vote for Luke on “Which day?” (yours was Saturday, Sunday, Either)',
     );
   });
 });

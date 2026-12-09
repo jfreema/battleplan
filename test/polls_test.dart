@@ -248,7 +248,7 @@ void main() {
       expect(find.text('Saturday or Sunday?'), findsOneWidget);
       await tester.tap(find.text('Sunday'));
       await tester.pumpAndSettle();
-      expect(polls.votes['p1']?['coach'], {'1'});
+      expect(polls.votes['p1']?['coach'], ['1']);
       expect(find.text('1 vote · 100%'), findsOneWidget);
       expect(find.text('1 person voted'), findsOneWidget);
       expect(chosenOptions(), findsOneWidget);
@@ -256,7 +256,7 @@ void main() {
       // Changing my mind moves the vote.
       await tester.tap(find.text('Saturday'));
       await tester.pumpAndSettle();
-      expect(polls.votes['p1']?['coach'], {'0'});
+      expect(polls.votes['p1']?['coach'], ['0']);
 
       await tester.tap(find.text('Saturday'));
       await tester.pumpAndSettle();
@@ -270,7 +270,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sunday'));
       await tester.pumpAndSettle();
-      expect(polls.votes['p1']?['coach'], {'0', '1'});
+      expect(polls.votes['p1']?['coach'], ['0', '1']);
       expect(chosenOptions(), findsNWidgets(2));
     });
 

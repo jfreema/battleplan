@@ -10,7 +10,8 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 /// Polls and votes in Firestore (ARCH §6.2). Votes are written straight to
 /// `pollVotes/{pollId}_{uid}`; the rules check them and a trigger counts
-/// them.
+/// them. A ranked vote (#178) also carries its `places`, which the server
+/// counts for each option's points.
 class FirestorePollRepository implements PollRepository {
   new(this._db, this._functions);
 
@@ -33,32 +34,32 @@ class FirestorePollRepository implements PollRepository {
       .map((d) => d.exists ? pollFromFirestore(d.id, d.data()!) : null);
 
   @override
-  Stream<Set<String>> watchMyVote(PollId pollId, UserId uid) =>
-      _vote(pollId, uid).snapshots().map(
-        (d) => {
-          for (final id in (d.data()?['optionIds'] as List?) ?? const [])
-            if (id is String) id,
-        },
-      );
+  Stream<List<String>> watchMyVote(PollId pollId, UserId uid) =>
+      _vote(pollId, uid).snapshots().map((d) => _ids(d.data()?['optionIds']));
 
   @override
-  Future<void> setVote(Poll poll, UserId uid, Set<String> optionIds) async {
+  Future<void> setVote(
+    Poll poll,
+    UserId uid,
+    Iterable<String> optionIds,
+  ) async {
     final ref = _vote(poll.id, uid);
+    final ids = _ordered(poll, optionIds);
     // The local write shows at once (offline too); this completes when the
     // server has it, and throws if the rules refuse it, for example because
     // the poll closed meanwhile.
     try {
-      if (optionIds.isEmpty) {
+      if (ids.isEmpty) {
         await ref.delete();
       } else {
         await ref.set({
           'pollId': poll.id.value,
           'groupId': poll.groupId.value,
           'uid': uid.value,
-          'optionIds': [
-            for (final o in poll.options)
-              if (optionIds.contains(o.id)) o.id,
-          ],
+          'optionIds': ids,
+          // Each option's place, which the server counts for the points
+          // and the rules check against the order (#178).
+          if (poll.ranked) 'places': placesOf(ids),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
@@ -86,13 +87,12 @@ class FirestorePollRepository implements PollRepository {
       if (last != null) q = q.startAfterDocument(last);
       final page = await q.get();
       for (final d in page.docs) {
+        final ids = _ids(d.data()['optionIds']);
         votes.add(
           PollVote(
             uid: d.data()['uid'] as String? ?? '',
-            optionIds: {
-              for (final id in (d.data()['optionIds'] as List?) ?? const [])
-                if (id is String) id,
-            },
+            optionIds: ids.toSet(),
+            ranking: ids,
           ),
         );
       }
@@ -183,7 +183,7 @@ class FirestorePollRepository implements PollRepository {
   @override
   Future<int> setPlayerVotes(
     Poll poll,
-    Map<PlayerId, Set<String>> votes,
+    Map<PlayerId, Iterable<String>> votes,
   ) async {
     try {
       final result = await _functions
@@ -192,11 +192,7 @@ class FirestorePollRepository implements PollRepository {
             'pollId': poll.id.value,
             'votes': {
               for (final MapEntry(:key, :value) in votes.entries)
-                key.value: [
-                  // In the poll's order, as the server keeps them.
-                  for (final o in poll.options)
-                    if (value.contains(o.id)) o.id,
-                ],
+                key.value: _ordered(poll, value),
             },
           });
       final data = result.data;
@@ -221,16 +217,38 @@ class FirestorePollRepository implements PollRepository {
   }
 }
 
+/// A vote's choices as the server keeps them: in the poll's order, or on a
+/// ranked poll (#178) in the order given, 1st place first.
+List<String> _ordered(Poll poll, Iterable<String> optionIds) => poll.ranked
+    ? [...optionIds]
+    : [
+        for (final o in poll.options)
+          if (optionIds.contains(o.id)) o.id,
+      ];
+
+/// A vote's stored `optionIds`, in their order.
+List<String> _ids(Object? optionIds) => [
+  for (final id in (optionIds as List?) ?? const [])
+    if (id is String) id,
+];
+
+/// A ranked vote's `places` (#178), one per option in the order of
+/// [ranking]: `'2@1'` is option 2 in 1st place. The server counts how many
+/// votes have each, for the points; the rules check they match the order.
+List<String> placesOf(List<String> ranking) => [
+  for (final (i, id) in ranking.indexed) '$id@${i + 1}',
+];
+
 /// Reads a `pollPlayerVotes` document (#96).
-PlayerPollVote playerPollVoteFromFirestore(Map<String, dynamic> x) =>
-    PlayerPollVote(
-      playerId: PlayerId(x['playerId'] as String? ?? ''),
-      optionIds: {
-        for (final id in (x['optionIds'] as List?) ?? const [])
-          if (id is String) id,
-      },
-      uid: x['uid'] as String? ?? '',
-    );
+PlayerPollVote playerPollVoteFromFirestore(Map<String, dynamic> x) {
+  final ids = _ids(x['optionIds']);
+  return PlayerPollVote(
+    playerId: PlayerId(x['playerId'] as String? ?? ''),
+    optionIds: ids.toSet(),
+    uid: x['uid'] as String? ?? '',
+    ranking: ids,
+  );
+}
 
 /// Reads a `polls` document (ARCH §6.2).
 Poll pollFromFirestore(String id, Map<String, dynamic> x) => Poll(
@@ -246,6 +264,7 @@ Poll pollFromFirestore(String id, Map<String, dynamic> x) => Poll(
   allowMultiple: x['allowMultiple'] == true,
   anonymous: x['anonymous'] == true,
   perPlayer: x['perPlayer'] == true,
+  ranked: x['ranked'] == true,
   closesAt: (x['closesAt'] as Timestamp?)?.toDate(),
   closedAt: (x['closedAt'] as Timestamp?)?.toDate(),
   voteCounts: {
@@ -253,4 +272,8 @@ Poll pollFromFirestore(String id, Map<String, dynamic> x) => Poll(
       '${e.key}': (e.value as num?)?.toInt() ?? 0,
   },
   voterCount: (x['voterCount'] as num?)?.toInt() ?? 0,
+  points: {
+    for (final e in ((x['points'] as Map?) ?? const {}).entries)
+      '${e.key}': (e.value as num?)?.toInt() ?? 0,
+  },
 );

@@ -19,11 +19,12 @@ PollRepository pollRepository(Ref ref) =>
 Stream<Poll?> poll(Ref ref, PollId pollId) =>
     ref.watch(pollRepositoryProvider).watchPoll(pollId);
 
-/// My choices on a poll, live, including a vote still on its way.
+/// My choices on a poll, live, including a vote still on its way, in the
+/// order kept: on a ranked poll (#178), my ranking, 1st place first.
 @riverpod
-Stream<Set<String>> myPollVote(Ref ref, PollId pollId) {
+Stream<List<String>> myPollVote(Ref ref, PollId pollId) {
   final uid = ref.watch(authUserProvider).value?.uid;
-  if (uid == null) return Stream.value(const {});
+  if (uid == null) return Stream.value(const []);
   return ref.watch(pollRepositoryProvider).watchMyVote(pollId, UserId(uid));
 }
 

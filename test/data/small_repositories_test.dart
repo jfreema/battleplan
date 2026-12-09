@@ -673,7 +673,7 @@ void main() {
         '0',
         '1',
       ]);
-      expect(await repo.watchMyVote(pollId, _me).first, {'0', '1'});
+      expect(await repo.watchMyVote(pollId, _me).first, ['0', '1']);
       await repo.setVote(poll(), _me, {});
       expect((await db.doc('pollVotes/p1_u1').get()).exists, isFalse);
       expect(await repo.watchMyVote(pollId, _me).first, isEmpty);
@@ -730,12 +730,66 @@ void main() {
       }
     });
 
+    test('ranked (#178): reads points, votes in my order with places, and '
+        "sends players' rankings in their order", () async {
+      await db.doc('polls/p1').set({
+        'groupId': 'g1',
+        'question': 'Team name?',
+        'options': [
+          {'id': '0', 'text': 'Thunder'},
+          {'id': '1', 'text': 'Storm'},
+          {'id': '2', 'text': 'Lightning'},
+        ],
+        'ranked': true,
+        'voteCounts': {'2': 1},
+        'voterCount': 1,
+        'points': {'0': 2, '1': 1, '2': 3},
+      });
+      final repo = FirestorePollRepository(db, functions);
+      final p = (await repo.watchPoll(pollId).first)!;
+      expect(p.ranked, isTrue);
+      expect(p.points, {'0': 2, '1': 1, '2': 3});
+      expect([for (final o in p.resultOrder) o.id], ['2', '0', '1']);
+
+      await repo.setVote(p, _me, ['2', '0', '1']);
+      final vote = (await db.doc('pollVotes/p1_u1').get()).data()!;
+      expect(vote['optionIds'], ['2', '0', '1']);
+      expect(vote['places'], ['2@1', '0@2', '1@3']);
+      expect(await repo.watchMyVote(pollId, _me).first, ['2', '0', '1']);
+      expect((await repo.loadVotes(pollId)).single.ranking, ['2', '0', '1']);
+
+      functions.handlers['votePollForPlayers'] = (_) => {'ok': true};
+      await repo.setPlayerVotes(p, {
+        const PlayerId('luke'): ['1', '2', '0'],
+      });
+      expect(functions.lastData('votePollForPlayers'), {
+        'pollId': 'p1',
+        'votes': {
+          'luke': ['1', '2', '0'],
+        },
+      });
+      expect(
+        playerPollVoteFromFirestore(const {
+          'optionIds': ['1', '2', '0'],
+        }).ranking,
+        ['1', '2', '0'],
+      );
+      // A poll that isn't ranked keeps no places.
+      await repo.setVote(poll(), _me, ['1', '0']);
+      expect(
+        (await db.doc('pollVotes/p1_u1').get()).data()!.containsKey('places'),
+        isFalse,
+      );
+    });
+
     test('reads a sparse poll with defaults', () {
       final p = pollFromFirestore('p', const {});
       expect(p.question, '');
       expect(p.options, isEmpty);
       expect(p.voterCount, 0);
       expect(p.perPlayer, isFalse);
+      expect(p.ranked, isFalse);
+      expect(p.points, isEmpty);
       expect(
         pollFromFirestore('p', const {'perPlayer': true}).perPlayer,
         isTrue,

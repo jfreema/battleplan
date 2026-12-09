@@ -65,7 +65,9 @@ void main() {
     TeamScheme scheme = TeamScheme.army,
   }) async {
     final polls = FakePollRepository()..put(p);
-    polls.votes[p.id.value] = {'coach': mine};
+    polls.votes[p.id.value] = {
+      'coach': [...mine],
+    };
     await scenes.pumpTeam(
       tester,
       scheme: scheme,
@@ -167,9 +169,9 @@ void main() {
         'votes nothing', (tester) async {
       final polls = FakePollRepository()..put(poll({'0': 2, '1': 1}));
       polls.votes['p1'] = {
-        'sam': {'0'},
-        'jo': {'0'},
-        'alex': {'1'},
+        'sam': ['0'],
+        'jo': ['0'],
+        'alex': ['1'],
       };
       await scenes.pumpTeam(
         tester,

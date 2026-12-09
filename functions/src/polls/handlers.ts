@@ -54,7 +54,8 @@ const DocId = z.string().regex(/^[^/_]{1,64}$/);
 /**
  * Votes for my players on a one-vote-per-player poll (#96): Input
  * `{ pollId, votes: { playerId: optionIds } }`, an empty list taking that
- * player's vote back; returns `{ ok, replaced }`, how many players' votes
+ * player's vote back, and on a ranked poll (#178) every option in the
+ * player's order, 1st place first; returns `{ ok, replaced }`, how many players' votes
  * it replaced that another guardian had cast. Each guardian whose vote it
  * replaced is told who changed it and to what (pollVoteReplaced). A parent,
  * guardian, or the player themselves votes, for their players on the

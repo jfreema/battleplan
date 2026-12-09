@@ -25,8 +25,9 @@ Future<NewPoll?> showCreatePoll(BuildContext context, {bool players = false}) =>
     );
 
 /// A question (up to 200 characters), 2 to 10 options (up to 80 each, in
-/// any order), and the settings: multiple answers, anonymous voting, one
-/// vote per player on a team (#96), and a close time.
+/// any order), and the settings: ranked choice (#178), multiple answers
+/// (not with ranked choice), anonymous voting, one vote per player on a
+/// team (#96), and a close time.
 class CreatePollScreen extends StatefulWidget {
   const new({this.players = false, super.key});
 
@@ -45,6 +46,7 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
     for (var i = 0; i < Limits.pollOptionsMin; i++)
       (key: UniqueKey(), text: TextEditingController()),
   ];
+  bool _ranked = false;
   bool _multiple = false;
   bool _anonymous = false;
   bool _perPlayer = false;
@@ -62,8 +64,10 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
   NewPoll get _poll => NewPoll(
     question: _question.text,
     options: [for (final o in _options) o.text.text],
-    allowMultiple: _multiple,
+    // A ranked poll takes one ranking from each voter (#178).
+    allowMultiple: _multiple && !_ranked,
     anonymous: _anonymous,
+    ranked: _ranked,
     perPlayer: widget.players && _perPlayer,
     closesAt: _closesAt,
   );
@@ -254,10 +258,20 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
                 const Divider(height: Space.xl),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.pollAllowMultiple),
-                  value: _multiple,
-                  onChanged: (v) => setState(() => _multiple = v),
+                  title: Text(l10n.pollRanked),
+                  subtitle: Text(l10n.pollRankedHelp),
+                  value: _ranked,
+                  onChanged: (v) => setState(() => _ranked = v),
                 ),
+                // Each voter ranks every option once (#178), so multiple
+                // answers don't apply then.
+                if (!_ranked)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.pollAllowMultiple),
+                    value: _multiple,
+                    onChanged: (v) => setState(() => _multiple = v),
+                  ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.pollAnonymousVoting),

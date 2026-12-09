@@ -827,6 +827,20 @@
       ]
     },
     {
+      "collectionGroup": "pollVotes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pollId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "places",
+          "arrayConfig": "CONTAINS"
+        }
+      ]
+    },
+    {
       "collectionGroup": "pollPlayerVotes",
       "queryScope": "COLLECTION",
       "fields": [
@@ -836,6 +850,20 @@
         },
         {
           "fieldPath": "optionIds",
+          "arrayConfig": "CONTAINS"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "pollPlayerVotes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pollId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "places",
           "arrayConfig": "CONTAINS"
         }
       ]
