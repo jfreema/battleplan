@@ -471,6 +471,27 @@ describe('reminders (SCHED-8)', () => {
     expect(nextReminderAtMs(view(), start - 50 * min, 5 * min)).toBeNull();
   });
 
+  it("skips a reminder the write made that was already due, and keeps the grace for one the event had (#180)", () => {
+    const grace = 5 * min;
+    // Made 2 minutes after its 1-day reminder fell due: that one is skipped,
+    // and the hour before is next; with no hour, there's none.
+    const made = start - 1438 * min;
+    expect(nextReminderAtMs(view(), made, grace, { atMs: made, had: null })).toBe(start - 60 * min);
+    expect(nextReminderAtMs(view({ reminderOffsets: [1440] }), made, grace, { atMs: made, had: null })).toBeNull();
+    // Without the write it would have gone out within a tick, as before #180.
+    expect(nextReminderAtMs(view(), made, grace)).toBe(start - 1440 * min);
+    // A title edit then: the event had it, and the tick may not have sent it yet.
+    expect(nextReminderAtMs(view(), made, grace, { atMs: made, had: view({ title: 'Old' }) })).toBe(start - 1440 * min);
+    // Moved from a day later, or the 1-day reminder just picked: the edit made it, already due.
+    const dayLater = view({ startMs: start + 86_400_000, endMs: view().endMs + 86_400_000 });
+    expect(nextReminderAtMs(view(), made, grace, { atMs: made, had: dayLater })).toBe(start - 60 * min);
+    expect(nextReminderAtMs(view(), made, grace, { atMs: made, had: view({ reminderOffsets: [60] }) })).toBe(start - 60 * min);
+    // A canceled event had none.
+    expect(nextReminderAtMs(view(), made, grace, { atMs: made, had: view({ canceled: true }) })).toBe(start - 60 * min);
+    // A time after the write still counts when the trigger runs a few minutes late.
+    expect(nextReminderAtMs(view(), start - 1438 * min, grace, { atMs: start - 1441 * min, had: null })).toBe(start - 1440 * min);
+  });
+
   it('sends the latest due reminder, only before the start', () => {
     expect(dueReminderOffset(view(), start - 2000 * min)).toBeNull();
     expect(dueReminderOffset(view(), start - 1440 * min)).toBe(1440);

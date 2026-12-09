@@ -13,7 +13,7 @@ import { Collections, REMINDER_OFFSETS_MINUTES } from '../shared/constants.js';
 import { consumeRateLimits } from '../shared/rate_limit.js';
 import { requireTeamAdmin } from '../shared/roles.js';
 import { isTimeZone } from '../schedule/recurrence.js';
-import { REMINDER_GRACE_MS, ZERO_COUNTS, eventView, nextReminderAtMs } from '../schedule/service.js';
+import { ZERO_COUNTS, eventView, nextReminderAtMs } from '../schedule/service.js';
 import { quotaBytesOf } from '../teams/storage.js';
 import { eventsFromIcs, eventsFromList, type ImportedEvent, type ListedEvent, type SkippedEntry, type TitleStyle } from './events.js';
 import { calendarUrl, fetchCalendar } from './fetch.js';
@@ -124,7 +124,8 @@ export function eventDoc(e: ImportedEvent, groupId: string, createdBy: string, r
     createdAt: now,
     updatedAt: now,
   };
-  const next = nextReminderAtMs(eventView(data), nowMs, REMINDER_GRACE_MS);
+  // A new event: a reminder already due is skipped, with no grace (#180).
+  const next = nextReminderAtMs(eventView(data), nowMs);
   return { ...data, nextReminderAt: next === null ? null : Timestamp.fromMillis(next) };
 }
 

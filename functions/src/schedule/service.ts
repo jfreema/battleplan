@@ -23,7 +23,8 @@ const ALREADY_EXISTS = 6;
 /**
  * How late the events trigger still counts a reminder as ahead: one tick.
  * An edit just after a reminder fell due doesn't skip it; the dedupe key
- * keeps it from going twice.
+ * keeps it from going twice. Only for reminders the event already had: one
+ * the write itself made already past is skipped (#180).
  */
 export const REMINDER_GRACE_MS = 5 * MINUTE_MS;
 
@@ -444,15 +445,32 @@ export function reminderTimes(e: EventView): { offset: number; atMs: number }[] 
 }
 
 /**
+ * The write a reminder time is worked out after (#180): when it was made
+ * ([atMs]) and the event as it was before it ([had], null for a new one).
+ */
+export interface ReminderWrite {
+  atMs: number;
+  had: EventView | null;
+}
+
+/**
  * When the next reminder is due: the earliest reminder time still after
  * [nowMs] - [graceMs], or null when the event is canceled, has no
- * reminders, or they've all passed.
+ * reminders, or they've all passed. After a [write], a time at or before
+ * it counts only when the event already had it (#180): the grace is for a
+ * reminder that fell due just before an edit, which the tick, every 5
+ * minutes, may not have sent yet. One the write made itself, by creating
+ * the event or moving its start or reminders, was already past when it
+ * was made (an event saved at 9:02 PM for 9 PM tomorrow with 1 day
+ * before), and is never sent.
  */
-export function nextReminderAtMs(e: EventView, nowMs: number, graceMs = 0): number | null {
+export function nextReminderAtMs(e: EventView, nowMs: number, graceMs = 0, write?: ReminderWrite): number | null {
   if (e.canceled) return null;
+  const had = new Set(write?.had && !write.had.canceled ? reminderTimes(write.had).map((r) => r.atMs) : []);
   const times = reminderTimes(e)
     .map((r) => r.atMs)
-    .filter((t) => t > nowMs - graceMs);
+    .filter((t) => t > nowMs - graceMs)
+    .filter((t) => !write || t > write.atMs || had.has(t));
   return times.length ? Math.min(...times) : null;
 }
 
@@ -989,7 +1007,15 @@ export async function followUpEventWrite(
   if (Object.keys(updates).length) {
     await ref.update(updates).catch((e) => logger.warn('event_follow_up_update_failed', { eventId, error: String(e) }));
   }
-  await settleNextReminder(ref, null, nowMs, REMINDER_GRACE_MS).catch((e) =>
+  // A reminder this write made that was already due isn't sent (#180):
+  // the write's time is its updatedAt (a restore's is now, since it puts
+  // back an old one), and only reminders the event had before keep the
+  // grace.
+  const write: ReminderWrite = {
+    atMs: (!restored && msOf(after.updatedAt)) || nowMs,
+    had: before && !restored ? eventView(before) : null,
+  };
+  await settleNextReminder(ref, null, nowMs, REMINDER_GRACE_MS, write).catch((e) =>
     logger.warn('event_follow_up_update_failed', { eventId, error: String(e) }),
   );
 }
@@ -1000,12 +1026,15 @@ export async function followUpEventWrite(
  * worked out from old data. [handled] is the version the tick just sent a
  * reminder for: when the start, reminders, or cancel have changed since,
  * the edit's own write already set the time, and this leaves it alone.
+ * [write] is the trigger's write, whose own past-due reminders are
+ * skipped (#180, [nextReminderAtMs]).
  */
 export async function settleNextReminder(
   ref: FirebaseFirestore.DocumentReference,
   handled: EventView | null,
   nowMs: number,
   graceMs: number,
+  write?: ReminderWrite,
 ): Promise<void> {
   await db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -1013,7 +1042,7 @@ export async function settleNextReminder(
     const data = snap.data()!;
     const view = eventView(data);
     if (handled && !sameReminderInputs(handled, view)) return;
-    const next = nextReminderAtMs(view, nowMs, graceMs);
+    const next = nextReminderAtMs(view, nowMs, graceMs, write);
     if (msOf(data.nextReminderAt) === (next ?? 0)) return;
     tx.update(ref, { nextReminderAt: next === null ? null : Timestamp.fromMillis(next) });
   });

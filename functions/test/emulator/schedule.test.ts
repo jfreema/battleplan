@@ -477,6 +477,17 @@ describe('series edits at a fixed time', () => {
     expect(ms((await eventData(third.id))?.startAt)).toBe(at('2030-06-03', '09:00'));
   });
 
+  it("skips the reminder of a new series' first event that had already passed (#180)", async () => {
+    // 5:02 PM on Jun 5: that day's 6 PM practice is ahead, its 5 PM reminder isn't.
+    const res = await run({ action: 'create', groupId: G, recurrence: { ...june, startDate: '2030-06-05' }, template: template() }, at('2030-06-05', '17:02'));
+    const [fifth, sixth] = await eventsOf(res.seriesId);
+    expect(fifth.get('nextReminderAt')).toBeNull();
+    expect(ms(sixth.get('nextReminderAt'))).toBe(at('2030-06-06', '17:00'));
+    // Moving the 6th to 5:30 PM at 4:31 PM makes its reminder 4:30, already past.
+    await run({ action: 'update', eventId: sixth.id, scope: 'this', template: template({ startTime: '17:30', endTime: '19:00' }) }, at('2030-06-06', '16:31'));
+    expect((await eventData(sixth.id))?.nextReminderAt).toBeNull();
+  });
+
   it('keeps a reminder that fell due just before the edit', async () => {
     const res = await run({ action: 'create', groupId: G, recurrence: june, template: template() }, Date.now());
     const fifth = (await eventsOf(res.seriesId))[4];
@@ -842,6 +853,35 @@ describe('the events trigger (ARCH §6.4)', () => {
     expect((await db().collection(Collections.rsvps).doc('e1_sam').get()).exists).toBe(false);
     // The card stays; the app shows the event as deleted.
     expect((await db().collection(Collections.messages).doc('e1').get()).exists).toBe(true);
+  });
+});
+
+describe('reminders already due when an event is saved (#180)', () => {
+  it("skips a new event's reminder that had already passed, and keeps the next", async () => {
+    // Saved 2 minutes after its 1-day reminder's time.
+    await writeEvent('e1', oneOff(DAY - 2 * 60_000));
+    const e1 = await eventData('e1');
+    expect(ms(e1?.nextReminderAt)).toBe(ms(e1?.startAt) - 60 * 60_000);
+    await writeEvent('e2', oneOff(DAY - 2 * 60_000, { reminderOffsets: [1440] }));
+    // No reminder time: the field is left unset, as on an event with none.
+    expect((await eventData('e2'))?.nextReminderAt ?? null).toBeNull();
+    // The tick sends nothing for them now.
+    await sendDueReminders();
+    expect(await sends('eventReminder')).toEqual([]);
+  });
+
+  it('keeps one the event already had through an edit, and skips one a move made', async () => {
+    // A 1-day reminder that fell due 2 minutes ago, before the tick sent it.
+    const due = oneOff(DAY - 2 * 60_000, { reminderOffsets: [1440] });
+    const ref = db().collection(Collections.events).doc('e1');
+    await ref.set({ ...due, nextReminderAt: Timestamp.fromMillis(Date.now() - 2 * 60_000) });
+    await writeEvent('e1', { ...(await eventData('e1')), title: 'Scrimmage', updatedAt: Timestamp.now() });
+    expect(ms((await eventData('e1'))?.nextReminderAt)).toBe(ms(due.startAt) - DAY);
+    // Another event, a week out, moved to where its reminder is 2 minutes past.
+    await writeEvent('e2', oneOff(7 * DAY, { reminderOffsets: [1440] }));
+    const start = Timestamp.fromMillis(Date.now() + DAY - 2 * 60_000);
+    await writeEvent('e2', { ...(await eventData('e2')), startAt: start, endAt: Timestamp.fromMillis(ms(start) + 5_400_000), updatedAt: Timestamp.now() });
+    expect((await eventData('e2'))?.nextReminderAt).toBeNull();
   });
 });
 

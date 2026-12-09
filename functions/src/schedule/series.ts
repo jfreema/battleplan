@@ -53,6 +53,7 @@ import {
   withPlayers,
   ZERO_COUNTS,
   type CancelOptions,
+  type EventView,
 } from './service.js';
 
 // ---- Input (ARCH §6.4 rule 1) ---------------------------------------------
@@ -257,10 +258,12 @@ function withoutOverrides(fields: Record<string, unknown>, overrides: string[]):
 /**
  * With reminders computed, as the events trigger would (it skips series
  * events), with the same one-tick grace: an edit just after a reminder fell
- * due doesn't skip it.
+ * due doesn't skip it. The grace is only for reminders the event [had]
+ * before (null for a new one): one the write made already past, on a new
+ * event or a moved one, is skipped (#180).
  */
-function withReminder(data: Record<string, unknown>, nowMs: number): Record<string, unknown> {
-  const next = nextReminderAtMs(eventView(data), nowMs, REMINDER_GRACE_MS);
+function withReminder(data: Record<string, unknown>, nowMs: number, had: EventView | null = null): Record<string, unknown> {
+  const next = nextReminderAtMs(eventView(data), nowMs, REMINDER_GRACE_MS, { atMs: nowMs, had });
   return { ...data, nextReminderAt: next === null ? null : Timestamp.fromMillis(next) };
 }
 
@@ -536,6 +539,7 @@ async function updateThis(
   const updates = withReminder(
     { ...cur, ...fields, seriesOverrides: [...overrides].sort(), updatedAt: Timestamp.fromMillis(nowMs) },
     nowMs,
+    eventView(cur),
   );
   const changes: Record<string, unknown> = { ...fields, seriesOverrides: updates.seriesOverrides, updatedAt: updates.updatedAt, nextReminderAt: updates.nextReminderAt };
   await target.ref.update(changes);
@@ -626,7 +630,11 @@ async function updateFollowing(
     if (existing) {
       const cur = existing.data();
       const fields = withoutOverrides(eventFields(template, occ), (cur.seriesOverrides as string[] | undefined) ?? []);
-      const next = withReminder({ ...cur, ...fields, notifyTeam: template.notifyTeam, postToChat: template.postToChat, seriesId: newId, updatedAt: now }, nowMs);
+      const next = withReminder(
+        { ...cur, ...fields, notifyTeam: template.notifyTeam, postToChat: template.postToChat, seriesId: newId, updatedAt: now },
+        nowMs,
+        eventView(cur),
+      );
       if (timeOrPlaceChanged(eventView(cur), eventView(next))) changed = true;
       updates.push({ doc: existing, data: next });
     } else if (!taken.has(date) && occ.startMs >= nowMs) {
