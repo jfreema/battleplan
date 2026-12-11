@@ -92,8 +92,9 @@ needs_of() {
     # The app itself: its tests, and the web app in the Hosting build.
     lib/* | assets/* | pubspec.yaml | pubspec.lock | l10n.yaml | build.yaml) echo app web ;;
     # The web app's page, icons and scripts: only the Hosting build reads
-    # them, and the server's push_sw test reads the push worker.
-    web/firebase-messaging-sw.js) echo functions web ;;
+    # them, and the server's push_sw and font_retry tests read the push
+    # worker and the font retry (#187).
+    web/firebase-messaging-sw.js | web/font_retry.js) echo functions web ;;
     web/*) echo web ;;
     # CI's own workflow can change any job. The other workflows (the
     # releases and the Android build) are started by hand: no job here reads

@@ -301,11 +301,15 @@ void main() {
         reason: path,
       );
     }
-    // The server's push_sw.test.ts reads the web app's push worker.
-    expect(
-      await needs(['web/firebase-messaging-sw.js']),
-      only({'functions', 'web', 'deploy'}),
-    );
+    // The server's push_sw.test.ts reads the web app's push worker, and
+    // font_retry.test.ts its font retry (#187).
+    for (final path in ['web/firebase-messaging-sw.js', 'web/font_retry.js']) {
+      expect(
+        await needs([path]),
+        only({'functions', 'web', 'deploy'}),
+        reason: path,
+      );
+    }
   });
 
   test("the web app's page and icons need only the Hosting build", () async {
