@@ -724,7 +724,7 @@ void main() {
       // What's owed in all reads as one sentence, and Who owes what is a
       // button of its own (DUES-2).
       expect(
-        find.bySemanticsLabel(r'$270 owed in all, $150 paid, $120 left'),
+        find.bySemanticsLabel(r'$270 owed in all, $150 paid, $120 unpaid'),
         findsOneWidget,
       );
       expect(

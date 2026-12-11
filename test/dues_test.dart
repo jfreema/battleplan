@@ -2551,17 +2551,19 @@ void main() {
         ).copyWith(title: 'Photos', amountCents: 1500),
       ]);
 
-    testWidgets('Dues shows owed in all, paid, and left, and Who owes what is '
-        'one tap away', (tester) async {
+    testWidgets('Dues shows owed in all, paid, and unpaid, and Who owes '
+        'what is one tap away', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpCoach(tester, twoDues());
       await go(tester, '/g/a/dues');
       expect(find.text('OWED IN ALL'), findsOneWidget);
+      // Unpaid, not Left (the owner, 2026-12-10).
+      expect(find.text('UNPAID'), findsOneWidget);
       expect(find.text(r'$120'), findsOneWidget);
       expect(find.text(r'$35'), findsOneWidget);
       expect(find.text(r'$85'), findsOneWidget);
       expect(
-        find.bySemanticsLabel(r'$120 owed in all, $35 paid, $85 left'),
+        find.bySemanticsLabel(r'$120 owed in all, $35 paid, $85 unpaid'),
         findsOneWidget,
       );
       expect(find.text(r'0 of 2 paid · 1 partly paid · $70 left'), findsOne);
