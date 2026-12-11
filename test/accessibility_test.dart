@@ -435,7 +435,9 @@ void main() {
           await tester.tap(find.text('Schedule'));
           await tester.pumpAndSettle();
           await clearOfAddButton(tester);
-          expect(find.text('Google Maps'), findsWidgets, reason: 'cards');
+          // The schedule's cards have no address since #188: the event's
+          // page has it, with the credit ('event, Google address').
+          expect(find.text('Google Maps'), findsNothing, reason: 'cards');
         },
     'event, Google address':
         (WidgetTester tester, {required TeamScheme scheme}) async {

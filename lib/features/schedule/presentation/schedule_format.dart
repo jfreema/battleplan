@@ -230,8 +230,9 @@ String? placeLabel(AppLocalizations l10n, EventLocation? location) {
   return location.placeId != null ? l10n.placePinned : null;
 }
 
-/// The rest of where an event is, for a schedule card's second line
-/// (#164): the location note and the address, "Field 2 · 100 River Rd",
+/// The rest of where an event is, for the chat's event card's second line
+/// (#164; the schedule's cards show the note alone since #188): the
+/// location note and the address, "Field 2 · 100 River Rd",
 /// whichever it has. The address is left out when the place has no name,
 /// since [placeLabel] already is the address then. Null with neither.
 String? placeMore(EventLocation? location) {

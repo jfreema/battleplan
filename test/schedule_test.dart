@@ -264,8 +264,8 @@ void main() {
       expect(find.textContaining('Riverside Park'), findsNWidgets(3));
       // Out of the group's 20 members.
       expect(find.text('Riverside Park · 12/20 going'), findsOneWidget);
-      // The address under each place (#164).
-      expect(find.text('100 River Rd'), findsNWidgets(3));
+      // No address under the place: it's on the event's page (#188).
+      expect(find.text('100 River Rd'), findsNothing);
       // Each upcoming event has the answer buttons.
       expect(find.byType(RsvpChoice), findsNWidgets(3));
       // Each card has its date block, so tomorrow's two show the day twice.
@@ -1603,7 +1603,7 @@ void main() {
           saved(rsvps).location,
           EventLocation(name: 'Central Middle', placeId: school.placeId),
         );
-        // The schedule's card shows it, short, from the same lookup.
+        // The event's page, opened on saving, shows it from the same lookup.
         expect(
           find.textContaining(schoolAddress.short, findRichText: true),
           findsOneWidget,
@@ -1651,7 +1651,7 @@ void main() {
             placeId: school.placeId,
           ),
         );
-        // The card shows the coach's, with no credit to Google.
+        // The event's page shows the coach's, with no credit to Google.
         expect(find.text('Gym door, 1 Wildcat Way'), findsOneWidget);
         expect(
           find.textContaining(schoolAddress.short, findRichText: true),
@@ -1685,15 +1685,15 @@ void main() {
           saved(rsvps).location,
           EventLocation(name: 'Central Middle', placeId: school.placeId),
         );
-        // The card is as it was before #165: the place, no address.
+        // The event's page is as before #165: the place, no address.
         expect(find.textContaining('Central Middle'), findsWidgets);
         expect(find.text('Google Maps'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 
       testWidgets("a parent sees a pinned place's address from Google on "
-          "the schedule's cards and the event's page, and an event with an "
-          "address of the coach's own asks Google nothing", (tester) async {
+          "the event's page, not on the schedule's cards, and an event with "
+          "an address of the coach's own asks Google nothing", (tester) async {
         final search = FakePlaceSearchRepository()
           ..addresses['ChIJcentralms'] = schoolAddress;
         await openSchedule(
@@ -1730,16 +1730,19 @@ void main() {
           ],
           placeSearch: search,
         );
-        expect(search.lookedUp, ['ChIJcentralms']);
-        // Both cards at the school, each with Google's name after it.
+        // The cards have no address, Google's or the coach's, so nothing
+        // is asked of Google for them (#188; the owner, 2026-12-11: "If
+        // they want to look at the address and/or google maps they can
+        // click on the card and go to the event page where all that
+        // lives."). The coach's note keeps its line.
+        expect(search.lookedUp, isEmpty);
         expect(
           find.textContaining(schoolAddress.short, findRichText: true),
-          findsNWidgets(2),
+          findsNothing,
         );
-        expect(find.text('Google Maps'), findsNWidgets(2));
-        // The coach's note keeps a line of its own, apart from Google's.
+        expect(find.text('Google Maps'), findsNothing);
         expect(find.text('Field 2'), findsOneWidget);
-        expect(find.text('5 Main St'), findsOneWidget);
+        expect(find.text('5 Main St'), findsNothing);
         // The event's page: the whole address in a block of its own, with
         // Google's name under it.
         await tester.tap(find.text('Practice'));
@@ -1763,46 +1766,6 @@ void main() {
           findsNothing,
         );
         expect(search.lookedUp, ['ChIJcentralms']);
-      });
-
-      // The test's font draws every letter as wide as it's big, about
-      // twice Roboto's width, so at the owner's text size the credit is
-      // too wide to share a line here: that's checked with the real fonts
-      // in google_credit_real_fonts_test.dart. Here, larger text.
-      testWidgets('with text at 200%, "Google Maps" goes under the address '
-          "on a schedule card, whole, and isn't drawn larger than the "
-          'text size makes 12 (#188)', (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final search = FakePlaceSearchRepository()
-          ..addresses['ChIJcentralms'] = schoolAddress;
-        await openSchedule(
-          tester,
-          basicGroup: true,
-          size: const Size(402, 874),
-          events: [
-            event('e1').copyWith(
-              location: const EventLocation(
-                name: 'Central Middle',
-                placeId: 'ChIJcentralms',
-              ),
-            ),
-          ],
-          placeSearch: search,
-        );
-        // Going, so the card has its stamp at the top right.
-        await tester.tap(find.text('Going'));
-        await tester.pumpAndSettle();
-        expect(find.byType(AnswerStamp), findsOneWidget);
-        final address = tester.getRect(
-          find.text(schoolAddress.short, findRichText: true),
-        );
-        final credit = tester.getRect(find.text('Google Maps'));
-        expect(credit.top, moreOrLessEquals(address.bottom, epsilon: 0.5));
-        expect(credit.right, greaterThan(address.center.dx));
-        // 12 scaled once: 11 letters at 24, not at 48.
-        expect(credit.width, moreOrLessEquals(11 * 12 * 2.0, epsilon: 1));
-        expect(tester.takeException(), isNull);
       });
     });
 
