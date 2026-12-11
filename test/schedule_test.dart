@@ -1581,7 +1581,20 @@ void main() {
         expect(hint(tester), schoolAddress.full);
         expect(find.text(schoolAddress.full), findsOneWidget);
         expect(fromGoogle, findsOneWidget);
-        expect(find.text('Google Maps'), findsOneWidget);
+        // Google's name leads that line as a span of it, scaled once with
+        // the person's text size, not as a widget in it, which was scaled
+        // twice (#188).
+        final helper = tester.widget<RichText>(fromGoogle);
+        expect(
+          helper.text.toPlainText(),
+          startsWith('Google\u00A0Maps  ·  To show'),
+        );
+        var widgetSpans = 0;
+        helper.text.visitChildren((span) {
+          if (span is WidgetSpan) widgetSpans++;
+          return true;
+        });
+        expect(widgetSpans, 0);
         expect(find.textContaining('Directions open the pin'), findsNothing);
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
@@ -1750,6 +1763,46 @@ void main() {
           findsNothing,
         );
         expect(search.lookedUp, ['ChIJcentralms']);
+      });
+
+      // The test's font draws every letter as wide as it's big, about
+      // twice Roboto's width, so at the owner's text size the credit is
+      // too wide to share a line here: that's checked with the real fonts
+      // in google_credit_real_fonts_test.dart. Here, larger text.
+      testWidgets('with text at 200%, "Google Maps" goes under the address '
+          "on a schedule card, whole, and isn't drawn larger than the "
+          'text size makes 12 (#188)', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final search = FakePlaceSearchRepository()
+          ..addresses['ChIJcentralms'] = schoolAddress;
+        await openSchedule(
+          tester,
+          basicGroup: true,
+          size: const Size(402, 874),
+          events: [
+            event('e1').copyWith(
+              location: const EventLocation(
+                name: 'Central Middle',
+                placeId: 'ChIJcentralms',
+              ),
+            ),
+          ],
+          placeSearch: search,
+        );
+        // Going, so the card has its stamp at the top right.
+        await tester.tap(find.text('Going'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AnswerStamp), findsOneWidget);
+        final address = tester.getRect(
+          find.text(schoolAddress.short, findRichText: true),
+        );
+        final credit = tester.getRect(find.text('Google Maps'));
+        expect(credit.top, moreOrLessEquals(address.bottom, epsilon: 0.5));
+        expect(credit.right, greaterThan(address.center.dx));
+        // 12 scaled once: 11 letters at 24, not at 48.
+        expect(credit.width, moreOrLessEquals(11 * 12 * 2.0, epsilon: 1));
+        expect(tester.takeException(), isNull);
       });
     });
 

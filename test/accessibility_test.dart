@@ -480,7 +480,12 @@ void main() {
             findsOneWidget,
             reason: 'in the box',
           );
-          expect(find.text('Google Maps'), findsOneWidget, reason: 'credit');
+          // A span of the line under the box since #188.
+          expect(
+            find.textContaining('Google\u00A0Maps', findRichText: true),
+            findsOneWidget,
+            reason: 'credit',
+          );
         },
     // A parent who just joined and isn't linked to a player yet (PLAYER-3):
     // the card at the top of the chat, asking and then waiting, the line on

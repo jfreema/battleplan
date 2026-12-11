@@ -1558,13 +1558,10 @@ class _GoogleAddressHelper extends StatelessWidget {
     return Text.rich(
       TextSpan(
         children: [
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: GoogleMapsCredit(
-              onDark: GoogleMapsCredit.darkUnder(style.color),
-              size: 12,
-            ),
+          // A span, not a widget in the line, so it's scaled once (#188).
+          GoogleMapsCredit.span(
+            onDark: GoogleMapsCredit.darkUnder(style.color),
+            size: 12,
           ),
           TextSpan(text: '  ·  $text'),
         ],
