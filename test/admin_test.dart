@@ -923,6 +923,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(admin.calls.last, 'team t1 newMemberNotificationLevel=important');
 
+      // The ledger turned on (TEAM-17), audited like the rest.
+      final ledger = find.widgetWithText(SwitchListTile, 'Ledger');
+      await tester.ensureVisible(ledger);
+      await tester.tap(ledger);
+      await tester.pumpAndSettle();
+      expect(admin.calls.last, 'team t1 ledgerEnabled=true');
+
       // Nothing was written to the team directly, which the rules refuse.
       expect(groups.updates, isEmpty);
       expect(groups.savedTheme, isNull);

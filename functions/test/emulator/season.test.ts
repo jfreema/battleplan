@@ -64,7 +64,7 @@ async function fall(extra: object = {}): Promise<void> {
     color: '#1E88E5', photoPath: 'groups/fall/avatar/1.jpg', timeZone: 'America/Denver', ownerId: 'pat',
     settings: { membersCanInvite: false, allowMaybe: false, defaultReminderOffsets: [60, 1440] },
     chatTheme: { bubbleColor: '#E53935', background: 'photo', backgroundPath: 'groups/fall/theme/2.jpg' },
-    colorScheme: 'navy', newMemberNotificationLevel: 'none',
+    colorScheme: 'navy', newMemberNotificationLevel: 'none', duesEnabled: false, ledgerEnabled: true,
     memberCount: 8, playerCount: 2, storageBytes: 100, storageQuotaBytes: 500 * 1024 * 1024, storageQuotaCustom: true,
     lastMessageAt: Timestamp.now(), archivedAt: null, suspendedAt: null, status: 'active', createdAt: Timestamp.now(),
     ...extra,
@@ -169,6 +169,9 @@ describe('starting a new season (TEAM-16)', () => {
       colorScheme: 'navy',
       // Where new members' notifications start (TEAM-5, NOTIF-3).
       newMemberNotificationLevel: 'none',
+      // Dues and the ledger as the admins turned them (TEAM-17).
+      duesEnabled: false,
+      ledgerEnabled: true,
     });
     // The team's own settings, the default reminders among them; the rest default.
     expect(team.settings).toMatchObject({ membersCanInvite: false, allowMaybe: false, defaultReminderOffsets: [60, 1440], filterLanguage: true });
@@ -326,6 +329,7 @@ describe('starting a new season (TEAM-16)', () => {
   it('a group brings no players or plays, even when asked (TEAM-14)', async () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),
+      duesEnabled: FieldValue.delete(), ledgerEnabled: FieldValue.delete(),
     });
     const { groupId } = await start();
     const made = (await groups().doc(groupId).get()).data()!;
@@ -334,6 +338,9 @@ describe('starting a new season (TEAM-16)', () => {
     // level for new members (TEAM-5).
     expect(made).not.toHaveProperty('colorScheme');
     expect(made).not.toHaveProperty('newMemberNotificationLevel');
+    // Nor Dues or the ledger turned either way (TEAM-17): the defaults.
+    expect(made).not.toHaveProperty('duesEnabled');
+    expect(made).not.toHaveProperty('ledgerEnabled');
     expect(await byTeam(Collections.players, groupId)).toHaveLength(0);
     expect(await byTeam(Collections.plays, groupId)).toHaveLength(0);
     // Its parents are just members.

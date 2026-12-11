@@ -38,6 +38,7 @@ import 'package:battleplan/features/documents/presentation/document_screen.dart'
 import 'package:battleplan/features/documents/presentation/documents_screen.dart';
 import 'package:battleplan/features/dues/dues.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/presentation/add_members_screen.dart';
 import 'package:battleplan/features/groups/presentation/admin_look_pages.dart';
 import 'package:battleplan/features/groups/presentation/color_scheme_screen.dart';
@@ -53,6 +54,7 @@ import 'package:battleplan/features/groups/presentation/media_screen.dart';
 import 'package:battleplan/features/groups/presentation/new_season_screen.dart';
 import 'package:battleplan/features/groups/presentation/person_screen.dart';
 import 'package:battleplan/features/groups/presentation/roster_screen.dart';
+import 'package:battleplan/features/groups/presentation/team_feature_gate.dart';
 import 'package:battleplan/features/groups/presentation/team_info_screen.dart';
 import 'package:battleplan/features/groups/presentation/team_scheme_theme.dart';
 import 'package:battleplan/features/groups/presentation/team_settings_screen.dart';
@@ -902,13 +904,18 @@ GoRouter router(Ref ref) {
             ),
           ),
           // Dues (DUES-1 to DUES-3): everyone's for admins, my own for
-          // the rest.
+          // the rest. Every Dues screen is behind the team's Dues switch
+          // (TEAM-17), and every ledger screen behind its own.
           GoRoute(
             path: 'dues',
             pageBuilder: (_, state) => PanelPage(
               key: state.pageKey,
-              child: DuesScreen(
+              child: TeamFeatureGate(
                 groupId: GroupId(state.pathParameters['groupId']!),
+                feature: TeamFeature.dues,
+                child: DuesScreen(
+                  groupId: GroupId(state.pathParameters['groupId']!),
+                ),
               ),
             ),
             routes: [
@@ -916,8 +923,12 @@ GoRouter router(Ref ref) {
                 path: 'new',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: NewDueScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
+                    feature: TeamFeature.dues,
+                    child: NewDueScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                    ),
                   ),
                 ),
               ),
@@ -926,8 +937,12 @@ GoRouter router(Ref ref) {
                 path: 'admins',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: DuesAdminsScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
+                    feature: TeamFeature.dues,
+                    child: DuesAdminsScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                    ),
                   ),
                 ),
               ),
@@ -936,8 +951,12 @@ GoRouter router(Ref ref) {
                 path: 'people',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: DuesPeopleScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
+                    feature: TeamFeature.dues,
+                    child: DuesPeopleScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                    ),
                   ),
                 ),
               ),
@@ -945,9 +964,13 @@ GoRouter router(Ref ref) {
                 path: ':dueId',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: DueDetailScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
-                    dueId: state.pathParameters['dueId']!,
+                    feature: TeamFeature.dues,
+                    child: DueDetailScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                      dueId: state.pathParameters['dueId']!,
+                    ),
                   ),
                 ),
                 routes: [
@@ -955,9 +978,13 @@ GoRouter router(Ref ref) {
                     path: 'edit',
                     pageBuilder: (_, state) => PanelPage(
                       key: state.pageKey,
-                      child: NewDueScreen(
+                      child: TeamFeatureGate(
                         groupId: GroupId(state.pathParameters['groupId']!),
-                        dueId: state.pathParameters['dueId'],
+                        feature: TeamFeature.dues,
+                        child: NewDueScreen(
+                          groupId: GroupId(state.pathParameters['groupId']!),
+                          dueId: state.pathParameters['dueId'],
+                        ),
                       ),
                     ),
                   ),
@@ -971,8 +998,12 @@ GoRouter router(Ref ref) {
             path: 'ledger',
             pageBuilder: (_, state) => PanelPage(
               key: state.pageKey,
-              child: LedgerScreen(
+              child: TeamFeatureGate(
                 groupId: GroupId(state.pathParameters['groupId']!),
+                feature: TeamFeature.ledger,
+                child: LedgerScreen(
+                  groupId: GroupId(state.pathParameters['groupId']!),
+                ),
               ),
             ),
             routes: [
@@ -980,8 +1011,12 @@ GoRouter router(Ref ref) {
                 path: 'new',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: LedgerEntryFormScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
+                    feature: TeamFeature.ledger,
+                    child: LedgerEntryFormScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                    ),
                   ),
                 ),
               ),
@@ -989,8 +1024,12 @@ GoRouter router(Ref ref) {
                 path: 'treasurers',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: TreasurersScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
+                    feature: TeamFeature.ledger,
+                    child: TreasurersScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                    ),
                   ),
                 ),
               ),
@@ -998,9 +1037,13 @@ GoRouter router(Ref ref) {
                 path: ':entryId',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
-                  child: LedgerEntryScreen(
+                  child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
-                    entryId: state.pathParameters['entryId']!,
+                    feature: TeamFeature.ledger,
+                    child: LedgerEntryScreen(
+                      groupId: GroupId(state.pathParameters['groupId']!),
+                      entryId: state.pathParameters['entryId']!,
+                    ),
                   ),
                 ),
                 routes: [
@@ -1008,9 +1051,13 @@ GoRouter router(Ref ref) {
                     path: 'edit',
                     pageBuilder: (_, state) => PanelPage(
                       key: state.pageKey,
-                      child: LedgerEntryFormScreen(
+                      child: TeamFeatureGate(
                         groupId: GroupId(state.pathParameters['groupId']!),
-                        entryId: state.pathParameters['entryId'],
+                        feature: TeamFeature.ledger,
+                        child: LedgerEntryFormScreen(
+                          groupId: GroupId(state.pathParameters['groupId']!),
+                          entryId: state.pathParameters['entryId'],
+                        ),
                       ),
                     ),
                   ),

@@ -87,6 +87,20 @@ class TeamEditor {
 
   /// Uploads a chat background photo and returns its path, for
   /// [updateChatTheme] to save (CHAT-18).
+  /// Turns a feature on or off (TEAM-17); a super admin who isn't one of
+  /// the team's admins through the audited callable (ADMIN-3).
+  Future<void> setFeature(
+    GroupId id,
+    TeamFeature feature, {
+    required bool on,
+  }) => asSuperAdmin
+      ? _admin.updateGroup(
+          id,
+          duesEnabled: feature == TeamFeature.dues ? on : null,
+          ledgerEnabled: feature == TeamFeature.ledger ? on : null,
+        )
+      : _groups.setFeature(id, feature, on: on);
+
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) =>
       _groups.uploadChatBackground(id, jpegBytes);
 }

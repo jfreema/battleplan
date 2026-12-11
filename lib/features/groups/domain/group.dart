@@ -33,6 +33,26 @@ abstract class GroupSettings with _$GroupSettings {
 /// The chat background choices (CHAT-18).
 enum ChatBackground { plain, pattern, photo }
 
+/// A team's features its admins turn on and off in Team admin (TEAM-17,
+/// the owner's request 2026-12-11). Off hides the feature and keeps
+/// everything in it, so turning it back on finds it as it was.
+enum TeamFeature {
+  /// Dues (DUES-1 to DUES-6): on unless the admins turn it off.
+  dues('duesEnabled', on: true),
+
+  /// The ledger (LEDGER-1 to LEDGER-6): off until the admins turn it on.
+  ledger('ledgerEnabled', on: false);
+
+  new(this.field, {required this.on});
+
+  /// Its top-level field on the team (`groups/{id}`), not in `settings`,
+  /// which older builds write whole and would drop (ARCH D71).
+  final String field;
+
+  /// Whether a team that never set it has it: the default.
+  final bool on;
+}
+
 /// A team's chat look (CHAT-18), chosen by its admins for everyone.
 @freezed
 abstract class ChatTheme with _$ChatTheme {
@@ -172,12 +192,27 @@ abstract class Group with _$Group {
     /// The roster's active players, kept by the server (ARCH §6.2): the
     /// setup card's first step (TEAM-1).
     @Default(0) int playerCount,
+
+    /// Dues are turned on (TEAM-17): until the admins turn them off.
+    @Default(true) bool duesEnabled,
+
+    /// The ledger is turned on (TEAM-17): not until the admins turn it on.
+    @Default(false) bool ledgerEnabled,
   }) = _Group;
 
   const new _();
 
   /// A direct conversation between two people, not a team (CHAT-19).
   bool get isDirect => kind == GroupKind.direct;
+
+  /// Whether [feature] is turned on (TEAM-17). A direct conversation has
+  /// none.
+  bool has(TeamFeature feature) =>
+      !isDirect &&
+      switch (feature) {
+        TeamFeature.dues => duesEnabled,
+        TeamFeature.ledger => ledgerEnabled,
+      };
 
   /// A basic group (TEAM-14): everyone is here for themselves, with no
   /// players, guardians, or Plays.

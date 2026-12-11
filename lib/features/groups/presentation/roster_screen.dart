@@ -19,6 +19,7 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/auth.dart';
 import 'package:battleplan/features/chat/chat.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/roster_requests.dart';
@@ -242,14 +243,17 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                         label: l10n.inviteMenu,
                         onTap: () => unawaited(context.push('/g/$id/invite')),
                       ),
-                      (
-                        icon: AppIcons.payments,
-                        label: l10n.duesMenu,
-                        onTap: () => unawaited(context.push('/g/$id/dues')),
-                      ),
+                      // Dues, unless the admins turned them off (TEAM-17).
+                      if (group.has(TeamFeature.dues))
+                        (
+                          icon: AppIcons.payments,
+                          label: l10n.duesMenu,
+                          onTap: () => unawaited(context.push('/g/$id/dues')),
+                        ),
                       // The ledger (LEDGER-1), only for its owner and the
-                      // treasurers the owner adds: nobody else learns
-                      // there's one.
+                      // treasurers the owner adds, and only once the admins
+                      // turn it on (TEAM-17): nobody else learns there's
+                      // one.
                       if (ref.watch(myLedgerLevelProvider(group.id)) != null)
                         (
                           icon: AppIcons.ledger,

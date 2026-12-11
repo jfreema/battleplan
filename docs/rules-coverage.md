@@ -29,6 +29,7 @@ Only those three tests fail against the old rules; they pass against the new one
 | | create, delete | ✗\* | · | · | · | · | ✗ | · | T, C |
 | | update (profile, settings, chat look) | ✗\* | ✗ | ✗ | ✗\* | ✓ | ✓ | ✗ | F, T, A, St, C |
 | | update the team's default color scheme (SET-2; one of the five or null; archived teams refused; a super admin not on it uses the `admin` callable's `updateGroup`) | · | ✗ | ✗ | = | ✓ | = | ✗ | F |
+| | update Dues or the ledger turned on or off (TEAM-17; `duesEnabled`, `ledgerEnabled`: true or false, never removed; archived teams refused; a super admin not on it uses the `admin` callable's `updateGroup`) | · | ✗ | ✗ | = | ✓ | = | ✗ | F |
 | | update `pinnedMessageIds` (`pinMessage` only) | · | · | · | · | · | ✗ | · | F |
 | | update storage fields | · | · | ✗ | · | · | ✗ | ✗ | St |
 | `groupMembers` | get, list (roster) | ✗\* | ✗ | ✓ | = | = | = | ✓ | T, A, F |

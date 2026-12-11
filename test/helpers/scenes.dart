@@ -959,10 +959,15 @@ Future<void> pumpFromTeamSettings(
 Future<void> pumpTeamTab(
   WidgetTester tester, {
   required TeamScheme scheme,
+  Group? team,
 }) async {
-  await pumpTeam(tester, scheme: scheme);
+  await pumpTeam(tester, scheme: scheme, team: team);
   await openTeamTab(tester);
 }
+
+/// The scene's team with its ledger turned on (TEAM-17), for the ledger's
+/// pictures: a team's ledger is off until its admins turn it on.
+Group get sceneLedgerTeam => sceneTeam.copyWith(ledgerEnabled: true);
 
 /// A team screen opened from the Team tab, as the card's Invite and Dues
 /// open theirs.
@@ -970,8 +975,9 @@ Future<void> pumpFromTeamTab(
   WidgetTester tester, {
   required TeamScheme scheme,
   required String path,
+  Group? team,
 }) async {
-  await pumpTeamTab(tester, scheme: scheme);
+  await pumpTeamTab(tester, scheme: scheme, team: team);
   await pushTo(tester, path);
 }
 
@@ -1160,6 +1166,21 @@ goldenScreens = {
     await pumpTeam(tester, scheme: scheme);
     await pushTo(tester, '/g/a/info');
   },
+  // Team admin's Features (TEAM-17): Dues on and the ledger off, as a
+  // team starts, with what turning each off does.
+  'team_admin_features': (tester, {required scheme}) async {
+    await pumpTeam(tester, scheme: scheme);
+    await pushTo(tester, '/g/a/info');
+    await pushTo(tester, '/g/a/settings');
+    await tester.scrollUntilVisible(
+      find.text('Features'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    // Features at the top, with both switches below it.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -120));
+    await tester.pumpAndSettle();
+  },
   'team_switcher': (tester, {required scheme}) async {
     await pumpTeam(tester, scheme: scheme);
     await tester.tap(find.bySemanticsLabel(RegExp('Switch team: Thunder U14')));
@@ -1198,16 +1219,30 @@ goldenScreens = {
       pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues'),
   // The ledger (LEDGER-1): the balance, money in and out, and each month's
   // lines, as the owner sees it from the Team card.
-  'ledger': (tester, {required scheme}) =>
-      pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/ledger'),
+  'ledger': (tester, {required scheme}) => pumpFromTeamTab(
+    tester,
+    scheme: scheme,
+    path: '/g/a/ledger',
+    team: sceneLedgerTeam,
+  ),
   // One line (LEDGER-3): its details, a receipt, and who added it.
   'ledger_entry': (tester, {required scheme}) async {
-    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/ledger');
+    await pumpFromTeamTab(
+      tester,
+      scheme: scheme,
+      path: '/g/a/ledger',
+      team: sceneLedgerTeam,
+    );
     await pushTo(tester, '/g/a/ledger/l2');
   },
   // Who sees it (LEDGER-2): the owner's treasurers, each at a level.
   'ledger_treasurers': (tester, {required scheme}) async {
-    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/ledger');
+    await pumpFromTeamTab(
+      tester,
+      scheme: scheme,
+      path: '/g/a/ledger',
+      team: sceneLedgerTeam,
+    );
     await pushTo(tester, '/g/a/ledger/treasurers');
   },
   // One due's breakdown (DUES-2): who owes most first, each with what

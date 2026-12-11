@@ -246,6 +246,10 @@ export async function copyTeamForSeason(
       // Where new members' notifications start (TEAM-5, NOTIF-3), if its
       // admins picked.
       ...(old.newMemberNotificationLevel === undefined ? {} : { newMemberNotificationLevel: newMemberLevelOf(old) }),
+      // Dues and the ledger as the admins turned them (TEAM-17), if they
+      // did; a team that never did takes the defaults the same way.
+      ...(typeof old.duesEnabled === 'boolean' ? { duesEnabled: old.duesEnabled } : {}),
+      ...(typeof old.ledgerEnabled === 'boolean' ? { ledgerEnabled: old.ledgerEnabled } : {}),
       memberCount: uids.size,
       playerCount: comingPlayers.length,
       lastMessageAt: null,

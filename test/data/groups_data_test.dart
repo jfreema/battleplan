@@ -315,6 +315,31 @@ void main() {
         }).newMemberNotificationLevel,
         NotificationLevel.all,
       );
+      // Dues and the ledger (TEAM-17): Dues on and the ledger off until
+      // the admins turn them, each its own field outside settings.
+      var team = (await repo.watchGroup(_g).first)!;
+      expect(team.has(TeamFeature.dues), isTrue);
+      expect(team.has(TeamFeature.ledger), isFalse);
+      await repo.setFeature(_g, TeamFeature.ledger, on: true);
+      await repo.setFeature(_g, TeamFeature.dues, on: false);
+      d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['ledgerEnabled'], isTrue);
+      expect(d['duesEnabled'], isFalse);
+      expect(
+        (d['settings'] as Map?)?.containsKey('ledgerEnabled'),
+        isNot(isTrue),
+      );
+      team = (await repo.watchGroup(_g).first)!;
+      expect(team.has(TeamFeature.ledger), isTrue);
+      expect(team.has(TeamFeature.dues), isFalse);
+      // A direct conversation has neither.
+      final direct = groupFromFirestore('x', const {
+        'kind': 'direct',
+        'duesEnabled': true,
+        'ledgerEnabled': true,
+      });
+      expect(direct.has(TeamFeature.dues), isFalse);
+      expect(direct.has(TeamFeature.ledger), isFalse);
     });
 
     test('maps write refusals to failures', () async {

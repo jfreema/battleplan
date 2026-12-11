@@ -42,7 +42,8 @@ const reminderChoices = [15, 60, 120, 1440, 2880, 10080];
 /// longest sections (#32, owner's go 2026-11-17): the team's name, sport,
 /// logo and description, saved together by one Save; its time zone and
 /// invite link (Link settings, #16); Look, with the team color and the
-/// Chat look and Team color scheme pages; member permissions, language,
+/// Chat look and Team color scheme pages; member permissions, Features
+/// (Dues and the ledger turned on or off, TEAM-17), language,
 /// default reminders, new members' notifications, storage with Media, the
 /// owner's actions, and About.
 ///
@@ -869,6 +870,30 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                       onChanged: (v) =>
                           setSettings(s.copyWith(membersCanSeePeople: v)),
                     ),
+                  ]),
+                  gap,
+                  // Dues and the ledger, on or off for the whole team
+                  // (TEAM-17). Each is its own field on the team, and off
+                  // only hides it: nothing in it is deleted.
+                  switchCard(l10n.featuresSection, [
+                    for (final f in TeamFeature.values)
+                      switchRow(
+                        title: switch (f) {
+                          TeamFeature.dues => l10n.duesTitle,
+                          TeamFeature.ledger => l10n.ledgerTitle,
+                        },
+                        subtitle: switch (f) {
+                          TeamFeature.dues => l10n.featureDuesHelp,
+                          TeamFeature.ledger => l10n.featureLedgerHelp,
+                        },
+                        value: group.has(f),
+                        onChanged: (on) => unawaited(
+                          _save(
+                            () => repo.setFeature(group.id, f, on: on),
+                            announce: false,
+                          ),
+                        ),
+                      ),
                   ]),
                   gap,
                   // The language filter for chat and polls (SAFE-7).

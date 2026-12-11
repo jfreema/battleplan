@@ -413,6 +413,22 @@ class FakeGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setFeature(
+    GroupId id,
+    TeamFeature feature, {
+    required bool on,
+  }) async {
+    updates.add('${feature.field} $on');
+    final g = groups[id.value];
+    if (g == null) return;
+    setGroup(
+      feature == TeamFeature.dues
+          ? g.copyWith(duesEnabled: on)
+          : g.copyWith(ledgerEnabled: on),
+    );
+  }
+
+  @override
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) async =>
       'groups/${id.value}/theme/bg.jpg';
 
@@ -3958,6 +3974,8 @@ class FakeAdminRepository implements AdminRepository {
     TeamScheme? colorScheme,
     bool clearColorScheme = false,
     NotificationLevel? newMemberNotificationLevel,
+    bool? duesEnabled,
+    bool? ledgerEnabled,
     String? photoPath,
   }) => _act(
     [
@@ -3973,6 +3991,8 @@ class FakeAdminRepository implements AdminRepository {
       if (clearColorScheme) 'colorScheme=none',
       if (newMemberNotificationLevel != null)
         'newMemberNotificationLevel=${newMemberNotificationLevel.value}',
+      if (duesEnabled != null) 'duesEnabled=$duesEnabled',
+      if (ledgerEnabled != null) 'ledgerEnabled=$ledgerEnabled',
       if (photoPath != null) 'photoPath=$photoPath',
     ].join(' '),
   );

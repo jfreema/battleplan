@@ -201,6 +201,27 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setFeature(
+    GroupId id,
+    TeamFeature feature, {
+    required bool on,
+  }) async {
+    try {
+      // One field, top-level (TEAM-17): nothing else on the team changes,
+      // and nothing in the feature is touched either way.
+      await _db.collection(Collections.groups).doc(id.value).update({
+        feature.field: on,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        _ => UnknownFailure(e.code),
+      };
+    }
+  }
+
+  @override
   Future<void> updateNewMemberNotificationLevel(
     GroupId id,
     NotificationLevel level,
@@ -788,6 +809,10 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
       final String id => GroupId(id),
       _ => null,
     },
+    // Missing: each feature's default, Dues on and the ledger off (TEAM-17).
+    duesEnabled: d[TeamFeature.dues.field] as bool? ?? TeamFeature.dues.on,
+    ledgerEnabled:
+        d[TeamFeature.ledger.field] as bool? ?? TeamFeature.ledger.on,
   );
 }
 

@@ -456,6 +456,10 @@ export interface GroupEdit {
   colorScheme?: string | null;
   /** Where team notifications start for people who join (TEAM-5, NOTIF-3). */
   newMemberNotificationLevel?: NotificationLevel;
+  /** Dues turned on or off (TEAM-17). */
+  duesEnabled?: boolean;
+  /** The ledger turned on or off (TEAM-17). */
+  ledgerEnabled?: boolean;
   photoPath?: string | null;
   backgroundPath?: string | null;
 }
@@ -478,7 +482,18 @@ export async function updateGroupProfile(
     if (!group.exists) throw new HttpsError('not-found', 'No such team.');
     if (group.get('archivedAt') != null) throw new HttpsError('failed-precondition', 'archived');
     const after: Record<string, unknown> = {};
-    for (const key of ['name', 'description', 'color', 'sport', 'timeZone', 'photoPath', 'colorScheme', 'newMemberNotificationLevel'] as const) {
+    for (const key of [
+      'name',
+      'description',
+      'color',
+      'sport',
+      'timeZone',
+      'photoPath',
+      'colorScheme',
+      'newMemberNotificationLevel',
+      'duesEnabled',
+      'ledgerEnabled',
+    ] as const) {
       if (edit[key] !== undefined) after[key] = edit[key];
     }
     // A basic group has no sport (TEAM-14).

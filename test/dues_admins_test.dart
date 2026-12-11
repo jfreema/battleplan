@@ -10,6 +10,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/presentation/dues_admins_screen.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,12 +86,16 @@ void main() {
     String uid, {
     required FakeDuesRepository dues,
     FakeLedgerRepository? ledger,
+    Group? team,
   }) => pumpApp(
     tester,
     auth: FakeAuthRepository(
       user: AuthUser(uid: uid, email: '$uid@example.com', emailVerified: true),
     ),
-    groups: {'a': testGroup('a', 'Thunder')},
+    // The ledger turned on (TEAM-17), for the treasurer's Unpaid dues.
+    groups: {
+      'a': team ?? testGroup('a', 'Thunder').copyWith(ledgerEnabled: true),
+    },
     memberships: people(),
     playerRepo: players,
     duesRepo: dues,

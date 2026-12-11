@@ -110,21 +110,27 @@ String _$myLedgerRecordsHash() => r'17dd194b15d4f4584fc4442280f097871f5bccb3';
 
 /// What I may do with [groupId]'s ledger (LEDGER-2): read and write as its
 /// owner, as my treasurer record says, or read as a super admin; null when
-/// I can't see it, in a direct conversation, or until my records load.
+/// I can't see it, while the team's ledger is turned off (TEAM-17), in a
+/// direct conversation, or until my records load. So off, there's no
+/// Ledger button and no Add to ledger in Dues, and the records stay.
 
 @ProviderFor(myLedgerLevel)
 final myLedgerLevelProvider = MyLedgerLevelFamily._();
 
 /// What I may do with [groupId]'s ledger (LEDGER-2): read and write as its
 /// owner, as my treasurer record says, or read as a super admin; null when
-/// I can't see it, in a direct conversation, or until my records load.
+/// I can't see it, while the team's ledger is turned off (TEAM-17), in a
+/// direct conversation, or until my records load. So off, there's no
+/// Ledger button and no Add to ledger in Dues, and the records stay.
 
 final class MyLedgerLevelProvider
     extends $FunctionalProvider<LedgerLevel?, LedgerLevel?, LedgerLevel?>
     with $Provider<LedgerLevel?> {
   /// What I may do with [groupId]'s ledger (LEDGER-2): read and write as its
   /// owner, as my treasurer record says, or read as a super admin; null when
-  /// I can't see it, in a direct conversation, or until my records load.
+  /// I can't see it, while the team's ledger is turned off (TEAM-17), in a
+  /// direct conversation, or until my records load. So off, there's no
+  /// Ledger button and no Add to ledger in Dues, and the records stay.
   MyLedgerLevelProvider._({
     required MyLedgerLevelFamily super.from,
     required GroupId super.argument,
@@ -176,11 +182,13 @@ final class MyLedgerLevelProvider
   }
 }
 
-String _$myLedgerLevelHash() => r'a150fc984850f4aaf87ba18659d82a37819d4154';
+String _$myLedgerLevelHash() => r'96f567b97ad8c9067b84f2794bf20dae1b998e33';
 
 /// What I may do with [groupId]'s ledger (LEDGER-2): read and write as its
 /// owner, as my treasurer record says, or read as a super admin; null when
-/// I can't see it, in a direct conversation, or until my records load.
+/// I can't see it, while the team's ledger is turned off (TEAM-17), in a
+/// direct conversation, or until my records load. So off, there's no
+/// Ledger button and no Add to ledger in Dues, and the records stay.
 
 final class MyLedgerLevelFamily extends $Family
     with $FunctionalFamilyOverride<LedgerLevel?, GroupId> {
@@ -195,7 +203,9 @@ final class MyLedgerLevelFamily extends $Family
 
   /// What I may do with [groupId]'s ledger (LEDGER-2): read and write as its
   /// owner, as my treasurer record says, or read as a super admin; null when
-  /// I can't see it, in a direct conversation, or until my records load.
+  /// I can't see it, while the team's ledger is turned off (TEAM-17), in a
+  /// direct conversation, or until my records load. So off, there's no
+  /// Ledger button and no Add to ledger in Dues, and the records stay.
 
   MyLedgerLevelProvider call(GroupId groupId) =>
       MyLedgerLevelProvider._(argument: groupId, from: this);

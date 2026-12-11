@@ -36,6 +36,10 @@ abstract interface class GroupRepository {
   /// each member sees their own default. Admins only.
   Future<void> updateColorScheme(GroupId id, TeamScheme? scheme);
 
+  /// Turns one of the team's features on or off (TEAM-17). Admins only.
+  /// Nothing in the feature is deleted or changed.
+  Future<void> setFeature(GroupId id, TeamFeature feature, {required bool on});
+
   /// Sets where team notifications start for people who join (TEAM-5,
   /// NOTIF-3). Admins only.
   Future<void> updateNewMemberNotificationLevel(

@@ -89,7 +89,9 @@ void main() {
           isSuperAdmin: superAdmin,
         ),
       ),
-      groups: groupRepo == null ? {'a': testGroup('a', 'Thunder')} : const {},
+      groups: groupRepo == null
+          ? {'a': testGroup('a', 'Thunder').copyWith(ledgerEnabled: true)}
+          : const {},
       groupRepo: groupRepo,
       memberships: people(),
       ledgerRepo: repo,
@@ -191,7 +193,10 @@ void main() {
     testWidgets('an archived team keeps its ledger to read', (tester) async {
       final ledger = FakeLedgerRepository()..entries.add(line('l1'));
       final groupRepo = FakeGroupRepository({
-        'a': testGroup('a', 'Thunder').copyWith(archivedAt: DateTime(2026)),
+        'a': testGroup(
+          'a',
+          'Thunder',
+        ).copyWith(archivedAt: DateTime(2026), ledgerEnabled: true),
       });
       await pumpAs(tester, 'pat', ledger: ledger, groupRepo: groupRepo);
       await go(tester, '/g/a/ledger');
@@ -708,7 +713,7 @@ void main() {
       tester,
     ) async {
       final groupRepo = FakeGroupRepository({
-        'a': testGroup('a', 'Thunder Fall'),
+        'a': testGroup('a', 'Thunder Fall').copyWith(ledgerEnabled: true),
       });
       final ledger = FakeLedgerRepository()
         ..summaries[_g] = const LedgerSummary(
@@ -738,7 +743,7 @@ void main() {
 
     testWidgets('with no balance, nothing to ask', (tester) async {
       final groupRepo = FakeGroupRepository({
-        'a': testGroup('a', 'Thunder Fall'),
+        'a': testGroup('a', 'Thunder Fall').copyWith(ledgerEnabled: true),
       });
       await pumpAs(tester, 'pat', groupRepo: groupRepo);
       await go(tester, '/g/a/season');

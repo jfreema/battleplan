@@ -576,6 +576,19 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
     });
   });
 
+  it('turns Dues and the ledger on or off (TEAM-17), audited', async () => {
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', ledgerEnabled: true });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', duesEnabled: false });
+    const t = (await groups().doc('thunder').get()).data()!;
+    expect(t.ledgerEnabled).toBe(true);
+    expect(t.duesEnabled).toBe(false);
+    // Outside settings, which older builds write whole.
+    expect(t.settings).not.toHaveProperty('ledgerEnabled');
+    const [first, second] = await audits('updateGroup');
+    expect(first).toMatchObject({ before: { ledgerEnabled: null }, after: { ledgerEnabled: true } });
+    expect(second).toMatchObject({ before: { duesEnabled: null }, after: { duesEnabled: false } });
+  });
+
   it("keeps a basic group without a sport (TEAM-14)", async () => {
     await groups().doc('thunder').update({ kind: 'group', sport: 'other' });
     await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', sport: 'soccer' })).rejects.toMatchObject({
@@ -606,6 +619,7 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { settings: { secret: true } }, { settings: { defaultReminderOffsets: [7] } },
       { chatTheme: { background: 'video' } }, { colorScheme: 'olive' }, { colorScheme: 'Navy' },
       { newMemberNotificationLevel: 'off' }, { newMemberNotificationLevel: null },
+      { duesEnabled: 'false' }, { ledgerEnabled: null }, { ledgerEnabled: 1 },
       { settings: { newMemberNotificationLevel: 'none' } },
       { photoPath: 'groups/hawks/avatar/1.jpg' },
       { photoPath: 'groups/thunder/avatar/a/b.jpg' }, { backgroundPath: 'groups/thunder/avatar/1.jpg' }, {},

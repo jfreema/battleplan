@@ -296,6 +296,18 @@ void main() {
         'groupId': 'g1',
         'newMemberNotificationLevel': 'important',
       });
+      // Dues and the ledger turned on or off (TEAM-17), each only when
+      // given.
+      await repo.updateGroup(_g, ledgerEnabled: true);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'ledgerEnabled': true,
+      });
+      await repo.updateGroup(_g, duesEnabled: false);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'duesEnabled': false,
+      });
       await repo.updateGroup(_g, chatTheme: const ChatTheme());
       expect(
         ((functions.lastData('admin.updateGroup')! as Map)['chatTheme']

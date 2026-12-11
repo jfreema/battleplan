@@ -805,6 +805,59 @@ describe("where new members' team notifications start (TEAM-5, NOTIF-3)", () => 
   });
 });
 
+describe('Dues and the ledger turned on or off (TEAM-17)', () => {
+  const set = (uid: string, g: string, field: string, on: unknown) =>
+    as(uid).doc(`groups/${g}`).update({ [field]: on, updatedAt: now() });
+  const fields = ['duesEnabled', 'ledgerEnabled'];
+
+  it("lets every team's admins turn each on and off", async () => {
+    for (const field of fields) {
+      await assertSucceeds(set('alice', 'teamA', field, false));
+      await assertSucceeds(set('alice', 'teamA', field, true));
+      await assertSucceeds(set('carol', 'teamB', field, false));
+    }
+    // Both at once, and other edits still save with them set.
+    await assertSucceeds(
+      as('alice').doc('groups/teamA').update({ duesEnabled: false, ledgerEnabled: true, updatedAt: now() }),
+    );
+    await assertSucceeds(as('alice').doc('groups/teamA').update({ description: 'Spring', updatedAt: now() }));
+  });
+
+  it('refuses members, other teams, values that are not true or false, and taking one away', async () => {
+    for (const field of fields) {
+      await assertFails(set('bob', 'teamA', field, true));
+      await assertFails(set('dan', 'teamB', field, true));
+      await assertFails(set('alice', 'teamB', field, true));
+      for (const bad of ['true', 1, 0, null, [true], { on: true }]) {
+        await assertFails(set('alice', 'teamA', field, bad));
+      }
+      // Once set, it stays true or false.
+      await assertSucceeds(set('alice', 'teamA', field, true));
+      await assertFails(
+        as('alice').doc('groups/teamA').update({ [field]: firebase.firestore.FieldValue.delete(), updatedAt: now() }),
+      );
+    }
+    // Not in settings, which older builds write whole.
+    await assertFails(
+      as('alice')
+        .doc('groups/teamA')
+        .update({ 'settings.ledgerEnabled': true, updatedAt: now() }),
+    );
+  });
+
+  it('leaves a super admin who is not an admin to adminUpdateGroup', async () => {
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    await assertFails(root.doc('groups/teamA').update({ ledgerEnabled: true, updatedAt: now() }));
+  });
+
+  it('is read-only on an archived team', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
+    );
+    for (const field of fields) await assertFails(set('alice', 'teamA', field, true));
+  });
+});
+
 describe('a member picks how a team looks to them (SET-2)', () => {
   it('takes their pick back by deleting it, so the team default reaches them', async () => {
     const db = as('bob');

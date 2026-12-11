@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/dues/domain/due.dart' show dayKey;
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/ledger/application/providers.dart';
 import 'package:battleplan/features/ledger/domain/ledger.dart';
@@ -133,6 +134,12 @@ class _LedgerList extends ConsumerWidget {
     final c = GumdropColors.of(context);
     final lines = ref.watch(ledgerLinesProvider(groupId));
     final summary = ref.watch(ledgerSummaryProvider(groupId)).value;
+    // Unpaid dues only while Dues are turned on (TEAM-17); the server
+    // keeps the total either way, for when they're back.
+    final duesOn = ref.watch(
+      settledGroupProvider(groupId)
+          .select((g) => g.value?.has(TeamFeature.dues) ?? false),
+    );
     final filter = ref.watch(ledgerFilterOptionsProvider(groupId));
     final options = ref.read(ledgerFilterOptionsProvider(groupId).notifier);
     final shown = lines.entries.where(filter.shows).toList();
@@ -161,7 +168,13 @@ class _LedgerList extends ConsumerWidget {
         style: ledgerMuted(c),
       ),
       const SizedBox(height: 16),
-      LedgerTotalsPanel(summary: summary ?? const LedgerSummary()),
+      LedgerTotalsPanel(
+        summary: duesOn
+            ? summary ?? const LedgerSummary()
+            : (summary ?? const LedgerSummary()).copyWith(
+                duesUnpaidCents: null,
+              ),
+      ),
       const SizedBox(height: 16),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,

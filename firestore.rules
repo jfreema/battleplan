@@ -222,7 +222,8 @@ service cloud.firestore {
       allow update: if isAdmin(g) && active(g)
         && onlyChanges(['name', 'nameLower', 'description', 'photoPath', 'color',
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
-                        'newMemberNotificationLevel', 'updatedAt'])
+                        'newMemberNotificationLevel', 'duesEnabled', 'ledgerEnabled',
+                        'updatedAt'])
         && validGroup(incoming(), g)
         // New events start in the team's zone (SCHED-9), so it must be one.
         && (!('timeZone' in changed()) || zoneId(incoming().timeZone))
@@ -239,7 +240,13 @@ service cloud.firestore {
         // which older builds write whole (like colorScheme); absent is All
         // activity.
         && (!('newMemberNotificationLevel' in changed())
-            || incoming().get('newMemberNotificationLevel', 'all') in ['all', 'important', 'none']);
+            || incoming().get('newMemberNotificationLevel', 'all') in ['all', 'important', 'none'])
+        // Dues and the ledger turned on or off (TEAM-17): true or false,
+        // never taken away (absent is each one's default, Dues on and the
+        // ledger off). Top-level like the level above. Nothing in either is
+        // touched: the switch only hides it in the app.
+        && (!('duesEnabled' in changed()) || incoming().get('duesEnabled', null) is bool)
+        && (!('ledgerEnabled' in changed()) || incoming().get('ledgerEnabled', null) is bool);
       // Created and deleted by Functions (createGroup, deleteGroup).
     }
 

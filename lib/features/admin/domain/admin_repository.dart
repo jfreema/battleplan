@@ -60,6 +60,8 @@ abstract interface class AdminRepository {
     TeamScheme? colorScheme,
     bool clearColorScheme = false,
     NotificationLevel? newMemberNotificationLevel,
+    bool? duesEnabled,
+    bool? ledgerEnabled,
     String? photoPath,
   });
 

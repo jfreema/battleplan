@@ -6,6 +6,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/ledger/domain/ledger.dart';
 import 'package:battleplan/features/ledger/domain/ledger_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,13 +32,16 @@ Stream<Map<GroupId, LedgerLevel>> myLedgerRecords(Ref ref) {
 
 /// What I may do with [groupId]'s ledger (LEDGER-2): read and write as its
 /// owner, as my treasurer record says, or read as a super admin; null when
-/// I can't see it, in a direct conversation, or until my records load.
+/// I can't see it, while the team's ledger is turned off (TEAM-17), in a
+/// direct conversation, or until my records load. So off, there's no
+/// Ledger button and no Add to ledger in Dues, and the records stay.
 @riverpod
 LedgerLevel? myLedgerLevel(Ref ref, GroupId groupId) {
-  final group = ref.watch(
-    settledGroupProvider(groupId).select((g) => g.value?.isDirect),
+  final on = ref.watch(
+    settledGroupProvider(groupId)
+        .select((g) => g.value?.has(TeamFeature.ledger)),
   );
-  if (group ?? true) return null;
+  if (!(on ?? false)) return null;
   final me = ref.watch(myMembershipProvider(groupId));
   final records = ref.watch(myLedgerRecordsProvider).value;
   final superAdmin = ref.watch(

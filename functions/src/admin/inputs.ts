@@ -131,6 +131,10 @@ export const UpdateGroupInput = z
     // Where team notifications start for people who join (TEAM-5,
     // NOTIF-3), as the rules check it.
     newMemberNotificationLevel: z.enum(notificationLevelValues).optional(),
+    // Dues and the ledger turned on or off (TEAM-17), as the rules check
+    // them.
+    duesEnabled: z.boolean().optional(),
+    ledgerEnabled: z.boolean().optional(),
     photoPath: StoragePath,
     backgroundPath: StoragePath,
   })

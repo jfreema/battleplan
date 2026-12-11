@@ -81,14 +81,17 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
             group.id,
             name: name,
             // A group has no players or plays (TEAM-14), and the balance
-            // carries over only when the box was there to check.
+            // carries over only when the box was there to check: with a
+            // balance, and the ledger turned on (TEAM-17).
             choices:
                 (group.hasPlayers
                         ? _choices
                         : _choices.copyWith(players: false, plays: false))
                     .copyWith(
                       ledgerBalance:
-                          _carryBalance && _ledgerBalance(group.id) != 0,
+                          _carryBalance &&
+                          group.has(TeamFeature.ledger) &&
+                          _ledgerBalance(group.id) != 0,
                     ),
             requestId: _requestId,
           );
@@ -158,8 +161,11 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
         .where((m) => seasonGroupOf(m, linked: linked.contains(m.uid)) == kind)
         .length;
 
-    final ledgerCents =
-        ref.watch(ledgerSummaryProvider(group.id)).value?.balanceCents ?? 0;
+    // Nothing of the ledger while it's turned off (TEAM-17); its lines
+    // stay on this team either way.
+    final ledgerCents = group.has(TeamFeature.ledger)
+        ? ref.watch(ledgerSummaryProvider(group.id)).value?.balanceCents ?? 0
+        : 0;
     final c = GumdropColors.of(context);
     final error = _error;
     Widget check({

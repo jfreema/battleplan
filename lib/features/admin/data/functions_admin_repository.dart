@@ -238,6 +238,8 @@ class FunctionsAdminRepository implements AdminRepository {
     TeamScheme? colorScheme,
     bool clearColorScheme = false,
     NotificationLevel? newMemberNotificationLevel,
+    bool? duesEnabled,
+    bool? ledgerEnabled,
     String? photoPath,
   }) => _call('updateGroup', {
     'groupId': id.value,
@@ -270,6 +272,9 @@ class FunctionsAdminRepository implements AdminRepository {
     else
       'colorScheme': ?colorScheme?.value,
     'newMemberNotificationLevel': ?newMemberNotificationLevel?.value,
+    // A feature turned on or off (TEAM-17).
+    'duesEnabled': ?duesEnabled,
+    'ledgerEnabled': ?ledgerEnabled,
     'photoPath': ?photoPath,
   });
 
