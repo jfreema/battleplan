@@ -1557,6 +1557,7 @@ class FakeBrowserInfo implements BrowserInfo {
     this.pushNeedsHomeScreen = false,
     this.isWeb = false,
     this.onPhone = false,
+    this.onReload,
   });
 
   @override
@@ -1567,6 +1568,12 @@ class FakeBrowserInfo implements BrowserInfo {
 
   @override
   final bool onPhone;
+
+  /// Called for each [reload], so a test can count them (#186).
+  final void Function()? onReload;
+
+  @override
+  void reload() => onReload?.call();
 }
 
 class FakeInviteRepository implements InviteRepository {

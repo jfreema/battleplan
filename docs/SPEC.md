@@ -1652,7 +1652,7 @@ Sheets, dialogs, menus, snack bars, inputs, buttons, chips, and switches take th
 | **Scale** | Meets the ARCH §2 targets without design changes. |
 | **Cost** | Stays within the ARCH §10.1 model, with budget alerts. Every query follows the cost rules (ENG-5). |
 | **Accessibility** | §7.6 |
-| **Supported versions** | iOS 15+, Android 8.0+, latest two versions of Chrome, Edge, Firefox, and Safari |
+| **Supported versions** | iOS 15+, Android 8.0+, latest two versions of Chrome, Edge, Firefox, and Safari. An app older than the oldest BattlePlan version still supported (set by the owner, ARCH §9) opens only **Update BattlePlan**: "This version is no longer supported. Update to keep using BattlePlan." and one button, **Update** (#186, the owner's report 2026-12-11: "Android user got a message saying their version was out of date but it didnt link back to the google play store."). Update opens BattlePlan's listing in Google Play on Android (the Google Play app, or the listing's web page on a phone that can't open it) and in the App Store on iPhone and iPad; on the web it loads the page again, which is the update there, and goes on into the app. A phone that can open neither is told so: "Couldn't open Google Play. Search for BattlePlan there to update." (or the App Store). |
 | **Maintainability** | Lints and formatting enforced; tests run in CI; ≥ 80% coverage of the domain and data layers. The engineering rules below are enforced in CI and code review. |
 
 ### 8.2 Engineering rules (ENG)

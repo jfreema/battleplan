@@ -93,6 +93,23 @@ void main() {
       expect(LinkService.forEnv(isProd: false).iosApp, prod.iosApp);
     });
 
+    test("Google Play's listing, as a web page and as the Google Play app's "
+        'own link, which Update opens first on Android (#186)', () {
+      expect(
+        LinkService.googlePlayListing.toString(),
+        'https://play.google.com/store/apps/details?id=app.getbattleplan',
+      );
+      expect(
+        LinkService.googlePlayApp.toString(),
+        'market://details?id=app.getbattleplan',
+      );
+      // The same app in both.
+      expect(
+        LinkService.googlePlayApp.queryParameters['id'],
+        LinkService.googlePlayListing.queryParameters['id'],
+      );
+    });
+
     test('website pages stay at the root', () {
       expect(
         prod.site('privacy').toString(),

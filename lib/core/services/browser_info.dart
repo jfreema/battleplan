@@ -1,5 +1,6 @@
-/// What the app needs to know about the browser it runs in. Web only; on
-/// phones and in tests every answer is "no" (ARCH §5.2 rule 8).
+/// What the app needs to know about the browser it runs in, and the one
+/// thing it asks of it, [reload]. Web only; on phones and in tests every
+/// answer is "no" and a reload does nothing (ARCH §5.2 rule 8).
 abstract interface class BrowserInfo {
   /// True in a browser tab. Widgets ask this instead of checking `kIsWeb`
   /// (ARCH §5.2 rule 8): web has no swipe-to-reply or double-tap love, opens
@@ -13,6 +14,11 @@ abstract interface class BrowserInfo {
   /// True in a phone or tablet's browser (iPhone, iPad, Android), where
   /// the app can be installed, so an invite offers Open in app (INV-7).
   bool get onPhone;
+
+  /// Loads the page again, which brings the newest web app: Hosting tells
+  /// browsers never to reuse `/app` without asking (firebase.json). It's
+  /// what Update does on the web when this build is too old (#186).
+  void reload();
 }
 
 /// Not a browser, or one without quirks the app cares about.
@@ -27,4 +33,7 @@ class PlainBrowserInfo implements BrowserInfo {
 
   @override
   bool get onPhone => false;
+
+  @override
+  void reload() {}
 }

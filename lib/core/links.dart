@@ -101,6 +101,15 @@ class LinkService {
     'https://play.google.com/store/apps/details?id=app.getbattleplan',
   );
 
+  /// The same listing as the Google Play app's own link (`market://`), for
+  /// the Android app's Update button (#186): it opens Google Play on the
+  /// listing without asking which app should open it, and needs no browser.
+  /// Nothing opens it on a phone without Google Play, so whoever opens it
+  /// falls back to [googlePlayListing].
+  static final Uri googlePlayApp = Uri.parse(
+    'market://details?id=app.getbattleplan',
+  );
+
   /// Whether [host] is a custom domain. Firebase accepts only a custom
   /// Hosting domain as an email link's `linkDomain` (M0 spike 2).
   bool get isCustomDomain =>

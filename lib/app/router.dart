@@ -215,6 +215,12 @@ GoRouter router(Ref ref) {
           ) <
           0;
       if (tooOld) return path == '/update-required' ? null : '/update-required';
+      // New enough, and on that screen all the same: a browser that loaded
+      // the page again for the newer web app (the screen's Update, #186)
+      // comes back at the address it was sent to, `/app/update-required`.
+      // On into the app, or the screen would go on asking for an update
+      // that's done.
+      if (path == '/update-required') return '/';
 
       final auth = ref.read(authUserProvider);
       if (auth.isLoading && !auth.hasValue) return null;

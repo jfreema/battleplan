@@ -18,4 +18,7 @@ class WebBrowserInfo implements BrowserInfo {
 
   @override
   final bool onPhone;
+
+  @override
+  void reload() => platform.reload();
 }

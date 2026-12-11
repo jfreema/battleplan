@@ -13,6 +13,11 @@ bool pushNeedsHomeScreen() {
 /// with touch), or Android.
 bool onPhone() => _ios() || web.window.navigator.userAgent.contains('Android');
 
+/// Loads the page again, as the browser's own reload button does: it asks
+/// the site for the page and the app's files again, so a newer web app
+/// replaces this one (#186).
+void reload() => web.window.location.reload();
+
 bool _ios() {
   final navigator = web.window.navigator;
   final ua = navigator.userAgent;
