@@ -47,6 +47,16 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.11** (ROADMAP task 588; the owner, 2026-12-11, of dev's build 702: "it does still show as version 1.5.10 and not 1.5.11", then "id like to bump it up to 1.5.11". What people see since 1.5.10 (698, `0b072df9`): a website on events, with the reminders and a team's assignments at the bottom of the event's page (586, #185), the Scrimmage event type (584, #183), a long event title stepping down in size (585, #184), Dues and the Ledger turned on or off in Admin settings (583, TEAM-17), and the Update button on the screen an app too old to run shows (587, #186). Add anything else that lands before it's built. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
+
+```
+• Events can have a website: link a tournament page or sign-up form and open it from the event
+• Scrimmage is a new event type, with an opponent, home or away and an arrival time, like a game
+• A long event title takes less room, so who's going comes sooner
+• Admins turn Dues and the Ledger on or off in Admin settings. The Ledger starts off; nothing is lost while one is off
+• An Update button when your app is too old to open
+```
+
 **What's New in 1.5.10** (ROADMAP task 582; Apple approved 1.5.9 (693), so Release iOS on `62ef6df2` stopped at its version check on 2026-12-11 ("Apple has already approved 1.5.9"). What people see since 1.5.9 (693, `cc9a38e3`): the team ledger with treasurers (579, #182), Dues Admins and the unpaid total on the Ledger (581), and Unpaid in the dues totals (580). No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
 
 ```

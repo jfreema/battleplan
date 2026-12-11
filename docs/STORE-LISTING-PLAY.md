@@ -167,6 +167,16 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.11** (ROADMAP tasks 583 to 588; 428 characters. It follows `698 (1.5.10)` (`0b072df9`). Add anything else that lands before it's built, and count again. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+
+```
+• Events can have a website: link a tournament page or sign-up form and open it from the event
+• Scrimmage is a new event type, with an opponent, home or away and an arrival time, like a game
+• A long event title takes less room, so who's going comes sooner
+• Admins turn Dues and the Ledger on or off in Admin settings. The Ledger starts off; nothing is lost while one is off
+• An Update button when your app is too old to open
+```
+
 **1.5.10** (ROADMAP tasks 579 to 582; 416 characters. It follows `693 (1.5.9)` (`cc9a38e3`). Release Android on `62ef6df2` built 697 as 1.5.9 before the bump; the 1.5.10 upload takes its draft's place. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```
