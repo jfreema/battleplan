@@ -47,6 +47,14 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.10** (ROADMAP task 582; Apple approved 1.5.9 (693), so Release iOS on `62ef6df2` stopped at its version check on 2026-12-11 ("Apple has already approved 1.5.9"). What people see since 1.5.9 (693, `cc9a38e3`): the team ledger with treasurers (579, #182), Dues Admins and the unpaid total on the Ledger (581), and Unpaid in the dues totals (580). No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
+
+```
+• Ledger: a team's owner can keep the team's money in and out, with receipt photos or PDFs, a running balance and a spreadsheet export. Only the owner and the treasurers they add see it, and a dues payment can go in it as it's recorded
+• Dues Admins: a team's owner can let someone see who owes what, add dues, record payments and waive them, without making them an admin
+• Dues totals now say Unpaid instead of Left
+```
+
 **What's New in 1.5.9** (ROADMAP task 578; the owner, 2026-12-09: "Putting the full names back into the chat is a big deal so i would like to get that as part of 1.5.9 then push it to prod and release it to ios and google play stores. if 1.5.8 is still waiting for review it can be cancelled if thats what it takes to get 1.5.9 submitted for review." What people see since 1.5.8 (688, `bd5883b6`): full names in chat (577, #181) and Notify team when an event's date, time or place changes (575, #179). The reminders fix (576, #180) is the server's alone, so it isn't listed. Apple was already reviewing 1.5.8 when 1.5.9's build was ready, so it was left to finish (it went live at about 21:30 UTC on 2026-12-09) rather than pulled, and 1.5.9 doesn't repeat its ranked choice line. Built as 693 from `cc9a38e3`, entered in App Store Connect on 2026-12-09 as below (checked by SHA-256; the description and promotional text carried over and match) and submitted for review at about 3:35 PM Central (21:35 UTC), released automatically once approved. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
 
 ```

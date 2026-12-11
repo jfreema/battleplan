@@ -167,6 +167,14 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.10** (ROADMAP tasks 579 to 582; 416 characters. It follows `693 (1.5.9)` (`cc9a38e3`). Release Android on `62ef6df2` built 697 as 1.5.9 before the bump; the 1.5.10 upload takes its draft's place. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+
+```
+• Ledger: a team's owner can keep the team's money in and out, with receipt photos or PDFs, a running balance and a spreadsheet export. Only the owner and the treasurers they add see it, and a dues payment can go in it as it's recorded
+• Dues Admins: a team's owner can let someone see who owes what, add dues, record payments and waive them, without making them an admin
+• Dues totals now say Unpaid instead of Left
+```
+
 **1.5.9** (ROADMAP tasks 575, 577 and 578; 260 characters. It follows `688 (1.5.8)` (`bd5883b6`), available on Google Play by 2026-12-09. Full names in chat (577, #181) and Notify team when an event's date, time or place changes (575, #179); the reminders fix (576, #180) is the server's alone, so it's left out. Release `693 (1.5.9)` (Release Android on `cc9a38e3`) went for review with these notes (checked by SHA-256) at about 3:15 PM Central (21:15 UTC) on 2026-12-09, full rollout once approved, with no devices dropped. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```
