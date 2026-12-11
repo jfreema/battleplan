@@ -468,8 +468,9 @@ class _Details extends ConsumerWidget {
         ? allDayReminders(event.reminderOffsets)
         : event.reminderOffsets;
     final otherZone = otherZoneLine(l10n, event, zone);
-    final opponent = event.isGame ? event.opponent?.trim() ?? '' : '';
-    final arrive = event.isGame && event.arriveMinutesBefore != null
+    // A game's or a scrimmage's (#183).
+    final opponent = event.hasGameFields ? event.opponent?.trim() ?? '' : '';
+    final arrive = event.hasGameFields && event.arriveMinutesBefore != null
         ? l10n.eventArrive(event.arriveMinutesBefore!)
         : null;
 
@@ -547,10 +548,11 @@ class _Details extends ConsumerWidget {
                     icon: AppIcons.repeat,
                     title: repeatsLine(l10n, series.recurrence),
                   ),
-                // The opponent, when the title doesn't already say.
+                // The opponent, when the title doesn't already say, by the
+                // game's flag or the scrimmage's swords (#183).
                 if (opponent.isNotEmpty && !event.title.contains(opponent))
                   PageRow(
-                    icon: AppIcons.game,
+                    icon: typeIcon(event.type),
                     title: l10n.eventOpponentLine(opponent),
                   ),
                 if (reminders.isNotEmpty)
@@ -609,24 +611,28 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final opponent = event.isGame ? event.opponent?.trim() ?? '' : '';
+    final opponent = event.hasGameFields ? event.opponent?.trim() ?? '' : '';
     final soon = _soonLabel(l10n, event, zone);
     final eyebrow = eventKindLabel(l10n, event);
     final strike = event.isCanceled ? TextDecoration.lineThrough : null;
     // The crest only for a title that's the opponent ("vs. Eagles",
-    // "@ Eagles"); any other title is shown alone.
+    // "@ Eagles", and a scrimmage's "Scrimmage vs. Eagles", #183); any
+    // other title is shown alone.
     final match = opponent.isEmpty
         ? null
-        : RegExp(r'^\s*(vs\.?|@)?\s*' + RegExp.escape(opponent) + r'\s*$')
-              .firstMatch(event.title);
+        : RegExp(
+            r'^\s*(?:Scrimmage\s+)?(vs\.?|@)?\s*' +
+                RegExp.escape(opponent) +
+                r'\s*$',
+          ).firstMatch(event.title);
     final crestName = match == null ? null : opponent;
     // "vs." or "@" kept on the line of the name's first word by a no-break
     // space (#74).
     final shown = match?.group(1) == null
         ? event.title
-        : event.title.replaceFirst(
-            RegExp(r'^(\s*(?:vs\.?|@))\s+'),
-            '${match!.group(1)}\u00A0',
+        : event.title.replaceFirstMapped(
+            RegExp(r'^\s*((?:Scrimmage\s+)?(?:vs\.?|@))\s+'),
+            (m) => '${m.group(1)}\u00A0',
           );
     final stencil = TextStyle(
       fontFamily: AppFonts.stencil,

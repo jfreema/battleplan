@@ -296,6 +296,8 @@ abstract final class Symbols {
       IconData(0xe047, fontFamily: 'MaterialSymbolsRounded');
   static const IconData storage_rounded =
       IconData(0xe1db, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData swords_rounded =
+      IconData(0xf889, fontFamily: 'MaterialSymbolsRounded');
   static const IconData system_update_rounded =
       IconData(0xf2cd, fontFamily: 'MaterialSymbolsRounded');
   static const IconData table_chart_rounded =

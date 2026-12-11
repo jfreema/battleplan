@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/calendar.dart';
 import 'package:battleplan/core/services/time_zones.dart';
@@ -353,12 +354,91 @@ void main() {
       );
     });
 
-    test('a Practice, Meeting or Social left untitled is its type, and '
-        'Other still needs a title (#17)', () {
+    test('a scrimmage left untitled is "Scrimmage vs. Eagles", "Scrimmage @ '
+        'Eagles", or "Scrimmage", and keeps its game fields (#183)', () {
+      expect(autoScrimmageTitle(' Eagles ', null), 'Scrimmage vs. Eagles');
+      expect(autoScrimmageTitle('Eagles', HomeAway.away), 'Scrimmage @ Eagles');
+      expect(autoScrimmageTitle(' ', HomeAway.away), 'Scrimmage');
+      const scrimmage = EventDraft(
+        timeZone: 'America/Chicago',
+        type: EventType.scrimmage,
+        opponent: 'Eagles',
+        homeAway: HomeAway.away,
+        arriveMinutesBefore: 45,
+      );
+      expect(scrimmage.hasGameFields, isTrue);
+      expect(scrimmage.effectiveTitle, 'Scrimmage @ Eagles');
+      final kept = scrimmage.template;
+      expect(kept.title, 'Scrimmage @ Eagles');
+      expect(kept.opponent, 'Eagles');
+      expect(kept.homeAway, HomeAway.away);
+      expect(kept.arriveMinutesBefore, 45);
+      // Turned into a game, it titles itself as one; into a practice, it
+      // loses the game fields, as the rules want.
+      expect(
+        scrimmage.copyWith(type: EventType.game).effectiveTitle,
+        '@ Eagles',
+      );
+      final practice = scrimmage.copyWith(type: EventType.practice);
+      expect(practice.hasGameFields, isFalse);
+      expect(practice.template.opponent, isNull);
+      expect(practice.template.homeAway, isNull);
+      expect(practice.template.arriveMinutesBefore, isNull);
+      // Only a game and a scrimmage have them.
+      expect(
+        [
+          for (final t in EventType.values)
+            if (t.hasGameFields) t,
+        ],
+        [EventType.game, EventType.scrimmage],
+      );
+      // An opponent's name too long stops a scrimmage as it does a game.
+      expect(
+        scrimmage
+            .copyWith(
+              opponent: 'x' * (Limits.opponentMax + 1),
+              date: DateTime.utc(2026, 12),
+            )
+            .problemAt(DateTime.utc(2026, 11)),
+        DraftProblem.opponent,
+      );
+    });
+
+    test('a scrimmage goes with the games: the Games filter, and "Scrimmage '
+        '· Away" on its tag (#183)', () {
+      expect(EventFilter.of(EventType.scrimmage), EventFilter.games);
+      expect(EventFilter.of(EventType.game), EventFilter.games);
+      expect(EventFilter.of(EventType.practice), EventFilter.practices);
+      expect(EventFilter.of(EventType.meeting), EventFilter.other);
+      final l10n = AppLocalizationsEn();
+      expect(typeLabel(l10n, EventType.scrimmage), 'Scrimmage');
+      expect(eventCount(l10n, EventType.scrimmage, 1), '1 scrimmage');
+      expect(eventCount(l10n, EventType.scrimmage, 3), '3 scrimmages');
+      expect(typeIcon(EventType.scrimmage), AppIcons.scrimmage);
+      final away = Event(
+        id: const EventId('s'),
+        groupId: const GroupId('a'),
+        type: EventType.scrimmage,
+        title: 'Scrimmage @ Hawks',
+        startAt: DateTime.utc(2026, 12, 12, 16),
+        endAt: DateTime.utc(2026, 12, 12, 18),
+        timeZone: 'America/Chicago',
+        createdBy: 'coach',
+        opponent: 'Hawks',
+        homeAway: HomeAway.away,
+      );
+      expect(eventKindLabel(l10n, away), 'Scrimmage · Away');
+      expect(away.hasGameFields, isTrue);
+    });
+
+    test('a Practice, Scrimmage, Meeting or Social left untitled is its type, '
+        'and Other still needs a title (#17)', () {
       const blank = EventDraft(timeZone: 'America/Chicago');
       final l10n = AppLocalizationsEn();
       for (final (type, title) in [
         (EventType.practice, 'Practice'),
+        // No opponent yet (#183).
+        (EventType.scrimmage, 'Scrimmage'),
         (EventType.meeting, 'Meeting'),
         (EventType.social, 'Social'),
         (EventType.other, ''),
@@ -516,13 +596,11 @@ void main() {
         TitleChoice.other.titleWith('Eagles', null, typed: 'Final'),
         'Final',
       );
-      // A scrimmage is a game; a Social goes to Other.
-      expect(TitleChoice.scrimmage.type, EventType.game);
+      // A scrimmage is its own type (#183); a Social goes to Other.
+      expect(TitleChoice.scrimmage.type, EventType.scrimmage);
       expect(TitleChoice.forType(EventType.social), TitleChoice.other);
       for (final c in TitleChoice.values) {
-        if (c != TitleChoice.scrimmage) {
-          expect(TitleChoice.forType(c.type), c);
-        }
+        expect(TitleChoice.forType(c.type), c);
       }
       // An event with a name of its own opens on Other, whatever its type,
       // and so does a word from the list on another type.
@@ -540,6 +618,14 @@ void main() {
           type: EventType.game,
           opponent: 'Eagles',
           title: 'Scrimmage vs. Hawks',
+        ),
+        // A scrimmage made before #183 was a game with this title: it stays
+        // a game, named as it was.
+        const EventDraft(
+          timeZone: zone,
+          type: EventType.game,
+          opponent: 'Eagles',
+          title: 'Scrimmage vs. Eagles',
         ),
         const EventDraft(
           timeZone: zone,

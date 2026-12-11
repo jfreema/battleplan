@@ -19,6 +19,7 @@ import {
 import { groupMemberId } from '../shared/ids.js';
 import { quotaBytesOf } from '../teams/storage.js';
 import { deleteEventAssignments } from './assignments.js';
+import { hasGameFields } from './event_type.js';
 import {
   addDays,
   dateInZone,
@@ -193,9 +194,9 @@ const DIRECT_FIELDS = [
 const TIME_FIELDS = ['allDay', 'startAt', 'endAt', 'startDate', 'endDate', 'timeZone'] as const;
 const TIME_OVERRIDE = 'startAt';
 
-/** Game fields only on games, and no times on all-day events (SCHED-3). */
+/** Game fields only on games and scrimmages (#183), and no times on all-day events (SCHED-3). */
 export function normalizeTemplate<T extends TemplateInput>(t: T): T {
-  const game = t.type === 'game';
+  const game = hasGameFields(t.type);
   return {
     ...t,
     title: t.title.trim(),

@@ -68,7 +68,9 @@ export interface Converted {
  * The type, title, opponent, and home or away a feed's title stands for.
  * "Thunder vs. Eagles" and "vs Eagles (Home)" are home games against the
  * Eagles; "@ Eagles" is away. Games take the app's own titles ("vs.
- * Eagles", "@ Eagles"). Words pick the other types; anything else is Other.
+ * Eagles", "@ Eagles"), and a title that says scrimmage is a scrimmage
+ * (#183), titled as the app titles one ("Scrimmage vs. Eagles"). Words pick
+ * the other types; anything else is Other.
  */
 export function classify(summary: string): {
   type: EventType;
@@ -77,11 +79,16 @@ export function classify(summary: string): {
   homeAway: HomeAway | null;
 } {
   const s = summary.replace(/\s+/g, ' ').trim();
+  const scrimmage = /\bscrimmages?\b/i.test(s);
   const versus = /(?:^|\s)(?:vs\.?|versus|v\.)\s+(.+)$/i.exec(s);
   const at = /(?:^|\s)@\s*(.+)$/.exec(s);
   const match = versus ?? at;
   if (match) {
-    let opponent = match[1].trim();
+    // "vs Eagles (Scrimmage)": the word says what it is, not who it's against.
+    let opponent = match[1]
+      .replace(/\(?\bscrimmages?\b\)?/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     let homeAway: HomeAway = versus ? 'home' : 'away';
     const side = /\s*\((home|away)\)\s*$/i.exec(opponent);
     if (side) {
@@ -90,19 +97,24 @@ export function classify(summary: string): {
     }
     opponent = opponent.slice(0, Limits.opponentMax).trim();
     if (opponent) {
-      return { type: 'game', title: `${homeAway === 'away' ? '@' : 'vs.'} ${opponent}`, opponent, homeAway };
+      const title = `${homeAway === 'away' ? '@' : 'vs.'} ${opponent}`;
+      return scrimmage
+        ? { type: 'scrimmage', title: `Scrimmage ${title}`, opponent, homeAway }
+        : { type: 'game', title, opponent, homeAway };
     }
   }
   const title = (s || 'Event').slice(0, Limits.eventTitleMax).trim();
-  const type: EventType = /\b(practice|training|workout|clinic|tryouts?)\b/i.test(s)
-    ? 'practice'
-    : /\b(games?|scrimmage|match|tournaments?|tourneys?|doubleheader|double header|playoffs?)\b/i.test(s)
-      ? 'game'
-      : /\bmeeting\b/i.test(s)
-        ? 'meeting'
-        : /\b(party|banquet|picnic|dinner|celebration|social|cookout|bbq|barbecue)\b/i.test(s)
-          ? 'social'
-          : 'other';
+  const type: EventType = scrimmage
+    ? 'scrimmage'
+    : /\b(practice|training|workout|clinic|tryouts?)\b/i.test(s)
+      ? 'practice'
+      : /\b(games?|match|tournaments?|tourneys?|doubleheader|double header|playoffs?)\b/i.test(s)
+        ? 'game'
+        : /\bmeeting\b/i.test(s)
+          ? 'meeting'
+          : /\b(party|banquet|picnic|dinner|celebration|social|cookout|bbq|barbecue)\b/i.test(s)
+            ? 'social'
+            : 'other';
   return { type, title, opponent: null, homeAway: null };
 }
 

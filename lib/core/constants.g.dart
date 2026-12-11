@@ -625,6 +625,7 @@ enum Reaction {
 
 enum EventType {
   game('game'),
+  scrimmage('scrimmage'),
   practice('practice'),
   meeting('meeting'),
   social('social'),

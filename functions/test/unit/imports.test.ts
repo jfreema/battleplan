@@ -165,6 +165,30 @@ describe('titles and places', () => {
     expect(classify('Thunder versus Hawks (Home)')).toMatchObject({ title: 'vs. Hawks', homeAway: 'home' });
   });
 
+  it('reads a scrimmage as one, titled as the app titles it (#183)', () => {
+    expect(classify('Scrimmage vs. Eagles')).toEqual({
+      type: 'scrimmage',
+      title: 'Scrimmage vs. Eagles',
+      opponent: 'Eagles',
+      homeAway: 'home',
+    });
+    expect(classify('Thunder scrimmage @ Comets')).toEqual({
+      type: 'scrimmage',
+      title: 'Scrimmage @ Comets',
+      opponent: 'Comets',
+      homeAway: 'away',
+    });
+    // The word after the opponent isn't part of the name.
+    expect(classify('vs Hawks (Scrimmage) (Away)')).toMatchObject({ type: 'scrimmage', opponent: 'Hawks', homeAway: 'away' });
+    expect(classify('vs Hawks Scrimmage')).toMatchObject({ title: 'Scrimmage vs. Hawks', opponent: 'Hawks' });
+    // No opponent: the title stays as written.
+    expect(classify('Scrimmage')).toEqual({ type: 'scrimmage', title: 'Scrimmage', opponent: null, homeAway: null });
+    expect(classify('Practice scrimmage')).toMatchObject({ type: 'scrimmage', title: 'Practice scrimmage' });
+    // Only the word itself: a game is still a game.
+    expect(classify('Fall scrimmages')).toMatchObject({ type: 'scrimmage' });
+    expect(classify('Game day')).toMatchObject({ type: 'game' });
+  });
+
   it('picks the other types from words, and keeps the title', () => {
     expect(classify('Practice')).toEqual({ type: 'practice', title: 'Practice', opponent: null, homeAway: null });
     expect(classify('Batting practice at the cages')).toMatchObject({ type: 'practice', title: 'Batting practice at the cages' });
@@ -282,7 +306,7 @@ describe('a feed to events', () => {
       parseIcs(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:x', 'DTSTART:20301020T180000', 'SUMMARY:Scrimmage', 'END:VEVENT', 'END:VCALENDAR'].join('\n')),
       { teamTimeZone: 'America/Denver', nowMs: NOW, includePast: false },
     );
-    expect(e).toMatchObject({ timeZone: 'America/Denver', startMs: at('2030-10-21T00:00:00Z'), endMs: at('2030-10-21T01:00:00Z'), type: 'game' });
+    expect(e).toMatchObject({ timeZone: 'America/Denver', startMs: at('2030-10-21T00:00:00Z'), endMs: at('2030-10-21T01:00:00Z'), type: 'scrimmage' });
   });
 
   it("takes the team's zone when the feed says only UTC", () => {

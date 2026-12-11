@@ -478,11 +478,11 @@ class GumdropColors extends ThemeExtension<GumdropColors> {
       onCard ? this : forScheme(scheme, onCard: true, shipped: shipped);
 
   /// The candy color that marks the event type, by the event type's name
-  /// (game, practice, meeting, social, other): in Boot Camp Mix (#85) red
-  /// games, blue practices and meetings, purple socials, and orange for
-  /// the rest.
+  /// (game, scrimmage, practice, meeting, social, other): in Boot Camp Mix
+  /// (#85) red games and scrimmages (#183), blue practices and meetings,
+  /// purple socials, and orange for the rest.
   GumdropAccent eventAccent(String type) => switch (type) {
-    'game' => tangerine,
+    'game' || 'scrimmage' => tangerine,
     'practice' => grape,
     'meeting' => blueRaspberry,
     'social' => bubblegum,

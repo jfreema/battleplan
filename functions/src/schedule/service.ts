@@ -229,14 +229,15 @@ export function locationLabel(location: EventView['location']): string {
   return placeWithNote(location);
 }
 
-/** "game", "practice", "meeting", or "event" for the new-event line. */
+/** "game", "scrimmage", "practice", "meeting", or "event" for the new-event line. */
 function typeWord(type: string | undefined): string {
-  return type === 'game' || type === 'practice' || type === 'meeting' ? type : 'event';
+  return type === 'game' || type === 'scrimmage' || type === 'practice' || type === 'meeting' ? type : 'event';
 }
 
 /**
  * "New game: vs. Eagles · Sat Oct 18, 10:00 AM" (NOTIF-5, NOTIF-2
- * eventCreated), or "New event: Tournament · Sat Oct 17" all day.
+ * eventCreated), "New scrimmage: Scrimmage @ Hawks · …" (#183), or "New
+ * event: Tournament · Sat Oct 17" all day.
  */
 export function eventCreatedBody(e: EventView): string {
   const day = eventDay(e).replace(',', '');

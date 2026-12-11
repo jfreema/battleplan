@@ -234,6 +234,8 @@ describe('links and the team copy', () => {
       updatedMs: START - 1000,
     });
     expect(calendarEventOf('e9', { ...doc, type: 'practice' }).arriveMinutesBefore).toBeNull();
+    // A scrimmage's too (#183).
+    expect(calendarEventOf('e9', { ...doc, type: 'scrimmage' }).arriveMinutesBefore).toBe(30);
     // The pin, so a place that's only a pin still prints (#149).
     const pinned = calendarEventOf('e9', { ...doc, location: { name: '', address: '', placeId: 'ChIJpin1' } });
     expect(pinned.location).toEqual({ name: '', address: '', placeId: 'ChIJpin1' });

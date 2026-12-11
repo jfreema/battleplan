@@ -271,7 +271,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 
   /// A type chip was picked. On a team the Title list follows it (a Social
   /// goes to Other), unless the list is on Other, where the title is the
-  /// person's own, and a scrimmage stays one under Game (#138).
+  /// person's own (#138).
   void _pickType(EventType type) => setState(() {
     _draft = _draft.copyWith(type: type);
     final choice = _choice;
@@ -280,20 +280,17 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   });
 
   /// A title was picked from the list (#138): it sets the type too
-  /// (Scrimmage is a Game). Other leaves a Social a Social, which has no
-  /// place of its own on the list.
+  /// (Scrimmage a Scrimmage, #183). Other leaves a Social a Social, which
+  /// has no place of its own on the list.
   void _pickTitle(TitleChoice choice) => setState(() {
     _choice = choice;
     if (choice == TitleChoice.other && _draft.type == EventType.social) return;
     _draft = _draft.copyWith(type: choice.type);
   });
 
-  /// [choice] as the Title list writes it.
+  /// [choice] as the Title list writes it: its type's name.
   static String _titleLabel(AppLocalizations l10n, TitleChoice choice) =>
-      switch (choice) {
-        TitleChoice.scrimmage => l10n.eventTitleScrimmage,
-        _ => typeLabel(l10n, choice.type),
-      };
+      typeLabel(l10n, choice.type);
 
   void _setRepeat(RepeatRule Function(RepeatRule r) change) =>
       _set((d) => d.copyWith(repeat: change(d.repeat ?? const RepeatRule())));
@@ -747,7 +744,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     ],
                   ),
                   const SizedBox(height: Space.lg),
-                  if (d.isGame) ...[
+                  // A game's and a scrimmage's (#183).
+                  if (d.hasGameFields) ...[
                     TextField(
                       controller: _opponent,
                       focusNode: _opponentFocus,
@@ -943,7 +941,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     trailing: const Icon(AppIcons.edit),
                     onTap: () => unawaited(_pickTimeZone()),
                   ),
-                  if (d.isGame)
+                  // When to get there, on a game or a scrimmage (#183).
+                  if (d.hasGameFields)
                     DropdownButtonFormField<int?>(
                       initialValue: d.arriveMinutesBefore,
                       isExpanded: true,

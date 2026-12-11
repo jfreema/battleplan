@@ -19,6 +19,7 @@ import {
   type Recurrence,
 } from '../../src/schedule/recurrence.js';
 import { followingRule, normalizeTemplate, SaveSeriesInput } from '../../src/schedule/series.js';
+import { hasGameFields } from '../../src/schedule/event_type.js';
 import {
   audienceOf,
   cancelCardId,
@@ -217,6 +218,9 @@ describe('notification wording (NOTIF-5)', () => {
     // The SPEC's own example (NOTIF-5).
     const game = view({ type: 'game', title: 'vs. Eagles', startMs: Date.parse('2026-10-17T15:00:00Z') });
     expect(eventCreatedBody(game)).toBe('New game: vs. Eagles · Sat Oct 17, 10:00 AM');
+    // A scrimmage says it's one (#183).
+    const scrimmage = view({ type: 'scrimmage', title: 'Scrimmage @ Hawks', startMs: Date.parse('2026-10-17T15:00:00Z') });
+    expect(eventCreatedBody(scrimmage)).toBe('New scrimmage: Scrimmage @ Hawks · Sat Oct 17, 10:00 AM');
   });
 
   it('never shifts an all-day event to another day', () => {
@@ -927,6 +931,24 @@ describe('saveEventSeries input', () => {
     if (parsed.action !== 'create') throw new Error('expected a create');
     const t = normalizeTemplate(parsed.template);
     expect(t).toMatchObject({ startTime: null, endTime: null, opponent: null, homeAway: null, arriveMinutesBefore: null });
+  });
+
+  it('keeps game fields on games and scrimmages, and only those (#183)', () => {
+    const withGameFields = { ...template, opponent: ' Eagles ', homeAway: 'away', arriveMinutesBefore: 30 };
+    for (const type of ['game', 'scrimmage'] as const) {
+      const parsed = SaveSeriesInput.parse({ action: 'create', groupId: 'g', recurrence, template: { ...withGameFields, type } });
+      if (parsed.action !== 'create') throw new Error('expected a create');
+      expect(normalizeTemplate(parsed.template)).toMatchObject({ opponent: 'Eagles', homeAway: 'away', arriveMinutesBefore: 30 });
+    }
+    for (const type of ['practice', 'meeting', 'social', 'other'] as const) {
+      const parsed = SaveSeriesInput.parse({ action: 'create', groupId: 'g', recurrence, template: { ...withGameFields, type } });
+      if (parsed.action !== 'create') throw new Error('expected a create');
+      expect(normalizeTemplate(parsed.template)).toMatchObject({ opponent: null, homeAway: null, arriveMinutesBefore: null });
+    }
+    expect(hasGameFields('scrimmage')).toBe(true);
+    expect(hasGameFields('game')).toBe(true);
+    expect(hasGameFields('practice')).toBe(false);
+    expect(hasGameFields(undefined)).toBe(false);
   });
 
   it("keeps a place's Google Maps pin, and writes none when there isn't one (#145)", () => {

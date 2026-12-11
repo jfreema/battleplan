@@ -17,7 +17,8 @@ mixin _$Event {
 
  EventId get id; GroupId get groupId; EventType get type; String get title; DateTime get startAt; DateTime get endAt; String get timeZone; String get createdBy;/// The form's Notes; '' when none.
  String get description; EventLocation? get location; bool get allDay;/// 'YYYY-MM-DD', set only on all-day events. [endDate] is the last day.
- String? get startDate; String? get endDate;/// Games only (SCHED-3): "Arrive 30 min early".
+ String? get startDate; String? get endDate;/// Games and scrimmages only ([EventTypeGameFields], SCHED-3):
+/// "Arrive 30 min early".
  int? get arriveMinutesBefore; String? get opponent; HomeAway? get homeAway; bool get rsvpEnabled; DateTime? get rsvpDeadline;/// Minutes before the start, from [reminderOffsetsMinutes] (SCHED-8).
  List<int> get reminderOffsets; bool get notifyTeam;/// Whether its card went in the chat when it was made (SCHED-3). Off
 /// unless set, as the server reads it.
@@ -306,7 +307,8 @@ class _Event extends Event {
 /// 'YYYY-MM-DD', set only on all-day events. [endDate] is the last day.
 @override final  String? startDate;
 @override final  String? endDate;
-/// Games only (SCHED-3): "Arrive 30 min early".
+/// Games and scrimmages only ([EventTypeGameFields], SCHED-3):
+/// "Arrive 30 min early".
 @override final  int? arriveMinutesBefore;
 @override final  String? opponent;
 @override final  HomeAway? homeAway;

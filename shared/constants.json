@@ -208,6 +208,7 @@
     ],
     "eventType": [
       "game",
+      "scrimmage",
       "practice",
       "meeting",
       "social",

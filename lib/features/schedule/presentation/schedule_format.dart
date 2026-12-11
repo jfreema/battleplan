@@ -19,17 +19,20 @@ export 'package:battleplan/core/text_lists.dart' show joinAnd;
 
 String typeLabel(AppLocalizations l10n, EventType type) => switch (type) {
   EventType.game => l10n.eventTypeGame,
+  EventType.scrimmage => l10n.eventTypeScrimmage,
   EventType.practice => l10n.eventTypePractice,
   EventType.meeting => l10n.eventTypeMeeting,
   EventType.social => l10n.eventTypeSocial,
   EventType.other => l10n.eventTypeOther,
 };
 
-/// The event-type color from the theme (ARCH §5.5).
+/// The event-type color from the theme (ARCH §5.5). A scrimmage takes the
+/// game's (#183), so every scheme and every team's theme colors it with no
+/// new color to pick.
 Color typeColor(BuildContext context, EventType type) {
   final c = AppColors.of(context);
   return switch (type) {
-    EventType.game => c.game,
+    EventType.game || EventType.scrimmage => c.game,
     EventType.practice => c.practice,
     EventType.meeting => c.meeting,
     EventType.social => c.social,
@@ -37,15 +40,15 @@ Color typeColor(BuildContext context, EventType type) {
   };
 }
 
-/// The event type's candy (Gumdrop Pop): games tangerine, practices grape,
-/// meetings blue raspberry, socials mint, other events bubblegum, the same
-/// as [typeColor].
+/// The event type's candy (Gumdrop Pop): games and scrimmages tangerine,
+/// practices grape, meetings blue raspberry, socials mint, other events
+/// bubblegum, the same as [typeColor].
 GumdropAccent typeAccent(BuildContext context, EventType type) {
   final g = GumdropColors.of(context);
   // Boot Camp Mix (#85): red games, blue practices and meetings, purple
   // socials, orange for anything else.
   return switch (type) {
-    EventType.game => g.tangerine,
+    EventType.game || EventType.scrimmage => g.tangerine,
     EventType.practice => g.grape,
     EventType.meeting => g.blueRaspberry,
     EventType.social => g.bubblegum,
@@ -53,16 +56,17 @@ GumdropAccent typeAccent(BuildContext context, EventType type) {
   };
 }
 
-/// An event's kind as its tag says it: "Game · Home", "Practice" (#85,
-/// SPEC §5.4.5).
+/// An event's kind as its tag says it: "Game · Home", "Scrimmage · Away",
+/// "Practice" (#85, SPEC §5.4.5).
 String eventKindLabel(AppLocalizations l10n, Event event) => [
   typeLabel(l10n, event.type),
-  if (event.isGame && event.homeAway == HomeAway.home) l10n.eventHome,
-  if (event.isGame && event.homeAway == HomeAway.away) l10n.eventAway,
+  if (event.hasGameFields && event.homeAway == HomeAway.home) l10n.eventHome,
+  if (event.hasGameFields && event.homeAway == HomeAway.away) l10n.eventAway,
 ].join(' · ');
 
 IconData typeIcon(EventType type) => switch (type) {
   EventType.game => AppIcons.game,
+  EventType.scrimmage => AppIcons.scrimmage,
   EventType.practice => AppIcons.practice,
   EventType.meeting => AppIcons.meeting,
   EventType.social => AppIcons.social,
@@ -292,10 +296,11 @@ String weekdaysText(AppLocalizations l10n, List<int> days) => joinAnd(l10n, [
   for (final d in [...days]..sort()) weekdayShort(l10n, d),
 ]);
 
-/// "24 practices", "1 game" (SCHED-3).
+/// "24 practices", "1 game", "3 scrimmages" (SCHED-3).
 String eventCount(AppLocalizations l10n, EventType type, int count) =>
     switch (type) {
       EventType.game => l10n.countGames(count),
+      EventType.scrimmage => l10n.countScrimmages(count),
       EventType.practice => l10n.countPractices(count),
       EventType.meeting => l10n.countMeetings(count),
       EventType.social => l10n.countSocials(count),

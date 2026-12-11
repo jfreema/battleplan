@@ -10,6 +10,7 @@ import { db } from '../shared/admin.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { appUrl } from '../links/service.js';
 import { TEAM_ROLES, requireOpenTeam, roleOf, teamMembershipsOf } from '../shared/roles.js';
+import { hasGameFields } from '../schedule/event_type.js';
 import { buildCalendar, type CalendarEvent, type FeedEvent } from './ics.js';
 
 const HOUR_MS = 3_600_000;
@@ -180,7 +181,8 @@ export function calendarEventOf(id: string, d: DocumentData): CalendarEvent {
         }
       : null,
     description: String(d.description ?? ''),
-    arriveMinutesBefore: d.type === 'game' ? arrive : null,
+    // A game's or a scrimmage's "Arrive 30 minutes early." (#183).
+    arriveMinutesBefore: hasGameFields(d.type) ? arrive : null,
     canceled: d.canceledAt != null,
     updatedMs: msOf(d.updatedAt),
   };

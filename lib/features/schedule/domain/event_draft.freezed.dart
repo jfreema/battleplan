@@ -15,8 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$EventDraft {
 
- String get timeZone; EventType get type;/// Left blank, a game becomes "vs. Opponent" and a Practice, Meeting
-/// or Social its type's name (see [effectiveTitle]).
+ String get timeZone; EventType get type;/// Left blank, a game becomes "vs. Opponent", a scrimmage "Scrimmage
+/// vs. Opponent", and a Practice, Meeting or Social its type's name
+/// (see [effectiveTitle]).
  String get title; String get description; String get locationName; String get locationAddress;/// The Google Maps place the event is pinned to (#145), or null.
  String? get locationPlaceId;/// Where exactly, once there ("Field 4", #163); kept only with a place.
  String get locationNote; bool get allDay;/// Empty on a duplicate until picked (SCHED-3 Duplicate).
@@ -274,8 +275,9 @@ class _EventDraft extends EventDraft {
 
 @override final  String timeZone;
 @override@JsonKey() final  EventType type;
-/// Left blank, a game becomes "vs. Opponent" and a Practice, Meeting
-/// or Social its type's name (see [effectiveTitle]).
+/// Left blank, a game becomes "vs. Opponent", a scrimmage "Scrimmage
+/// vs. Opponent", and a Practice, Meeting or Social its type's name
+/// (see [effectiveTitle]).
 @override@JsonKey() final  String title;
 @override@JsonKey() final  String description;
 @override@JsonKey() final  String locationName;

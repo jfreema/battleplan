@@ -72,6 +72,9 @@ void main() {
 
   /// On a team a title is typed under Other, in its own box (#138).
   final titleBox = find.widgetWithText(TextField, 'What is it?');
+
+  /// A game's or a scrimmage's Arrival list (#183).
+  final arrival = find.byType(DropdownButtonFormField<int?>);
   Future<void> typeTitle(WidgetTester tester, String text) async {
     await pickTitle(tester, 'Other');
     await tester.enterText(titleBox, text);
@@ -423,12 +426,53 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the type filter (SCHED-2)', (tester) async {
+    testWidgets("a scrimmage's pennant is the game's color, its kind is "
+        'spoken, and its page says when to arrive (#183)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openSchedule(
+        tester,
+        events: [
+          event(
+            's',
+            title: 'Scrimmage @ Hawks',
+            type: EventType.scrimmage,
+          ).copyWith(
+            opponent: 'Hawks',
+            homeAway: HomeAway.away,
+            arriveMinutesBefore: 45,
+          ),
+        ],
+      );
+      expect(find.bySemanticsLabel(RegExp('Scrimmage, ')), findsOneWidget);
+      final pennant = tester.widget<DatePennant>(find.byType(DatePennant));
+      expect(
+        pennant.color,
+        GumdropColors.of(tester.element(find.byType(DatePennant)))
+            .tangerine
+            .face,
+      );
+      semantics.dispose();
+      await openDetails(tester, 'Scrimmage @ Hawks');
+      expect(find.text('Arrive 45 min early'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp('Scrimmage · Away', caseSensitive: false)),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('the type filter (SCHED-2); a scrimmage is with the games '
+        '(#183)', (tester) async {
       await openSchedule(
         tester,
         events: [
           event('g', title: 'vs. Eagles', type: EventType.game),
           event('p', days: 2),
+          event(
+            's',
+            days: 3,
+            title: 'Scrimmage @ Hawks',
+            type: EventType.scrimmage,
+          ),
         ],
       );
       // One filter icon opens the sheet, and its dot shows a filter is on.
@@ -439,6 +483,7 @@ void main() {
       await tester.tap(find.byType(ModalBarrier).last);
       await tester.pumpAndSettle();
       expect(find.text('vs. Eagles'), findsOneWidget);
+      expect(find.text('Scrimmage @ Hawks'), findsOneWidget);
       expect(find.text('Practice'), findsNothing);
       final semantics = tester.ensureSemantics();
       expect(
@@ -1965,12 +2010,15 @@ void main() {
         expect(saved.type, EventType.game);
       });
 
-      testWidgets('a Scrimmage is a game, named with its opponent', (
-        tester,
-      ) async {
+      testWidgets('a Scrimmage is its own type, with an opponent, home or '
+          'away, and an arrival time, as a game has (#183)', (tester) async {
         final rsvps = await newEvent(tester);
+        // A practice has none of them.
+        expect(find.widgetWithText(TextField, 'Opponent'), findsNothing);
+        expect(arrival, findsNothing);
         await pickTitle(tester, 'Scrimmage');
-        expect(chipOn(tester, 'Game'), isTrue);
+        expect(chipOn(tester, 'Scrimmage'), isTrue);
+        expect(chipOn(tester, 'Game'), isFalse);
         await tester.enterText(
           find.widgetWithText(TextField, 'Opponent'),
           'Eagles',
@@ -1978,12 +2026,36 @@ void main() {
         await tester.tap(find.text('Away'));
         await tester.pumpAndSettle();
         expect(find.text('Shows as “Scrimmage @ Eagles”'), findsOneWidget);
-        // Tapping Game again keeps it a scrimmage.
-        await tester.tap(typeChip('Game'));
+        await tester.ensureVisible(arrival);
+        await tester.tap(arrival);
         await tester.pumpAndSettle();
-        expect(titlePicked(tester), TitleChoice.scrimmage);
+        await tester.tap(find.text('Arrive 30 min early').last);
+        await tester.pumpAndSettle();
         final saved = await save(tester, rsvps);
         expect(saved.title, 'Scrimmage @ Eagles');
+        expect(saved.type, EventType.scrimmage);
+        expect(saved.opponent, 'Eagles');
+        expect(saved.homeAway, HomeAway.away);
+        expect(saved.arriveMinutesBefore, 30);
+      });
+
+      testWidgets('the Scrimmage chip picks Scrimmage on the list, and '
+          'Game picks Game, keeping the opponent (#183)', (tester) async {
+        final rsvps = await newEvent(tester);
+        await tester.tap(typeChip('Scrimmage'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.scrimmage);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Opponent'),
+          'Eagles',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Shows as “Scrimmage vs. Eagles”'), findsOneWidget);
+        await tester.tap(typeChip('Game'));
+        await tester.pumpAndSettle();
+        expect(titlePicked(tester), TitleChoice.game);
+        final saved = await save(tester, rsvps);
+        expect(saved.title, 'vs. Eagles');
         expect(saved.type, EventType.game);
         expect(saved.opponent, 'Eagles');
       });
@@ -2042,7 +2114,7 @@ void main() {
           'e2',
           days: 2,
           title: 'Scrimmage vs. Eagles',
-          type: EventType.game,
+          type: EventType.scrimmage,
         ).copyWith(opponent: 'Eagles');
         final rsvps = await openSchedule(
           tester,
@@ -2084,6 +2156,7 @@ void main() {
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
         expect(rsvps.events.events['e2']!.title, 'Scrimmage vs. Hawks');
+        expect(rsvps.events.events['e2']!.type, EventType.scrimmage);
       });
     });
 

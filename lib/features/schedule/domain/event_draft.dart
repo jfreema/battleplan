@@ -17,8 +17,9 @@ abstract class EventDraft with _$EventDraft {
     required String timeZone,
     @Default(EventType.practice) EventType type,
 
-    /// Left blank, a game becomes "vs. Opponent" and a Practice, Meeting
-    /// or Social its type's name (see [effectiveTitle]).
+    /// Left blank, a game becomes "vs. Opponent", a scrimmage "Scrimmage
+    /// vs. Opponent", and a Practice, Meeting or Social its type's name
+    /// (see [effectiveTitle]).
     @Default('') String title,
     @Default('') String description,
     @Default('') String locationName,
@@ -99,9 +100,11 @@ abstract class EventDraft with _$EventDraft {
     // changing the opponent changes a game's title ("duplicate last week's
     // game, change the date and opponent", SCHED-3 acceptance), and
     // changing a "Practice" to a Meeting makes it "Meeting".
-    final auto = event.isGame
-        ? autoGameTitle(event.opponent ?? '', event.homeAway)
-        : autoTypeTitle(event.type);
+    final auto = autoEventTitle(
+      event.type,
+      event.opponent ?? '',
+      event.homeAway,
+    );
     final autoTitle = auto.isNotEmpty && event.title.trim() == auto;
     return EventDraft(
       timeZone: event.timeZone,
@@ -139,7 +142,9 @@ abstract class EventDraft with _$EventDraft {
     );
   }
 
-  bool get isGame => type == EventType.game;
+  /// A game or a scrimmage, with an opponent, home or away, and an
+  /// arrival time (#183).
+  bool get hasGameFields => type.hasGameFields;
 
   /// The title as saved: what was typed, or else [autoTitle].
   String get effectiveTitle {
@@ -148,11 +153,11 @@ abstract class EventDraft with _$EventDraft {
   }
 
   /// What a blank title saves as, which the Title field shows as its hint:
-  /// "vs. Eagles" / "@ Eagles" for a game with an opponent, the type's
-  /// name for a Practice, Meeting or Social (#17), and nothing for Other,
-  /// which needs one typed.
-  String get autoTitle =>
-      isGame ? autoGameTitle(opponent, homeAway) : autoTypeTitle(type);
+  /// "vs. Eagles" / "@ Eagles" for a game with an opponent, "Scrimmage vs.
+  /// Eagles" or "Scrimmage" for a scrimmage (#183), the type's name for a
+  /// Practice, Meeting or Social (#17), and nothing for Other, which needs
+  /// one typed.
+  String get autoTitle => autoEventTitle(type, opponent, homeAway);
 
   /// The RSVP deadline as saved: the one picked, or on a duplicate the
   /// original's, as far before this date. Null without either.
@@ -261,9 +266,11 @@ abstract class EventDraft with _$EventDraft {
     startTime: allDay ? null : hhmm(startMinutes),
     endTime: allDay ? null : hhmm(endMinutes),
     timeZone: timeZone,
-    arriveMinutesBefore: isGame ? arriveMinutesBefore : null,
-    opponent: isGame && opponent.trim().isNotEmpty ? opponent.trim() : null,
-    homeAway: isGame ? homeAway : null,
+    arriveMinutesBefore: hasGameFields ? arriveMinutesBefore : null,
+    opponent: hasGameFields && opponent.trim().isNotEmpty
+        ? opponent.trim()
+        : null,
+    homeAway: hasGameFields ? homeAway : null,
     rsvpEnabled: rsvpEnabled,
     reminderOffsets: allDay
         ? allDayReminders(reminderOffsets)
@@ -289,7 +296,7 @@ abstract class EventDraft with _$EventDraft {
         tooLong(locationNote, Limits.locationNoteMax)) {
       return DraftProblem.location;
     }
-    if (isGame && tooLong(opponent, Limits.opponentMax)) {
+    if (hasGameFields && tooLong(opponent, Limits.opponentMax)) {
       return DraftProblem.opponent;
     }
     if (date == null) return DraftProblem.date;
@@ -315,7 +322,9 @@ abstract class EventDraft with _$EventDraft {
 /// request 2026-12-01; SCHED-3): Practice, Game, Scrimmage, Meeting, or
 /// Other, which shows a box to type it. A group's events keep the typed
 /// title. Each choice is a type and a title, both saved as they always
-/// were: nothing new is stored.
+/// were: nothing new is stored. Since #183 Scrimmage is a type of its own;
+/// before, it was a Game titled "Scrimmage vs. Eagles", and those stay
+/// games.
 enum TitleChoice {
   practice,
   game,
@@ -323,11 +332,12 @@ enum TitleChoice {
   meeting,
   other;
 
-  /// The type picking this sets. A scrimmage is a game: it has an
-  /// opponent, home or away, and an arrival time, and counts with Games.
+  /// The type picking this sets. A scrimmage is its own type (#183), with
+  /// an opponent, home or away, and an arrival time, as a game has.
   EventType get type => switch (this) {
     practice => EventType.practice,
-    game || scrimmage => EventType.game,
+    game => EventType.game,
+    scrimmage => EventType.scrimmage,
     meeting => EventType.meeting,
     other => EventType.other,
   };
@@ -337,21 +347,21 @@ enum TitleChoice {
   static TitleChoice forType(EventType type) => switch (type) {
     EventType.practice => practice,
     EventType.game => game,
+    EventType.scrimmage => scrimmage,
     EventType.meeting => meeting,
     EventType.social || EventType.other => other,
   };
 
   /// The title this saves with [opponent], as [EventDraft.title]: empty
   /// where the draft titles itself ("Practice", "Meeting", a game's "vs.
-  /// Eagles"), "Game" for a game without an opponent yet, and "Scrimmage",
-  /// "Scrimmage vs. Eagles" or "Scrimmage @ Eagles". [typed] for Other.
-  /// Saved as text, so in English, as [autoTypeTitle]'s are.
+  /// Eagles", a scrimmage's "Scrimmage vs. Eagles" or "Scrimmage"), and
+  /// "Game" for a game without an opponent yet. [typed] for Other. Saved
+  /// as text, so in English, as [autoTypeTitle]'s are.
   String titleWith(String opponent, HomeAway? homeAway, {String typed = ''}) {
     final versus = autoGameTitle(opponent, homeAway);
     return switch (this) {
-      practice || meeting => '',
+      practice || scrimmage || meeting => '',
       game => versus.isEmpty ? 'Game' : '',
-      scrimmage => versus.isEmpty ? 'Scrimmage' : 'Scrimmage $versus',
       other => typed,
     };
   }

@@ -930,8 +930,8 @@ service cloud.firestore {
             || (isMember(e.groupId) && e.createdBy == uid()));
     }
 
-    // An event's own fields (SCHED-3, ARCH §6.2). Game fields only on games;
-    // all-day events carry their dates, timed ones none.
+    // An event's own fields (SCHED-3, ARCH §6.2). Game fields only on games
+    // and scrimmages (#183); all-day events carry their dates, timed ones none.
     function validEvent(e) {
       return e.keys().hasOnly(['groupId', 'type', 'title', 'description', 'location', 'allDay',
             'startAt', 'endAt', 'startDate', 'endDate', 'timeZone', 'arriveMinutesBefore',
@@ -939,7 +939,7 @@ service cloud.firestore {
             'notifyTeam', 'postToChat', 'seriesId', 'seriesDate', 'seriesOverrides', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'canceledAt', 'canceledBy', 'cancelNotify',
             'cancelPost', 'cancelNote', 'quietChangeAt', 'createdBy', 'createdAt', 'updatedAt'])
-        && e.type in ['game', 'practice', 'meeting', 'social', 'other']
+        && e.type in ['game', 'scrimmage', 'practice', 'meeting', 'social', 'other']
         && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 100
         && e.description is string && e.description.size() <= 2000
         && validLocation(e.get('location', null))
@@ -982,11 +982,14 @@ service cloud.firestore {
             && (l.get('name', '').size() > 0 || l.get('address', '').size() > 0
                 || l.get('placeId', null) != null));
     }
+    // An opponent, home or away, and an arrival time: a game's and a
+    // scrimmage's (#183), and no other type's.
     function gameFieldsOk(e) {
       let arrive = e.get('arriveMinutesBefore', null);
       let opponent = e.get('opponent', null);
       let homeAway = e.get('homeAway', null);
-      return (e.type == 'game' || (arrive == null && opponent == null && homeAway == null))
+      return (e.type == 'game' || e.type == 'scrimmage'
+          || (arrive == null && opponent == null && homeAway == null))
         && (arrive == null || (arrive is int && arrive >= 0 && arrive <= 240))
         && (opponent == null || (opponent is string && opponent.size() <= 60))
         && (homeAway == null || homeAway in ['home', 'away']);

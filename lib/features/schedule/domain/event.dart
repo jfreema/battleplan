@@ -4,7 +4,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'event.freezed.dart';
 
-/// A game, practice, or other event on a team's schedule (ARCH §6.2
+/// A game, scrimmage, practice, or other event on a team's schedule (ARCH §6.2
 /// `events`, SCHED-3). Times are instants; [timeZone] says where the
 /// wall-clock time was set. All-day events also carry their dates, which
 /// never shift with the viewer's zone (SCHED-9).
@@ -29,7 +29,8 @@ abstract class Event with _$Event {
     String? startDate,
     String? endDate,
 
-    /// Games only (SCHED-3): "Arrive 30 min early".
+    /// Games and scrimmages only ([EventTypeGameFields], SCHED-3):
+    /// "Arrive 30 min early".
     int? arriveMinutesBefore,
     String? opponent,
     HomeAway? homeAway,
@@ -92,7 +93,9 @@ abstract class Event with _$Event {
   bool cancelPostsByDefault(DateTime now) =>
       endAt.isAfter(now) && startAt.difference(now) <= cancelPostWithin;
 
-  bool get isGame => type == EventType.game;
+  /// A game or a scrimmage: it has an opponent, home or away, and an
+  /// arrival time (#183).
+  bool get hasGameFields => type.hasGameFields;
 
   bool get inSeries => seriesId != null;
 
@@ -171,16 +174,27 @@ abstract class RsvpCounts with _$RsvpCounts {
   };
 }
 
+/// The types played against another team (#183, owner's request
+/// 2026-12-11: "Add an event type to teams. Scrimmage which is similar to
+/// a game and there should also be an arrival time option just like games
+/// have."). A game and a scrimmage each have an opponent, home or away,
+/// and an arrival time; the rules keep those off every other type
+/// (`gameFieldsOk`), and the server's `hasGameFields` says the same.
+extension EventTypeGameFields on EventType {
+  bool get hasGameFields =>
+      this == EventType.game || this == EventType.scrimmage;
+}
+
 /// Which kinds of events the schedule shows (SCHED-2's filter).
 enum EventFilter {
   games,
   practices,
   other;
 
-  /// The filter an event falls under: meetings, socials, and other events
-  /// are all "Other".
+  /// The filter an event falls under: a scrimmage is with the games
+  /// (#183), and meetings, socials, and other events are all "Other".
   static EventFilter of(EventType type) => switch (type) {
-    EventType.game => games,
+    EventType.game || EventType.scrimmage => games,
     EventType.practice => practices,
     _ => other,
   };
@@ -194,18 +208,38 @@ String autoGameTitle(String opponent, HomeAway? homeAway) {
   return homeAway == HomeAway.away ? '@ $o' : 'vs. $o';
 }
 
-/// The title a Practice, Meeting or Social left blank saves with: its
-/// type's name, as the schedule writes it (SCHED-3; #17, 2026-11-16: until
-/// then Save asked for a title, and said so out of sight). A game titles
-/// itself from its opponent ([autoGameTitle]); Other still needs one
-/// typed, so it's empty. Saved as text, so in English, as the type names
-/// are.
+/// "Scrimmage vs. Eagles", "Scrimmage @ Eagles", or "Scrimmage" without an
+/// opponent: the title a scrimmage gets when it's left blank (#183), as
+/// the Title list's Scrimmage named one since #138, so a calendar or a
+/// push that shows only the title still says it's a scrimmage.
+String autoScrimmageTitle(String opponent, HomeAway? homeAway) {
+  final versus = autoGameTitle(opponent, homeAway);
+  return versus.isEmpty ? 'Scrimmage' : 'Scrimmage $versus';
+}
+
+/// The title a Practice, Scrimmage, Meeting or Social left blank saves
+/// with: its type's name, as the schedule writes it (SCHED-3; #17,
+/// 2026-11-16: until then Save asked for a title, and said so out of
+/// sight). A game titles itself from its opponent ([autoGameTitle]), and
+/// so does a scrimmage that has one ([autoScrimmageTitle]); Other still
+/// needs one typed, so it's empty. Saved as text, so in English, as the
+/// type names are.
 String autoTypeTitle(EventType type) => switch (type) {
   EventType.practice => 'Practice',
+  EventType.scrimmage => 'Scrimmage',
   EventType.meeting => 'Meeting',
   EventType.social => 'Social',
   EventType.game || EventType.other => '',
 };
+
+/// What a blank title saves as for [type]: a game's or a scrimmage's from
+/// its opponent, any other type's from [autoTypeTitle].
+String autoEventTitle(EventType type, String opponent, HomeAway? homeAway) =>
+    switch (type) {
+      EventType.game => autoGameTitle(opponent, homeAway),
+      EventType.scrimmage => autoScrimmageTitle(opponent, homeAway),
+      _ => autoTypeTitle(type),
+    };
 
 /// How near an event has to be for canceling it to offer the chat first
 /// (#171).

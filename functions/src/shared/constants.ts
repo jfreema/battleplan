@@ -268,7 +268,7 @@ export type MessageType = (typeof messageTypeValues)[number];
 export const reactionValues = ['like', 'love', 'dislike', 'laugh', 'fire', 'clap', 'party', 'hundred', 'pray', 'wow', 'sad', 'angry', 'baseball', 'basketball', 'soccer', 'trophy'] as const;
 export type Reaction = (typeof reactionValues)[number];
 
-export const eventTypeValues = ['game', 'practice', 'meeting', 'social', 'other'] as const;
+export const eventTypeValues = ['game', 'scrimmage', 'practice', 'meeting', 'social', 'other'] as const;
 export type EventType = (typeof eventTypeValues)[number];
 
 export const homeAwayValues = ['home', 'away'] as const;

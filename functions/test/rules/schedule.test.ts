@@ -143,6 +143,21 @@ describe('creating events (SCHED-3, Q12)', () => {
     await assertSucceeds(as('bob').doc('events/new2').set(fresh('bob')));
   });
 
+  it("takes a scrimmage with a game's fields (#183)", async () => {
+    await assertSucceeds(
+      create('alice', 'teamA', {
+        type: 'scrimmage',
+        title: 'Scrimmage @ Hawks',
+        opponent: 'Hawks',
+        homeAway: 'away',
+        arriveMinutesBefore: 45,
+      }),
+    );
+    await assertFails(as('alice').doc('events/s2').set(fresh('alice', 'teamA', { type: 'scrimmage', arriveMinutesBefore: 241 })));
+    await assertFails(as('alice').doc('events/s3').set(fresh('alice', 'teamA', { type: 'scrimmage', opponent: 'x'.repeat(61) })));
+    await assertFails(as('alice').doc('events/s4').set(fresh('alice', 'teamA', { type: 'scrimmages' })));
+  });
+
   it('takes game fields, all-day dates, a deadline, and up to 6 reminders', async () => {
     await assertSucceeds(
       create('alice', 'teamA', {

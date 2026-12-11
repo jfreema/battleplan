@@ -21,7 +21,7 @@ export interface CalendarEvent {
    */
   location: { name: string; address: string; placeId?: string; note?: string } | null;
   description: string;
-  /** Games: how early to arrive, in minutes. */
+  /** Games and scrimmages: how early to arrive, in minutes. */
   arriveMinutesBefore: number | null;
   canceled: boolean;
   updatedMs: number;

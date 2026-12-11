@@ -205,8 +205,10 @@ abstract final class AppIcons {
   static const IconData birthday = Symbols.cake_rounded;
   static const IconData call = Symbols.call_rounded;
 
-  /// Event types (SCHED-1), next to their colors.
+  /// Event types (SCHED-1), next to their colors. A scrimmage has crossed
+  /// swords: a practice battle against another team (#183).
   static const IconData game = Symbols.sports_score_rounded;
+  static const IconData scrimmage = Symbols.swords_rounded;
   static const IconData practice = Symbols.directions_run_rounded;
   static const IconData meeting = Symbols.groups_rounded;
   static const IconData social = Symbols.celebration_rounded;
