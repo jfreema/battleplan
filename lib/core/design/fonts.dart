@@ -73,6 +73,10 @@ abstract final class AppFonts {
   /// titles.
   static double bubblySpacing(double? size) => (size ?? 20) * 0.01;
 
+  /// How tall the bubbly letters' capitals stand: 0.704 em (Lilita One's
+  /// own cap height), to place something by the top of a title's letters.
+  static const double bubblyCapHeight = 0.704;
+
   /// The tracking of a small label in the plain face's capitals ("NEXT
   /// UP"): 0.08 em.
   static double capsSpacing(double? size) => (size ?? 11) * 0.08;

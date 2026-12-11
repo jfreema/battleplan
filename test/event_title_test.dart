@@ -2,8 +2,14 @@
 // header too big", with "@ Springfield Isotopes" broken as "Springfie /
 // ld"): the title is big outlined bubbly letters (46 since Team Shirt,
 // #104; the stencil at 51 from #85), steps down for a long word, and never
-// breaks a word in two; "vs." or "@" stays with the first word; and "Who's
-// going" lets RSVP for a player go under it.
+// breaks a word in two; a longer one steps down to stay on a line while
+// it's big and on two from 29 down, and takes more only at its smallest
+// (#184, the owner 2026-12-11: "make the title of the event card take up
+// much less vertical space", and "the size of the text can be that big if
+// it's a short title but has to shrink as more characters are added");
+// under the countdown it starts lower, clear of it; "vs." or "@" stays
+// with the first word; and "Who's going" lets RSVP for a player go under
+// it.
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
@@ -45,7 +51,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The title's paragraph: "@ Springfield Isotopes".
+  /// The scene with [title] on its first event, a practice a week from
+  /// now when [soon] (so its page has the countdown), else years off.
+  List<Event> withTitle(String title, {bool soon = false}) {
+    final event = sceneEvent('e1', day: 14, title: title);
+    final start = DateTime.now().add(const Duration(days: 7));
+    return [
+      if (soon)
+        event.copyWith(
+          startAt: start,
+          endAt: start.add(const Duration(minutes: 90)),
+        )
+      else
+        event,
+      ...sceneEvents.skip(1),
+    ];
+  }
+
+  /// The page of the event titled [title], on a 390 px phone.
+  Future<void> openTitled(
+    WidgetTester tester,
+    String title, {
+    bool soon = false,
+  }) async {
+    await pumpTeam(
+      tester,
+      scheme: TeamScheme.army,
+      events: withTitle(title, soon: soon),
+    );
+    await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(title).first);
+    await tester.pumpAndSettle();
+  }
+
+  /// The title's paragraph: "@ Springfield Isotopes", by how it ends.
   RenderParagraph title(WidgetTester tester, String opponent) =>
       tester.renderObject<RenderParagraph>(
         find
@@ -113,6 +153,85 @@ void main() {
     expect(style?.fontFamily, 'Lilita One');
     // Never a heavier weight, which the engine would fake.
     expect(style?.fontWeight, FontWeight.w400);
+  });
+
+  testWidgets('a longer title steps down: on one line while it is big, on '
+      'two from 29 down (#184)', (tester) async {
+    // In the test font's 1 em letters, 342 across: 7 letters fit a line at
+    // 46, 8 at 40, 9 at 34, 11 at 29, 13 at 26 and 14 at 24.
+    for (final (name, size, lines) in [
+      ('Banquet', 46.0, 1),
+      ('Team day', 40.0, 1),
+      ('Photo day', 34.0, 1),
+      // Too long for a line at 34, and still on one at 29.
+      ('Team photos', 29.0, 1),
+      ('Spring team photos', 29.0, 2),
+      ('Coaches and parents meet', 26.0, 2),
+      ('Coaches and parents dinner', 24.0, 2),
+    ]) {
+      await openTitled(tester, name);
+      final p = title(tester, name.split(' ').last);
+      expect(p.text.style?.fontSize, size, reason: name);
+      final painter = painterOf(p);
+      expect(painter.computeLineMetrics(), hasLength(lines), reason: name);
+      painter.dispose();
+    }
+  });
+
+  testWidgets('a title too long for two lines is whole at the smallest '
+      'size, on the lines it needs (#184)', (tester) async {
+    const long = 'End of season party and awards night';
+    await openTitled(tester, long);
+    final p = title(tester, 'night');
+    expect(p.text.style?.fontSize, 24);
+    // Nothing cut off.
+    expect(p.text.toPlainText(), long);
+    expect(p.maxLines, isNull);
+    expect(p.didExceedMaxLines, isFalse);
+    final lines = painterOf(p);
+    expect(lines.computeLineMetrics(), hasLength(3));
+    lines.dispose();
+    // And still no word broken in two.
+    for (final word in long.split(' ')) {
+      final start = long.indexOf(word);
+      expect(lineOf(p, start + word.length - 1), lineOf(p, start));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('under the countdown a long first line starts lower, its '
+      'capitals 3 clear of the row, and a short title stays put (#184)', (
+    tester,
+  ) async {
+    // Where the title's top is under the tag.
+    Future<double> top(String name, {required bool soon}) async {
+      await openTitled(tester, name, soon: soon);
+      expect(find.text('IN 7 DAYS!'), soon ? findsOneWidget : findsNothing);
+      final tag = tester.getRect(find.byType(CampTag).first);
+      return title(tester, name.split(' ').last).localToGlobal(Offset.zero).dy -
+          tag.top;
+    }
+
+    // A short one ends left of the countdown: where it was.
+    expect(await top('Gym', soon: true), await top('Gym', soon: false));
+
+    // A long first line runs on under it, lifted by the turn.
+    const name = 'Spring team photos';
+    final plain = await top(name, soon: false);
+    final under = await top(name, soon: true);
+    expect(under, greaterThan(plain + 5));
+    // The capitals' top, in their outline, at the end of the first line,
+    // "Spring team" at 29: 3 under the countdown's row, which ends 1 under
+    // the starburst, with 2 more above the title.
+    final p = title(tester, 'photos');
+    final painter = painterOf(p);
+    final first = painter.computeLineMetrics().first;
+    painter.dispose();
+    final capitals = p.localToGlobal(
+      Offset(first.width, first.ascent - 0.704 * 29 - 29 * 0.06),
+    );
+    final burst = tester.getRect(find.byType(Starburst));
+    expect(capitals.dy, moreOrLessEquals(burst.bottom + 1 + 2 + 3, epsilon: 1));
   });
 
   testWidgets('RSVP for a player goes under "Who\'s going" when both '

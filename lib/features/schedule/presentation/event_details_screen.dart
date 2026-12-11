@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
@@ -596,16 +597,52 @@ class _Details extends ConsumerWidget {
 /// bubbly letters in a thick ink outline, turned a little (or the title
 /// alone), and when, in an ink-outlined box, bubbly too (Team Shirt, #104;
 /// the tag and the starburst keep the stencil). A long word steps the size
-/// down, so no word ever breaks in two (#74).
+/// down, so no word ever breaks in two (#74), and so does a longer title,
+/// to stay on a line or two and leave the screen to what's under it
+/// (#184).
 class _Hero extends StatelessWidget {
   const new({required this.event, required this.zone});
 
   final Event event;
   final String zone;
 
-  /// The title's sizes, largest first (#74: no word broken in two).
-  /// Nine tenths of the stencil's, as the bubbly letters are wider (#104).
-  static const titleSizes = [46.0, 40.0, 34.0, 29.0, 24.0];
+  /// The title's sizes, largest first (#74: no word broken in two). The
+  /// largest is nine tenths of the stencil's, as the bubbly letters are
+  /// wider (#104); 26 came with #184.
+  static const titleSizes = [46.0, 40.0, 34.0, 29.0, 26.0, 24.0];
+
+  /// The lines the title may take at [size] (#184, the owner 2026-12-11,
+  /// of "Scrimmage vs. CHEF middle school" at 46 on four lines of his
+  /// phone: "make the title of the event card take up much less vertical
+  /// space on the screen so that i dont have to scroll down as far to get
+  /// to the content", and then "the size of the text can be that big if
+  /// it's a short title but has to shrink as more characters are added"):
+  /// one while it's big, two from 29 down, so a longer title steps down
+  /// through [titleSizes] and is never much taller than a short one. Only
+  /// one too long for two lines at the smallest size takes more.
+  static int titleLines(double size) => size >= 34 ? 1 : 2;
+
+  /// How far the title is turned, 2 degrees up to the right.
+  static const double _titleTurn = 2 * math.pi / 180;
+
+  /// The room kept between the title's capitals and the row of the
+  /// countdown's starburst over them, whose spikes and lip hang a little
+  /// under it.
+  static const double _burstClear = 3;
+
+  /// The countdown's starburst: how wide, and how far it's turned, in
+  /// degrees (its right end the lower one).
+  static const double _burstWidth = 104;
+  static const double _burstTurn = 7;
+
+  /// The least room the tag takes at the left of the countdown's row
+  /// (three letters and its padding), so where the countdown can't be.
+  static const double _tagAtLeast = 40;
+
+  /// The opponent's crest, a ball this wide, and the room between it and
+  /// the title.
+  static const double _crestSize = 50;
+  static const double _crestGap = 13;
 
   @override
   Widget build(BuildContext context) {
@@ -613,6 +650,10 @@ class _Hero extends StatelessWidget {
     final c = GumdropColors.of(context);
     final opponent = event.hasGameFields ? event.opponent?.trim() ?? '' : '';
     final soon = _soonLabel(l10n, event, zone);
+    final ended = event.endedBefore(DateTime.now());
+    // The countdown's starburst fills the tag's row down to the title;
+    // Canceled and Ended, small pills, leave room under them.
+    final countdown = !event.isCanceled && !ended && soon != null;
     final eyebrow = eventKindLabel(l10n, event);
     final strike = event.isCanceled ? TextDecoration.lineThrough : null;
     // The crest only for a title that's the opponent ("vs. Eagles",
@@ -645,6 +686,35 @@ class _Hero extends StatelessWidget {
       fontWeight: AppFonts.displayWeight,
       color: c.ink,
     );
+    // The crest, a glossy ball on a 5 px lip of its darker shade (#98).
+    final crest = crestName == null
+        ? null
+        : ExcludeSemantics(
+            child: CandyBox(
+              color: c.tangerine.face,
+              lip: c.tangerine.lip,
+              radius: _crestSize / 2,
+              outline: 3,
+              depth: 5,
+              shine: const Rect.fromLTWH(8, 7, 13, 7),
+              shineColor: Candy.ballShineOn(c.tangerine.face),
+              ball: true,
+              width: _crestSize,
+              height: _crestSize,
+              alignment: Alignment.center,
+              child: Text(
+                crestName.characters.first.toUpperCase(),
+                textScaler: TextScaler.noScaling,
+                // The crest's letter is stamped on: the stencil.
+                style: stencil.copyWith(
+                  fontSize: 28,
+                  height: 1,
+                  color: c.inkOn(c.tangerine),
+                ),
+              ),
+            ),
+          );
+    // The title, alone or beside the crest.
     final title = LayoutBuilder(
       builder: (context, box) {
         TextStyle titleAt(double size) => bubbly.copyWith(
@@ -656,27 +726,94 @@ class _Hero extends StatelessWidget {
           decorationColor: c.ink,
           decorationThickness: 2,
         );
+        // Room for the outline and the turn: the title is sized for this
+        // width and wraps at it, so it's drawn on the lines it was sized
+        // by (#184).
+        const edge = 8.0;
+        final width =
+            box.maxWidth - (crest == null ? 0 : _crestSize + _crestGap) - edge;
         final size = wholeWordSize(
           context,
-          // Room for the outline and the turn.
-          maxWidth: box.maxWidth - 8,
+          maxWidth: width,
           sizes: titleSizes,
           words: (size) => [
             for (final word in shown.split(' '))
               if (word.isNotEmpty) TextSpan(text: word, style: titleAt(size)),
           ],
+          // And on a line while it's big, or two (#184).
+          whole: (size) => TextSpan(text: shown, style: titleAt(size)),
+          maxLines: titleLines,
         );
-        return Transform.rotate(
-          angle: -2 * 3.141592653589793 / 180,
-          alignment: const Alignment(-1, 0.4),
-          child: OutlinedText(
-            shown,
-            semanticsLabel: event.title,
-            header: true,
-            stroke: size * 0.12,
-            shadow: size >= 34 ? 4 : 3,
-            style: titleAt(size),
+        // The turn lifts the end of the first line, and a longer title's
+        // first line, smaller now, often runs on under the countdown
+        // (#184). So under one the title, with its crest, starts lower by
+        // as much of that lift as would bring its capitals, in their
+        // outline, within [_burstClear] of the countdown's row.
+        var drop = 0.0;
+        if (countdown) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final painter = TextPainter(
+            text: TextSpan(text: shown, style: titleAt(size)),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+          )..layout(maxWidth: width);
+          final first = painter.computeLineMetrics().firstOrNull;
+          final height = painter.height;
+          painter.dispose();
+          if (first != null) {
+            final lift = first.width * math.sin(_titleTurn);
+            // From the line's top down to its capitals' top.
+            final inset =
+                first.ascent - AppFonts.bubblyCapHeight * scaler.scale(size);
+            // A title shorter than its crest sits lower already, centered
+            // beside it.
+            final beside = crest == null
+                ? 0.0
+                : math.max(0, (_crestSize - height) / 2);
+            // The countdown is right of its row's middle and of the tag,
+            // and higher toward its left, as it's turned: a first line
+            // that ends short of its middle has that much more room, so a
+            // short title stays where it was.
+            final end = box.maxWidth - width - edge + first.width;
+            final middle =
+                (box.maxWidth - _burstWidth) / 2 +
+                _tagAtLeast +
+                _burstWidth / 2;
+            final spare =
+                math.max(0, middle - end) *
+                math.tan(_burstTurn * math.pi / 180);
+            drop = math.max(
+              0,
+              lift - inset + size * 0.06 + _burstClear - beside - spare,
+            );
+          }
+        }
+        final lettering = Padding(
+          padding: const EdgeInsets.only(right: edge),
+          child: Transform.rotate(
+            angle: -_titleTurn,
+            alignment: const Alignment(-1, 0.4),
+            child: OutlinedText(
+              shown,
+              semanticsLabel: event.title,
+              header: true,
+              stroke: size * 0.12,
+              shadow: size >= 34 ? 4 : 3,
+              style: titleAt(size),
+            ),
           ),
+        );
+        return Padding(
+          padding: EdgeInsets.only(top: drop),
+          child: crest == null
+              ? lettering
+              : Row(
+                  children: [
+                    crest,
+                    const SizedBox(width: _crestGap),
+                    Expanded(child: lettering),
+                  ],
+                ),
         );
       },
     );
@@ -696,7 +833,7 @@ class _Hero extends StatelessWidget {
               const Spacer(),
               if (event.isCanceled)
                 const CanceledBadge()
-              else if (event.endedBefore(DateTime.now()))
+              else if (ended)
                 const _EndedBadge()
               else if (soon != null)
                 // The countdown, with two twinkles (#98).
@@ -706,9 +843,9 @@ class _Hero extends StatelessWidget {
                     TwinkleSpot(size: 14, left: -12, top: 27, second: true),
                   ],
                   child: Starburst(
-                    width: 104,
+                    width: _burstWidth,
                     height: 47,
-                    turn: 7,
+                    turn: _burstTurn,
                     child: Text(
                       '${soon.toUpperCase()}!',
                       semanticsLabel: soon,
@@ -726,42 +863,7 @@ class _Hero extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        if (crestName != null)
-          Row(
-            children: [
-              // The crest, a glossy ball on a 5 px lip of its darker shade
-              // (#98).
-              ExcludeSemantics(
-                child: CandyBox(
-                  color: c.tangerine.face,
-                  lip: c.tangerine.lip,
-                  radius: 25,
-                  outline: 3,
-                  depth: 5,
-                  shine: const Rect.fromLTWH(8, 7, 13, 7),
-                  shineColor: Candy.ballShineOn(c.tangerine.face),
-                  ball: true,
-                  width: 50,
-                  height: 50,
-                  alignment: Alignment.center,
-                  child: Text(
-                    crestName.characters.first.toUpperCase(),
-                    textScaler: TextScaler.noScaling,
-                    // The crest's letter is stamped on: the stencil.
-                    style: stencil.copyWith(
-                      fontSize: 28,
-                      height: 1,
-                      color: c.inkOn(c.tangerine),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(child: title),
-            ],
-          )
-        else
-          title,
+        title,
         const SizedBox(height: 7),
         // When, in an ink-outlined box with corners of 11 (#98) on a hard
         // shadow, turned a little.
