@@ -44,6 +44,8 @@ import 'package:battleplan/features/groups/data/functions_invite_repository.dart
 import 'package:battleplan/features/groups/data/functions_media_repository.dart';
 import 'package:battleplan/features/imports/application/providers.dart';
 import 'package:battleplan/features/imports/data/functions_import_repository.dart';
+import 'package:battleplan/features/ledger/application/providers.dart';
+import 'package:battleplan/features/ledger/data/firestore_ledger_repository.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
 import 'package:battleplan/features/notifications/data/fcm_push_repository.dart';
 import 'package:battleplan/features/notifications/data/firestore_device_repository.dart';
@@ -174,6 +176,14 @@ List<Override> buildOverrides({
   ),
   duesRepositoryProvider.overrideWithValue(
     FirestoreDuesRepository(firestore, functions),
+  ),
+  ledgerRepositoryProvider.overrideWithValue(
+    FirestoreLedgerRepository(
+      firestore,
+      functions,
+      storage,
+      badRecords: _badRecords(crashReporter),
+    ),
   ),
   calendarLinkRepositoryProvider.overrideWithValue(
     FirestoreCalendarLinkRepository(firestore, functions),

@@ -31,6 +31,7 @@ import { findOrProvisionUser } from '../accounts/service.js';
 import { anonymizeAuthor } from '../chat/service.js';
 import { anonymizeUploader } from '../documents/service.js';
 import { removeAccountFromDues } from '../dues/service.js';
+import { LEDGER_DUES_PREFIX } from '../ledger/service.js';
 import { refreshPlayerCount, refreshPlayerSummary } from '../players/service.js';
 import { clearAssignmentsOf } from '../schedule/assignments.js';
 import { removeUpcomingRsvps } from '../schedule/service.js';
@@ -69,6 +70,9 @@ const OWN_IDS: readonly string[] = [
   Collections.plays,
   Collections.groupDocuments,
   Collections.messages,
+  // Lines typed in on the Ledger; a dues line's ID is made of its charge's
+  // and payment's (LEDGER_DUES_PREFIX), which remapping follows (#182).
+  Collections.ledgerEntries,
 ];
 
 /** Collections that say someone belongs: a membership and what goes with it. */
@@ -78,6 +82,8 @@ const BELONGING: ReadonlySet<string> = new Set([
   Collections.playerGuardians,
   Collections.guardianRequests,
   Collections.calendarLinks,
+  // Who sees the ledger (#182).
+  Collections.ledgerAccess,
 ]);
 
 export interface RestoreInput {
@@ -269,7 +275,11 @@ export async function restoreTeam(backups: Backups, input: RestoreInput): Promis
     if (copy) {
       ids.set(snapshot.groupId, targetId);
       for (const c of OWN_IDS) {
-        for (const d of snapshot.docs[c] ?? []) if (!ids.has(d.id)) ids.set(d.id, db().collection(c).doc().id);
+        for (const d of snapshot.docs[c] ?? []) {
+          // A dues line keeps an ID made of IDs that are themselves remapped.
+          if (c === Collections.ledgerEntries && d.id.startsWith(LEDGER_DUES_PREFIX)) continue;
+          if (!ids.has(d.id)) ids.set(d.id, db().collection(c).doc().id);
+        }
       }
     }
     const remap = remapper(ids);

@@ -2,6 +2,7 @@
 import { logger } from 'firebase-functions/v2';
 import { removeAllOrphanMessageFiles } from '../chat/service.js';
 import { removeAllOrphanDocumentFiles } from '../documents/service.js';
+import { removeAllOrphanReceiptFiles } from '../ledger/service.js';
 import { pruneDevices } from '../notify/service.js';
 import { prunePlayShares } from '../plays/service.js';
 import { remindOpenReports } from '../safety/alerts.js';
@@ -26,6 +27,8 @@ export interface CleanupSteps {
   prunePlayShares: () => Promise<number>;
   removeAllOrphanDocumentFiles: () => Promise<number>;
   removeAllOrphanMessageFiles: () => Promise<number>;
+  /** Ledger receipts no line lists (#182). */
+  removeAllOrphanReceiptFiles: () => Promise<number>;
   reconcileAllStorage: (options: { stopAtMs: number }) => Promise<RecountResult>;
 }
 
@@ -56,6 +59,7 @@ const STEPS: CleanupSteps = {
   prunePlayShares: () => prunePlayShares(),
   removeAllOrphanDocumentFiles,
   removeAllOrphanMessageFiles,
+  removeAllOrphanReceiptFiles,
   reconcileAllStorage,
 };
 
@@ -65,8 +69,8 @@ const STEPS: CleanupSteps = {
  * quick query; then runs any one-time change to data not run yet (#48);
  * then prunes devices that stopped checking in and shared plays past
  * their 30 days (#141), removes
- * document uploads whose document was never created and chat photos no
- * message shows, and last recomputes every team's storage total from the
+ * document uploads whose document was never created, chat photos no
+ * message shows, and ledger receipts no line lists, and last recomputes every team's storage total from the
  * bucket. Each step catches its own failure, so none stops the rest, and
  * each one's time is in the night's `daily_cleanup` log.
  */
@@ -112,6 +116,14 @@ export async function runDailyCleanup(steps: CleanupSteps = STEPS, now: () => nu
     0,
     steps.removeAllOrphanMessageFiles,
   );
+  // LEDGER-3 (#182): a receipt whose line was never saved is gone after a
+  // day. Before the recount too.
+  const orphanReceiptFiles = await step(
+    'orphanReceipts',
+    'orphan_receipt_cleanup_failed',
+    0,
+    steps.removeAllOrphanReceiptFiles,
+  );
   // STORE-3: every team's total from the bucket, one team at a time, so it
   // goes last, and stops before the job's time runs out.
   const recount = await step(
@@ -130,6 +142,7 @@ export async function runDailyCleanup(steps: CleanupSteps = STEPS, now: () => nu
     playSharesPruned,
     orphanDocumentFiles,
     orphanMessageFiles,
+    orphanReceiptFiles,
     teamsReconciled: recount.teams,
     teamsFailed: recount.failed,
     cutShort: recount.cutShort,

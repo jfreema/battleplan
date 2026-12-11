@@ -19,6 +19,7 @@ import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/teams_screen.dart';
+import 'package:battleplan/features/ledger/domain/ledger.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/plays/application/providers.dart';
 import 'package:battleplan/features/plays/domain/board_layout.dart';
@@ -165,6 +166,106 @@ List<Event> get sceneEvents => [
 /// $45, and Ava's owed; and a tournament fee with a note for everyone who
 /// owes it, its date over (Past due, #153), Mia's paid, Ava's $10 of $30,
 /// and Leo's owed. And how to pay.
+/// The team's ledger (LEDGER-1): dues and a fundraiser in, a field, the
+/// referees and a tournament out, across two months; one line with a
+/// receipt, one removed; Sam a Read and write treasurer, Alex Read.
+FakeLedgerRepository sceneLedger() {
+  LedgerEntry line(
+    String id,
+    String title,
+    int cents, {
+    required String day,
+    bool moneyIn = false,
+    LedgerCategory category = LedgerCategory.other,
+    String party = '',
+    LedgerMethod? method,
+    String by = 'coach',
+  }) => LedgerEntry(
+    id: id,
+    groupId: _team,
+    direction: moneyIn ? LedgerDirection.moneyIn : LedgerDirection.moneyOut,
+    amountCents: cents,
+    occurredOn: day,
+    title: title,
+    category: category,
+    party: party,
+    method: method,
+    createdBy: by,
+    createdAt: DateTime.utc(2026, 11, 2, 15),
+    updatedBy: by,
+    updatedAt: DateTime.utc(2026, 11, 2, 15),
+  );
+  return FakeLedgerRepository()
+    ..entries.addAll([
+      line(
+        'l1',
+        'Uniform fee',
+        4500,
+        day: '2026-11-28',
+        moneyIn: true,
+        category: LedgerCategory.dues,
+        party: 'Mia #4',
+        method: LedgerMethod.venmo,
+      ).copyWith(source: LedgerSource.dues),
+      line(
+        'l2',
+        'Field rental',
+        12000,
+        day: '2026-11-21',
+        category: LedgerCategory.fields,
+        party: 'Parks Dept',
+        method: LedgerMethod.check,
+      ).copyWith(
+        note: 'Saturday mornings through December',
+        receipts: const [
+          LedgerReceipt(
+            path: 'groups/a/ledger/l2/receipt-1.jpg',
+            name: 'receipt-1.jpg',
+            contentType: 'image/jpeg',
+            sizeBytes: 812000,
+          ),
+        ],
+      ),
+      line(
+        'l3',
+        'Car wash',
+        38000,
+        day: '2026-11-14',
+        moneyIn: true,
+        category: LedgerCategory.fundraising,
+        method: LedgerMethod.cash,
+        by: 'sam',
+      ),
+      line(
+        'l4',
+        'Typo',
+        1000,
+        day: '2026-11-10',
+      ).copyWith(removedBy: 'coach', removedAt: DateTime.utc(2026, 11, 10)),
+      line(
+        'l5',
+        'Referees',
+        6000,
+        day: '2026-10-25',
+        category: LedgerCategory.officials,
+        party: 'League',
+        method: LedgerMethod.zelle,
+      ),
+      line(
+        'l6',
+        'Starting balance',
+        25000,
+        day: '2026-10-01',
+        moneyIn: true,
+        category: LedgerCategory.startingBalance,
+      ),
+    ])
+    ..treasurers[_team] = [
+      (uid: const UserId('sam'), level: LedgerLevel.readWrite),
+      (uid: const UserId('alex'), level: LedgerLevel.read),
+    ];
+}
+
 FakeDuesRepository sceneDues() {
   final repo = FakeDuesRepository()
     ..payments = const DuesPayments(
@@ -670,6 +771,7 @@ Future<void> pumpTeam(
   FakeMessageRepository? messages,
   FakeAssignmentRepository? assignments,
   FakeDuesRepository? dues,
+  FakeLedgerRepository? ledger,
   List<GuardianLink>? links,
   List<GuardianRequest> requests = const [],
   FakeNotificationRepository? notifications,
@@ -729,6 +831,7 @@ Future<void> pumpTeam(
       ..requests.addAll(requests),
     assignmentRepo: assignments,
     duesRepo: dues ?? sceneDues(),
+    ledgerRepo: ledger ?? sceneLedger(),
     notifications: notifications,
     documentRepo: FakeDocumentRepository(sceneDocuments),
     playRepo: plays,
@@ -1088,6 +1191,20 @@ goldenScreens = {
   'group_schedule': pumpGroupSchedule,
   'dues': (tester, {required scheme}) =>
       pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues'),
+  // The ledger (LEDGER-1): the balance, money in and out, and each month's
+  // lines, as the owner sees it from the Team card.
+  'ledger': (tester, {required scheme}) =>
+      pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/ledger'),
+  // One line (LEDGER-3): its details, a receipt, and who added it.
+  'ledger_entry': (tester, {required scheme}) async {
+    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/ledger');
+    await pushTo(tester, '/g/a/ledger/l2');
+  },
+  // Who sees it (LEDGER-2): the owner's treasurers, each at a level.
+  'ledger_treasurers': (tester, {required scheme}) async {
+    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/ledger');
+    await pushTo(tester, '/g/a/ledger/treasurers');
+  },
   // One due's breakdown (DUES-2): who owes most first, each with what
   // they've paid and what's left.
   'dues_due': (tester, {required scheme}) async {

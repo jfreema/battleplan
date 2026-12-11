@@ -45,6 +45,7 @@ import {
   setGroupArchived,
 } from './service.js';
 import { deleteMedia, listMedia } from './media.js';
+import { canReadLedger, deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
 import { copyTeamForSeason, seasonCopyId } from './season.js';
 import { removeGuardianFromTeam } from '../players/service.js';
 import { setGroupQuota, updateStorageAlert } from './storage.js';
@@ -135,6 +136,9 @@ const StartNewSeasonInput = z.object({
   members: z.boolean(),
   documents: z.boolean(),
   plays: z.boolean(),
+  // The ledger's balance as the new season's Starting balance (#182); older
+  // apps leave it out.
+  ledgerBalance: z.boolean().optional(),
   // The app's ID for this attempt, as for createGroup.
   requestId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
 });
@@ -367,6 +371,8 @@ export const transferOwnership = onCall(async (request) => {
     .update(db().collection(Collections.groupMembers).doc(groupMemberId(input.groupId, ownerId)), { role: 'admin' })
     .update(groupRef, { ownerId: input.uid, updatedAt: FieldValue.serverTimestamp() })
     .commit();
+  // The old owner stays a Read and write treasurer (#182, LEDGER-2).
+  await handOverLedger(input.groupId, ownerId, input.uid);
   await hideReportsAbout(input.groupId, input.uid);
   await audit({
     actorId: actorUid,
@@ -396,6 +402,8 @@ export const leaveGroup = onCall(async (request) => {
   await ref.delete();
   // What they shared with the team goes with them (TEAM-10, #45).
   await deleteSharedContact(input.groupId, uid);
+  // And any ledger access (#182).
+  await deleteLedgerAccess(input.groupId, uid);
   // They stop being a guardian here too (TEAM-8, PLAYER-3).
   await removeGuardianFromTeam(input.groupId, uid);
   await refreshMemberCount(input.groupId);
@@ -610,8 +618,11 @@ export const listTeamMedia = onCall(async (request) => {
   const uid = requireAuth(request);
   const { groupId } = parse(z.object({ groupId: GroupId }), request.data);
   // Reading is fine on an archived team; deleting isn't (TEAM-9).
-  await requireTeamAdmin(groupId, uid, request.auth?.token.superAdmin === true, { allowArchived: true });
-  return listMedia(groupId);
+  const superAdmin = request.auth?.token.superAdmin === true;
+  await requireTeamAdmin(groupId, uid, superAdmin, { allowArchived: true });
+  // Ledger receipts only for those who see the ledger (#182); the rest
+  // see how many there are and the space they take.
+  return listMedia(groupId, { receipts: await canReadLedger(groupId, uid, superAdmin) });
 });
 
 const DeleteMediaInput = z.object({ groupId: GroupId, path: z.string().min(1).max(1024) });
@@ -625,8 +636,11 @@ const DeleteMediaInput = z.object({ groupId: GroupId, path: z.string().min(1).ma
 export const deleteTeamMedia = onCall(async (request) => {
   const uid = requireAuth(request);
   const input = parse(DeleteMediaInput, request.data);
-  await requireTeamAdmin(input.groupId, uid, request.auth?.token.superAdmin === true);
-  const deleted = await deleteMedia(input.groupId, input.path, uid);
+  const superAdmin = request.auth?.token.superAdmin === true;
+  await requireTeamAdmin(input.groupId, uid, superAdmin);
+  const deleted = await deleteMedia(input.groupId, input.path, uid, {
+    receipts: () => canReadLedger(input.groupId, uid, superAdmin),
+  });
   await audit({
     actorId: uid,
     action: 'deleteTeamMedia',
@@ -638,6 +652,7 @@ export const deleteTeamMedia = onCall(async (request) => {
       size: deleted.size,
       messageId: deleted.messageId ?? null,
       documentId: deleted.documentId ?? null,
+      entryId: deleted.entryId ?? null,
     },
     after: { fixed: deleted.fixed },
   });

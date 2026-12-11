@@ -39,6 +39,9 @@ export const Collections = {
   dues: 'dues',
   dueCharges: 'dueCharges',
   duesPayments: 'duesPayments',
+  ledgerEntries: 'ledgerEntries',
+  ledgerAccess: 'ledgerAccess',
+  ledgerSummaries: 'ledgerSummaries',
   ops: 'ops',
 } as const;
 
@@ -84,6 +87,11 @@ export const Limits = {
   dueSoonDaysMax: 30,
   duePastDueDays: 10,
   duePastDueDaysMax: 90,
+  ledgerTitleMax: 60,
+  ledgerNoteMax: 280,
+  ledgerPartyMax: 80,
+  ledgerAmountMaxCents: 10000000,
+  ledgerReceiptsMax: 5,
   documentNameMax: 100,
   documentDescriptionMax: 500,
   documentUrlMax: 2000,
@@ -210,6 +218,24 @@ export type DueStatus = (typeof dueStatusValues)[number];
 
 export const dueTagValues = ['unpaid', 'partlyPaid', 'paid', 'waived', 'dueSoon', 'dueToday', 'pastDue'] as const;
 export type DueTag = (typeof dueTagValues)[number];
+
+export const ledgerDirectionValues = ['moneyIn', 'moneyOut'] as const;
+export type LedgerDirection = (typeof ledgerDirectionValues)[number];
+
+export const ledgerCategoryValues = ['dues', 'fees', 'tournaments', 'uniforms', 'equipment', 'fields', 'officials', 'travel', 'food', 'fundraising', 'sponsorship', 'donation', 'refund', 'startingBalance', 'other'] as const;
+export type LedgerCategory = (typeof ledgerCategoryValues)[number];
+
+export const ledgerMethodValues = ['cash', 'check', 'venmo', 'cashApp', 'zelle', 'paypal', 'card', 'bankTransfer', 'other'] as const;
+export type LedgerMethod = (typeof ledgerMethodValues)[number];
+
+export const ledgerLevelValues = ['read', 'readWrite'] as const;
+export type LedgerLevel = (typeof ledgerLevelValues)[number];
+
+export const ledgerSourceValues = ['manual', 'dues'] as const;
+export type LedgerSource = (typeof ledgerSourceValues)[number];
+
+export const ledgerRemovedReasonValues = ['paymentUndone', 'dueDeleted'] as const;
+export type LedgerRemovedReason = (typeof ledgerRemovedReasonValues)[number];
 
 export const userStatusValues = ['provisioned', 'active', 'disabled'] as const;
 export type UserStatus = (typeof userStatusValues)[number];

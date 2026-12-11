@@ -104,5 +104,38 @@ service firebase.storage {
         && (superAdmin() || isAdmin(g)
             || team(g).settings.get('membersCanUploadDocs', true) == true);
     }
+    // A ledger line's receipts (#182, LEDGER-3): photos and PDFs, up to 10
+    // MB, uploaded before the line that lists them. Only the team's owner
+    // and its treasurers see them, as firestore.rules' ledgerReader has
+    // it: the owner by the team's ownerId, a treasurer by their
+    // ledgerAccess record, which keeps this to two documents (the team and
+    // the record). Super admins read them for moderation. The owner and
+    // Read and write treasurers upload. No client deletes: a receipt taken
+    // off its line is removed by onLedgerEntryWritten, and dailyCleanup
+    // removes uploads no line ever listed.
+    function ledgerAccess(g) {
+      return firestore.get(
+        /databases/(default)/documents/ledgerAccess/$(g + '_' + request.auth.uid)).data.level;
+    }
+    function hasLedgerAccess(g) {
+      return firestore.exists(
+        /databases/(default)/documents/ledgerAccess/$(g + '_' + request.auth.uid));
+    }
+    match /groups/{g}/ledger/{entryId}/{file} {
+      allow read: if signedIn()
+        && ((superAdmin() && team(g).get('kind', 'team') != 'direct')
+            || (team(g).get('suspendedAt', null) == null
+                && (team(g).get('ownerId', null) == request.auth.uid
+                    || (hasLedgerAccess(g) && ledgerAccess(g) in ['read', 'readWrite']))));
+      allow create: if signedIn()
+        && team(g).get('suspendedAt', null) == null
+        && team(g).get('kind', 'team') != 'direct'
+        && (team(g).get('ownerId', null) == request.auth.uid
+            || (hasLedgerAccess(g) && ledgerAccess(g) == 'readWrite'))
+        && underQuota(g)
+        && request.resource.size <= 10 * 1024 * 1024
+        && (isPhoto(request.resource.contentType)
+            || request.resource.contentType == 'application/pdf');
+    }
   }
 }

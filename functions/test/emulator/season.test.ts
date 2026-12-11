@@ -260,6 +260,37 @@ describe('starting a new season (TEAM-16)', () => {
     expect(await byTeam(Collections.plays, second.groupId)).toHaveLength(0);
   });
 
+  it('carries the ledger balance over only when asked, and treasurers who come keep their level (#182)', async () => {
+    const lines = db().collection(Collections.ledgerEntries);
+    const line = (direction: string, amountCents: number, extra: object = {}) => ({
+      groupId: 'fall', direction, amountCents, occurredOn: '2026-11-01', title: 'x', note: '', category: 'other', party: '',
+      method: null, receipts: [], source: 'manual', removedAt: null, removedBy: null, createdBy: 'pat', ...extra,
+    });
+    await lines.doc('in').set(line('moneyIn', 30000));
+    await lines.doc('out').set(line('moneyOut', 12550));
+    await lines.doc('gone').set(line('moneyOut', 9999, { removedAt: Timestamp.now(), removedBy: 'pat' }));
+    const access = db().collection(Collections.ledgerAccess);
+    await access.doc('fall_gia').set({ groupId: 'fall', uid: 'gia', level: 'readWrite', grantedBy: 'pat' });
+    await access.doc('fall_una').set({ groupId: 'fall', uid: 'una', level: 'read', grantedBy: 'pat' });
+
+    // Without the members, una stays behind; gia, staff, comes as a Read and write treasurer.
+    const { groupId } = await start({ ledgerBalance: true, members: false });
+    const first = await byTeam(Collections.ledgerEntries, groupId);
+    expect(first.map((d) => d.data())).toEqual([
+      expect.objectContaining({
+        direction: 'moneyIn', amountCents: 17450, category: 'startingBalance', title: 'Starting balance', source: 'manual',
+        removedAt: null, createdBy: 'pat', receipts: [],
+      }),
+    ]);
+    expect((await byTeam(Collections.ledgerAccess, groupId)).map((d) => [d.get('uid'), d.get('level')])).toEqual([['gia', 'readWrite']]);
+
+    // Not asked (an older app leaves it out): no line.
+    await groups().doc('fall').update({ archivedAt: null, status: 'active' });
+    const second = await start({ name: 'Thunder Summer' });
+    expect(await byTeam(Collections.ledgerEntries, second.groupId)).toHaveLength(0);
+    expect((await byTeam(Collections.ledgerAccess, second.groupId)).map((d) => d.get('uid')).sort()).toEqual(['gia', 'una']);
+  });
+
   it('leaves the staff behind when asked: a coach who is a parent comes as a parent', async () => {
     const { groupId } = await start({ staff: false, members: false });
     const uids = (await byTeam(Collections.groupMembers, groupId)).map((m) => m.get('uid')).sort();

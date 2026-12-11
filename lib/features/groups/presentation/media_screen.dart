@@ -153,6 +153,19 @@ class MediaScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
+              // Receipts only the ledger's owner and treasurers see
+              // (LEDGER-4): how many, and their size, so the meter adds up.
+              if (media.value case final m? when m.hiddenReceipts > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                  child: Text(
+                    l10n.mediaHiddenReceipts(
+                      m.hiddenReceipts,
+                      formatBytes(m.hiddenReceiptBytes),
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               // The rows level with the title, 20 px in.
               Expanded(
                 child: ListTileTheme.merge(
@@ -237,7 +250,8 @@ class _MediaRow extends ConsumerWidget {
 
 /// "Chat photo · Sam Rivera", "Team logo · Alex Kim", "Chat background", a document
 /// ("Fall roster.pdf · Sam Rivera", or "Document" once its record is gone),
-/// or "Unused file" (STORE-5). A photo no message shows (say, from a send
+/// a receipt ("Receipt · Field rental", LEDGER-4), or "Unused file"
+/// (STORE-5). A photo no message shows (say, from a send
 /// that failed), or a logo or background the team no longer uses, says so.
 String mediaKindLabel(
   AppLocalizations l10n,
@@ -268,6 +282,12 @@ String mediaKindLabel(
       l10n.mediaKindDocumentNamed(doc, name),
     (final doc?, _) when doc.isNotEmpty => doc,
     _ => l10n.mediaKindDocument,
+  },
+  MediaKind.receipt => switch (item.entryTitle) {
+    final title? when title.isNotEmpty && item.current != false =>
+      l10n.mediaKindReceiptNamed(title),
+    _ when item.current == false => l10n.mediaKindUnusedReceipt,
+    _ => l10n.mediaKindReceipt,
   },
   MediaKind.other => l10n.mediaKindOther,
 };
@@ -300,6 +320,11 @@ String _addedBy(AppLocalizations l10n, String label, String? name) =>
   MediaKind.document => (
     l10n.deleteMediaDocumentTitle,
     l10n.deleteMediaDocumentBody,
+  ),
+  // It comes off its ledger line too (LEDGER-4).
+  MediaKind.receipt when item.current != false => (
+    l10n.deleteMediaReceiptTitle,
+    l10n.deleteMediaReceiptBody,
   ),
   _ => (l10n.deleteMediaFileTitle, l10n.deleteMediaFileBody),
 };

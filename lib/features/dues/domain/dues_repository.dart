@@ -7,8 +7,10 @@ import 'package:battleplan/features/dues/domain/due.dart';
 /// by the `saveDue` and `deleteDue` callables; admins record payments on
 /// charges, waive them, and write how to pay straight to Firestore, each
 /// change to a charge in a transaction on the charge as it is now. The
-/// rules let each person read only their own charges. Each write throws a
-/// failure when refused.
+/// rules let each person read only their own charges. A payment's line in
+/// the team's ledger (LEDGER-5) is written here too, beside the payment,
+/// though the ledger owns `ledgerEntries`. Each write throws a failure when
+/// refused.
 abstract interface class DuesRepository {
   /// The team's dues (admins), newest first.
   Stream<List<Due>> watchDues(GroupId groupId);
@@ -64,7 +66,10 @@ abstract interface class DuesRepository {
   /// so a payment another admin just recorded counts too. [id]
   /// ([newRequestId], one per payment) makes trying again safe. Throws
   /// an `InvalidInput` naming a [DuePaymentRefusal] when it can't be recorded
-  /// now: more than what's left, nothing left, or too many payments.
+  /// now: more than what's left, nothing left, or too many payments. With
+  /// [ledger] (Add to ledger, LEDGER-5), the payment goes into the team's
+  /// ledger too, as money in under Dues, in the same write, so there's
+  /// never one without the other.
   Future<void> recordPayment(
     DueCharge charge, {
     required String id,
@@ -72,6 +77,17 @@ abstract interface class DuesRepository {
     required UserId by,
     int? amountCents,
     String note = '',
+    bool ledger = false,
+  });
+
+  /// Adds the payment [paymentId] on [charge], recorded before, to the
+  /// team's ledger (Add to ledger on a payment, LEDGER-5), exactly as the
+  /// share holds it, in [by]'s name. Refused (`PermissionDenied`) when it's
+  /// in the ledger already, or the payment is gone.
+  Future<void> addToLedger(
+    DueCharge charge,
+    String paymentId, {
+    required UserId by,
   });
 
   /// Takes the payment [paymentId] off [charge] (a mistake): it's owed

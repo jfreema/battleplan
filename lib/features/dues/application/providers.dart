@@ -7,6 +7,8 @@ import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart' show Participant;
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart'
     show participantsFor;
+import 'package:battleplan/features/settings/application/providers.dart'
+    show localPrefsRepositoryProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'providers.g.dart';
@@ -106,3 +108,27 @@ Stream<List<DueCharge>> myCharges(Ref ref, GroupId groupId) {
 @riverpod
 Stream<DuesPayments> duesPayments(Ref ref, GroupId groupId) =>
     ref.watch(duesRepositoryProvider).watchPayments(groupId);
+
+/// Whether Add to ledger is checked on [groupId]'s dues share sheets
+/// (LEDGER-5): checked to start, and unchecked from then on, on this
+/// device, once someone unchecks it there.
+@riverpod
+class DuesAddToLedger extends _$DuesAddToLedger {
+  @override
+  bool build(GroupId groupId) => !ref
+      .watch(localPrefsRepositoryProvider)
+      .duesLedgerOffTeams
+      .contains(groupId.value);
+
+  Future<void> set({required bool value}) async {
+    state = value;
+    final prefs = ref.read(localPrefsRepositoryProvider);
+    final off = {...prefs.duesLedgerOffTeams};
+    if (value) {
+      off.remove(groupId.value);
+    } else {
+      off.add(groupId.value);
+    }
+    await prefs.setDuesLedgerOffTeams(off);
+  }
+}

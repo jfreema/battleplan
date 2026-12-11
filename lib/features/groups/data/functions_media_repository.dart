@@ -42,8 +42,9 @@ class FunctionsMediaRepository implements MediaRepository {
   }
 }
 
-/// What `listTeamMedia` returns: `{items, truncated, storageBytes,
-/// storageQuotaBytes}` (functions/src/teams/media.ts), largest first.
+/// What `listTeamMedia` returns: `{items, truncated, hiddenReceipts,
+/// storageBytes, storageQuotaBytes}` (functions/src/teams/media.ts),
+/// largest first.
 TeamMedia teamMediaFromCallable(Map<String, Object?> d) => TeamMedia(
   items: [
     for (final x
@@ -51,6 +52,10 @@ TeamMedia teamMediaFromCallable(Map<String, Object?> d) => TeamMedia(
       mediaItemFromCallable(x.cast<String, Object?>()),
   ]..sort((a, b) => b.size.compareTo(a.size)),
   truncated: d['truncated'] == true,
+  hiddenReceipts:
+      ((d['hiddenReceipts'] as Map?)?['count'] as num?)?.toInt() ?? 0,
+  hiddenReceiptBytes:
+      ((d['hiddenReceipts'] as Map?)?['bytes'] as num?)?.toInt() ?? 0,
   storageBytes: (d['storageBytes'] as num?)?.toInt() ?? 0,
   storageQuotaBytes: (d['storageQuotaBytes'] as num?)?.toInt() ?? 0,
 );
@@ -71,5 +76,7 @@ MediaItem mediaItemFromCallable(Map<String, Object?> x) => MediaItem(
   authorName: x['authorName'] as String?,
   documentId: x['documentId'] as String?,
   documentName: x['documentName'] as String?,
+  entryId: x['entryId'] as String?,
+  entryTitle: x['entryTitle'] as String?,
   current: x['current'] as bool?,
 );

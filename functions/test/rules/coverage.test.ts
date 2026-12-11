@@ -54,6 +54,9 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   ['dues', 'du1', 'groupId', 'teamA'],
   ['dueCharges', 'du1_emma', 'groupId', 'teamA'],
   ['duesPayments', 'teamA', 'groupId', 'teamA'],
+  ['ledgerEntries', 'l1', 'groupId', 'teamA'],
+  ['ledgerAccess', 'teamA_bob', 'uid', 'bob'],
+  ['ledgerSummaries', 'teamA', 'groupId', 'teamA'],
   ['groupDocuments', 'd1', 'groupId', 'teamA'],
   ['plays', 'pl1', 'groupId', 'teamA'],
   ['playShares', 'ABCDE23456', 'groupId', 'teamA'],
@@ -70,6 +73,9 @@ const TEAM_COLLECTIONS = [
   'groupMembers', 'players', 'playerGuardians', 'messages', 'polls', 'eventSeries', 'events', 'rsvps', 'assignments',
   'groupDocuments', 'plays', 'duesPayments',
 ];
+
+/** A receipt on teamA's ledger (#182), which only its owner and treasurers read. */
+const LEDGER_FILE = 'groups/teamA/ledger/l1/r.jpg';
 
 /** teamA's files, one in each Storage folder, plus alice's avatar. */
 const FILES = [
@@ -145,6 +151,10 @@ async function seed(group: object = {}) {
       updatedAt: ts('2026-10-01T00:00:00Z'),
     });
     await db.doc('groupDocuments/d1').set({ groupId: 'teamA', kind: 'link', name: 'Site', uploadedBy: 'bob' });
+    // The ledger (#182): a line, bob's Read access, and the balance.
+    await db.doc('ledgerEntries/l1').set({ groupId: 'teamA', direction: 'moneyIn', amountCents: 100, removedAt: null, createdBy: 'alice' });
+    await db.doc('ledgerAccess/teamA_bob').set({ groupId: 'teamA', uid: 'bob', level: 'read' });
+    await db.doc('ledgerSummaries/teamA').set({ groupId: 'teamA', balanceCents: 100 });
     await db.doc('plays/pl1').set({ groupId: 'teamA', board: 'soccer', variant: 'full', title: 'Corner', note: '', steps: [{ elements: [] }], createdBy: 'alice' });
     // A shared copy of it (#141), still within its 30 days.
     await db.doc('playShares/ABCDE23456').set({
@@ -159,7 +169,7 @@ async function seed(group: object = {}) {
     await db.doc('rateLimits/alice_x').set({ key: 'alice', count: 1 });
   });
   await env.withSecurityRulesDisabled(async (ctx) => {
-    for (const path of [...FILES, 'users/alice/avatar/a.jpg']) {
+    for (const path of [...FILES, 'users/alice/avatar/a.jpg', LEDGER_FILE]) {
       await ctx.storage().ref(path).put(jpeg, { contentType: 'image/jpeg' }).then(() => undefined);
     }
   });
@@ -215,7 +225,7 @@ describe('signed-out visitors', () => {
   });
 
   it('read and upload no file', async () => {
-    for (const path of [...FILES, 'users/alice/avatar/a.jpg']) {
+    for (const path of [...FILES, 'users/alice/avatar/a.jpg', LEDGER_FILE]) {
       await assertFails(read(null, path));
       await assertFails(put(null, path.replace(/[^/]+$/, 'new.jpg')));
     }
@@ -237,6 +247,12 @@ describe('a suspended team (ADMIN-3)', () => {
     // Player details (PLAYER-12): closed to the admins and the guardian too.
     await assertFails(as('alice').collection('playerDetails').where('groupId', '==', 'teamA').limit(10).get());
     for (const uid of ['alice', 'carol', 'dan']) await assertFails(as(uid).doc('playerDetails/emma').get());
+    // The ledger (#182): closed to its owner and its treasurer.
+    for (const uid of ['alice', 'bob']) {
+      await assertFails(as(uid).collection('ledgerEntries').where('groupId', '==', 'teamA').limit(10).get());
+      await assertFails(as(uid).doc('ledgerSummaries/teamA').get());
+      await assertFails(read(uid, LEDGER_FILE));
+    }
     // Dues (DUES-1..DUES-4): closed to the admins, and to the guardian's own charge.
     await assertFails(as('alice').collection('dues').where('groupId', '==', 'teamA').limit(10).get());
     await assertFails(as('alice').collection('dueCharges').where('groupId', '==', 'teamA').limit(10).get());

@@ -306,6 +306,18 @@ void main() {
       await openTeamTab(tester);
       await tester.enterText(find.byType(TextField), 'Sam');
       await tester.pumpAndSettle();
+      // The owner's card has Invite, Dues and Ledger (#182), which wrap in
+      // the test font, so Sam's row may not be built until the roster
+      // scrolls to it.
+      await tester.scrollUntilVisible(
+        find.text('Sam Rivera'),
+        100,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
       await tester.ensureVisible(find.text('Sam Rivera'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sam Rivera'));

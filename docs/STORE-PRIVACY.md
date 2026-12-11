@@ -15,6 +15,7 @@ If the app starts collecting something new, change the Privacy Policy, the priva
 | Files and documents | Team documents | Shown to the team | No |
 | Messages | Team chat | Shown to the team | No |
 | Dues | Team admins add a due (what it's for, the amount, an optional date and note) and record what each player or member paid, all at once or a part at a time (each payment's amount, the day it was paid, who recorded it, and an optional short note), or waive a share or the rest of it, with the date a share was paid in full; they and the team's coaches share how to pay (a Venmo username, a Cash App $cashtag, an Apple Cash phone or email, a note) (DUES-1 to DUES-5) | Tracking who owes and who paid team fees, seen only by admins and each share's own people; How to pay is seen by the team. BattlePlan takes no payments | No |
+| Ledger | A team's owner, and the treasurers the owner lets write in it, record the team's own money in and out: the amount, the day, what it was for, a category, who paid or was paid (a name they type), how, a note, up to 5 receipt photos (their location taken out) or PDFs, and who added, edited, or removed each entry; a dues payment added to it carries the due's title, the name on the share, and the payment (LEDGER-1 to LEDGER-6, #182) | The team's own books, seen only by its owner and treasurers. BattlePlan takes no payments | No |
 | Other content | Polls and votes, events, RSVPs and their notes, players' records (name, jersey number, walk-up song, and the optional details), reports | The team's schedule, roster, and moderation | No |
 | User ID | The account | Running the app; analytics and crash reports carry it | Yes |
 | Device IDs | A notification token per phone or browser; Analytics' app instance ID (never the advertising ID) | Notifications; analytics | Yes |
@@ -88,6 +89,10 @@ Dues (2026-11-06, the web app now; iOS from 1.2, ROADMAP task 352) record what e
 
 - **App Store Connect → the app → App Privacy → Edit:** check **Financial Info → Other Financial Info**, then answer: collected for **App Functionality** only; **linked to the user's identity: Yes**; **used for tracking: No**. Leave every other answer as it is, then **Publish**.
 - **Play Console → App content → Data safety** (when the Android app is set up, task 213): under **Financial info**, check **Other financial info**: collected, not shared, not processed ephemerally, **optional** (users can choose), for **App functionality**.
+
+## Ledger: nothing to change in the consoles
+
+The ledger (#182, phones from 1.5.10, the web app with the Release to prod before it) records a team's own money in and out with receipts. That's Apple's Other Financial Info and Play's Other financial info, which Dues already declared for App Functionality, optional; receipts are photos and files, under Photos (or User Content: Photos or Videos) and Files and docs, already declared too. No card, bank, or account numbers are asked for, and nothing is bought or paid through the app, so Payment Info and Purchase History stay unchecked. The manifest needs no new type. The Privacy Policy has the ledger in what it records, who sees it, and how long it's kept.
 
 ## Find places near me: what to change in the consoles
 

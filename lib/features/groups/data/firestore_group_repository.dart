@@ -273,6 +273,7 @@ class FirestoreGroupRepository implements GroupRepository {
             'members': choices.members,
             'documents': choices.documents,
             'plays': choices.plays,
+            'ledgerBalance': choices.ledgerBalance,
             'requestId': ?requestId,
           });
       return (

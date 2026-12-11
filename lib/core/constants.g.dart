@@ -41,6 +41,9 @@ abstract final class Collections {
   static const String dues = 'dues';
   static const String dueCharges = 'dueCharges';
   static const String duesPayments = 'duesPayments';
+  static const String ledgerEntries = 'ledgerEntries';
+  static const String ledgerAccess = 'ledgerAccess';
+  static const String ledgerSummaries = 'ledgerSummaries';
   static const String ops = 'ops';
 }
 
@@ -87,6 +90,11 @@ abstract final class Limits {
   static const int dueSoonDaysMax = 30;
   static const int duePastDueDays = 10;
   static const int duePastDueDaysMax = 90;
+  static const int ledgerTitleMax = 60;
+  static const int ledgerNoteMax = 280;
+  static const int ledgerPartyMax = 80;
+  static const int ledgerAmountMaxCents = 10000000;
+  static const int ledgerReceiptsMax = 5;
   static const int documentNameMax = 100;
   static const int documentDescriptionMax = 500;
   static const int documentUrlMax = 2000;
@@ -251,6 +259,128 @@ enum DueTag {
   final String value;
 
   static DueTag? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum LedgerDirection {
+  moneyIn('moneyIn'),
+  moneyOut('moneyOut');
+
+  const LedgerDirection(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static LedgerDirection? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum LedgerCategory {
+  dues('dues'),
+  fees('fees'),
+  tournaments('tournaments'),
+  uniforms('uniforms'),
+  equipment('equipment'),
+  fields('fields'),
+  officials('officials'),
+  travel('travel'),
+  food('food'),
+  fundraising('fundraising'),
+  sponsorship('sponsorship'),
+  donation('donation'),
+  refund('refund'),
+  startingBalance('startingBalance'),
+  other('other');
+
+  const LedgerCategory(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static LedgerCategory? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum LedgerMethod {
+  cash('cash'),
+  check('check'),
+  venmo('venmo'),
+  cashApp('cashApp'),
+  zelle('zelle'),
+  paypal('paypal'),
+  card('card'),
+  bankTransfer('bankTransfer'),
+  other('other');
+
+  const LedgerMethod(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static LedgerMethod? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum LedgerLevel {
+  read('read'),
+  readWrite('readWrite');
+
+  const LedgerLevel(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static LedgerLevel? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum LedgerSource {
+  manual('manual'),
+  dues('dues');
+
+  const LedgerSource(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static LedgerSource? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum LedgerRemovedReason {
+  paymentUndone('paymentUndone'),
+  dueDeleted('dueDeleted');
+
+  const LedgerRemovedReason(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static LedgerRemovedReason? tryParse(String? value) {
     for (final e in values) {
       if (e.value == value) return e;
     }

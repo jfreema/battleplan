@@ -518,13 +518,14 @@ String cashTag(String handle) =>
         .replaceFirst(RegExp(r'^\$'), '')
         .replaceAll(RegExp(r'\s'), '');
 
-/// [text] as an amount in cents, 1 to [Limits.dueAmountMaxCents], or null
+/// [text] as an amount in cents, 1 to [max] ([Limits.dueAmountMaxCents]
+/// for a due; the ledger's own cap for a ledger entry, LEDGER-3), or null
 /// when it isn't one (DUES-1). "$" and spaces are ignored. With both "."
 /// and ",", the last is the decimal point ("1,234.50", "1.234,50"). With
 /// commas only, groups of three are thousands ("1,234") and one or two
 /// digits after a single comma are cents ("12,5", "12,50"). At most two
 /// decimals.
-int? parseDollars(String text) {
+int? parseDollars(String text, {int max = Limits.dueAmountMaxCents}) {
   final t = text.replaceAll(RegExp(r'[\$\s]'), '');
   if (t.isEmpty || !RegExp(r'^[0-9.,]+$').hasMatch(t)) return null;
   final lastDot = t.lastIndexOf('.');
@@ -567,5 +568,5 @@ int? parseDollars(String text) {
   final total =
       int.parse(whole.isEmpty ? '0' : whole) * 100 +
       int.parse(cents.padRight(2, '0'));
-  return total < 1 || total > Limits.dueAmountMaxCents ? null : total;
+  return total < 1 || total > max ? null : total;
 }

@@ -22,6 +22,7 @@ function steps(over: Partial<CleanupSteps> = {}, ms = 1_000) {
     prunePlayShares: step('shares', 7),
     removeAllOrphanDocumentFiles: step('documents', 4),
     removeAllOrphanMessageFiles: step('photos', 5),
+    removeAllOrphanReceiptFiles: step('receipts', 8),
     reconcileAllStorage: async ({ stopAtMs }) => {
       ran.push(`storage until ${stopAtMs}`);
       clock += ms;
@@ -43,6 +44,7 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       'shares',
       'documents',
       'photos',
+      'receipts',
       `storage until ${CLEANUP_CUT_SHORT_MS}`,
     ]);
     expect(out).toMatchObject({
@@ -52,10 +54,11 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       playSharesPruned: 7,
       orphanDocumentFiles: 4,
       orphanMessageFiles: 5,
+      orphanReceiptFiles: 8,
       teamsReconciled: 6,
       teamsFailed: 0,
       cutShort: false,
-      totalMs: 7_000,
+      totalMs: 8_000,
       reportsMs: 1_000,
       storageMs: 1_000,
     });
@@ -72,7 +75,7 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       },
     });
     const out = await runDailyCleanup(s.all, s.now);
-    expect(s.ran).toEqual(['reports', 'migrations', 'shares', 'documents', 'photos']);
+    expect(s.ran).toEqual(['reports', 'migrations', 'shares', 'documents', 'photos', 'receipts']);
     expect(out).toMatchObject({ reportsWaiting: 2, devicesPruned: 0, teamsReconciled: 0 });
     expect(error.mock.calls.map((c) => c[0])).toEqual(['device_prune_failed', 'storage_reconcile_failed']);
     error.mockRestore();
@@ -86,7 +89,7 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
       },
     });
     const out = await runDailyCleanup(s.all, s.now);
-    expect(s.ran).toEqual(['reports', 'devices', 'shares', 'documents', 'photos', `storage until ${CLEANUP_CUT_SHORT_MS}`]);
+    expect(s.ran).toEqual(['reports', 'devices', 'shares', 'documents', 'photos', 'receipts', `storage until ${CLEANUP_CUT_SHORT_MS}`]);
     expect(out).toMatchObject({ migrated: 0, devicesPruned: 3, teamsReconciled: 6 });
     expect(error.mock.calls.map((c) => c[0])).toEqual(['migration_failed']);
     error.mockRestore();
@@ -97,7 +100,12 @@ describe('dailyCleanup (ARCH §6.4, SAFE-4)', () => {
     const boom = async () => {
       throw new Error('down');
     };
-    const s = steps({ pruneDevices: boom, removeAllOrphanDocumentFiles: boom, removeAllOrphanMessageFiles: boom });
+    const s = steps({
+      pruneDevices: boom,
+      removeAllOrphanDocumentFiles: boom,
+      removeAllOrphanMessageFiles: boom,
+      removeAllOrphanReceiptFiles: boom,
+    });
     const out = await runDailyCleanup(s.all, s.now);
     expect(s.ran[0]).toBe('reports');
     expect(out.reportsWaiting).toBe(2);

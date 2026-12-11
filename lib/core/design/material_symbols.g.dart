@@ -12,6 +12,8 @@ import 'package:flutter/widgets.dart';
 
 /// Material Symbols Rounded, only the glyphs the app names (#129).
 abstract final class Symbols {
+  static const IconData account_balance_wallet_rounded =
+      IconData(0xe850, fontFamily: 'MaterialSymbolsRounded');
   static const IconData account_circle_rounded =
       IconData(0xf20b, fontFamily: 'MaterialSymbolsRounded');
   static const IconData add_reaction_rounded =
@@ -34,6 +36,8 @@ abstract final class Symbols {
       IconData(0xe5d8, fontFamily: 'MaterialSymbolsRounded');
   static const IconData assignment_ind_rounded =
       IconData(0xe85e, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData attach_file_rounded =
+      IconData(0xe226, fontFamily: 'MaterialSymbolsRounded');
   static const IconData backup_rounded =
       IconData(0xe864, fontFamily: 'MaterialSymbolsRounded');
   static const IconData block_rounded =
@@ -168,6 +172,8 @@ abstract final class Symbols {
       IconData(0xe9ba, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData mail_rounded =
       IconData(0xe159, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData manage_accounts_rounded =
+      IconData(0xf02e, fontFamily: 'MaterialSymbolsRounded');
   static const IconData map_rounded =
       IconData(0xe55b, fontFamily: 'MaterialSymbolsRounded');
   static const IconData menu_rounded =
@@ -228,6 +234,8 @@ abstract final class Symbols {
       IconData(0xf10d, fontFamily: 'MaterialSymbolsRounded');
   static const IconData qr_code_scanner_rounded =
       IconData(0xf206, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData receipt_long_rounded =
+      IconData(0xef6e, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData redo_rounded =
       IconData(0xe15a, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData refresh_rounded =

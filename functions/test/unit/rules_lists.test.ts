@@ -172,6 +172,15 @@ const TABLE: Entry[] = [
   // can carry its own script.
   { file: F, subject: 'photoType', from: 'photoContentTypes', values: () => constants.photoContentTypes },
   { file: S, subject: 'photoType', from: 'photoContentTypes', values: () => constants.photoContentTypes },
+
+  // The team ledger (#182): a treasurer's level, as each rules file reads
+  // it, and a line's direction, category, and method. A receipt's type is
+  // storage.rules' to check, on the upload.
+  { file: F, subject: 'ledgerLevel(g)', from: 'enums.ledgerLevel', values: () => en('ledgerLevel') },
+  { file: S, subject: 'ledgerAccess(g)', from: 'enums.ledgerLevel', values: () => en('ledgerLevel') },
+  { file: F, subject: 'e.direction', from: 'enums.ledgerDirection', values: () => en('ledgerDirection') },
+  { file: F, subject: 'e.category', from: 'enums.ledgerCategory', values: () => en('ledgerCategory') },
+  { file: F, subject: 'e.method', from: 'enums.ledgerMethod', values: () => en('ledgerMethod') },
 ];
 
 // ---- Finding the lists ----

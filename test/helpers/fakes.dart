@@ -40,6 +40,8 @@ import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/domain/season.dart';
 import 'package:battleplan/features/imports/domain/chat_import.dart';
 import 'package:battleplan/features/imports/domain/event_import.dart';
+import 'package:battleplan/features/ledger/domain/ledger.dart';
+import 'package:battleplan/features/ledger/domain/ledger_repository.dart';
 import 'package:battleplan/features/notifications/domain/device_repository.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
 import 'package:battleplan/features/notifications/domain/notification_repository.dart';
@@ -1028,6 +1030,13 @@ class FakeLocalPrefs implements LocalPrefsRepository {
   @override
   Future<void> setRecentEmojis(List<String> value) async =>
       recentEmojis = List.of(value);
+
+  @override
+  Set<String> duesLedgerOffTeams = {};
+
+  @override
+  Future<void> setDuesLedgerOffTeams(Set<String> value) async =>
+      duesLedgerOffTeams = {...value};
 }
 
 /// A short emoji list for the panel (#170): a few in each group, so a
@@ -2532,15 +2541,21 @@ class FakeMediaRepository implements MediaRepository {
   int storageQuotaBytes = 500 * bytesPerMb;
   bool truncated = false;
 
+  /// Ledger receipts the server leaves out for someone who doesn't see the
+  /// ledger (LEDGER-4): how many, and their bytes.
+  ({int count, int bytes}) hiddenReceipts = (count: 0, bytes: 0);
+
   @override
   Future<TeamMedia> list(GroupId groupId) async {
     lists++;
     final sorted = [...items]..sort((a, b) => b.size.compareTo(a.size));
     return TeamMedia(
       items: sorted,
-      storageBytes: items.fold(0, (n, i) => n + i.size),
+      storageBytes: items.fold(0, (n, i) => n + i.size) + hiddenReceipts.bytes,
       storageQuotaBytes: storageQuotaBytes,
       truncated: truncated,
+      hiddenReceipts: hiddenReceipts.count,
+      hiddenReceiptBytes: hiddenReceipts.bytes,
     );
   }
 
@@ -5023,11 +5038,13 @@ class FakeDuesRepository implements DuesRepository {
     required UserId by,
     int? amountCents,
     String note = '',
+    bool ledger = false,
   }) async {
     _check();
     calls.add(
       'pay ${charge.id} ${amountCents ?? 'rest'}'
-      '${note.isEmpty ? '' : ' $note'}',
+      '${note.isEmpty ? '' : ' $note'}'
+      '${ledger ? ' +ledger' : ''}',
     );
     _change(
       charge,
@@ -5045,6 +5062,16 @@ class FakeDuesRepository implements DuesRepository {
         ),
       ),
     );
+  }
+
+  @override
+  Future<void> addToLedger(
+    DueCharge charge,
+    String paymentId, {
+    required UserId by,
+  }) async {
+    _check();
+    calls.add('ledger ${charge.id} $paymentId');
   }
 
   @override
@@ -5151,3 +5178,193 @@ int _byKey(
 }) => a == null || b == null
     ? (a == null ? (b == null ? 0 : 1) : -1)
     : a.compareTo(b) * (ascending ? 1 : -1);
+
+/// The ledger in memory (LEDGER-1 to LEDGER-6): lines, treasurers, my own
+/// records, and receipts' bytes, with each write in [calls].
+class FakeLedgerRepository implements LedgerRepository {
+  final List<LedgerEntry> entries = [];
+
+  /// The team's treasurers, by team.
+  final Map<GroupId, List<LedgerTreasurer>> treasurers = {};
+
+  /// My own records: where I'm a treasurer.
+  Map<GroupId, LedgerLevel> mine = {};
+
+  /// The server's summaries, by team; one is made from [entries] when a
+  /// team has none here.
+  final Map<GroupId, LedgerSummary> summaries = {};
+
+  /// The payments in the ledger, by share.
+  final Map<String, Set<String>> duesLines = {};
+  final Map<String, Uint8List> files = {};
+  final List<String> calls = [];
+
+  /// Set to refuse writes, as the rules or the callable would.
+  AppFailure? failWrites;
+
+  /// Set to make the reads fail.
+  bool failReads = false;
+  final _changes = StreamController<void>.broadcast();
+  int _next = 0;
+
+  void _changed() => _changes.add(null);
+
+  Stream<T> _live<T>(T Function() read) async* {
+    if (failReads) throw const PermissionDenied('reads');
+    yield read();
+    await for (final _ in _changes.stream) {
+      yield read();
+    }
+  }
+
+  void _check() {
+    if (failWrites case final f?) throw f;
+  }
+
+  @override
+  Stream<Map<GroupId, LedgerLevel>> watchMyAccess(UserId uid) =>
+      _live(() => Map.of(mine));
+
+  @override
+  Stream<List<LedgerTreasurer>> watchTreasurers(GroupId groupId) =>
+      _live(() => List.of(treasurers[groupId] ?? const []));
+
+  @override
+  Future<void> setAccess(
+    GroupId groupId,
+    UserId uid,
+    LedgerLevel? level,
+  ) async {
+    _check();
+    calls.add('access ${uid.value} ${level?.value}');
+    final list = treasurers.putIfAbsent(groupId, () => [])
+      ..removeWhere((t) => t.uid == uid);
+    if (level != null) list.add((uid: uid, level: level));
+    _changed();
+  }
+
+  @override
+  Stream<LedgerSummary?> watchSummary(GroupId groupId) => _live(() {
+    if (summaries[groupId] case final s?) return s;
+    final mine = entries.where((e) => e.groupId == groupId);
+    if (mine.isEmpty) return null;
+    final t = ledgerTotals(mine);
+    return LedgerSummary(
+      inCents: t.inCents,
+      outCents: t.outCents,
+      balanceCents: t.inCents - t.outCents,
+      entryCount: mine.where((e) => !e.removed).length,
+    );
+  });
+
+  List<LedgerEntry> _team(GroupId groupId) =>
+      entries.where((e) => e.groupId == groupId).toList()
+        ..sort(compareLedgerEntries);
+
+  @override
+  Stream<LedgerPage> watchFirstPage(GroupId groupId) => _live(() {
+    final all = _team(groupId);
+    final page = all.take(Limits.queryLimitMax).toList();
+    return (
+      entries: page,
+      next: all.length > page.length ? PageCursor(page.length) : null,
+    );
+  });
+
+  @override
+  Future<LedgerPage> loadMore(GroupId groupId, PageCursor cursor) async {
+    final all = _team(groupId);
+    final from = cursor.handle as int;
+    final page = all.skip(from).take(Limits.queryLimitMax).toList();
+    final end = from + page.length;
+    return (entries: page, next: all.length > end ? PageCursor(end) : null);
+  }
+
+  @override
+  Future<List<LedgerEntry>> loadAll(GroupId groupId) async {
+    if (failReads) throw const PermissionDenied('reads');
+    return _team(groupId);
+  }
+
+  @override
+  Stream<LedgerEntry?> watchEntry(String id) =>
+      _live(() => entries.where((e) => e.id == id).firstOrNull);
+
+  @override
+  Stream<Set<String>> watchDuesLinePayments(GroupId groupId, String chargeId) =>
+      _live(() => {...?duesLines[chargeId]});
+
+  @override
+  String newEntryId() => 'line${++_next}';
+
+  @override
+  Future<LedgerReceipt> uploadReceipt(
+    GroupId groupId,
+    String entryId, {
+    required String fileName,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    _check();
+    final path = 'groups/${groupId.value}/ledger/$entryId/$fileName';
+    files[path] = bytes;
+    calls.add('upload $path');
+    return LedgerReceipt(
+      path: path,
+      name: fileName,
+      contentType: contentType,
+      sizeBytes: bytes.length,
+    );
+  }
+
+  @override
+  Future<Uint8List?> receiptBytes(String path) async => files[path];
+
+  @override
+  Future<void> add(LedgerEntry entry, {required UserId by}) async {
+    _check();
+    calls.add('add ${entry.title} ${entry.amountCents}');
+    final now = DateTime(2026, 12, 3, 9);
+    entries.add(
+      entry.copyWith(
+        createdBy: by.value,
+        createdAt: now,
+        updatedBy: by.value,
+        updatedAt: now,
+      ),
+    );
+    _changed();
+  }
+
+  @override
+  Future<void> edit(LedgerEntry entry, {required UserId by}) async {
+    _check();
+    calls.add('edit ${entry.id} ${entry.title} ${entry.amountCents}');
+    final i = entries.indexWhere((e) => e.id == entry.id);
+    if (i < 0) throw const NotFound();
+    final was = entries[i];
+    entries[i] = entry.copyWith(
+      source: was.source,
+      createdBy: was.createdBy,
+      createdAt: was.createdAt,
+      updatedBy: by.value,
+      updatedAt: (was.createdAt ?? DateTime(2026, 12)).add(
+        const Duration(days: 2),
+      ),
+    );
+    _changed();
+  }
+
+  @override
+  Future<void> remove(LedgerEntry entry, {required UserId by}) async {
+    _check();
+    calls.add('remove ${entry.id}');
+    final i = entries.indexWhere((e) => e.id == entry.id);
+    if (i < 0) throw const NotFound();
+    entries[i] = entries[i].copyWith(
+      removedAt: DateTime(2026, 12, 6),
+      removedBy: by.value,
+    );
+    _changed();
+  }
+}

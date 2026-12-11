@@ -23,6 +23,8 @@ import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/roster_requests.dart';
 import 'package:battleplan/features/groups/presentation/team_card.dart';
+import 'package:battleplan/features/ledger/application/providers.dart'
+    show myLedgerLevelProvider;
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/domain/player_details.dart';
@@ -35,7 +37,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TEAM-3, the Team tab at `/g/:groupId/team` (SPEC §5.3): the team's card
-/// with Invite and Dues, then Players, Coaches, Admins and Members,
+/// with Invite, Dues, and for the owner and treasurers Ledger, then
+/// Players, Coaches, Admins and Members,
 /// searchable by name, each person with their photo or initials. A group's
 /// is People: its admins and members. `/g/:groupId/roster`, where it was a
 /// page of Team info's, goes here. Every team
@@ -244,6 +247,15 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                         label: l10n.duesMenu,
                         onTap: () => unawaited(context.push('/g/$id/dues')),
                       ),
+                      // The ledger (LEDGER-1), only for its owner and the
+                      // treasurers the owner adds: nobody else learns
+                      // there's one.
+                      if (ref.watch(myLedgerLevelProvider(group.id)) != null)
+                        (
+                          icon: AppIcons.ledger,
+                          label: l10n.ledgerTitle,
+                          onTap: () => unawaited(context.push('/g/$id/ledger')),
+                        ),
                     ],
                   ),
                 ),

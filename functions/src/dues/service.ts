@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { audit } from '../audit/service.js';
 import { DELETED_USER_NAME } from '../chat/service.js';
+import { removeDeletedDue } from '../ledger/service.js';
 import { db } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
 import { Collections, ID_SEPARATOR, Limits } from '../shared/constants.js';
@@ -334,7 +335,8 @@ export async function editDue(
 }
 
 /**
- * Deletes a due and every one of its charges, in one batch. Deleting
+ * Deletes a due and every one of its charges, in one batch, then takes
+ * their payments' lines out of the team's ledger (#182). Deleting
  * someone else's goes in the audit log (§6.4), with its title only: never
  * what anyone owed or paid.
  */
@@ -347,6 +349,9 @@ export async function deleteDueAndCharges(dueId: string, actor: Actor): Promise<
   batch.delete(due.ref);
   for (const c of charges.docs) batch.delete(c.ref);
   await batch.commit();
+  // Its payments' lines come out of the ledger (#182): callables do their
+  // own follow-up (§6.4), and a charge's delete fires no update trigger.
+  await removeDeletedDue(groupId, dueId);
   const createdBy = String(due.get('createdBy') ?? '');
   if (createdBy !== actor.uid) {
     await audit({

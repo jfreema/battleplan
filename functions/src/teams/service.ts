@@ -8,6 +8,7 @@ import { tryDeleteCalendarLinksOf } from '../calendar/service.js';
 import { joinedLine, nameJoinLines, postSystemMessage } from '../chat/service.js';
 import { renameDueCharges } from '../dues/service.js';
 import { emailRoom } from '../email/budget.js';
+import { deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
 import { sendEmail } from '../email/service.js';
 import { addedToTeamEmail } from '../email/templates.js';
 import { teamUrl } from '../links/service.js';
@@ -80,6 +81,8 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
           .update(groupRef, { ownerId: heir, updatedAt: FieldValue.serverTimestamp() })
           .update(db().collection(Collections.groupMembers).doc(groupMemberId(groupId, heir)), { role: 'owner' })
           .commit();
+        // The heir sees the ledger as its owner (#182); the old owner is gone.
+        await handOverLedger(groupId, null, heir);
         await hideReportsAbout(groupId, heir);
       } else {
         const suspended = (await groupRef.get()).get('suspendedAt') != null;
@@ -92,6 +95,7 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
     }
     await m.ref.delete();
     await deleteSharedContact(groupId, uid);
+    await deleteLedgerAccess(groupId, uid);
     // Counts are recomputed, never incremented (D12).
     const count = await db().collection(Collections.groupMembers).where('groupId', '==', groupId).count().get();
     await groupRef.update({ memberCount: count.data().count }).catch(() => undefined);
@@ -357,6 +361,8 @@ export async function removeFromTeam(groupId: string, uid: string, actorUid: str
   if (!target.exists) return null;
   await ref.delete();
   await deleteSharedContact(groupId, uid);
+  // Their ledger access goes too (#182).
+  await deleteLedgerAccess(groupId, uid);
   await removeGuardianFromTeam(groupId, uid);
   await refreshMemberCount(groupId);
   const name = (target.get('displayName') as string) || 'Someone';
@@ -555,6 +561,11 @@ export const TEAM_COLLECTIONS = [
   Collections.dueCharges,
   Collections.dues,
   Collections.duesPayments,
+  // The ledger (#182): its lines, then the balance (whose trigger leaves
+  // a team being deleted alone), and who could see it.
+  Collections.ledgerEntries,
+  Collections.ledgerSummaries,
+  Collections.ledgerAccess,
   Collections.events,
   Collections.eventSeries,
   Collections.groupDocuments,

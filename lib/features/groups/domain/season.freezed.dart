@@ -19,7 +19,10 @@ mixin _$SeasonChoices {
 /// to them: parents keep answering for their kids.
  bool get players;/// The coaches and admins, keeping their roles and titles.
  bool get staff;/// Everyone else.
- bool get members; bool get documents; bool get plays;
+ bool get members; bool get documents; bool get plays;/// Carry the ledger's balance over as the new team's Starting balance
+/// (LEDGER-6). Asked only when the ledger has one, and then checked to
+/// start.
+ bool get ledgerBalance;
 /// Create a copy of SeasonChoices
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,20 +34,20 @@ $SeasonChoicesCopyWith<SeasonChoices> get copyWith => _$SeasonChoicesCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as SeasonChoices;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeasonChoices&&(identical(other.players, _this.players) || other.players == _this.players)&&(identical(other.staff, _this.staff) || other.staff == _this.staff)&&(identical(other.members, _this.members) || other.members == _this.members)&&(identical(other.documents, _this.documents) || other.documents == _this.documents)&&(identical(other.plays, _this.plays) || other.plays == _this.plays));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeasonChoices&&(identical(other.players, _this.players) || other.players == _this.players)&&(identical(other.staff, _this.staff) || other.staff == _this.staff)&&(identical(other.members, _this.members) || other.members == _this.members)&&(identical(other.documents, _this.documents) || other.documents == _this.documents)&&(identical(other.plays, _this.plays) || other.plays == _this.plays)&&(identical(other.ledgerBalance, _this.ledgerBalance) || other.ledgerBalance == _this.ledgerBalance));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SeasonChoices;
-  return Object.hash(runtimeType,_this.players,_this.staff,_this.members,_this.documents,_this.plays);
+  return Object.hash(runtimeType,_this.players,_this.staff,_this.members,_this.documents,_this.plays,_this.ledgerBalance);
 }
 
 @override
 String toString() {
   final _this = this as SeasonChoices;
-  return 'SeasonChoices(players: ${_this.players}, staff: ${_this.staff}, members: ${_this.members}, documents: ${_this.documents}, plays: ${_this.plays})';
+  return 'SeasonChoices(players: ${_this.players}, staff: ${_this.staff}, members: ${_this.members}, documents: ${_this.documents}, plays: ${_this.plays}, ledgerBalance: ${_this.ledgerBalance})';
 }
 
 
@@ -55,7 +58,7 @@ abstract mixin class $SeasonChoicesCopyWith<$Res>  {
   factory $SeasonChoicesCopyWith(SeasonChoices value, $Res Function(SeasonChoices) _then) = _$SeasonChoicesCopyWithImpl;
 @useResult
 $Res call({
- bool players, bool staff, bool members, bool documents, bool plays
+ bool players, bool staff, bool members, bool documents, bool plays, bool ledgerBalance
 });
 
 
@@ -72,13 +75,14 @@ class _$SeasonChoicesCopyWithImpl<$Res>
 
 /// Create a copy of SeasonChoices
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? players = null,Object? staff = null,Object? members = null,Object? documents = null,Object? plays = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? players = null,Object? staff = null,Object? members = null,Object? documents = null,Object? plays = null,Object? ledgerBalance = null,}) {
   return _then(SeasonChoices(
 players: null == players ? _self.players : players // ignore: cast_nullable_to_non_nullable
 as bool,staff: null == staff ? _self.staff : staff // ignore: cast_nullable_to_non_nullable
 as bool,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
 as bool,documents: null == documents ? _self.documents : documents // ignore: cast_nullable_to_non_nullable
 as bool,plays: null == plays ? _self.plays : plays // ignore: cast_nullable_to_non_nullable
+as bool,ledgerBalance: null == ledgerBalance ? _self.ledgerBalance : ledgerBalance // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -164,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool players,  bool staff,  bool members,  bool documents,  bool plays)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool players,  bool staff,  bool members,  bool documents,  bool plays,  bool ledgerBalance)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SeasonChoices() when $default != null:
-return $default(_that.players,_that.staff,_that.members,_that.documents,_that.plays);case _:
+return $default(_that.players,_that.staff,_that.members,_that.documents,_that.plays,_that.ledgerBalance);case _:
   return orElse();
 
 }
@@ -185,10 +189,10 @@ return $default(_that.players,_that.staff,_that.members,_that.documents,_that.pl
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool players,  bool staff,  bool members,  bool documents,  bool plays)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool players,  bool staff,  bool members,  bool documents,  bool plays,  bool ledgerBalance)  $default,) {final _that = this;
 switch (_that) {
 case _SeasonChoices():
-return $default(_that.players,_that.staff,_that.members,_that.documents,_that.plays);case _:
+return $default(_that.players,_that.staff,_that.members,_that.documents,_that.plays,_that.ledgerBalance);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -205,10 +209,10 @@ return $default(_that.players,_that.staff,_that.members,_that.documents,_that.pl
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool players,  bool staff,  bool members,  bool documents,  bool plays)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool players,  bool staff,  bool members,  bool documents,  bool plays,  bool ledgerBalance)?  $default,) {final _that = this;
 switch (_that) {
 case _SeasonChoices() when $default != null:
-return $default(_that.players,_that.staff,_that.members,_that.documents,_that.plays);case _:
+return $default(_that.players,_that.staff,_that.members,_that.documents,_that.plays,_that.ledgerBalance);case _:
   return null;
 
 }
@@ -220,7 +224,7 @@ return $default(_that.players,_that.staff,_that.members,_that.documents,_that.pl
 
 
 class _SeasonChoices implements SeasonChoices {
-  const _SeasonChoices({this.players = true, this.staff = true, this.members = true, this.documents = false, this.plays = false});
+  const _SeasonChoices({this.players = true, this.staff = true, this.members = true, this.documents = false, this.plays = false, this.ledgerBalance = false});
   
 
 /// The players, with their parents' links, and so the members linked
@@ -232,6 +236,10 @@ class _SeasonChoices implements SeasonChoices {
 @override@JsonKey() final  bool members;
 @override@JsonKey() final  bool documents;
 @override@JsonKey() final  bool plays;
+/// Carry the ledger's balance over as the new team's Starting balance
+/// (LEDGER-6). Asked only when the ledger has one, and then checked to
+/// start.
+@override@JsonKey() final  bool ledgerBalance;
 
 /// Create a copy of SeasonChoices
 /// with the given fields replaced by the non-null parameter values.
@@ -243,18 +251,18 @@ _$SeasonChoicesCopyWith<_SeasonChoices> get copyWith => __$SeasonChoicesCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeasonChoices&&(identical(other.players, players) || other.players == players)&&(identical(other.staff, staff) || other.staff == staff)&&(identical(other.members, members) || other.members == members)&&(identical(other.documents, documents) || other.documents == documents)&&(identical(other.plays, plays) || other.plays == plays));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeasonChoices&&(identical(other.players, players) || other.players == players)&&(identical(other.staff, staff) || other.staff == staff)&&(identical(other.members, members) || other.members == members)&&(identical(other.documents, documents) || other.documents == documents)&&(identical(other.plays, plays) || other.plays == plays)&&(identical(other.ledgerBalance, ledgerBalance) || other.ledgerBalance == ledgerBalance));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,players,staff,members,documents,plays);
+    return Object.hash(runtimeType,players,staff,members,documents,plays,ledgerBalance);
 }
 
 @override
 String toString() {
-    return 'SeasonChoices(players: $players, staff: $staff, members: $members, documents: $documents, plays: $plays)';
+    return 'SeasonChoices(players: $players, staff: $staff, members: $members, documents: $documents, plays: $plays, ledgerBalance: $ledgerBalance)';
 }
 
 
@@ -265,7 +273,7 @@ abstract mixin class _$SeasonChoicesCopyWith<$Res> implements $SeasonChoicesCopy
   factory _$SeasonChoicesCopyWith(_SeasonChoices value, $Res Function(_SeasonChoices) _then) = __$SeasonChoicesCopyWithImpl;
 @override @useResult
 $Res call({
- bool players, bool staff, bool members, bool documents, bool plays
+ bool players, bool staff, bool members, bool documents, bool plays, bool ledgerBalance
 });
 
 
@@ -282,13 +290,14 @@ class __$SeasonChoicesCopyWithImpl<$Res>
 
 /// Create a copy of SeasonChoices
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? players = null,Object? staff = null,Object? members = null,Object? documents = null,Object? plays = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? players = null,Object? staff = null,Object? members = null,Object? documents = null,Object? plays = null,Object? ledgerBalance = null,}) {
   return _then(_SeasonChoices(
 players: null == players ? _self.players : players // ignore: cast_nullable_to_non_nullable
 as bool,staff: null == staff ? _self.staff : staff // ignore: cast_nullable_to_non_nullable
 as bool,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
 as bool,documents: null == documents ? _self.documents : documents // ignore: cast_nullable_to_non_nullable
 as bool,plays: null == plays ? _self.plays : plays // ignore: cast_nullable_to_non_nullable
+as bool,ledgerBalance: null == ledgerBalance ? _self.ledgerBalance : ledgerBalance // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

@@ -37,6 +37,9 @@
     "dues": "dues",
     "dueCharges": "dueCharges",
     "duesPayments": "duesPayments",
+    "ledgerEntries": "ledgerEntries",
+    "ledgerAccess": "ledgerAccess",
+    "ledgerSummaries": "ledgerSummaries",
     "ops": "ops"
   },
   "enums": {
@@ -53,6 +56,50 @@
       "dueSoon",
       "dueToday",
       "pastDue"
+    ],
+    "ledgerDirection": [
+      "moneyIn",
+      "moneyOut"
+    ],
+    "ledgerCategory": [
+      "dues",
+      "fees",
+      "tournaments",
+      "uniforms",
+      "equipment",
+      "fields",
+      "officials",
+      "travel",
+      "food",
+      "fundraising",
+      "sponsorship",
+      "donation",
+      "refund",
+      "startingBalance",
+      "other"
+    ],
+    "ledgerMethod": [
+      "cash",
+      "check",
+      "venmo",
+      "cashApp",
+      "zelle",
+      "paypal",
+      "card",
+      "bankTransfer",
+      "other"
+    ],
+    "ledgerLevel": [
+      "read",
+      "readWrite"
+    ],
+    "ledgerSource": [
+      "manual",
+      "dues"
+    ],
+    "ledgerRemovedReason": [
+      "paymentUndone",
+      "dueDeleted"
     ],
     "userStatus": [
       "provisioned",
@@ -348,6 +395,11 @@
     "dueSoonDaysMax": 30,
     "duePastDueDays": 10,
     "duePastDueDaysMax": 90,
+    "ledgerTitleMax": 60,
+    "ledgerNoteMax": 280,
+    "ledgerPartyMax": 80,
+    "ledgerAmountMaxCents": 10000000,
+    "ledgerReceiptsMax": 5,
     "documentNameMax": 100,
     "documentDescriptionMax": 500,
     "documentUrlMax": 2000,

@@ -5,6 +5,8 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/domain/dues_repository.dart';
+import 'package:battleplan/features/ledger/domain/ledger.dart'
+    show ledgerDuesLineId;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -13,7 +15,10 @@ import 'package:cloud_functions/cloud_functions.dart';
 /// person reads their own of, and `duesPayments/<groupId>`. Dues and
 /// their charges change through the `saveDue` and `deleteDue` callables;
 /// payments and waivers are written to a charge in a transaction, which
-/// the rules check is one payment added or taken back.
+/// the rules check is one payment added or taken back. Add to ledger
+/// (LEDGER-5) writes the payment's line in `ledgerEntries` in the same
+/// transaction, which the ledger's rules check against the share as the
+/// transaction leaves it.
 class FirestoreDuesRepository implements DuesRepository {
   new(this._db, this._functions);
 
@@ -148,21 +153,69 @@ class FirestoreDuesRepository implements DuesRepository {
     required UserId by,
     int? amountCents,
     String note = '',
-  }) => _change(charge, by, (now, data) {
-    // A retry of one already recorded.
-    if (now.payments.any((p) => p.id == id)) return null;
-    final payment = DuePayment(
-      id: id,
-      amountCents: amountCents ?? now.owedCents,
-      paidOn: paidOn,
-      by: by.value,
-      note: _clip(note, Limits.duePaymentNoteMax),
+    bool ledger = false,
+  }) {
+    // The payment's ledger line, made from the share as the transaction
+    // reads it (each try anew), and written beside it.
+    Map<String, Object?>? line;
+    return _change(
+      charge,
+      by,
+      (now, data) {
+        line = null;
+        // A retry of one already recorded: its line, if asked for, went
+        // with it.
+        if (now.payments.any((p) => p.id == id)) return null;
+        final payment = DuePayment(
+          id: id,
+          amountCents: amountCents ?? now.owedCents,
+          paidOn: paidOn,
+          by: by.value,
+          note: _clip(note, Limits.duePaymentNoteMax),
+        );
+        if (ledger) line = duesLedgerLine(now, _paymentMap(payment), by);
+        return {
+          ..._totals(addDuePayment(now, payment), now),
+          'payments': [..._list(data, 'payments'), _paymentMap(payment)],
+        };
+      },
+      also: () => switch (line) {
+        final l? => (
+          _db
+              .collection(Collections.ledgerEntries)
+              .doc(ledgerDuesLineId(charge.id, id)),
+          l,
+        ),
+        null => null,
+      },
     );
-    return {
-      ..._totals(addDuePayment(now, payment), now),
-      'payments': [..._list(data, 'payments'), _paymentMap(payment)],
-    };
-  });
+  }
+
+  @override
+  Future<void> addToLedger(
+    DueCharge charge,
+    String paymentId, {
+    required UserId by,
+  }) => _write(
+    () => _db.runTransaction<void>((tx) async {
+      final snap = await tx.get(_charges.doc(charge.id));
+      final data = snap.data();
+      if (data == null) throw const NotFound();
+      // The payment exactly as the share holds it, which the rules compare.
+      final stored = _list(data, 'payments')
+          .whereType<Map<Object?, Object?>>()
+          .where((p) => p['id'] == paymentId)
+          .firstOrNull;
+      if (stored == null) throw const NotFound();
+      final now = dueChargeFromFirestore(snap.id, data);
+      tx.set(
+        _db
+            .collection(Collections.ledgerEntries)
+            .doc(ledgerDuesLineId(charge.id, paymentId)),
+        duesLedgerLine(now, Map<String, Object?>.from(stored.cast()), by),
+      );
+    }),
+  );
 
   @override
   Future<void> undoPayment(
@@ -257,15 +310,19 @@ class FirestoreDuesRepository implements DuesRepository {
 
   /// Changes [charge] in a transaction: [change] gets the charge as it is
   /// now, and as stored (its payments and waivers as they are), and
-  /// returns the fields to write, or null for nothing to do. One refused because another admin changed the
-  /// share after it was read is read and made again ([retryRefused]). A
-  /// refusal becomes [InvalidInput]; a charge that's gone, [NotFound].
+  /// returns the fields to write, or null for nothing to do; [also] gives
+  /// another document to write in the same transaction, after [change] has
+  /// run. One refused because another admin changed the share after it was
+  /// read is read and made again ([retryRefused]). A refusal becomes
+  /// [InvalidInput]; a charge that's gone, [NotFound].
   Future<void> _change(
     DueCharge charge,
     UserId by,
     Map<String, Object?>? Function(DueCharge now, Map<String, dynamic> data)
-    change,
-  ) => _write(() async {
+    change, {
+    (DocumentReference<Map<String, dynamic>>, Map<String, Object?>)? Function()?
+    also,
+  }) => _write(() async {
     try {
       await retryRefused(
         () => _db.runTransaction<void>((tx) async {
@@ -280,6 +337,8 @@ class FirestoreDuesRepository implements DuesRepository {
             'updatedBy': by.value,
             'updatedAt': FieldValue.serverTimestamp(),
           });
+          // Another document written with it (a payment's ledger line).
+          if (also?.call() case (final other, final doc)) tx.set(other, doc);
         }),
       );
     } on DuePaymentRefusal catch (e) {
@@ -487,3 +546,35 @@ DuesPayments duesPaymentsFromFirestore(Map<String, dynamic>? x) => DuesPayments(
   note: x?['note'] as String? ?? '',
   updatedBy: x?['updatedBy'] as String? ?? '',
 );
+
+/// A dues payment's line in the team's ledger (Add to ledger, LEDGER-5),
+/// as firestore.rules' ledgerDuesLineOk checks it: money in under Dues, the
+/// payment's amount and day, the share's title and name, the payment's
+/// note, no method or receipts, and [payment] exactly as the share holds
+/// it, in [by]'s name.
+Map<String, Object?> duesLedgerLine(
+  DueCharge share,
+  Map<String, Object?> payment,
+  UserId by,
+) => {
+  'groupId': share.groupId.value,
+  'direction': LedgerDirection.moneyIn.value,
+  'amountCents': payment['amountCents'],
+  'occurredOn': payment['paidOn'],
+  'title': share.title,
+  'note': payment['note'] ?? '',
+  'category': LedgerCategory.dues.value,
+  'party': share.participantName,
+  'method': null,
+  'receipts': const <Object?>[],
+  'source': LedgerSource.dues.value,
+  'dueId': share.dueId,
+  'chargeId': share.id,
+  'payment': payment,
+  'removedAt': null,
+  'removedBy': null,
+  'createdBy': by.value,
+  'createdAt': FieldValue.serverTimestamp(),
+  'updatedBy': by.value,
+  'updatedAt': FieldValue.serverTimestamp(),
+};

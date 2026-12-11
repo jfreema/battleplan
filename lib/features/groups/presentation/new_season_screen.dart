@@ -11,6 +11,9 @@ import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/season.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
+import 'package:battleplan/features/ledger/application/providers.dart'
+    show ledgerSummaryProvider;
+import 'package:battleplan/features/ledger/ledger.dart' show ledgerBalance;
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -21,8 +24,10 @@ import 'package:material_ui/material_ui.dart';
 /// TEAM-16 at `/g/:groupId/season` (the owner): a new team for the next
 /// season, with this one's logo, color, sport, settings, chat look, and
 /// default reminders, and the people the owner checks, all checked to
-/// start; the documents and saved plays come when asked. This team is then
-/// archived, with its chat, photos, schedule, and results kept.
+/// start; the documents and saved plays come when asked, and the ledger's
+/// balance, when it has one, carries over as the new team's Starting
+/// balance (LEDGER-6). This team is then archived, with its chat, photos,
+/// schedule, results and ledger kept.
 class NewSeasonScreen extends ConsumerStatefulWidget {
   const new({required this.groupId, super.key});
 
@@ -40,6 +45,9 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   SeasonChoices _choices = const SeasonChoices();
+
+  /// Carry over the ledger balance, checked to start (LEDGER-6).
+  bool _carryBalance = true;
   bool _named = false;
   bool _saving = false;
   String? _error;
@@ -72,10 +80,16 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
           .startNewSeason(
             group.id,
             name: name,
-            // A group has no players or plays (TEAM-14).
-            choices: group.hasPlayers
-                ? _choices
-                : _choices.copyWith(players: false, plays: false),
+            // A group has no players or plays (TEAM-14), and the balance
+            // carries over only when the box was there to check.
+            choices:
+                (group.hasPlayers
+                        ? _choices
+                        : _choices.copyWith(players: false, plays: false))
+                    .copyWith(
+                      ledgerBalance:
+                          _carryBalance && _ledgerBalance(group.id) != 0,
+                    ),
             requestId: _requestId,
           );
       if (!mounted) return;
@@ -105,6 +119,10 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// The ledger's balance (LEDGER-6), or 0 when it has none.
+  int _ledgerBalance(GroupId id) =>
+      ref.read(ledgerSummaryProvider(id)).value?.balanceCents ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +158,8 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
         .where((m) => seasonGroupOf(m, linked: linked.contains(m.uid)) == kind)
         .length;
 
+    final ledgerCents =
+        ref.watch(ledgerSummaryProvider(group.id)).value?.balanceCents ?? 0;
     final c = GumdropColors.of(context);
     final error = _error;
     Widget check({
@@ -290,6 +310,17 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
                         onChanged: (v) => setState(
                           () => _choices = _choices.copyWith(plays: v),
                         ),
+                      ),
+                    // The ledger's balance, when it has one (LEDGER-6):
+                    // the new team's first line.
+                    if (ledgerCents != 0)
+                      check(
+                        title: l10n.newSeasonLedgerBalance,
+                        subtitle: l10n.newSeasonLedgerBalanceHelp(
+                          ledgerBalance(l10n, ledgerCents),
+                        ),
+                        value: _carryBalance,
+                        onChanged: (v) => setState(() => _carryBalance = v),
                       ),
                   ],
                 ),

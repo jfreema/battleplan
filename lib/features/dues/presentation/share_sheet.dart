@@ -16,6 +16,8 @@ import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/ledger/application/providers.dart'
+    show canWriteLedgerProvider, duesLinePaymentsProvider;
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -57,6 +59,13 @@ final class _UndoWaiver extends _ShareAction {
   final DueWaiver waiver;
 }
 
+/// Add to ledger on a payment recorded before (LEDGER-5).
+final class _AddToLedger extends _ShareAction {
+  const new(this.payment);
+
+  final DuePayment payment;
+}
+
 /// [charge] as it will be after [next], for what screen readers hear.
 DueCharge _after(DueCharge charge, DueChargePayments next) => charge.copyWith(
   payments: next.payments,
@@ -82,7 +91,11 @@ DueCharge _afterWaivers(DueCharge charge, DueChargeWaivers next) =>
 /// and, with [canEdit], Undo. Screen readers hear each change. With
 /// [mine], it's opened from What you owe, to see the payments and waivers
 /// on your own share or your player's: headed by what it's for, and,
-/// with [showName], whose it is.
+/// with [showName], whose it is. For an admin who writes the team's ledger
+/// (its owner, or a Read and write treasurer, LEDGER-5), Add to ledger
+/// sits above Record a payment and Mark paid in full, checked to start,
+/// and puts the payment in the ledger with it; and each payment not in
+/// the ledger yet has Add to ledger of its own.
 Future<void> openShareSheet(
   BuildContext context,
   WidgetRef ref,
@@ -108,6 +121,11 @@ Future<void> openShareSheet(
   if (uid == null) return;
   final by = UserId(uid);
   final repo = ref.read(duesRepositoryProvider);
+  // Add to ledger, as the box on the sheet was left (LEDGER-5).
+  final ledger =
+      canEdit &&
+      ref.read(canWriteLedgerProvider(charge.groupId)) &&
+      ref.read(duesAddToLedgerProvider(charge.groupId));
   void announce(DueCharge after) {
     if (!context.mounted) return;
     unawaited(
@@ -127,7 +145,7 @@ Future<void> openShareSheet(
       case _Record():
         final after = await showCardDialog<DueCharge>(
           context: context,
-          builder: (_) => _RecordPaymentDialog(charge: charge),
+          builder: (_) => _RecordPaymentDialog(charge: charge, ledger: ledger),
         );
         if (after != null) announce(after);
       case _PaidInFull():
@@ -142,8 +160,19 @@ Future<void> openShareSheet(
           id: payment.id,
           paidOn: payment.paidOn,
           by: by,
+          ledger: ledger,
         );
         announce(_after(charge, addDuePayment(charge, payment)));
+      case _AddToLedger(:final payment):
+        try {
+          await repo.addToLedger(charge, payment.id, by: by);
+          if (context.mounted) showAppSnackBar(context, l10n.duesAddedToLedger);
+        } on AppFailure {
+          // In the ledger already, or the payment just taken back.
+          if (context.mounted) {
+            showAppSnackBar(context, l10n.duesAddToLedgerFailed);
+          }
+        }
       case _SetStatus(:final status):
         await repo.setStatus(charge, status, by: by);
         announce(
@@ -252,6 +281,12 @@ class _ShareSheet extends ConsumerWidget {
 
     final tags = duesTags(ref);
     final tag = tags.dateTag(charge, duesToday(ref));
+    // Only an admin who writes the ledger learns there is one (LEDGER-5).
+    final writesLedger =
+        canEdit && ref.watch(canWriteLedgerProvider(charge.groupId));
+    final inLedger = writesLedger
+        ? ref.watch(duesLinePaymentsProvider(charge.groupId, charge.id)).value
+        : null;
 
     return SingleChildScrollView(
       child: Column(
@@ -294,6 +329,18 @@ class _ShareSheet extends ConsumerWidget {
           ),
           if (canEdit) ...[
             if (owing) ...[
+              if (writesLedger)
+                CheckboxListTile(
+                  value: ref.watch(duesAddToLedgerProvider(charge.groupId)),
+                  onChanged: (v) => unawaited(
+                    ref
+                        .read(duesAddToLedgerProvider(charge.groupId).notifier)
+                        .set(value: v ?? true),
+                  ),
+                  secondary: const Icon(AppIcons.ledger),
+                  title: Text(l10n.duesAddToLedger),
+                  subtitle: Text(l10n.duesAddToLedgerSub),
+                ),
               action(
                 AppIcons.payments,
                 l10n.duesRecordPayment,
@@ -358,12 +405,26 @@ class _ShareSheet extends ConsumerWidget {
                   chevron: false,
                   trailingActions: canEdit,
                   trailing: canEdit
-                      ? IconButton(
-                          tooltip: l10n.duesUndoPaymentTip(
-                            formatDues(l10n, p.amountCents),
-                          ),
-                          icon: const Icon(AppIcons.undo, size: 22),
-                          onPressed: () => pick(_Undo(p)),
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Recorded before, and not in the ledger yet.
+                            if (inLedger != null && !inLedger.contains(p.id))
+                              IconButton(
+                                tooltip: l10n.duesAddToLedgerTip(
+                                  formatDues(l10n, p.amountCents),
+                                ),
+                                icon: const Icon(AppIcons.ledger, size: 22),
+                                onPressed: () => pick(_AddToLedger(p)),
+                              ),
+                            IconButton(
+                              tooltip: l10n.duesUndoPaymentTip(
+                                formatDues(l10n, p.amountCents),
+                              ),
+                              icon: const Icon(AppIcons.undo, size: 22),
+                              onPressed: () => pick(_Undo(p)),
+                            ),
+                          ],
                         )
                       : null,
                 ),
@@ -416,9 +477,12 @@ class _ShareSheet extends ConsumerWidget {
 /// again with the same payment if a try fails, so it's never recorded
 /// twice, and closes with the share as it will be.
 class _RecordPaymentDialog extends ConsumerStatefulWidget {
-  const new({required this.charge});
+  const new({required this.charge, this.ledger = false});
 
   final DueCharge charge;
+
+  /// Add to ledger was checked (LEDGER-5).
+  final bool ledger;
 
   @override
   ConsumerState<_RecordPaymentDialog> createState() =>
@@ -485,6 +549,7 @@ class _RecordPaymentDialogState extends ConsumerState<_RecordPaymentDialog> {
             paidOn: _paidOn,
             note: payment.note,
             by: UserId(uid),
+            ledger: widget.ledger,
           );
       if (mounted) {
         Navigator.of(context)

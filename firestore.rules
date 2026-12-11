@@ -1378,6 +1378,166 @@ service cloud.firestore {
         && p.updatedAt == request.time;
     }
 
+    // ---- Team ledger (SPEC LEDGER-1..LEDGER-6, #182) -----------------------
+
+    // The team's own books: money in and money out, each line with what it
+    // was for, a category, who paid or was paid, how, and receipts. Only the
+    // team's owner and the treasurers the owner adds see it: not its admins,
+    // and never anyone else on the team. A treasurer has a record,
+    // ledgerAccess/{g}_{uid}, at 'read' (sees it) or 'readWrite' (adds,
+    // edits, and removes lines too), written only by setLedgerAccess, the
+    // owner's; nothing on the membership or the team card says who has one.
+    // The owner is always in, by role, with no record (ARCH D104). Super
+    // admins read it for moderation, as they read any team (§3), and never
+    // write it. Lines are never deleted: a removed line keeps its place
+    // with who removed it and when, and stops counting toward the balance,
+    // which onLedgerEntryWritten keeps in ledgerSummaries/{g}. Archived
+    // teams are read-only (TEAM-9); a direct conversation has no ledger.
+    function ledgerAccessPath(g) {
+      return /databases/$(database)/documents/ledgerAccess/$(g + '_' + uid());
+    }
+    function ledgerLevel(g) {
+      return exists(ledgerAccessPath(g)) ? get(ledgerAccessPath(g)).data.level : null;
+    }
+    function ledgerOwner(g) { return isMember(g) && member(g).role == 'owner'; }
+    function ledgerReader(g) {
+      return (superAdmin() && !isDirect(g))
+        || (isMember(g) && (member(g).role == 'owner' || ledgerLevel(g) in ['read', 'readWrite']));
+    }
+    function ledgerWriter(g) {
+      return active(g) && !isDirect(g) && isMember(g)
+        && (member(g).role == 'owner' || ledgerLevel(g) == 'readWrite');
+    }
+
+    // Who may see the ledger: one record per treasurer, read by that
+    // treasurer (so the app knows to show the Ledger), by the team's owner
+    // (Treasurers), and by super admins. Only setLedgerAccess writes them.
+    match /ledgerAccess/{accessId} {
+      allow get: if signedIn()
+        && (resource.data.uid == uid() || ledgerOwner(resource.data.groupId) || superAdmin());
+      allow list: if boundedQuery() && signedIn()
+        && (resource.data.uid == uid() || ledgerOwner(resource.data.groupId) || superAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // One line of the ledger. The app makes two kinds (source): 'manual',
+    // typed in on the Ledger, with up to 5 receipts, which a writer may
+    // edit; and 'dues', a payment recorded in Dues copied in by the Add to
+    // ledger box (#182), whose ID is 'due_' + the charge's ID + '_' + the
+    // payment's, so a payment is in the ledger at most once, and whose
+    // amount, day, title, and party must be the payment's and its charge's,
+    // as they are once the write is done (getAfter: recorded in the same
+    // transaction, or before). A dues line is never edited; taking the
+    // payment back in Dues removes it (onDueChargeUpdated). Any line a
+    // writer can see may be removed, never deleted.
+    match /ledgerEntries/{entryId} {
+      allow get: if ledgerReader(resource.data.groupId);
+      allow list: if boundedQuery() && ledgerReader(resource.data.groupId);
+      allow create: if ledgerWriter(incoming().groupId)
+        && ledgerEntryOk(incoming())
+        && !('removedReason' in incoming())
+        && incoming().removedAt == null && incoming().removedBy == null
+        && incoming().createdBy == uid() && incoming().createdAt == request.time
+        && incoming().updatedBy == uid() && incoming().updatedAt == request.time
+        && ((incoming().source == 'manual' && ledgerManualOk(incoming(), entryId))
+            || (incoming().source == 'dues' && ledgerDuesLineOk(incoming(), entryId)));
+      allow update: if ledgerWriter(resource.data.groupId)
+        && resource.data.removedAt == null
+        && incoming().updatedBy == uid() && incoming().updatedAt == request.time
+        && ((resource.data.source == 'manual'
+              && onlyChanges(['direction', 'amountCents', 'occurredOn', 'title', 'note', 'category',
+                              'party', 'method', 'receipts', 'updatedBy', 'updatedAt'])
+              && ledgerEntryOk(incoming())
+              && ledgerManualOk(incoming(), entryId))
+            || (onlyChanges(['removedAt', 'removedBy', 'updatedBy', 'updatedAt'])
+              && incoming().removedAt == request.time
+              && incoming().removedBy == uid()));
+      allow delete: if false;
+    }
+
+    // A line's own fields, every one always there: which way the money
+    // went, 1 cent to $100,000 (Limits.ledgerAmountMaxCents), the day
+    // ('YYYY-MM-DD'), a title of up to 60 characters, not blank
+    // (ledgerTitleMax), a note of up to 280 (ledgerNoteMax), a category,
+    // who paid or was paid, up to 80 (ledgerPartyMax), how (or null), and
+    // its receipts, at most 5 (ledgerReceiptsMax). A dues line adds its
+    // dueId, chargeId, and payment; a line the server removed, why.
+    function ledgerEntryOk(e) {
+      let fields = ['groupId', 'direction', 'amountCents', 'occurredOn', 'title', 'note', 'category',
+                    'party', 'method', 'receipts', 'source', 'removedAt', 'removedBy',
+                    'createdBy', 'createdAt', 'updatedBy', 'updatedAt'];
+      return e.keys().hasAll(fields)
+        && e.keys().hasOnly(fields.concat(['dueId', 'chargeId', 'payment', 'removedReason']))
+        && e.groupId is string
+        && e.direction in ['moneyIn', 'moneyOut']
+        && e.amountCents is int && e.amountCents >= 1 && e.amountCents <= 10000000
+        && e.occurredOn is string
+        && e.occurredOn.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 60
+        && e.note is string && e.note.size() <= 280
+        && e.category in ['dues', 'fees', 'tournaments', 'uniforms', 'equipment', 'fields',
+                          'officials', 'travel', 'food', 'fundraising', 'sponsorship',
+                          'donation', 'refund', 'startingBalance', 'other']
+        && e.party is string && e.party.size() <= 80
+        && (e.method == null
+            || e.method in ['cash', 'check', 'venmo', 'cashApp', 'zelle', 'paypal', 'card',
+                            'bankTransfer', 'other'])
+        && e.receipts is list && e.receipts.size() <= 5;
+    }
+
+    // A line typed in on the Ledger: nothing of a dues line's, and each
+    // receipt a file in the line's own folder (storage.rules' ledger
+    // match, which the line's ID names, and which takes only photos and
+    // PDFs up to 10 MB), with its name, type, and size as the app read
+    // them. Kept short: a rule evaluates at most 1,000 expressions.
+    function ledgerManualOk(e, id) {
+      let prefix = 'groups/' + e.groupId + '/ledger/' + id + '/[^/]+';
+      let rs = e.receipts;
+      return !('dueId' in e) && !('chargeId' in e) && !('payment' in e)
+        && (rs.size() < 1 || ledgerReceiptOk(rs[0], prefix))
+        && (rs.size() < 2 || ledgerReceiptOk(rs[1], prefix))
+        && (rs.size() < 3 || ledgerReceiptOk(rs[2], prefix))
+        && (rs.size() < 4 || ledgerReceiptOk(rs[3], prefix))
+        && (rs.size() < 5 || ledgerReceiptOk(rs[4], prefix));
+    }
+
+    // One receipt: its file's path, a name of up to 100 characters, its
+    // type, and its size.
+    function ledgerReceiptOk(r, prefix) {
+      return r is map
+        && r.keys().hasOnly(['path', 'name', 'contentType', 'sizeBytes'])
+        && r.path is string && r.path.matches(prefix)
+        && r.name is string && r.name.size() <= 100
+        && r.contentType is string && r.sizeBytes is int;
+    }
+
+    // A dues payment copied into the ledger (#182): by someone who records
+    // dues too (the team's owner, or a Read and write treasurer who's an
+    // admin), as money in under Dues, the payment exactly as its charge
+    // holds it once the write is done, its amount and day, the charge's
+    // title and name, the payment's note, no method, and no receipts.
+    function ledgerDuesLineOk(e, id) {
+      let c = getAfter(/databases/$(database)/documents/dueCharges/$(e.chargeId)).data;
+      return duesAdmin(e.groupId)
+        && e.keys().hasAll(['dueId', 'chargeId', 'payment'])
+        && e.chargeId is string && e.payment is map && e.payment.id is string
+        && id == 'due_' + e.chargeId + '_' + e.payment.id
+        && c.groupId == e.groupId && c.dueId == e.dueId
+        && e.payment in c.get('payments', [])
+        && e.amountCents == e.payment.amountCents
+        && e.occurredOn == e.payment.paidOn
+        && e.direction == 'moneyIn' && e.category == 'dues' && e.method == null
+        && e.receipts.size() == 0
+        && e.title == c.title && e.party == c.participantName && e.note == e.payment.note;
+    }
+
+    // The balance, money in, money out, and how many lines count, one doc
+    // per team named by its ID, kept by onLedgerEntryWritten.
+    match /ledgerSummaries/{g} {
+      allow get: if ledgerReader(g);
+      allow list, create, update, delete: if false;
+    }
+
     // ---- Plays (SPEC §6.16, ARCH §6.14) ------------------------------------
 
     // Everyone on the team reads its plays; admins draw, change, and delete

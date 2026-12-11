@@ -409,6 +409,8 @@ void main() {
         'members': true,
         'documents': true,
         'plays': false,
+        // The ledger's balance carries over only when asked (#182).
+        'ledgerBalance': false,
         'requestId': 'attempt-0001',
       });
       // A retry of one that finished says nothing of who was left out.

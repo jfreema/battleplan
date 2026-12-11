@@ -7,5 +7,13 @@ export 'presentation/dues_screen.dart'
     show DueDetailScreen, DuesScreen, NewDueScreen;
 // The dues tags as pills and in words (#175), for the Super Admin Panel's
 // Dues tags (#176), which draws them as everyone sees them.
+// Money and days as Dues write them, for the ledger (#182) too.
 export 'presentation/dues_widgets.dart'
-    show DueTagPill, dueTagLook, dueTagName, shippedDueTagName, tagOnDark;
+    show
+        DueTagPill,
+        dueTagLook,
+        dueTagName,
+        duesDay,
+        formatDues,
+        shippedDueTagName,
+        tagOnDark;

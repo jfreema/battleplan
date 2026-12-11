@@ -59,6 +59,7 @@ import 'package:battleplan/features/groups/presentation/team_settings_screen.dar
 import 'package:battleplan/features/groups/presentation/team_shell.dart';
 import 'package:battleplan/features/groups/presentation/teams_screen.dart';
 import 'package:battleplan/features/imports/presentation/import_screen.dart';
+import 'package:battleplan/features/ledger/ledger.dart';
 import 'package:battleplan/features/notifications/presentation/notification_settings_screen.dart';
 import 'package:battleplan/features/notifications/presentation/notifications_screen.dart';
 import 'package:battleplan/features/notifications/presentation/push_test_screen.dart';
@@ -947,6 +948,59 @@ GoRouter router(Ref ref) {
                       child: NewDueScreen(
                         groupId: GroupId(state.pathParameters['groupId']!),
                         dueId: state.pathParameters['dueId'],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // The ledger (LEDGER-1 to LEDGER-6, #182): the owner's and the
+          // treasurers' only; the screens say so to anyone else.
+          GoRoute(
+            path: 'ledger',
+            pageBuilder: (_, state) => PanelPage(
+              key: state.pageKey,
+              child: LedgerScreen(
+                groupId: GroupId(state.pathParameters['groupId']!),
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, state) => PanelPage(
+                  key: state.pageKey,
+                  child: LedgerEntryFormScreen(
+                    groupId: GroupId(state.pathParameters['groupId']!),
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: 'treasurers',
+                pageBuilder: (_, state) => PanelPage(
+                  key: state.pageKey,
+                  child: TreasurersScreen(
+                    groupId: GroupId(state.pathParameters['groupId']!),
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: ':entryId',
+                pageBuilder: (_, state) => PanelPage(
+                  key: state.pageKey,
+                  child: LedgerEntryScreen(
+                    groupId: GroupId(state.pathParameters['groupId']!),
+                    entryId: state.pathParameters['entryId']!,
+                  ),
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    pageBuilder: (_, state) => PanelPage(
+                      key: state.pageKey,
+                      child: LedgerEntryFormScreen(
+                        groupId: GroupId(state.pathParameters['groupId']!),
+                        entryId: state.pathParameters['entryId'],
                       ),
                     ),
                   ),

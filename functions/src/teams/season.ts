@@ -20,6 +20,7 @@ import { compositeId, groupMemberId } from '../shared/ids.js';
 import { teamCountOf } from '../shared/roles.js';
 import { DEFAULT_SETTINGS, newMemberLevelOf, refreshMemberCount } from './service.js';
 import { maxUploadBytes } from './storage.js';
+import { ledgerTotalsOf, seasonLedgerAccess, startingBalanceLine } from '../ledger/service.js';
 
 /** Who and what the owner brings to the new season (TEAM-16). */
 export interface SeasonChoices {
@@ -31,6 +32,11 @@ export interface SeasonChoices {
   members: boolean;
   documents: boolean;
   plays: boolean;
+  /**
+   * Carry the ledger's balance over as the new season's Starting balance
+   * (#182, LEDGER-6). Older apps don't send it: no.
+   */
+  ledgerBalance?: boolean;
 }
 
 /** What a member is on the new team: their role, Coach, and title. */
@@ -129,6 +135,8 @@ export interface SeasonCopy {
   players: number;
   documents: number;
   plays: number;
+  /** The balance carried over, in cents, or 0 (#182). */
+  ledgerBalanceCents: number;
   /** People who'd have come along but are on 100 teams already (TEAM-2). */
   leftOut: string[];
 }
@@ -380,6 +388,23 @@ export async function copyTeamForSeason(
       plays++;
     }
   }
+  // The ledger (#182, LEDGER-6): treasurers who came keep their level, and,
+  // when asked, the balance starts the new books. The line's ID is fixed,
+  // so a retry writes it once.
+  for (const [id, record] of await seasonLedgerAccess(oldGroupId, newGroupId, uids, uid)) {
+    await writes.set(db().collection(Collections.ledgerAccess).doc(id), record);
+  }
+  let ledgerBalanceCents = 0;
+  if (choices.ledgerBalance) {
+    ledgerBalanceCents = (await ledgerTotalsOf(oldGroupId)).balanceCents;
+    const line = startingBalanceLine(newGroupId, ledgerBalanceCents, new Date().toISOString().slice(0, 10), uid);
+    if (line) {
+      await writes.set(
+        db().collection(Collections.ledgerEntries).doc(seasonCopyId(newGroupId, 'startingBalance')),
+        line,
+      );
+    }
+  }
   await writes.commit();
 
   // Documents (DOC-2): a link as it is; a file copied into its new
@@ -417,5 +442,5 @@ export async function copyTeamForSeason(
   // An earlier attempt may have brought someone, or a player, who has
   // since left the old team.
   if (made.exists) await Promise.all([refreshMemberCount(newGroupId), refreshPlayerCount(newGroupId)]);
-  return { uids: [...uids], players: comingPlayers.length, documents, plays, leftOut };
+  return { uids: [...uids], players: comingPlayers.length, documents, plays, ledgerBalanceCents, leftOut };
 }

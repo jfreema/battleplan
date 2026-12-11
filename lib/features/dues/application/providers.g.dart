@@ -623,3 +623,115 @@ final class DuesPaymentsFamily extends $Family
   @override
   String toString() => r'duesPaymentsProvider';
 }
+
+/// Whether Add to ledger is checked on [groupId]'s dues share sheets
+/// (LEDGER-5): checked to start, and unchecked from then on, on this
+/// device, once someone unchecks it there.
+
+@ProviderFor(DuesAddToLedger)
+final duesAddToLedgerProvider = DuesAddToLedgerFamily._();
+
+/// Whether Add to ledger is checked on [groupId]'s dues share sheets
+/// (LEDGER-5): checked to start, and unchecked from then on, on this
+/// device, once someone unchecks it there.
+final class DuesAddToLedgerProvider
+    extends $NotifierProvider<DuesAddToLedger, bool> {
+  /// Whether Add to ledger is checked on [groupId]'s dues share sheets
+  /// (LEDGER-5): checked to start, and unchecked from then on, on this
+  /// device, once someone unchecks it there.
+  DuesAddToLedgerProvider._({
+    required DuesAddToLedgerFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'duesAddToLedgerProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$duesAddToLedgerHash();
+
+  @override
+  String toString() {
+    return r'duesAddToLedgerProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  DuesAddToLedger create() => DuesAddToLedger();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DuesAddToLedgerProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$duesAddToLedgerHash() => r'214b4c601bdae9a7ce3a615590ac8f9fce523ad1';
+
+/// Whether Add to ledger is checked on [groupId]'s dues share sheets
+/// (LEDGER-5): checked to start, and unchecked from then on, on this
+/// device, once someone unchecks it there.
+
+final class DuesAddToLedgerFamily extends $Family
+    with $ClassFamilyOverride<DuesAddToLedger, bool, bool, bool, GroupId> {
+  DuesAddToLedgerFamily._()
+    : super(
+        retry: null,
+        name: r'duesAddToLedgerProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether Add to ledger is checked on [groupId]'s dues share sheets
+  /// (LEDGER-5): checked to start, and unchecked from then on, on this
+  /// device, once someone unchecks it there.
+
+  DuesAddToLedgerProvider call(GroupId groupId) =>
+      DuesAddToLedgerProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'duesAddToLedgerProvider';
+}
+
+/// Whether Add to ledger is checked on [groupId]'s dues share sheets
+/// (LEDGER-5): checked to start, and unchecked from then on, on this
+/// device, once someone unchecks it there.
+
+abstract class _$DuesAddToLedger extends $Notifier<bool> {
+  late final _$args = ref.$arg as GroupId;
+  GroupId get groupId => _$args;
+
+  bool build(GroupId groupId);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}

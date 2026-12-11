@@ -12,6 +12,7 @@ import { anonymizeAuthor, joinedLine, postSystemMessage } from '../chat/service.
 import { deleteCalendarLinksOf } from '../calendar/service.js';
 import { anonymizeUploader } from '../documents/service.js';
 import { removeAccountFromDues } from '../dues/service.js';
+import { removeAccountFromLedger } from '../ledger/service.js';
 import { removeAccountNotifications, removeDevices } from '../notify/service.js';
 import { removeAccountFromPlayers } from '../players/service.js';
 import { removeAccountBlocks } from '../safety/service.js';
@@ -366,6 +367,8 @@ export async function deleteAccount(uid: string, newOwners: Record<string, strin
   // Their shares of a group's dues read "Deleted user"; how to pay they
   // saved goes.
   await removeAccountFromDues(uid);
+  // Any ledger access left (#182); the lines they added stay with the team.
+  await removeAccountFromLedger(uid);
   await removeAccountNotifications(uid);
   await removeAccountBlocks(uid);
   await deleteCalendarLinksOf(uid);

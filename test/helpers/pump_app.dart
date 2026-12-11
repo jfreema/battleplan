@@ -17,6 +17,7 @@ import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/presentation/shell_parts.dart';
 import 'package:battleplan/features/imports/application/providers.dart';
+import 'package:battleplan/features/ledger/application/providers.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/plays/application/providers.dart';
@@ -63,6 +64,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeRsvpRepository? rsvpRepo,
   FakeAssignmentRepository? assignmentRepo,
   FakeDuesRepository? duesRepo,
+  FakeLedgerRepository? ledgerRepo,
   FakeCalendarLinkRepository? calendarLinks,
   FakePlaceSearchRepository? placeSearch,
   FakeDeviceLocation? deviceLocation,
@@ -165,6 +167,9 @@ Future<FakeLocalPrefs> pumpApp(
         ),
         duesRepositoryProvider.overrideWithValue(
           duesRepo ?? FakeDuesRepository(),
+        ),
+        ledgerRepositoryProvider.overrideWithValue(
+          ledgerRepo ?? FakeLedgerRepository(),
         ),
         calendarAdderProvider.overrideWithValue(
           calendar ?? FakeCalendarAdder(),

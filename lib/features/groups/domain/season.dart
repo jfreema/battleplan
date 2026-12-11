@@ -21,6 +21,11 @@ abstract class SeasonChoices with _$SeasonChoices {
     @Default(true) bool members,
     @Default(false) bool documents,
     @Default(false) bool plays,
+
+    /// Carry the ledger's balance over as the new team's Starting balance
+    /// (LEDGER-6). Asked only when the ledger has one, and then checked to
+    /// start.
+    @Default(false) bool ledgerBalance,
   }) = _SeasonChoices;
 }
 

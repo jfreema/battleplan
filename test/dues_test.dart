@@ -777,7 +777,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mark paid in full'));
     await tester.pumpAndSettle();
-    expect(dues.calls.last, 'pay d0_emma rest');
+    // The owner writes the ledger: Add to ledger is checked to start
+    // (LEDGER-5).
+    expect(dues.calls.last, 'pay d0_emma rest +ledger');
     expect(find.text('1 of 1 paid'), findsOneWidget);
     expect(dues.charges.single.payments.single.amountCents, 4500);
   });
@@ -1663,7 +1665,7 @@ void main() {
       await tester.enterText(inDialog(find.byType(TextField)).at(1), 'Venmo');
       await tester.tap(inDialog(find.text('Save')));
       await tester.pumpAndSettle();
-      expect(dues.calls, ['pay d0_emma 2000 Venmo']);
+      expect(dues.calls, ['pay d0_emma 2000 Venmo +ledger']);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text(r'$20 of $45 paid · $25 left'), findsOneWidget);
       expect(find.text('Partly paid'), findsOneWidget);
@@ -1680,7 +1682,7 @@ void main() {
       expect(find.text('Waive the rest'), findsOneWidget);
       await tester.tap(find.text('Mark paid in full'));
       await tester.pumpAndSettle();
-      expect(dues.calls.last, 'pay d0_emma rest');
+      expect(dues.calls.last, 'pay d0_emma rest +ledger');
       expect(find.text(r'$45 paid'), findsOneWidget);
       expect(dues.charges.first.payments.map((p) => p.amountCents), [
         2000,
@@ -1733,7 +1735,7 @@ void main() {
       await tester.enterText(inDialog(find.byType(TextField)).at(0), r'$25');
       await tester.tap(inDialog(find.text('Save')));
       await tester.pumpAndSettle();
-      expect(dues.calls, ['pay d0_emma 2500']);
+      expect(dues.calls, ['pay d0_emma 2500 +ledger']);
       expect(dues.charges.single.status, DueStatus.paid);
     });
 

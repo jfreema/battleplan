@@ -82,4 +82,10 @@ abstract interface class LocalPrefsRepository {
   List<String> get recentEmojis;
 
   Future<void> setRecentEmojis(List<String> value);
+
+  /// The teams where Add to ledger was unchecked on a dues share's sheet
+  /// on this device (LEDGER-5): it starts unchecked there after.
+  Set<String> get duesLedgerOffTeams;
+
+  Future<void> setDuesLedgerOffTeams(Set<String> value);
 }

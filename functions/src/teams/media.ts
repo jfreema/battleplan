@@ -7,13 +7,17 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { photosOfMessages, removeAttachment } from '../chat/service.js';
 import { deleteDocumentOfFile, documentsOfFiles } from '../documents/service.js';
+import { ledgerLinesOfFiles, removeReceipt } from '../ledger/media.js';
 import { db, storage } from '../shared/admin.js';
 import { Collections } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { quotaBytesOf } from './storage.js';
 
-/** What a team file is (ARCH §6.8 layout); 'other' is an orphan nothing uses. */
-export type MediaKind = 'chatPhoto' | 'logo' | 'background' | 'document' | 'other';
+/**
+ * What a team file is (ARCH §6.8 layout): a ledger line's receipt (#182)
+ * too; 'other' is an orphan nothing uses.
+ */
+export type MediaKind = 'chatPhoto' | 'logo' | 'background' | 'document' | 'receipt' | 'other';
 
 /** One file in Media, as listTeamMedia returns it. */
 export interface MediaItem {
@@ -35,6 +39,10 @@ export interface MediaItem {
   documentId?: string;
   /** Documents: the document's name, while its record still exists (DOC-1). */
   documentName?: string;
+  /** Receipts: the ledger line the file was uploaded for (#182). */
+  entryId?: string;
+  /** Receipts: the line's title, while it still exists. */
+  entryTitle?: string;
   /**
    * Whether it's still in use: the team's logo or background, a photo its
    * message still shows, or the file its document points at.
@@ -82,7 +90,7 @@ function isDocId(id: string): boolean {
 export function classifyMediaPath(
   groupId: string,
   path: string,
-): { kind: MediaKind; messageId?: string; documentId?: string } {
+): { kind: MediaKind; messageId?: string; documentId?: string; entryId?: string } {
   if (!isTeamMediaPath(groupId, path)) return { kind: 'other' };
   const parts = path.slice(`groups/${groupId}/`.length).split('/');
   if (parts.some((p) => p === '')) return { kind: 'other' };
@@ -92,6 +100,9 @@ export function classifyMediaPath(
   if (folder === 'theme' && parts.length === 2) return { kind: 'background' };
   if (folder === 'documents' && parts.length === 3) {
     return isDocId(parts[1]) ? { kind: 'document', documentId: parts[1] } : { kind: 'document' };
+  }
+  if (folder === 'ledger' && parts.length === 3) {
+    return isDocId(parts[1]) ? { kind: 'receipt', entryId: parts[1] } : { kind: 'receipt' };
   }
   return { kind: 'other' };
 }
@@ -135,13 +146,20 @@ function isoOrNull(value: unknown): string | null {
  * rather than Firestore, so orphans show up too. The whole folder is
  * scanned (as the daily recount does) so that, past MEDIA_LIST_MAX files,
  * the ones returned are the largest; `truncated` says some were left out.
+ * Ledger receipts (#182) are listed only with [options.receipts] (the
+ * caller sees the ledger); otherwise they're left out and counted, with
+ * the space they take, in `hiddenReceipts`, so the total still adds up.
  * The app reads `items` (FunctionsMediaRepository).
  */
-export async function listMedia(groupId: string): Promise<{
+export async function listMedia(
+  groupId: string,
+  options: { receipts?: boolean } = {},
+): Promise<{
   items: MediaItem[];
   truncated: boolean;
   storageBytes: number;
   storageQuotaBytes: number;
+  hiddenReceipts: { count: number; bytes: number };
 }> {
   const group = await db().collection(Collections.groups).doc(groupId).get();
   if (!group.exists) throw new HttpsError('not-found', 'No such team.');
@@ -151,14 +169,16 @@ export async function listMedia(groupId: string): Promise<{
     const by = f.metadata.metadata?.uploadedBy;
     if (typeof by === 'string' && by) uploaders.set(f.name, by);
   }
-  const items: MediaItem[] = found
-    .map((f) => ({
-      path: f.name,
-      size: Number(f.metadata.size ?? 0),
-      contentType: f.metadata.contentType ?? null,
-      createdAt: isoOrNull(f.metadata.timeCreated),
-      ...classifyMediaPath(groupId, f.name),
-    }))
+  const all: MediaItem[] = found.map((f) => ({
+    path: f.name,
+    size: Number(f.metadata.size ?? 0),
+    contentType: f.metadata.contentType ?? null,
+    createdAt: isoOrNull(f.metadata.timeCreated),
+    ...classifyMediaPath(groupId, f.name),
+  }));
+  const hidden = options.receipts ? [] : all.filter((f) => f.kind === 'receipt');
+  const shown = options.receipts ? all : all.filter((f) => f.kind !== 'receipt');
+  const items = shown
     .sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))
     .slice(0, MEDIA_LIST_MAX);
 
@@ -170,6 +190,10 @@ export async function listMedia(groupId: string): Promise<{
   const documents = await documentsOfFiles(
     groupId,
     items.flatMap((f) => (f.kind === 'document' && f.documentId ? [f.documentId] : [])),
+  );
+  const lines = await ledgerLinesOfFiles(
+    groupId,
+    items.flatMap((f) => (f.kind === 'receipt' && f.entryId ? [f.entryId] : [])),
   );
   const names = await namesOf(
     groupId,
@@ -199,11 +223,16 @@ export async function listMedia(groupId: string): Promise<{
         f.authorName = doc.uploaderName;
       }
       f.current = doc?.path === f.path;
+    } else if (f.kind === 'receipt') {
+      const line = f.entryId ? lines.get(f.entryId) : undefined;
+      if (line) f.entryTitle = line.title;
+      f.current = line?.paths.includes(f.path) ?? false;
     }
   }
   return {
     items,
-    truncated: found.length > items.length,
+    truncated: shown.length > items.length,
+    hiddenReceipts: { count: hidden.length, bytes: hidden.reduce((sum, f) => sum + f.size, 0) },
     storageBytes: Number(group.get('storageBytes') ?? 0),
     storageQuotaBytes: quotaBytesOf(group.data()),
   };
@@ -245,21 +274,35 @@ export interface DeletedMedia {
   size: number | null;
   messageId?: string;
   documentId?: string;
+  entryId?: string;
   /**
    * What pointed at it and was fixed: the photo's message, the logo or
-   * background, or the document, which was deleted with its file.
+   * background, the document, which was deleted with its file, or the
+   * ledger line the receipt was taken off (#182).
    */
-  fixed: 'removed' | 'erased' | 'reset' | 'deletedDocument' | 'none';
+  fixed: 'removed' | 'erased' | 'reset' | 'deletedDocument' | 'receiptRemoved' | 'none';
 }
 
 /**
  * Deletes one team file and fixes what pointed at it (STORE-5): a chat
  * photo leaves its message (chat removes it, and erases a message left
- * empty), the logo or background in use is reset, and a document's file
- * takes its document with it. An orphan is just deleted. Safe to retry.
+ * empty), the logo or background in use is reset, a document's file
+ * takes its document with it, and a receipt is taken off its ledger line
+ * (#182), only by someone who sees the ledger ([options.receipts]; anyone
+ * else is refused, `permission-denied`). An orphan is just deleted. Safe
+ * to retry.
  */
-export async function deleteMedia(groupId: string, path: string, actorUid: string): Promise<DeletedMedia> {
+export async function deleteMedia(
+  groupId: string,
+  path: string,
+  actorUid: string,
+  options: { receipts?: () => Promise<boolean> } = {},
+): Promise<DeletedMedia> {
   if (!isTeamMediaPath(groupId, path)) throw new HttpsError('invalid-argument', 'bad-path');
+  const where = classifyMediaPath(groupId, path);
+  if (where.kind === 'receipt' && !(await options.receipts?.())) {
+    throw new HttpsError('permission-denied', 'ledger-only');
+  }
   const file = storage().bucket().file(path);
   const size = await file.getMetadata().then(
     ([meta]) => Number(meta.size ?? 0),
@@ -268,7 +311,7 @@ export async function deleteMedia(groupId: string, path: string, actorUid: strin
       throw e;
     },
   );
-  const { kind, messageId, documentId } = classifyMediaPath(groupId, path);
+  const { kind, messageId, documentId, entryId } = where;
   let fixed: DeletedMedia['fixed'] = 'none';
   // References first, so nothing shows a missing file while it's deleted.
   if (kind === 'chatPhoto') {
@@ -279,7 +322,16 @@ export async function deleteMedia(groupId: string, path: string, actorUid: strin
     // STORE-5: the document goes too, so Documents never lists a missing
     // file. Its delete trigger also removes the folder and center items.
     fixed = (await deleteDocumentOfFile(groupId, documentId, path)) ? 'deletedDocument' : 'none';
+  } else if (kind === 'receipt' && entryId) {
+    fixed = (await removeReceipt(groupId, entryId, path, actorUid)) ? 'receiptRemoved' : 'none';
   }
   await file.delete({ ignoreNotFound: true });
-  return { kind, size, fixed, ...(messageId ? { messageId } : {}), ...(documentId ? { documentId } : {}) };
+  return {
+    kind,
+    size,
+    fixed,
+    ...(messageId ? { messageId } : {}),
+    ...(documentId ? { documentId } : {}),
+    ...(entryId ? { entryId } : {}),
+  };
 }

@@ -62,6 +62,9 @@ export const BACKUP_COLLECTIONS = [
   Collections.dues,
   Collections.dueCharges,
   Collections.duesPayments,
+  // The ledger (#182) after dues, whose payments its dues lines copy.
+  Collections.ledgerAccess,
+  Collections.ledgerEntries,
   Collections.plays,
   Collections.groupDocuments,
   Collections.messages,
@@ -83,6 +86,8 @@ export const NOT_BACKED_UP: Record<string, string> = {
   [Collections.playShares]: 'temporary',
   // The calendar feed's cache, built again from the events.
   [Collections.teamCalendars]: 'cache',
+  // The ledger's balance (#182), recomputed from its lines as they're restored.
+  [Collections.ledgerSummaries]: 'recomputed',
 };
 
 export type BackupReason = 'nightly' | 'manual' | 'before-restore';

@@ -61,6 +61,17 @@ abstract final class AppIcons {
 
   /// Waive part of a share (#175): some of what's owed let go.
   static const IconData waivePart = Symbols.money_off_rounded;
+
+  /// The team's ledger (#182): its pill on the Team card, and Add to
+  /// ledger on a dues payment.
+  static const IconData ledger = Symbols.account_balance_wallet_rounded;
+
+  /// A ledger entry's receipt, and the clip on a row that has one.
+  static const IconData receipt = Symbols.receipt_long_rounded;
+  static const IconData attach = Symbols.attach_file_rounded;
+
+  /// The ledger's Treasurers (#182).
+  static const IconData treasurers = Symbols.manage_accounts_rounded;
   static const IconData openInNew = Symbols.open_in_new_rounded;
   static const IconData reply = Symbols.reply_rounded;
   static const IconData delete = Symbols.delete_rounded;
