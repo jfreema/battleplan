@@ -65,6 +65,7 @@ export const Limits = {
   eventTitleMax: 100,
   eventNotesMax: 2000,
   eventCancelNoteMax: 200,
+  eventWebsiteMax: 500,
   locationNameMax: 100,
   locationAddressMax: 200,
   locationNoteMax: 100,

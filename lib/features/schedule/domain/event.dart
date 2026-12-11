@@ -23,6 +23,11 @@ abstract class Event with _$Event {
     /// The form's Notes; '' when none.
     @Default('') String description,
     EventLocation? location,
+
+    /// A web page for it (#185): an http or https link, as `websiteOf`
+    /// reads one (website.dart), which the event's page opens in the
+    /// device's browser. Null when it has none.
+    String? website,
     @Default(false) bool allDay,
 
     /// 'YYYY-MM-DD', set only on all-day events. [endDate] is the last day.

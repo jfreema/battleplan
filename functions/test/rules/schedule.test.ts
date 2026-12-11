@@ -213,6 +213,40 @@ describe('creating events (SCHED-3, Q12)', () => {
     await assertSucceeds(as('alice').doc('events/note1').update({ location: { name: 'Riverside Park', address: '100 River Rd' }, updatedAt: now() }));
   });
 
+  it('takes a website only as a web address, and lets an edit change it or take it off (#185)', async () => {
+    // The vectors the app's and the server's tests read too.
+    const file = JSON.parse(readFileSync(resolve(process.cwd(), 'test/unit/fixtures/website_vectors.json'), 'utf8')) as {
+      typed: { typed: string; saved: string | null }[];
+      stored: { link: string; ok: boolean }[];
+    };
+    let n = 0;
+    const add = (website: unknown) => as('alice').doc(`events/web${n++}`).set(fresh('alice', 'teamA', { website }));
+    for (const v of file.stored) await (v.ok ? assertSucceeds(add(v.link)) : assertFails(add(v.link)));
+    // Every link the app saves for what's typed.
+    for (const v of file.typed) if (v.saved) await assertSucceeds(add(v.saved));
+    // Up to 500 characters, and only text.
+    const most = `https://example.com/${'a'.repeat(480)}`;
+    await assertSucceeds(add(most));
+    await assertFails(add(`${most}a`));
+    await assertFails(add(7));
+    await assertFails(add({ href: 'https://example.com' }));
+    // None is none: left out, as the app writes it, or null, as a series' event has it.
+    await assertSucceeds(add(null));
+
+    const edit = (changes: object) => as('alice').doc('events/eA').update({ updatedAt: now(), ...changes });
+    await assertSucceeds(edit({ website: 'https://example.com/cup' }));
+    await assertSucceeds(edit({ website: 'http://example.com/new' }));
+    await assertFails(edit({ website: 'javascript:alert(1)' }));
+    await assertFails(edit({ website: 'example.com' }));
+    // An app from before the field edits the event and leaves its link.
+    await assertSucceeds(edit({ title: 'Fall Cup' }));
+    // The box emptied: the field comes off.
+    await assertSucceeds(edit({ website: firebase.firestore.FieldValue.delete() }));
+    // Its creator can set one on their own event too, and nobody else's.
+    await assertSucceeds(as('bob').doc('events/eA').update({ updatedAt: now(), website: 'https://example.com/cup' }));
+    await assertFails(as('bob').doc('events/eY').update({ updatedAt: now(), website: 'https://example.com/cup' }));
+  });
+
   it('refuses bad fields', async () => {
     const bad: object[] = [
       { title: '' },

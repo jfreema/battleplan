@@ -56,6 +56,7 @@ import {
   type CancelOptions,
   type EventView,
 } from './service.js';
+import { isWebsite, websiteOf } from './website.js';
 
 // ---- Input (ARCH §6.4 rule 1) ---------------------------------------------
 
@@ -85,6 +86,10 @@ const TemplateShape = z.object({
   title: z.string().max(Limits.eventTitleMax).refine((t) => t.trim().length > 0),
   description: z.string().max(Limits.eventNotesMax).default(''),
   location: Location.nullable().default(null),
+  // #185: the event's web page, an http or https link as the app saves it
+  // (isWebsite). Null means none. An app from before the field sends
+  // nothing, and its edits leave the links as they are (withWebsite).
+  website: z.string().refine(isWebsite).nullable().optional(),
   allDay: z.boolean(),
   startTime: TimeString.nullable().default(null),
   endTime: TimeString.nullable().default(null),
@@ -183,6 +188,7 @@ const DIRECT_FIELDS = [
   'title',
   'description',
   'location',
+  'website',
   'arriveMinutesBefore',
   'opponent',
   'homeAway',
@@ -218,10 +224,19 @@ export function normalizeTemplate<T extends TemplateInput>(t: T): T {
   };
 }
 
-/** The series doc's template: the input minus any date. */
+/**
+ * [t] with its website settled (#185): the link sent, null when it was
+ * cleared, or, from an app older than the field, which sends none, the
+ * one [kept] until now, so that app's edits never take a link away.
+ */
+export function withWebsite<T extends TemplateInput>(t: T, kept: unknown): T {
+  return t.website === undefined ? { ...t, website: websiteOf(kept) } : t;
+}
+
+/** The series doc's template: the input minus any date; no website is null. */
 function storedTemplate(t: TemplateInput): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const k of Object.keys(TemplateShape.shape)) out[k] = (t as Record<string, unknown>)[k];
+  for (const k of Object.keys(TemplateShape.shape)) out[k] = (t as Record<string, unknown>)[k] ?? null;
   return out;
 }
 
@@ -232,6 +247,7 @@ function eventFields(t: TemplateInput, occ: Occurrence): Record<string, unknown>
     title: t.title,
     description: t.description,
     location: t.location,
+    website: t.website ?? null,
     arriveMinutesBefore: t.arriveMinutesBefore,
     opponent: t.opponent,
     homeAway: t.homeAway,
@@ -365,8 +381,15 @@ export async function saveSeries(input: SaveSeriesInput, caller: Caller, nowMs =
   const result =
     input.action === 'update'
       ? input.scope === 'this'
-        ? await updateThis(run, normalizeTemplate(input.template), input.dryRun, input.notify)
-        : await updateFollowing(run, normalizeTemplate(input.template), input.recurrence, input.dryRun, input.notify)
+        ? // An older app's edit keeps the event's own link, or the series' (#185).
+          await updateThis(run, normalizeTemplate(withWebsite(input.template, target.get('website'))), input.dryRun, input.notify)
+        : await updateFollowing(
+            run,
+            normalizeTemplate(withWebsite(input.template, series.get('template.website'))),
+            input.recurrence,
+            input.dryRun,
+            input.notify,
+          )
       : input.action === 'cancel'
         ? await cancelEvents(run, input.scope, input.dryRun, {
             notify: input.notify,

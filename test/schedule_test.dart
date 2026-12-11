@@ -3892,6 +3892,192 @@ void main() {
       await openDetails(tester, 'Practice');
       expect(find.byTooltip('More actions'), findsNothing);
     });
+
+    testWidgets("an event's website is the last row of its page, only when "
+        'it has one, and opens in the browser (#185)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final links = FakeLinkOpener();
+      final calendar = FakeCalendarAdder();
+      await openSchedule(
+        tester,
+        players: emma(linkedTo: 'coach'),
+        linkOpener: links,
+        calendar: calendar,
+        events: [
+          event('e1', title: 'Hitting'),
+          event('e2', days: 2, title: 'Fall Cup').copyWith(
+            description: 'Bring water',
+            website: 'https://example.com/cup?day=2',
+          ),
+        ],
+      );
+      // None on the event: no row, and nothing about it in the calendar.
+      await openDetails(tester, 'Hitting');
+      expect(find.text("Who's going"), findsOneWidget);
+      expect(find.text('Website'), findsNothing);
+      expect(find.byIcon(AppIcons.link), findsNothing);
+      await tester.tap(find.byTooltip('Add to calendar'));
+      await tester.pumpAndSettle();
+      expect(calendar.added.single.description, isNot(contains('Website')));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // One on the event: a row at the very bottom, under who's going,
+      // with the address written without its https://.
+      await openDetails(tester, 'Fall Cup');
+      final row = find.ancestor(
+        of: find.text('Website'),
+        matching: find.byType(PageRow),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('example.com/cup?day=2')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byIcon(AppIcons.openInNew)),
+        findsOneWidget,
+      );
+      double top(String text) => tester.getTopLeft(find.text(text).last).dy;
+      expect(top('Bring water'), lessThan(top("Who's going")));
+      expect(top("Who's going"), lessThan(top('Website')));
+      expect(top('Emma R. #7'), lessThan(top('Website')));
+      expect(
+        find.bySemanticsLabel(
+          'Website, example.com/cup?day=2. Opens in your browser.',
+        ),
+        findsOneWidget,
+      );
+      // A tap opens the link itself, outside the app.
+      await tester.tap(find.text('Website'));
+      await tester.pumpAndSettle();
+      expect(links.opened.single.toString(), 'https://example.com/cup?day=2');
+      // Add to calendar: the link after the notes.
+      await tester.tap(find.byTooltip('Add to calendar'));
+      await tester.pumpAndSettle();
+      expect(
+        calendar.added.last.description,
+        'Bring water\n\nWebsite: https://example.com/cup?day=2',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets("a team's assignments, then the reminders, then the website "
+        "are at the bottom of the event's page; a group's assignments stay "
+        'with the details (#185)', (tester) async {
+      final cup = event('e1', title: 'Fall Cup').copyWith(
+        description: 'Bring water',
+        website: 'https://example.com/cup',
+      );
+      const reminders = 'Reminders 1 day before';
+      Finder panelOf(String text) =>
+          find.ancestor(of: find.text(text), matching: find.byType(PageRows));
+      Finder inPanelOf(String row, String text) =>
+          find.descendant(of: panelOf(row), matching: find.text(text));
+      double top(String text) => tester.getTopLeft(find.text(text).last).dy;
+
+      // A team, as its admin, who always has the Assignments row.
+      await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        players: emma(),
+        events: [cup],
+      );
+      await openDetails(tester, 'Fall Cup');
+      expect(top('Bring water'), lessThan(top("Who's going")));
+      expect(top("Who's going"), lessThan(top('Assignments')));
+      expect(top('Emma R. #7'), lessThan(top('Assignments')));
+      expect(top('Assignments'), lessThan(top(reminders)));
+      expect(top(reminders), lessThan(top('Website')));
+      // One panel for the three of them, apart from the details'.
+      expect(inPanelOf('Website', 'Assignments'), findsOneWidget);
+      expect(inPanelOf('Website', reminders), findsOneWidget);
+      expect(inPanelOf('Bring water', 'Assignments'), findsNothing);
+      expect(inPanelOf('Bring water', reminders), findsNothing);
+      // With no website, the reminders are last, under the assignments.
+      await tester.pumpWidget(const SizedBox());
+      await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        players: emma(),
+        events: [cup.copyWith(website: null)],
+      );
+      await openDetails(tester, 'Fall Cup');
+      expect(find.text('Website'), findsNothing);
+      expect(top("Who's going"), lessThan(top('Assignments')));
+      expect(top('Assignments'), lessThan(top(reminders)));
+      expect(inPanelOf('Assignments', reminders), findsOneWidget);
+
+      // A group: the assignments where they were, under the notes, and
+      // the reminders and the website at the bottom.
+      await tester.pumpWidget(const SizedBox());
+      await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        basicGroup: true,
+        events: [cup],
+      );
+      await openDetails(tester, 'Fall Cup');
+      expect(top('Bring water'), lessThan(top('Assignments')));
+      expect(top('Assignments'), lessThan(top("Who's going")));
+      expect(top("Who's going"), lessThan(top(reminders)));
+      expect(top(reminders), lessThan(top('Website')));
+      expect(inPanelOf('Bring water', 'Assignments'), findsOneWidget);
+      expect(inPanelOf('Bring water', reminders), findsNothing);
+      expect(inPanelOf('Website', reminders), findsOneWidget);
+      expect(inPanelOf('Website', 'Assignments'), findsNothing);
+
+      // A group's event with no reminders and no website has nothing
+      // under who's going.
+      await tester.pumpWidget(const SizedBox());
+      await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        basicGroup: true,
+        events: [cup.copyWith(website: null, reminderOffsets: const [])],
+      );
+      await openDetails(tester, 'Fall Cup');
+      expect(find.text(reminders), findsNothing);
+      expect(find.text('Website'), findsNothing);
+      expect(find.byType(PageRows), findsOneWidget);
+    });
+
+    testWidgets('the Website box saves what is typed as an https link, '
+        "refuses what isn't a web address, and an edit can take it off "
+        '(#185)', (tester) async {
+      final rsvps = await openSchedule(tester, role: MemberRole.admin);
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      Finder box() => find.widgetWithText(TextField, 'Website');
+      await tester.ensureVisible(box());
+      // Not a web address: Save stops at the box and says so.
+      await tester.enterText(box(), 'the cup page');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.events, isEmpty);
+      expect(find.text('Enter a web address, like example.com'), findsWidgets);
+      // Typed the way people say it: saved with https:// before it.
+      await tester.enterText(box(), ' example.com/cup ');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        rsvps.events.events.values.single.website,
+        'https://example.com/cup',
+      );
+      expect(find.text('Website'), findsOneWidget);
+      expect(find.text('example.com/cup'), findsOneWidget);
+      // An edit opens with the link, and emptying the box takes it off.
+      await menu(tester, 'Edit');
+      expect(
+        tester.widget<TextField>(box()).controller!.text,
+        'https://example.com/cup',
+      );
+      await tester.enterText(box(), '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.events.values.single.website, isNull);
+      expect(find.text('Website'), findsNothing);
+    });
   });
 
   group('cancel and delete (SCHED-6, SCHED-7)', () {

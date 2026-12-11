@@ -21,6 +21,8 @@ export interface CalendarEvent {
    */
   location: { name: string; address: string; placeId?: string; note?: string } | null;
   description: string;
+  /** The event's own web page (#185), an http or https link; none on a copy cached before it. */
+  website?: string | null;
   /** Games and scrimmages: how early to arrive, in minutes. */
   arriveMinutesBefore: number | null;
   canceled: boolean;
@@ -104,13 +106,16 @@ export function feedPlace(location: CalendarEvent['location']): string {
 /**
  * The notes: where exactly, once there ("Where: Field 4", #163), since the
  * location stays the place a calendar finds on a map; arrival time for
- * games; the event's own notes; and the way back to it.
+ * games; the event's own notes; its website when it has one ("Website:
+ * https://example.com/cup", #185, as the app's Add to calendar writes it);
+ * and the way back to it, which stays the entry's URL.
  */
 export function feedNotes(e: FeedEvent): string {
   const note = noteOf(e.location);
   const where = note ? `Where: ${note}` : '';
   const arrive = e.arriveMinutesBefore && e.arriveMinutesBefore > 0 ? `Arrive ${e.arriveMinutesBefore} minutes early.` : '';
-  return [where, arrive, e.description.trim(), `Open in BattlePlan: ${e.url}`].filter(Boolean).join('\n\n');
+  const website = e.website ? `Website: ${e.website}` : '';
+  return [where, arrive, e.description.trim(), website, `Open in BattlePlan: ${e.url}`].filter(Boolean).join('\n\n');
 }
 
 function eventLines(e: FeedEvent, stamp: string): string[] {

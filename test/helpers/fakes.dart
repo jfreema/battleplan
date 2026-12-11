@@ -2910,6 +2910,7 @@ class FakeEventRepository implements EventRepository {
       title: t.title,
       description: t.description,
       location: t.location,
+      website: t.website,
       allDay: t.allDay,
       startAt: d.startAt!,
       endAt: d.endAt!,

@@ -20,7 +20,9 @@ mixin _$EventDraft {
 /// (see [effectiveTitle]).
  String get title; String get description; String get locationName; String get locationAddress;/// The Google Maps place the event is pinned to (#145), or null.
  String? get locationPlaceId;/// Where exactly, once there ("Field 4", #163); kept only with a place.
- String get locationNote; bool get allDay;/// Empty on a duplicate until picked (SCHED-3 Duplicate).
+ String get locationNote;/// The Website box as typed (#185): "example.com/cup". Saved as a
+/// link ([savedWebsite]); '' for none.
+ String get website; bool get allDay;/// Empty on a duplicate until picked (SCHED-3 Duplicate).
  DateTime? get date;/// An all-day event's last day; null means the same day as [date].
  DateTime? get endDate; int get startMinutes; int get endMinutes; String get opponent; HomeAway? get homeAway; int? get arriveMinutesBefore; bool get rsvpEnabled;/// A deadline picked as a day and time. See [deadline].
  DateTime? get rsvpDeadline;/// On a duplicate, the original's deadline as days before the start
@@ -48,20 +50,20 @@ $EventDraftCopyWith<EventDraft> get copyWith => _$EventDraftCopyWithImpl<EventDr
 @override
 bool operator ==(Object other) {
   final _this = this as EventDraft;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventDraft&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.locationName, _this.locationName) || other.locationName == _this.locationName)&&(identical(other.locationAddress, _this.locationAddress) || other.locationAddress == _this.locationAddress)&&(identical(other.locationPlaceId, _this.locationPlaceId) || other.locationPlaceId == _this.locationPlaceId)&&(identical(other.locationNote, _this.locationNote) || other.locationNote == _this.locationNote)&&(identical(other.allDay, _this.allDay) || other.allDay == _this.allDay)&&(identical(other.date, _this.date) || other.date == _this.date)&&(identical(other.endDate, _this.endDate) || other.endDate == _this.endDate)&&(identical(other.startMinutes, _this.startMinutes) || other.startMinutes == _this.startMinutes)&&(identical(other.endMinutes, _this.endMinutes) || other.endMinutes == _this.endMinutes)&&(identical(other.opponent, _this.opponent) || other.opponent == _this.opponent)&&(identical(other.homeAway, _this.homeAway) || other.homeAway == _this.homeAway)&&(identical(other.arriveMinutesBefore, _this.arriveMinutesBefore) || other.arriveMinutesBefore == _this.arriveMinutesBefore)&&(identical(other.rsvpEnabled, _this.rsvpEnabled) || other.rsvpEnabled == _this.rsvpEnabled)&&(identical(other.rsvpDeadline, _this.rsvpDeadline) || other.rsvpDeadline == _this.rsvpDeadline)&&(identical(other.deadlineDaysBefore, _this.deadlineDaysBefore) || other.deadlineDaysBefore == _this.deadlineDaysBefore)&&(identical(other.deadlineMinutes, _this.deadlineMinutes) || other.deadlineMinutes == _this.deadlineMinutes)&&const DeepCollectionEquality().equals(other.reminderOffsets, _this.reminderOffsets)&&(identical(other.notifyTeam, _this.notifyTeam) || other.notifyTeam == _this.notifyTeam)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.repeat, _this.repeat) || other.repeat == _this.repeat)&&(identical(other.seriesFrom, _this.seriesFrom) || other.seriesFrom == _this.seriesFrom)&&(identical(other.countBefore, _this.countBefore) || other.countBefore == _this.countBefore));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventDraft&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.locationName, _this.locationName) || other.locationName == _this.locationName)&&(identical(other.locationAddress, _this.locationAddress) || other.locationAddress == _this.locationAddress)&&(identical(other.locationPlaceId, _this.locationPlaceId) || other.locationPlaceId == _this.locationPlaceId)&&(identical(other.locationNote, _this.locationNote) || other.locationNote == _this.locationNote)&&(identical(other.website, _this.website) || other.website == _this.website)&&(identical(other.allDay, _this.allDay) || other.allDay == _this.allDay)&&(identical(other.date, _this.date) || other.date == _this.date)&&(identical(other.endDate, _this.endDate) || other.endDate == _this.endDate)&&(identical(other.startMinutes, _this.startMinutes) || other.startMinutes == _this.startMinutes)&&(identical(other.endMinutes, _this.endMinutes) || other.endMinutes == _this.endMinutes)&&(identical(other.opponent, _this.opponent) || other.opponent == _this.opponent)&&(identical(other.homeAway, _this.homeAway) || other.homeAway == _this.homeAway)&&(identical(other.arriveMinutesBefore, _this.arriveMinutesBefore) || other.arriveMinutesBefore == _this.arriveMinutesBefore)&&(identical(other.rsvpEnabled, _this.rsvpEnabled) || other.rsvpEnabled == _this.rsvpEnabled)&&(identical(other.rsvpDeadline, _this.rsvpDeadline) || other.rsvpDeadline == _this.rsvpDeadline)&&(identical(other.deadlineDaysBefore, _this.deadlineDaysBefore) || other.deadlineDaysBefore == _this.deadlineDaysBefore)&&(identical(other.deadlineMinutes, _this.deadlineMinutes) || other.deadlineMinutes == _this.deadlineMinutes)&&const DeepCollectionEquality().equals(other.reminderOffsets, _this.reminderOffsets)&&(identical(other.notifyTeam, _this.notifyTeam) || other.notifyTeam == _this.notifyTeam)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.repeat, _this.repeat) || other.repeat == _this.repeat)&&(identical(other.seriesFrom, _this.seriesFrom) || other.seriesFrom == _this.seriesFrom)&&(identical(other.countBefore, _this.countBefore) || other.countBefore == _this.countBefore));
 }
 
 
 @override
 int get hashCode {
   final _this = this as EventDraft;
-  return Object.hashAll([runtimeType,_this.timeZone,_this.type,_this.title,_this.description,_this.locationName,_this.locationAddress,_this.locationPlaceId,_this.locationNote,_this.allDay,_this.date,_this.endDate,_this.startMinutes,_this.endMinutes,_this.opponent,_this.homeAway,_this.arriveMinutesBefore,_this.rsvpEnabled,_this.rsvpDeadline,_this.deadlineDaysBefore,_this.deadlineMinutes,const DeepCollectionEquality().hash(_this.reminderOffsets),_this.notifyTeam,_this.postToChat,_this.repeat,_this.seriesFrom,_this.countBefore]);
+  return Object.hashAll([runtimeType,_this.timeZone,_this.type,_this.title,_this.description,_this.locationName,_this.locationAddress,_this.locationPlaceId,_this.locationNote,_this.website,_this.allDay,_this.date,_this.endDate,_this.startMinutes,_this.endMinutes,_this.opponent,_this.homeAway,_this.arriveMinutesBefore,_this.rsvpEnabled,_this.rsvpDeadline,_this.deadlineDaysBefore,_this.deadlineMinutes,const DeepCollectionEquality().hash(_this.reminderOffsets),_this.notifyTeam,_this.postToChat,_this.repeat,_this.seriesFrom,_this.countBefore]);
 }
 
 @override
 String toString() {
   final _this = this as EventDraft;
-  return 'EventDraft(timeZone: ${_this.timeZone}, type: ${_this.type}, title: ${_this.title}, description: ${_this.description}, locationName: ${_this.locationName}, locationAddress: ${_this.locationAddress}, locationPlaceId: ${_this.locationPlaceId}, locationNote: ${_this.locationNote}, allDay: ${_this.allDay}, date: ${_this.date}, endDate: ${_this.endDate}, startMinutes: ${_this.startMinutes}, endMinutes: ${_this.endMinutes}, opponent: ${_this.opponent}, homeAway: ${_this.homeAway}, arriveMinutesBefore: ${_this.arriveMinutesBefore}, rsvpEnabled: ${_this.rsvpEnabled}, rsvpDeadline: ${_this.rsvpDeadline}, deadlineDaysBefore: ${_this.deadlineDaysBefore}, deadlineMinutes: ${_this.deadlineMinutes}, reminderOffsets: ${_this.reminderOffsets}, notifyTeam: ${_this.notifyTeam}, postToChat: ${_this.postToChat}, repeat: ${_this.repeat}, seriesFrom: ${_this.seriesFrom}, countBefore: ${_this.countBefore})';
+  return 'EventDraft(timeZone: ${_this.timeZone}, type: ${_this.type}, title: ${_this.title}, description: ${_this.description}, locationName: ${_this.locationName}, locationAddress: ${_this.locationAddress}, locationPlaceId: ${_this.locationPlaceId}, locationNote: ${_this.locationNote}, website: ${_this.website}, allDay: ${_this.allDay}, date: ${_this.date}, endDate: ${_this.endDate}, startMinutes: ${_this.startMinutes}, endMinutes: ${_this.endMinutes}, opponent: ${_this.opponent}, homeAway: ${_this.homeAway}, arriveMinutesBefore: ${_this.arriveMinutesBefore}, rsvpEnabled: ${_this.rsvpEnabled}, rsvpDeadline: ${_this.rsvpDeadline}, deadlineDaysBefore: ${_this.deadlineDaysBefore}, deadlineMinutes: ${_this.deadlineMinutes}, reminderOffsets: ${_this.reminderOffsets}, notifyTeam: ${_this.notifyTeam}, postToChat: ${_this.postToChat}, repeat: ${_this.repeat}, seriesFrom: ${_this.seriesFrom}, countBefore: ${_this.countBefore})';
 }
 
 
@@ -72,7 +74,7 @@ abstract mixin class $EventDraftCopyWith<$Res>  {
   factory $EventDraftCopyWith(EventDraft value, $Res Function(EventDraft) _then) = _$EventDraftCopyWithImpl;
 @useResult
 $Res call({
- String timeZone, EventType type, String title, String description, String locationName, String locationAddress, String? locationPlaceId, String locationNote, bool allDay, DateTime? date, DateTime? endDate, int startMinutes, int endMinutes, String opponent, HomeAway? homeAway, int? arriveMinutesBefore, bool rsvpEnabled, DateTime? rsvpDeadline, int? deadlineDaysBefore, int? deadlineMinutes, List<int> reminderOffsets, bool notifyTeam, bool postToChat, RepeatRule? repeat, String? seriesFrom, int countBefore
+ String timeZone, EventType type, String title, String description, String locationName, String locationAddress, String? locationPlaceId, String locationNote, String website, bool allDay, DateTime? date, DateTime? endDate, int startMinutes, int endMinutes, String opponent, HomeAway? homeAway, int? arriveMinutesBefore, bool rsvpEnabled, DateTime? rsvpDeadline, int? deadlineDaysBefore, int? deadlineMinutes, List<int> reminderOffsets, bool notifyTeam, bool postToChat, RepeatRule? repeat, String? seriesFrom, int countBefore
 });
 
 
@@ -89,7 +91,7 @@ class _$EventDraftCopyWithImpl<$Res>
 
 /// Create a copy of EventDraft
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? timeZone = null,Object? type = null,Object? title = null,Object? description = null,Object? locationName = null,Object? locationAddress = null,Object? locationPlaceId = freezed,Object? locationNote = null,Object? allDay = null,Object? date = freezed,Object? endDate = freezed,Object? startMinutes = null,Object? endMinutes = null,Object? opponent = null,Object? homeAway = freezed,Object? arriveMinutesBefore = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? deadlineDaysBefore = freezed,Object? deadlineMinutes = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? repeat = freezed,Object? seriesFrom = freezed,Object? countBefore = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? timeZone = null,Object? type = null,Object? title = null,Object? description = null,Object? locationName = null,Object? locationAddress = null,Object? locationPlaceId = freezed,Object? locationNote = null,Object? website = null,Object? allDay = null,Object? date = freezed,Object? endDate = freezed,Object? startMinutes = null,Object? endMinutes = null,Object? opponent = null,Object? homeAway = freezed,Object? arriveMinutesBefore = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? deadlineDaysBefore = freezed,Object? deadlineMinutes = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? repeat = freezed,Object? seriesFrom = freezed,Object? countBefore = null,}) {
   return _then(EventDraft(
 timeZone: null == timeZone ? _self.timeZone : timeZone // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -99,6 +101,7 @@ as String,locationName: null == locationName ? _self.locationName : locationName
 as String,locationAddress: null == locationAddress ? _self.locationAddress : locationAddress // ignore: cast_nullable_to_non_nullable
 as String,locationPlaceId: freezed == locationPlaceId ? _self.locationPlaceId : locationPlaceId // ignore: cast_nullable_to_non_nullable
 as String?,locationNote: null == locationNote ? _self.locationNote : locationNote // ignore: cast_nullable_to_non_nullable
+as String,website: null == website ? _self.website : website // ignore: cast_nullable_to_non_nullable
 as String,allDay: null == allDay ? _self.allDay : allDay // ignore: cast_nullable_to_non_nullable
 as bool,date: freezed == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as DateTime?,endDate: freezed == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
@@ -214,10 +217,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String timeZone,  EventType type,  String title,  String description,  String locationName,  String locationAddress,  String? locationPlaceId,  String locationNote,  bool allDay,  DateTime? date,  DateTime? endDate,  int startMinutes,  int endMinutes,  String opponent,  HomeAway? homeAway,  int? arriveMinutesBefore,  bool rsvpEnabled,  DateTime? rsvpDeadline,  int? deadlineDaysBefore,  int? deadlineMinutes,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  RepeatRule? repeat,  String? seriesFrom,  int countBefore)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String timeZone,  EventType type,  String title,  String description,  String locationName,  String locationAddress,  String? locationPlaceId,  String locationNote,  String website,  bool allDay,  DateTime? date,  DateTime? endDate,  int startMinutes,  int endMinutes,  String opponent,  HomeAway? homeAway,  int? arriveMinutesBefore,  bool rsvpEnabled,  DateTime? rsvpDeadline,  int? deadlineDaysBefore,  int? deadlineMinutes,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  RepeatRule? repeat,  String? seriesFrom,  int countBefore)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _EventDraft() when $default != null:
-return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.locationName,_that.locationAddress,_that.locationPlaceId,_that.locationNote,_that.allDay,_that.date,_that.endDate,_that.startMinutes,_that.endMinutes,_that.opponent,_that.homeAway,_that.arriveMinutesBefore,_that.rsvpEnabled,_that.rsvpDeadline,_that.deadlineDaysBefore,_that.deadlineMinutes,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.repeat,_that.seriesFrom,_that.countBefore);case _:
+return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.locationName,_that.locationAddress,_that.locationPlaceId,_that.locationNote,_that.website,_that.allDay,_that.date,_that.endDate,_that.startMinutes,_that.endMinutes,_that.opponent,_that.homeAway,_that.arriveMinutesBefore,_that.rsvpEnabled,_that.rsvpDeadline,_that.deadlineDaysBefore,_that.deadlineMinutes,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.repeat,_that.seriesFrom,_that.countBefore);case _:
   return orElse();
 
 }
@@ -235,10 +238,10 @@ return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.lo
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String timeZone,  EventType type,  String title,  String description,  String locationName,  String locationAddress,  String? locationPlaceId,  String locationNote,  bool allDay,  DateTime? date,  DateTime? endDate,  int startMinutes,  int endMinutes,  String opponent,  HomeAway? homeAway,  int? arriveMinutesBefore,  bool rsvpEnabled,  DateTime? rsvpDeadline,  int? deadlineDaysBefore,  int? deadlineMinutes,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  RepeatRule? repeat,  String? seriesFrom,  int countBefore)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String timeZone,  EventType type,  String title,  String description,  String locationName,  String locationAddress,  String? locationPlaceId,  String locationNote,  String website,  bool allDay,  DateTime? date,  DateTime? endDate,  int startMinutes,  int endMinutes,  String opponent,  HomeAway? homeAway,  int? arriveMinutesBefore,  bool rsvpEnabled,  DateTime? rsvpDeadline,  int? deadlineDaysBefore,  int? deadlineMinutes,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  RepeatRule? repeat,  String? seriesFrom,  int countBefore)  $default,) {final _that = this;
 switch (_that) {
 case _EventDraft():
-return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.locationName,_that.locationAddress,_that.locationPlaceId,_that.locationNote,_that.allDay,_that.date,_that.endDate,_that.startMinutes,_that.endMinutes,_that.opponent,_that.homeAway,_that.arriveMinutesBefore,_that.rsvpEnabled,_that.rsvpDeadline,_that.deadlineDaysBefore,_that.deadlineMinutes,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.repeat,_that.seriesFrom,_that.countBefore);case _:
+return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.locationName,_that.locationAddress,_that.locationPlaceId,_that.locationNote,_that.website,_that.allDay,_that.date,_that.endDate,_that.startMinutes,_that.endMinutes,_that.opponent,_that.homeAway,_that.arriveMinutesBefore,_that.rsvpEnabled,_that.rsvpDeadline,_that.deadlineDaysBefore,_that.deadlineMinutes,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.repeat,_that.seriesFrom,_that.countBefore);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -255,10 +258,10 @@ return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.lo
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String timeZone,  EventType type,  String title,  String description,  String locationName,  String locationAddress,  String? locationPlaceId,  String locationNote,  bool allDay,  DateTime? date,  DateTime? endDate,  int startMinutes,  int endMinutes,  String opponent,  HomeAway? homeAway,  int? arriveMinutesBefore,  bool rsvpEnabled,  DateTime? rsvpDeadline,  int? deadlineDaysBefore,  int? deadlineMinutes,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  RepeatRule? repeat,  String? seriesFrom,  int countBefore)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String timeZone,  EventType type,  String title,  String description,  String locationName,  String locationAddress,  String? locationPlaceId,  String locationNote,  String website,  bool allDay,  DateTime? date,  DateTime? endDate,  int startMinutes,  int endMinutes,  String opponent,  HomeAway? homeAway,  int? arriveMinutesBefore,  bool rsvpEnabled,  DateTime? rsvpDeadline,  int? deadlineDaysBefore,  int? deadlineMinutes,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  RepeatRule? repeat,  String? seriesFrom,  int countBefore)?  $default,) {final _that = this;
 switch (_that) {
 case _EventDraft() when $default != null:
-return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.locationName,_that.locationAddress,_that.locationPlaceId,_that.locationNote,_that.allDay,_that.date,_that.endDate,_that.startMinutes,_that.endMinutes,_that.opponent,_that.homeAway,_that.arriveMinutesBefore,_that.rsvpEnabled,_that.rsvpDeadline,_that.deadlineDaysBefore,_that.deadlineMinutes,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.repeat,_that.seriesFrom,_that.countBefore);case _:
+return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.locationName,_that.locationAddress,_that.locationPlaceId,_that.locationNote,_that.website,_that.allDay,_that.date,_that.endDate,_that.startMinutes,_that.endMinutes,_that.opponent,_that.homeAway,_that.arriveMinutesBefore,_that.rsvpEnabled,_that.rsvpDeadline,_that.deadlineDaysBefore,_that.deadlineMinutes,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.repeat,_that.seriesFrom,_that.countBefore);case _:
   return null;
 
 }
@@ -270,7 +273,7 @@ return $default(_that.timeZone,_that.type,_that.title,_that.description,_that.lo
 
 
 class _EventDraft extends EventDraft {
-  const _EventDraft({required this.timeZone, this.type = EventType.practice, this.title = '', this.description = '', this.locationName = '', this.locationAddress = '', this.locationPlaceId, this.locationNote = '', this.allDay = false, this.date, this.endDate, this.startMinutes = defaultStartMinutes, this.endMinutes = 19 * 60 + 30, this.opponent = '', this.homeAway, this.arriveMinutesBefore, this.rsvpEnabled = true, this.rsvpDeadline, this.deadlineDaysBefore, this.deadlineMinutes,  List<int> reminderOffsets = const <int>[], this.notifyTeam = true, this.postToChat = false, this.repeat, this.seriesFrom, this.countBefore = 0}): _reminderOffsets = reminderOffsets,super._();
+  const _EventDraft({required this.timeZone, this.type = EventType.practice, this.title = '', this.description = '', this.locationName = '', this.locationAddress = '', this.locationPlaceId, this.locationNote = '', this.website = '', this.allDay = false, this.date, this.endDate, this.startMinutes = defaultStartMinutes, this.endMinutes = 19 * 60 + 30, this.opponent = '', this.homeAway, this.arriveMinutesBefore, this.rsvpEnabled = true, this.rsvpDeadline, this.deadlineDaysBefore, this.deadlineMinutes,  List<int> reminderOffsets = const <int>[], this.notifyTeam = true, this.postToChat = false, this.repeat, this.seriesFrom, this.countBefore = 0}): _reminderOffsets = reminderOffsets,super._();
   
 
 @override final  String timeZone;
@@ -286,6 +289,9 @@ class _EventDraft extends EventDraft {
 @override final  String? locationPlaceId;
 /// Where exactly, once there ("Field 4", #163); kept only with a place.
 @override@JsonKey() final  String locationNote;
+/// The Website box as typed (#185): "example.com/cup". Saved as a
+/// link ([savedWebsite]); '' for none.
+@override@JsonKey() final  String website;
 @override@JsonKey() final  bool allDay;
 /// Empty on a duplicate until picked (SCHED-3 Duplicate).
 @override final  DateTime? date;
@@ -337,18 +343,18 @@ _$EventDraftCopyWith<_EventDraft> get copyWith => __$EventDraftCopyWithImpl<_Eve
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EventDraft&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.locationName, locationName) || other.locationName == locationName)&&(identical(other.locationAddress, locationAddress) || other.locationAddress == locationAddress)&&(identical(other.locationPlaceId, locationPlaceId) || other.locationPlaceId == locationPlaceId)&&(identical(other.locationNote, locationNote) || other.locationNote == locationNote)&&(identical(other.allDay, allDay) || other.allDay == allDay)&&(identical(other.date, date) || other.date == date)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.startMinutes, startMinutes) || other.startMinutes == startMinutes)&&(identical(other.endMinutes, endMinutes) || other.endMinutes == endMinutes)&&(identical(other.opponent, opponent) || other.opponent == opponent)&&(identical(other.homeAway, homeAway) || other.homeAway == homeAway)&&(identical(other.arriveMinutesBefore, arriveMinutesBefore) || other.arriveMinutesBefore == arriveMinutesBefore)&&(identical(other.rsvpEnabled, rsvpEnabled) || other.rsvpEnabled == rsvpEnabled)&&(identical(other.rsvpDeadline, rsvpDeadline) || other.rsvpDeadline == rsvpDeadline)&&(identical(other.deadlineDaysBefore, deadlineDaysBefore) || other.deadlineDaysBefore == deadlineDaysBefore)&&(identical(other.deadlineMinutes, deadlineMinutes) || other.deadlineMinutes == deadlineMinutes)&&const DeepCollectionEquality().equals(other.reminderOffsets, _reminderOffsets)&&(identical(other.notifyTeam, notifyTeam) || other.notifyTeam == notifyTeam)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.repeat, repeat) || other.repeat == repeat)&&(identical(other.seriesFrom, seriesFrom) || other.seriesFrom == seriesFrom)&&(identical(other.countBefore, countBefore) || other.countBefore == countBefore));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EventDraft&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.locationName, locationName) || other.locationName == locationName)&&(identical(other.locationAddress, locationAddress) || other.locationAddress == locationAddress)&&(identical(other.locationPlaceId, locationPlaceId) || other.locationPlaceId == locationPlaceId)&&(identical(other.locationNote, locationNote) || other.locationNote == locationNote)&&(identical(other.website, website) || other.website == website)&&(identical(other.allDay, allDay) || other.allDay == allDay)&&(identical(other.date, date) || other.date == date)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.startMinutes, startMinutes) || other.startMinutes == startMinutes)&&(identical(other.endMinutes, endMinutes) || other.endMinutes == endMinutes)&&(identical(other.opponent, opponent) || other.opponent == opponent)&&(identical(other.homeAway, homeAway) || other.homeAway == homeAway)&&(identical(other.arriveMinutesBefore, arriveMinutesBefore) || other.arriveMinutesBefore == arriveMinutesBefore)&&(identical(other.rsvpEnabled, rsvpEnabled) || other.rsvpEnabled == rsvpEnabled)&&(identical(other.rsvpDeadline, rsvpDeadline) || other.rsvpDeadline == rsvpDeadline)&&(identical(other.deadlineDaysBefore, deadlineDaysBefore) || other.deadlineDaysBefore == deadlineDaysBefore)&&(identical(other.deadlineMinutes, deadlineMinutes) || other.deadlineMinutes == deadlineMinutes)&&const DeepCollectionEquality().equals(other.reminderOffsets, _reminderOffsets)&&(identical(other.notifyTeam, notifyTeam) || other.notifyTeam == notifyTeam)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.repeat, repeat) || other.repeat == repeat)&&(identical(other.seriesFrom, seriesFrom) || other.seriesFrom == seriesFrom)&&(identical(other.countBefore, countBefore) || other.countBefore == countBefore));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,timeZone,type,title,description,locationName,locationAddress,locationPlaceId,locationNote,allDay,date,endDate,startMinutes,endMinutes,opponent,homeAway,arriveMinutesBefore,rsvpEnabled,rsvpDeadline,deadlineDaysBefore,deadlineMinutes,const DeepCollectionEquality().hash(_reminderOffsets),notifyTeam,postToChat,repeat,seriesFrom,countBefore]);
+    return Object.hashAll([runtimeType,timeZone,type,title,description,locationName,locationAddress,locationPlaceId,locationNote,website,allDay,date,endDate,startMinutes,endMinutes,opponent,homeAway,arriveMinutesBefore,rsvpEnabled,rsvpDeadline,deadlineDaysBefore,deadlineMinutes,const DeepCollectionEquality().hash(_reminderOffsets),notifyTeam,postToChat,repeat,seriesFrom,countBefore]);
 }
 
 @override
 String toString() {
-    return 'EventDraft(timeZone: $timeZone, type: $type, title: $title, description: $description, locationName: $locationName, locationAddress: $locationAddress, locationPlaceId: $locationPlaceId, locationNote: $locationNote, allDay: $allDay, date: $date, endDate: $endDate, startMinutes: $startMinutes, endMinutes: $endMinutes, opponent: $opponent, homeAway: $homeAway, arriveMinutesBefore: $arriveMinutesBefore, rsvpEnabled: $rsvpEnabled, rsvpDeadline: $rsvpDeadline, deadlineDaysBefore: $deadlineDaysBefore, deadlineMinutes: $deadlineMinutes, reminderOffsets: $reminderOffsets, notifyTeam: $notifyTeam, postToChat: $postToChat, repeat: $repeat, seriesFrom: $seriesFrom, countBefore: $countBefore)';
+    return 'EventDraft(timeZone: $timeZone, type: $type, title: $title, description: $description, locationName: $locationName, locationAddress: $locationAddress, locationPlaceId: $locationPlaceId, locationNote: $locationNote, website: $website, allDay: $allDay, date: $date, endDate: $endDate, startMinutes: $startMinutes, endMinutes: $endMinutes, opponent: $opponent, homeAway: $homeAway, arriveMinutesBefore: $arriveMinutesBefore, rsvpEnabled: $rsvpEnabled, rsvpDeadline: $rsvpDeadline, deadlineDaysBefore: $deadlineDaysBefore, deadlineMinutes: $deadlineMinutes, reminderOffsets: $reminderOffsets, notifyTeam: $notifyTeam, postToChat: $postToChat, repeat: $repeat, seriesFrom: $seriesFrom, countBefore: $countBefore)';
 }
 
 
@@ -359,7 +365,7 @@ abstract mixin class _$EventDraftCopyWith<$Res> implements $EventDraftCopyWith<$
   factory _$EventDraftCopyWith(_EventDraft value, $Res Function(_EventDraft) _then) = __$EventDraftCopyWithImpl;
 @override @useResult
 $Res call({
- String timeZone, EventType type, String title, String description, String locationName, String locationAddress, String? locationPlaceId, String locationNote, bool allDay, DateTime? date, DateTime? endDate, int startMinutes, int endMinutes, String opponent, HomeAway? homeAway, int? arriveMinutesBefore, bool rsvpEnabled, DateTime? rsvpDeadline, int? deadlineDaysBefore, int? deadlineMinutes, List<int> reminderOffsets, bool notifyTeam, bool postToChat, RepeatRule? repeat, String? seriesFrom, int countBefore
+ String timeZone, EventType type, String title, String description, String locationName, String locationAddress, String? locationPlaceId, String locationNote, String website, bool allDay, DateTime? date, DateTime? endDate, int startMinutes, int endMinutes, String opponent, HomeAway? homeAway, int? arriveMinutesBefore, bool rsvpEnabled, DateTime? rsvpDeadline, int? deadlineDaysBefore, int? deadlineMinutes, List<int> reminderOffsets, bool notifyTeam, bool postToChat, RepeatRule? repeat, String? seriesFrom, int countBefore
 });
 
 
@@ -376,7 +382,7 @@ class __$EventDraftCopyWithImpl<$Res>
 
 /// Create a copy of EventDraft
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? timeZone = null,Object? type = null,Object? title = null,Object? description = null,Object? locationName = null,Object? locationAddress = null,Object? locationPlaceId = freezed,Object? locationNote = null,Object? allDay = null,Object? date = freezed,Object? endDate = freezed,Object? startMinutes = null,Object? endMinutes = null,Object? opponent = null,Object? homeAway = freezed,Object? arriveMinutesBefore = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? deadlineDaysBefore = freezed,Object? deadlineMinutes = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? repeat = freezed,Object? seriesFrom = freezed,Object? countBefore = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? timeZone = null,Object? type = null,Object? title = null,Object? description = null,Object? locationName = null,Object? locationAddress = null,Object? locationPlaceId = freezed,Object? locationNote = null,Object? website = null,Object? allDay = null,Object? date = freezed,Object? endDate = freezed,Object? startMinutes = null,Object? endMinutes = null,Object? opponent = null,Object? homeAway = freezed,Object? arriveMinutesBefore = freezed,Object? rsvpEnabled = null,Object? rsvpDeadline = freezed,Object? deadlineDaysBefore = freezed,Object? deadlineMinutes = freezed,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? repeat = freezed,Object? seriesFrom = freezed,Object? countBefore = null,}) {
   return _then(_EventDraft(
 timeZone: null == timeZone ? _self.timeZone : timeZone // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -386,6 +392,7 @@ as String,locationName: null == locationName ? _self.locationName : locationName
 as String,locationAddress: null == locationAddress ? _self.locationAddress : locationAddress // ignore: cast_nullable_to_non_nullable
 as String,locationPlaceId: freezed == locationPlaceId ? _self.locationPlaceId : locationPlaceId // ignore: cast_nullable_to_non_nullable
 as String?,locationNote: null == locationNote ? _self.locationNote : locationNote // ignore: cast_nullable_to_non_nullable
+as String,website: null == website ? _self.website : website // ignore: cast_nullable_to_non_nullable
 as String,allDay: null == allDay ? _self.allDay : allDay // ignore: cast_nullable_to_non_nullable
 as bool,date: freezed == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as DateTime?,endDate: freezed == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
@@ -722,7 +729,8 @@ as List<String>,
 /// @nodoc
 mixin _$EventTemplate {
 
- EventType get type; String get title; String get description; bool get allDay; String get timeZone; bool get rsvpEnabled; List<int> get reminderOffsets; bool get notifyTeam; bool get postToChat; EventLocation? get location;/// 'HH:mm' in [timeZone]; null on all-day events.
+ EventType get type; String get title; String get description; bool get allDay; String get timeZone; bool get rsvpEnabled; List<int> get reminderOffsets; bool get notifyTeam; bool get postToChat; EventLocation? get location;/// The link as saved (#185), or null for none.
+ String? get website;/// 'HH:mm' in [timeZone]; null on all-day events.
  String? get startTime; String? get endTime; int? get arriveMinutesBefore; String? get opponent; HomeAway? get homeAway;
 /// Create a copy of EventTemplate
 /// with the given fields replaced by the non-null parameter values.
@@ -735,20 +743,20 @@ $EventTemplateCopyWith<EventTemplate> get copyWith => _$EventTemplateCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as EventTemplate;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventTemplate&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.allDay, _this.allDay) || other.allDay == _this.allDay)&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.rsvpEnabled, _this.rsvpEnabled) || other.rsvpEnabled == _this.rsvpEnabled)&&const DeepCollectionEquality().equals(other.reminderOffsets, _this.reminderOffsets)&&(identical(other.notifyTeam, _this.notifyTeam) || other.notifyTeam == _this.notifyTeam)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.startTime, _this.startTime) || other.startTime == _this.startTime)&&(identical(other.endTime, _this.endTime) || other.endTime == _this.endTime)&&(identical(other.arriveMinutesBefore, _this.arriveMinutesBefore) || other.arriveMinutesBefore == _this.arriveMinutesBefore)&&(identical(other.opponent, _this.opponent) || other.opponent == _this.opponent)&&(identical(other.homeAway, _this.homeAway) || other.homeAway == _this.homeAway));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventTemplate&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.allDay, _this.allDay) || other.allDay == _this.allDay)&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.rsvpEnabled, _this.rsvpEnabled) || other.rsvpEnabled == _this.rsvpEnabled)&&const DeepCollectionEquality().equals(other.reminderOffsets, _this.reminderOffsets)&&(identical(other.notifyTeam, _this.notifyTeam) || other.notifyTeam == _this.notifyTeam)&&(identical(other.postToChat, _this.postToChat) || other.postToChat == _this.postToChat)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.website, _this.website) || other.website == _this.website)&&(identical(other.startTime, _this.startTime) || other.startTime == _this.startTime)&&(identical(other.endTime, _this.endTime) || other.endTime == _this.endTime)&&(identical(other.arriveMinutesBefore, _this.arriveMinutesBefore) || other.arriveMinutesBefore == _this.arriveMinutesBefore)&&(identical(other.opponent, _this.opponent) || other.opponent == _this.opponent)&&(identical(other.homeAway, _this.homeAway) || other.homeAway == _this.homeAway));
 }
 
 
 @override
 int get hashCode {
   final _this = this as EventTemplate;
-  return Object.hash(runtimeType,_this.type,_this.title,_this.description,_this.allDay,_this.timeZone,_this.rsvpEnabled,const DeepCollectionEquality().hash(_this.reminderOffsets),_this.notifyTeam,_this.postToChat,_this.location,_this.startTime,_this.endTime,_this.arriveMinutesBefore,_this.opponent,_this.homeAway);
+  return Object.hash(runtimeType,_this.type,_this.title,_this.description,_this.allDay,_this.timeZone,_this.rsvpEnabled,const DeepCollectionEquality().hash(_this.reminderOffsets),_this.notifyTeam,_this.postToChat,_this.location,_this.website,_this.startTime,_this.endTime,_this.arriveMinutesBefore,_this.opponent,_this.homeAway);
 }
 
 @override
 String toString() {
   final _this = this as EventTemplate;
-  return 'EventTemplate(type: ${_this.type}, title: ${_this.title}, description: ${_this.description}, allDay: ${_this.allDay}, timeZone: ${_this.timeZone}, rsvpEnabled: ${_this.rsvpEnabled}, reminderOffsets: ${_this.reminderOffsets}, notifyTeam: ${_this.notifyTeam}, postToChat: ${_this.postToChat}, location: ${_this.location}, startTime: ${_this.startTime}, endTime: ${_this.endTime}, arriveMinutesBefore: ${_this.arriveMinutesBefore}, opponent: ${_this.opponent}, homeAway: ${_this.homeAway})';
+  return 'EventTemplate(type: ${_this.type}, title: ${_this.title}, description: ${_this.description}, allDay: ${_this.allDay}, timeZone: ${_this.timeZone}, rsvpEnabled: ${_this.rsvpEnabled}, reminderOffsets: ${_this.reminderOffsets}, notifyTeam: ${_this.notifyTeam}, postToChat: ${_this.postToChat}, location: ${_this.location}, website: ${_this.website}, startTime: ${_this.startTime}, endTime: ${_this.endTime}, arriveMinutesBefore: ${_this.arriveMinutesBefore}, opponent: ${_this.opponent}, homeAway: ${_this.homeAway})';
 }
 
 
@@ -759,7 +767,7 @@ abstract mixin class $EventTemplateCopyWith<$Res>  {
   factory $EventTemplateCopyWith(EventTemplate value, $Res Function(EventTemplate) _then) = _$EventTemplateCopyWithImpl;
 @useResult
 $Res call({
- EventType type, String title, String description, bool allDay, String timeZone, bool rsvpEnabled, List<int> reminderOffsets, bool notifyTeam, bool postToChat, EventLocation? location, String? startTime, String? endTime, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway
+ EventType type, String title, String description, bool allDay, String timeZone, bool rsvpEnabled, List<int> reminderOffsets, bool notifyTeam, bool postToChat, EventLocation? location, String? website, String? startTime, String? endTime, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway
 });
 
 
@@ -776,7 +784,7 @@ class _$EventTemplateCopyWithImpl<$Res>
 
 /// Create a copy of EventTemplate
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? type = null,Object? title = null,Object? description = null,Object? allDay = null,Object? timeZone = null,Object? rsvpEnabled = null,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? location = freezed,Object? startTime = freezed,Object? endTime = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? type = null,Object? title = null,Object? description = null,Object? allDay = null,Object? timeZone = null,Object? rsvpEnabled = null,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? location = freezed,Object? website = freezed,Object? startTime = freezed,Object? endTime = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,}) {
   return _then(EventTemplate(
 type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as EventType,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -788,7 +796,8 @@ as bool,reminderOffsets: null == reminderOffsets ? _self.reminderOffsets : remin
 as List<int>,notifyTeam: null == notifyTeam ? _self.notifyTeam : notifyTeam // ignore: cast_nullable_to_non_nullable
 as bool,postToChat: null == postToChat ? _self.postToChat : postToChat // ignore: cast_nullable_to_non_nullable
 as bool,location: freezed == location ? _self.location : location // ignore: cast_nullable_to_non_nullable
-as EventLocation?,startTime: freezed == startTime ? _self.startTime : startTime // ignore: cast_nullable_to_non_nullable
+as EventLocation?,website: freezed == website ? _self.website : website // ignore: cast_nullable_to_non_nullable
+as String?,startTime: freezed == startTime ? _self.startTime : startTime // ignore: cast_nullable_to_non_nullable
 as String?,endTime: freezed == endTime ? _self.endTime : endTime // ignore: cast_nullable_to_non_nullable
 as String?,arriveMinutesBefore: freezed == arriveMinutesBefore ? _self.arriveMinutesBefore : arriveMinutesBefore // ignore: cast_nullable_to_non_nullable
 as int?,opponent: freezed == opponent ? _self.opponent : opponent // ignore: cast_nullable_to_non_nullable
@@ -890,10 +899,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventType type,  String title,  String description,  bool allDay,  String timeZone,  bool rsvpEnabled,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  EventLocation? location,  String? startTime,  String? endTime,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventType type,  String title,  String description,  bool allDay,  String timeZone,  bool rsvpEnabled,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  EventLocation? location,  String? website,  String? startTime,  String? endTime,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _EventTemplate() when $default != null:
-return $default(_that.type,_that.title,_that.description,_that.allDay,_that.timeZone,_that.rsvpEnabled,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.location,_that.startTime,_that.endTime,_that.arriveMinutesBefore,_that.opponent,_that.homeAway);case _:
+return $default(_that.type,_that.title,_that.description,_that.allDay,_that.timeZone,_that.rsvpEnabled,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.location,_that.website,_that.startTime,_that.endTime,_that.arriveMinutesBefore,_that.opponent,_that.homeAway);case _:
   return orElse();
 
 }
@@ -911,10 +920,10 @@ return $default(_that.type,_that.title,_that.description,_that.allDay,_that.time
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventType type,  String title,  String description,  bool allDay,  String timeZone,  bool rsvpEnabled,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  EventLocation? location,  String? startTime,  String? endTime,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventType type,  String title,  String description,  bool allDay,  String timeZone,  bool rsvpEnabled,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  EventLocation? location,  String? website,  String? startTime,  String? endTime,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway)  $default,) {final _that = this;
 switch (_that) {
 case _EventTemplate():
-return $default(_that.type,_that.title,_that.description,_that.allDay,_that.timeZone,_that.rsvpEnabled,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.location,_that.startTime,_that.endTime,_that.arriveMinutesBefore,_that.opponent,_that.homeAway);case _:
+return $default(_that.type,_that.title,_that.description,_that.allDay,_that.timeZone,_that.rsvpEnabled,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.location,_that.website,_that.startTime,_that.endTime,_that.arriveMinutesBefore,_that.opponent,_that.homeAway);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -931,10 +940,10 @@ return $default(_that.type,_that.title,_that.description,_that.allDay,_that.time
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventType type,  String title,  String description,  bool allDay,  String timeZone,  bool rsvpEnabled,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  EventLocation? location,  String? startTime,  String? endTime,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventType type,  String title,  String description,  bool allDay,  String timeZone,  bool rsvpEnabled,  List<int> reminderOffsets,  bool notifyTeam,  bool postToChat,  EventLocation? location,  String? website,  String? startTime,  String? endTime,  int? arriveMinutesBefore,  String? opponent,  HomeAway? homeAway)?  $default,) {final _that = this;
 switch (_that) {
 case _EventTemplate() when $default != null:
-return $default(_that.type,_that.title,_that.description,_that.allDay,_that.timeZone,_that.rsvpEnabled,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.location,_that.startTime,_that.endTime,_that.arriveMinutesBefore,_that.opponent,_that.homeAway);case _:
+return $default(_that.type,_that.title,_that.description,_that.allDay,_that.timeZone,_that.rsvpEnabled,_that.reminderOffsets,_that.notifyTeam,_that.postToChat,_that.location,_that.website,_that.startTime,_that.endTime,_that.arriveMinutesBefore,_that.opponent,_that.homeAway);case _:
   return null;
 
 }
@@ -946,7 +955,7 @@ return $default(_that.type,_that.title,_that.description,_that.allDay,_that.time
 
 
 class _EventTemplate implements EventTemplate {
-  const _EventTemplate({required this.type, required this.title, required this.description, required this.allDay, required this.timeZone, required this.rsvpEnabled, required  List<int> reminderOffsets, required this.notifyTeam, required this.postToChat, this.location, this.startTime, this.endTime, this.arriveMinutesBefore, this.opponent, this.homeAway}): _reminderOffsets = reminderOffsets;
+  const _EventTemplate({required this.type, required this.title, required this.description, required this.allDay, required this.timeZone, required this.rsvpEnabled, required  List<int> reminderOffsets, required this.notifyTeam, required this.postToChat, this.location, this.website, this.startTime, this.endTime, this.arriveMinutesBefore, this.opponent, this.homeAway}): _reminderOffsets = reminderOffsets;
   
 
 @override final  EventType type;
@@ -965,6 +974,8 @@ class _EventTemplate implements EventTemplate {
 @override final  bool notifyTeam;
 @override final  bool postToChat;
 @override final  EventLocation? location;
+/// The link as saved (#185), or null for none.
+@override final  String? website;
 /// 'HH:mm' in [timeZone]; null on all-day events.
 @override final  String? startTime;
 @override final  String? endTime;
@@ -982,18 +993,18 @@ _$EventTemplateCopyWith<_EventTemplate> get copyWith => __$EventTemplateCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EventTemplate&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.allDay, allDay) || other.allDay == allDay)&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.rsvpEnabled, rsvpEnabled) || other.rsvpEnabled == rsvpEnabled)&&const DeepCollectionEquality().equals(other.reminderOffsets, _reminderOffsets)&&(identical(other.notifyTeam, notifyTeam) || other.notifyTeam == notifyTeam)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.location, location) || other.location == location)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.endTime, endTime) || other.endTime == endTime)&&(identical(other.arriveMinutesBefore, arriveMinutesBefore) || other.arriveMinutesBefore == arriveMinutesBefore)&&(identical(other.opponent, opponent) || other.opponent == opponent)&&(identical(other.homeAway, homeAway) || other.homeAway == homeAway));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EventTemplate&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.allDay, allDay) || other.allDay == allDay)&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.rsvpEnabled, rsvpEnabled) || other.rsvpEnabled == rsvpEnabled)&&const DeepCollectionEquality().equals(other.reminderOffsets, _reminderOffsets)&&(identical(other.notifyTeam, notifyTeam) || other.notifyTeam == notifyTeam)&&(identical(other.postToChat, postToChat) || other.postToChat == postToChat)&&(identical(other.location, location) || other.location == location)&&(identical(other.website, website) || other.website == website)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.endTime, endTime) || other.endTime == endTime)&&(identical(other.arriveMinutesBefore, arriveMinutesBefore) || other.arriveMinutesBefore == arriveMinutesBefore)&&(identical(other.opponent, opponent) || other.opponent == opponent)&&(identical(other.homeAway, homeAway) || other.homeAway == homeAway));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,type,title,description,allDay,timeZone,rsvpEnabled,const DeepCollectionEquality().hash(_reminderOffsets),notifyTeam,postToChat,location,startTime,endTime,arriveMinutesBefore,opponent,homeAway);
+    return Object.hash(runtimeType,type,title,description,allDay,timeZone,rsvpEnabled,const DeepCollectionEquality().hash(_reminderOffsets),notifyTeam,postToChat,location,website,startTime,endTime,arriveMinutesBefore,opponent,homeAway);
 }
 
 @override
 String toString() {
-    return 'EventTemplate(type: $type, title: $title, description: $description, allDay: $allDay, timeZone: $timeZone, rsvpEnabled: $rsvpEnabled, reminderOffsets: $reminderOffsets, notifyTeam: $notifyTeam, postToChat: $postToChat, location: $location, startTime: $startTime, endTime: $endTime, arriveMinutesBefore: $arriveMinutesBefore, opponent: $opponent, homeAway: $homeAway)';
+    return 'EventTemplate(type: $type, title: $title, description: $description, allDay: $allDay, timeZone: $timeZone, rsvpEnabled: $rsvpEnabled, reminderOffsets: $reminderOffsets, notifyTeam: $notifyTeam, postToChat: $postToChat, location: $location, website: $website, startTime: $startTime, endTime: $endTime, arriveMinutesBefore: $arriveMinutesBefore, opponent: $opponent, homeAway: $homeAway)';
 }
 
 
@@ -1004,7 +1015,7 @@ abstract mixin class _$EventTemplateCopyWith<$Res> implements $EventTemplateCopy
   factory _$EventTemplateCopyWith(_EventTemplate value, $Res Function(_EventTemplate) _then) = __$EventTemplateCopyWithImpl;
 @override @useResult
 $Res call({
- EventType type, String title, String description, bool allDay, String timeZone, bool rsvpEnabled, List<int> reminderOffsets, bool notifyTeam, bool postToChat, EventLocation? location, String? startTime, String? endTime, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway
+ EventType type, String title, String description, bool allDay, String timeZone, bool rsvpEnabled, List<int> reminderOffsets, bool notifyTeam, bool postToChat, EventLocation? location, String? website, String? startTime, String? endTime, int? arriveMinutesBefore, String? opponent, HomeAway? homeAway
 });
 
 
@@ -1021,7 +1032,7 @@ class __$EventTemplateCopyWithImpl<$Res>
 
 /// Create a copy of EventTemplate
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? type = null,Object? title = null,Object? description = null,Object? allDay = null,Object? timeZone = null,Object? rsvpEnabled = null,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? location = freezed,Object? startTime = freezed,Object? endTime = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? type = null,Object? title = null,Object? description = null,Object? allDay = null,Object? timeZone = null,Object? rsvpEnabled = null,Object? reminderOffsets = null,Object? notifyTeam = null,Object? postToChat = null,Object? location = freezed,Object? website = freezed,Object? startTime = freezed,Object? endTime = freezed,Object? arriveMinutesBefore = freezed,Object? opponent = freezed,Object? homeAway = freezed,}) {
   return _then(_EventTemplate(
 type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as EventType,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1033,7 +1044,8 @@ as bool,reminderOffsets: null == reminderOffsets ? _self._reminderOffsets : remi
 as List<int>,notifyTeam: null == notifyTeam ? _self.notifyTeam : notifyTeam // ignore: cast_nullable_to_non_nullable
 as bool,postToChat: null == postToChat ? _self.postToChat : postToChat // ignore: cast_nullable_to_non_nullable
 as bool,location: freezed == location ? _self.location : location // ignore: cast_nullable_to_non_nullable
-as EventLocation?,startTime: freezed == startTime ? _self.startTime : startTime // ignore: cast_nullable_to_non_nullable
+as EventLocation?,website: freezed == website ? _self.website : website // ignore: cast_nullable_to_non_nullable
+as String?,startTime: freezed == startTime ? _self.startTime : startTime // ignore: cast_nullable_to_non_nullable
 as String?,endTime: freezed == endTime ? _self.endTime : endTime // ignore: cast_nullable_to_non_nullable
 as String?,arriveMinutesBefore: freezed == arriveMinutesBefore ? _self.arriveMinutesBefore : arriveMinutesBefore // ignore: cast_nullable_to_non_nullable
 as int?,opponent: freezed == opponent ? _self.opponent : opponent // ignore: cast_nullable_to_non_nullable

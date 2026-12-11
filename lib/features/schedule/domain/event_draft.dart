@@ -4,6 +4,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
+import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'event_draft.freezed.dart';
@@ -30,6 +31,10 @@ abstract class EventDraft with _$EventDraft {
 
     /// Where exactly, once there ("Field 4", #163); kept only with a place.
     @Default('') String locationNote,
+
+    /// The Website box as typed (#185): "example.com/cup". Saved as a
+    /// link ([savedWebsite]); '' for none.
+    @Default('') String website,
     @Default(false) bool allDay,
 
     /// Empty on a duplicate until picked (SCHED-3 Duplicate).
@@ -115,6 +120,8 @@ abstract class EventDraft with _$EventDraft {
       locationAddress: event.location?.address ?? '',
       locationPlaceId: event.location?.placeId,
       locationNote: event.location?.note ?? '',
+      // A copy keeps the link too, as it keeps the notes (#185).
+      website: event.website ?? '',
       allDay: event.allDay,
       date: duplicate ? null : firstDay,
       endDate: duplicate || lastDay == firstDay ? null : lastDay,
@@ -182,6 +189,15 @@ abstract class EventDraft with _$EventDraft {
       placeId: pin,
       note: locationNote.trim(),
     );
+  }
+
+  /// The website as saved (#185): what's typed as a link, with
+  /// "https://" before an address typed without it ([websiteFrom]), or
+  /// null with nothing typed. [problemAt] refuses one that isn't a web
+  /// address ([isWebsite]).
+  String? get savedWebsite {
+    final link = websiteFrom(website);
+    return link.isEmpty ? null : link;
   }
 
   /// The last day of an all-day event.
@@ -262,6 +278,7 @@ abstract class EventDraft with _$EventDraft {
     title: effectiveTitle,
     description: description.trim(),
     location: location,
+    website: savedWebsite,
     allDay: allDay,
     startTime: allDay ? null : hhmm(startMinutes),
     endTime: allDay ? null : hhmm(endMinutes),
@@ -290,6 +307,10 @@ abstract class EventDraft with _$EventDraft {
     if (tooLong(t, Limits.eventTitleMax)) return DraftProblem.title;
     if (tooLong(description, Limits.eventNotesMax)) {
       return DraftProblem.notes;
+    }
+    // Only a web address, http or https, is kept (#185).
+    if (savedWebsite case final link? when !isWebsite(link)) {
+      return DraftProblem.website;
     }
     if (tooLong(locationName, Limits.locationNameMax) ||
         tooLong(locationAddress, Limits.locationAddressMax) ||
@@ -404,6 +425,7 @@ DateTime upcomingDay(String timeZone, DateTime now, {int? startMinutes}) {
 enum DraftProblem {
   title,
   notes,
+  website,
   location,
   opponent,
   date,
@@ -456,6 +478,9 @@ abstract class EventTemplate with _$EventTemplate {
     required bool notifyTeam,
     required bool postToChat,
     EventLocation? location,
+
+    /// The link as saved (#185), or null for none.
+    String? website,
 
     /// 'HH:mm' in [timeZone]; null on all-day events.
     String? startTime,

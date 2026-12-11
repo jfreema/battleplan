@@ -709,6 +709,63 @@ void main() {
     });
 
     test(
+      "writes an event's website only when it has one, takes it off "
+      'when the box is emptied, and reads only a web address (#185)',
+      () async {
+        final repo = FirestoreEventRepository(db, functions);
+        Future<Map<String, dynamic>> saved(EventId id) async =>
+            (await db.doc('events/${id.value}').get()).data()!;
+        // None: the field isn't written, as on an event from before it.
+        final plain = await repo.createEvent(
+          _g,
+          draft(),
+          createdBy: const UserId('coach'),
+        );
+        expect((await saved(plain)).containsKey('website'), isFalse);
+        expect((await repo.watchEvent(plain).first)!.website, isNull);
+        // Typed without https://, saved as a link.
+        final id = await repo.createEvent(
+          _g,
+          draft().copyWith(website: ' example.com/cup '),
+          createdBy: const UserId('coach'),
+        );
+        expect((await saved(id))['website'], 'https://example.com/cup');
+        final e = (await repo.watchEvent(id).first)!;
+        expect(e.website, 'https://example.com/cup');
+        // An edit changes it, and one with the box emptied takes the field
+        // off the event.
+        await repo.updateEvent(
+          e,
+          draft().copyWith(website: 'http://example.com/new'),
+        );
+        expect((await saved(id))['website'], 'http://example.com/new');
+        await repo.updateEvent(e, draft());
+        expect((await saved(id)).containsKey('website'), isFalse);
+        expect((await repo.watchEvent(id).first)!.website, isNull);
+        // Something that isn't a web address, however it got there, is never
+        // a link to open.
+        for (final bad in <Object?>['javascript:alert(1)', 'example.com', 7]) {
+          expect(
+            eventFromFirestore('x', {'website': bad}).website,
+            isNull,
+            reason: '$bad',
+          );
+        }
+        // A series' template sends the link, and null for none, which
+        // clears it.
+        expect(
+          templateToJson(
+            draft().copyWith(website: 'example.com').template,
+          )['website'],
+          'https://example.com',
+        );
+        final none = templateToJson(draft().template);
+        expect(none.containsKey('website'), isTrue);
+        expect(none['website'], isNull);
+      },
+    );
+
+    test(
       'a cancel writes how it asked to be done, with the cancel (#171)',
       () async {
         final repo = FirestoreEventRepository(db, functions);

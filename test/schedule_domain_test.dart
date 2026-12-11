@@ -18,6 +18,7 @@ import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
+import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -332,6 +333,99 @@ void main() {
         'Field 4',
       );
       expect(EventDraft.fromEvent(e.copyWith(location: null)).locationNote, '');
+    });
+
+    // The vectors the server's and the rules' tests read too, so the three
+    // can't come to take different links (#185).
+    final websites = jsonDecode(
+      File('functions/test/unit/fixtures/website_vectors.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+
+    test('what is typed in the Website box saves as a web address, with '
+        'https:// put before one typed without it, or not at all (#185)', () {
+      for (final v
+          in (websites['typed'] as List).cast<Map<String, dynamic>>()) {
+        final typed = v['typed'] as String;
+        final link = websiteFrom(typed);
+        final saved = link.isEmpty || isWebsite(link) ? link : null;
+        expect(saved, v['saved'], reason: 'typed "$typed"');
+      }
+    });
+
+    test('a saved website is taken only as a web address, as the server '
+        'and the rules take it (#185)', () {
+      for (final v
+          in (websites['stored'] as List).cast<Map<String, dynamic>>()) {
+        final link = v['link'] as String;
+        expect(isWebsite(link), v['ok'], reason: '"$link"');
+        expect(websiteOf(link), v['ok'] == true ? link : null);
+      }
+      // As long as the limit, and no longer.
+      final most = 'https://example.com/${'a' * (Limits.eventWebsiteMax - 20)}';
+      expect(most.length, Limits.eventWebsiteMax);
+      expect(isWebsite(most), isTrue);
+      expect(isWebsite('${most}a'), isFalse);
+      // Nothing saved, or something that isn't text, is no link.
+      expect(websiteOf(null), isNull);
+      expect(websiteOf(7), isNull);
+    });
+
+    test("an event's website is shown without https://, and without the "
+        'slash after a bare host (#185)', () {
+      expect(websiteLabel('https://example.com'), 'example.com');
+      expect(websiteLabel('https://example.com/'), 'example.com');
+      expect(websiteLabel('http://www.example.com/cup'), 'www.example.com/cup');
+      expect(websiteLabel('https://example.com/cup/'), 'example.com/cup/');
+      expect(
+        websiteLabel('https://example.com/a?b=https://c.example'),
+        'example.com/a?b=https://c.example',
+      );
+    });
+
+    test('a website goes on the event as a link, is refused when it is not '
+        'a web address, and comes with an edit and a duplicate (#185)', () {
+      final now = DateTime.utc(2026, 10, 2);
+      final draft = EventDraft(
+        timeZone: 'America/Chicago',
+        title: 'Fall Cup',
+        date: DateTime.utc(2026, 10, 13),
+        website: '  example.com/cup ',
+      );
+      expect(draft.savedWebsite, 'https://example.com/cup');
+      expect(draft.template.website, 'https://example.com/cup');
+      expect(draft.problemAt(now), isNull);
+      // None typed: none saved, and nothing to fix.
+      final none = draft.copyWith(website: '  ');
+      expect(none.savedWebsite, isNull);
+      expect(none.template.website, isNull);
+      expect(none.problemAt(now), isNull);
+      // Anything but a web address stops the save, at the Website box.
+      for (final bad in ['example', 'mailto:coach@example.com', 'a b.com']) {
+        expect(
+          draft.copyWith(website: bad).problemAt(now),
+          DraftProblem.website,
+          reason: bad,
+        );
+      }
+      // An edit, and a duplicate, keep it.
+      final e = Event(
+        id: const EventId('e'),
+        groupId: const GroupId('a'),
+        type: EventType.other,
+        title: 'Fall Cup',
+        startAt: DateTime.utc(2026, 10, 13, 23),
+        endAt: DateTime.utc(2026, 10, 14, 0, 30),
+        timeZone: 'America/Chicago',
+        createdBy: 'coach',
+        website: 'https://example.com/cup',
+      );
+      expect(EventDraft.fromEvent(e).website, 'https://example.com/cup');
+      expect(
+        EventDraft.fromEvent(e, duplicate: true).template.website,
+        'https://example.com/cup',
+      );
+      expect(EventDraft.fromEvent(e.copyWith(website: null)).website, '');
     });
 
     test('a game left untitled is "vs. Eagles" or "@ Eagles"', () {

@@ -44,6 +44,7 @@ import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/rsvp_repository.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
+import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/event_assignments.dart';
 import 'package:battleplan/features/schedule/presentation/event_row.dart';
@@ -474,6 +475,22 @@ class _Details extends ConsumerWidget {
     final arrive = event.hasGameFields && event.arriveMinutesBefore != null
         ? l10n.eventArrive(event.arriveMinutesBefore!)
         : null;
+    // The bottom of the page (#185), under who's going: the event's
+    // website last, only when it has one (the owner, 2026-12-11: "Only
+    // show it on the events card if it is used", "the website link should
+    // be at the bottom of the event's page"); the reminders right above
+    // it ("move reminders box down towards the bottom right above the
+    // website box"); and on a team its assignments over those
+    // ("assignments should be at the bottom of the event's page/card for
+    // teams, as well. right above the website field."). A group's
+    // assignments stay with the details ("because its more likely that
+    // they will have assignments").
+    final website = event.website;
+    final assignments = hasAssignmentsRow(ref, event, group, me);
+    final assignmentsLast = group.hasPlayers;
+    final remindersLine = reminders.isEmpty
+        ? null
+        : joinAnd(l10n, [for (final o in reminders) reminderLabel(l10n, o)]);
 
     // No fade over the end of the scroll: it dimmed the text under it
     // below 4.5:1.
@@ -556,21 +573,6 @@ class _Details extends ConsumerWidget {
                     icon: typeIcon(event.type),
                     title: l10n.eventOpponentLine(opponent),
                   ),
-                if (reminders.isNotEmpty)
-                  PageRow(
-                    icon: AppIcons.reminder,
-                    title: event.allDay
-                        ? l10n.eventRemindersAllDayLine(
-                            joinAnd(l10n, [
-                              for (final o in reminders) reminderLabel(l10n, o),
-                            ]),
-                          )
-                        : l10n.eventRemindersLine(
-                            joinAnd(l10n, [
-                              for (final o in reminders) reminderLabel(l10n, o),
-                            ]),
-                          ),
-                  ),
                 if (event.description.isNotEmpty)
                   SelectionArea(
                     child: PageRow(
@@ -578,15 +580,67 @@ class _Details extends ConsumerWidget {
                       title: event.description,
                     ),
                   ),
-                // Snacks, drinks, a scorekeeper (SCHED-15).
-                if (hasAssignmentsRow(ref, event, group, me))
+                // Snacks, drinks, a scorekeeper (SCHED-15): here in a
+                // group, at the bottom on a team (#185).
+                if (assignments && !assignmentsLast)
                   AssignmentsRow(event: event, group: group, me: me),
               ],
             ),
             _RsvpSection(event: event, group: group, me: me),
+            if ((assignments && assignmentsLast) ||
+                remindersLine != null ||
+                website != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 22),
+                child: PageRows(
+                  children: [
+                    if (assignments && assignmentsLast)
+                      AssignmentsRow(event: event, group: group, me: me),
+                    if (remindersLine != null)
+                      PageRow(
+                        icon: AppIcons.reminder,
+                        title: event.allDay
+                            ? l10n.eventRemindersAllDayLine(remindersLine)
+                            : l10n.eventRemindersLine(remindersLine),
+                      ),
+                    if (website != null) _WebsiteRow(link: website),
+                  ],
+                ),
+              ),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The event's website, the last row of its page (#185): "Website" over
+/// the address without its "https://", so where it goes is read before
+/// it's tapped. A tap opens it in the device's own browser, a new tab on
+/// the web ([openWebsite]).
+class _WebsiteRow extends ConsumerWidget {
+  const new({required this.link});
+
+  /// An http or https link, as [websiteOf] read it.
+  final String link;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final shown = websiteLabel(link);
+    return PageRow(
+      icon: AppIcons.link,
+      title: l10n.eventWebsite,
+      subtitle: shown,
+      subtitleMaxLines: 2,
+      semanticsLabel: l10n.eventWebsiteOpens(shown),
+      // It leaves the app: the arrow out of the box, not the chevron.
+      trailing: Icon(
+        AppIcons.openInNew,
+        size: 20,
+        color: GumdropColors.of(context).textMutedOnPage,
+      ),
+      onTap: () => unawaited(openWebsite(context, ref, link)),
     );
   }
 }

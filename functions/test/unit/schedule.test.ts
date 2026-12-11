@@ -18,7 +18,8 @@ import {
   type OccurrenceTimes,
   type Recurrence,
 } from '../../src/schedule/recurrence.js';
-import { followingRule, normalizeTemplate, SaveSeriesInput } from '../../src/schedule/series.js';
+import { followingRule, normalizeTemplate, SaveSeriesInput, withWebsite } from '../../src/schedule/series.js';
+import { isWebsite, websiteOf } from '../../src/schedule/website.js';
 import { hasGameFields } from '../../src/schedule/event_type.js';
 import {
   audienceOf,
@@ -982,6 +983,68 @@ describe('saveEventSeries input', () => {
     expect(accepted({ name: '', address: '', note: 'Court 2' })).toBe(false);
     expect(accepted({ name: 'Gym', address: '', note: 'x'.repeat(101) })).toBe(false);
     expect(accepted({ name: 'Gym', address: '', note: 'x'.repeat(100) })).toBe(true);
+  });
+});
+
+describe("an event's website (#185)", () => {
+  // The vectors the app's and the rules' tests read too, so the three
+  // can't come to take different links.
+  const file = JSON.parse(readFileSync(resolve(process.cwd(), 'test/unit/fixtures/website_vectors.json'), 'utf8')) as {
+    typed: { typed: string; saved: string | null }[];
+    stored: { link: string; ok: boolean }[];
+  };
+  const template = { type: 'other', title: 'Fall Cup', allDay: true, timeZone: CHI };
+  const recurrence = { freq: 'daily', interval: 1, startDate: '2026-10-13', untilDate: '2026-10-15' };
+  const create = (website: unknown) => ({ action: 'create', groupId: 'g', recurrence, template: { ...template, website } });
+
+  it('is taken only as a web address, as the app and the rules take it', () => {
+    expect(file.stored.length).toBeGreaterThanOrEqual(20);
+    for (const v of file.stored) {
+      expect(isWebsite(v.link), v.link).toBe(v.ok);
+      expect(websiteOf(v.link), v.link).toBe(v.ok ? v.link : null);
+      expect(SaveSeriesInput.safeParse(create(v.link)).success, v.link).toBe(v.ok);
+    }
+    // Every link the app saves for what's typed is one the server takes.
+    for (const v of file.typed) if (v.saved) expect(isWebsite(v.saved), v.saved).toBe(true);
+    // As long as the limit, and no longer.
+    const most = `https://example.com/${'a'.repeat(480)}`;
+    expect(most.length).toBe(500);
+    expect(isWebsite(most)).toBe(true);
+    expect(isWebsite(`${most}a`)).toBe(false);
+    // Nothing saved, or something that isn't text, is no link.
+    for (const none of [null, undefined, 7, { href: 'https://example.com' }]) expect(websiteOf(none)).toBeNull();
+  });
+
+  it("goes with a series' template: a link, null for none, or left out by an app from before it", () => {
+    const sent = (website: unknown) => {
+      const parsed = SaveSeriesInput.parse(website === undefined ? { ...create(null), template } : create(website));
+      if (parsed.action !== 'create') throw new Error('expected a create');
+      return normalizeTemplate(parsed.template).website;
+    };
+    expect(sent('https://example.com/cup')).toBe('https://example.com/cup');
+    expect(sent(null)).toBeNull();
+    expect(sent(undefined)).toBeUndefined();
+    expect(SaveSeriesInput.safeParse(create(7)).success).toBe(false);
+  });
+
+  it("keeps the link there was when an older app's edit sends none, and takes a new one or a clear", () => {
+    const parsed = SaveSeriesInput.parse({ action: 'update', eventId: 'e1', scope: 'this', template });
+    if (parsed.action !== 'update') throw new Error('expected an update');
+    const old = parsed.template;
+    expect(withWebsite(old, 'https://example.com/cup').website).toBe('https://example.com/cup');
+    // Nothing kept, or something that was never a web address: none.
+    expect(withWebsite(old, undefined).website).toBeNull();
+    expect(withWebsite(old, 'javascript:alert(1)').website).toBeNull();
+    // An app that knows the field says what it wants.
+    expect(withWebsite({ ...old, website: null }, 'https://example.com/cup').website).toBeNull();
+    expect(withWebsite({ ...old, website: 'https://example.com/new' }, 'https://example.com/cup').website).toBe('https://example.com/new');
+  });
+
+  it("is no reason to tell the team: only a new date, time or place is (SCHED-6)", () => {
+    const base = { title: 'Fall Cup', startAt: Timestamp.fromMillis(Date.parse('2026-10-13T23:00:00Z')) };
+    expect(eventChangedBody(eventView(base), eventView({ ...base, website: 'https://example.com/cup' }))).toBeNull();
+    // The trigger still follows the edit up, as it does one of the notes.
+    expect(eventNeedsFollowUp(base, { ...base, website: 'https://example.com/cup' })).toBe(true);
   });
 });
 

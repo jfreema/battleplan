@@ -13,6 +13,7 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
+import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -337,6 +338,9 @@ Future<void> addToCalendar(
       if (event.location?.note case final note? when note.isNotEmpty)
         l10n.eventLocationNoteLine(note),
       if (event.description.isNotEmpty) event.description,
+      // The event's own link (#185); the entry's URL is the way back to
+      // the event in the app.
+      if (event.website case final link?) l10n.eventWebsiteLine(link),
     ].join('\n\n'),
     // Its name and address, or "Pinned on Google Maps" for a pin alone
     // (#149).
@@ -375,6 +379,25 @@ Future<void> shareEvent(
   if (shared) return;
   await Clipboard.setData(ClipboardData(text: link.toString()));
   if (context.mounted) showAppSnackBar(context, l10n.linkCopied);
+}
+
+/// Opens an event's website (#185) in the device's own browser, a new tab
+/// on the web. Only a web address is ever opened ([websiteOf]), and it
+/// says so when the device couldn't open it.
+Future<void> openWebsite(
+  BuildContext context,
+  WidgetRef ref,
+  String link,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final uri = switch (websiteOf(link)) {
+    final site? => Uri.tryParse(site),
+    null => null,
+  };
+  final opened = uri != null && await ref.read(linkOpenerProvider).open(uri);
+  if (!opened && context.mounted) {
+    showAppSnackBar(context, l10n.eventWebsiteFailed);
+  }
 }
 
 /// Opens Maps with directions to the event's place (SCHED-4): the exact

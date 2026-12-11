@@ -7,6 +7,7 @@ import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
+import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -210,6 +211,9 @@ class FirestoreEventRepository implements EventRepository {
     await _write(
       () => ref.set({
         ..._fields(draft),
+        // Left out when there's none (#185), as an event from before it
+        // has none, so an app that's ahead of the rules can still save.
+        'website': ?draft.savedWebsite,
         'groupId': groupId.value,
         'notifyTeam': draft.notifyTeam,
         'postToChat': draft.postToChat,
@@ -239,6 +243,10 @@ class FirestoreEventRepository implements EventRepository {
     final fields = _fields(draft);
     return _events.doc(event.id.value).update({
       ...fields,
+      // The link, or none: the field goes when the box is emptied (#185).
+      // An app from before it never writes the field, so its edits leave
+      // an event's link as it was.
+      'website': draft.savedWebsite ?? FieldValue.delete(),
       // Notify team unchecked (#179): the events trigger tells nobody of
       // this edit's new date, time, or place when quietChangeAt is the
       // write's own time, as updatedAt is. A later edit moves updatedAt
@@ -458,6 +466,9 @@ Map<String, Object?> templateToJson(EventTemplate t) => {
   'title': t.title,
   'description': t.description,
   'location': locationToFirestore(t.location),
+  // Null clears it (#185); the server leaves a series' links alone when an
+  // app from before this sends none.
+  'website': t.website,
   'allDay': t.allDay,
   'startTime': t.startTime,
   'endTime': t.endTime,
@@ -515,6 +526,8 @@ Event eventFromFirestore(String id, Map<String, dynamic> x) {
             note: location['note'] as String? ?? '',
           )
         : null,
+    // Only a web address is ever shown and opened (#185).
+    website: websiteOf(x['website']),
     allDay: x['allDay'] == true,
     startAt: start,
     endAt: _time(x['endAt']) ?? start,

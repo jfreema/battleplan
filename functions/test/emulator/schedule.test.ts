@@ -394,6 +394,58 @@ describe('"This and following" (SCHED-6)', () => {
   });
 });
 
+describe("an event's website in a series (#185)", () => {
+  const cup = 'https://example.com/cup';
+  const seriesOf = async (id: string) => (await db().collection(Collections.eventSeries).doc(id).get()).get('template.website') as unknown;
+
+  it('gives every event the link, and writes none as null', async () => {
+    const res = await save('alex', { action: 'create', groupId: G, recurrence: daily(3, 3), template: template({ website: cup }) });
+    expect(await seriesOf(res.seriesId)).toBe(cup);
+    for (const e of await eventsOf(res.seriesId)) expect(e.get('website')).toBe(cup);
+    // Sent as null, or by an app from before the field, which sends none.
+    for (const none of [template({ website: null }), template()]) {
+      const plain = await save('alex', { action: 'create', groupId: G, recurrence: daily(3, 2), template: none });
+      expect(await seriesOf(plain.seriesId)).toBeNull();
+      for (const e of await eventsOf(plain.seriesId)) expect(e.get('website')).toBeNull();
+    }
+    // Only a web address.
+    await expect(
+      save('alex', { action: 'create', groupId: G, recurrence: daily(3, 2), template: template({ website: 'javascript:alert(1)' }) }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('"This event" changes that event\'s link alone, which later series edits leave, and tells nobody', async () => {
+    const { upcoming } = await runningSeries();
+    const own = upcoming[3];
+    await save('alex', { action: 'update', eventId: own, scope: 'this', template: template({ website: cup }) });
+    expect(await eventData(own)).toMatchObject({ website: cup, seriesOverrides: ['website'] });
+    expect((await eventData(upcoming[2]))?.website).toBeNull();
+    const all = 'https://example.com/season';
+    const res = await save('alex', { action: 'update', eventId: upcoming[1], scope: 'following', template: template({ website: all }) });
+    expect(await seriesOf(res.seriesId)).toBe(all);
+    expect((await eventData(upcoming[2]))?.website).toBe(all);
+    expect((await eventData(own))?.website).toBe(cup);
+    // A link isn't a new date, time or place (SCHED-6).
+    expect(await sends('eventChanged')).toEqual([]);
+  });
+
+  it("keeps every link through an older app's edits, which send none, and clears them when sent null", async () => {
+    const res = await save('alex', { action: 'create', groupId: G, recurrence: daily(3, 4), template: template({ website: cup }) });
+    const [first, second] = await eventsOf(res.seriesId);
+    // "This event", from an app without the field: its link stays, and isn't marked as its own.
+    await save('alex', { action: 'update', eventId: second.id, scope: 'this', template: template({ title: 'Scrimmage' }) });
+    expect(await eventData(second.id)).toMatchObject({ title: 'Scrimmage', website: cup, seriesOverrides: ['title'] });
+    // "This and following", the same: the series and its events keep theirs.
+    const renamed = await save('alex', { action: 'update', eventId: first.id, scope: 'following', template: template({ title: 'Camp' }) });
+    expect(await seriesOf(renamed.seriesId)).toBe(cup);
+    for (const e of await eventsOf(renamed.seriesId)) expect(e.get('website')).toBe(cup);
+    // The app that knows the field empties the box: null takes it off them all.
+    const cleared = await save('alex', { action: 'update', eventId: first.id, scope: 'following', template: template({ title: 'Camp', website: null }) });
+    expect(await seriesOf(cleared.seriesId)).toBeNull();
+    for (const e of await eventsOf(cleared.seriesId)) expect(e.get('website')).toBeNull();
+  });
+});
+
 describe('"This and following" on a series that ends after N events (SCHED-6)', () => {
   /** Every day from 3 days out, ending after [count] events, as the app sends it. */
   const counted = (count: number, startDate = day(3), extra: object = {}) => ({

@@ -25,6 +25,7 @@ import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
+import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/find_place.dart';
 import 'package:battleplan/features/schedule/presentation/google_address.dart';
@@ -128,6 +129,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   late final EventDraft _initial;
   final _title = TextEditingController();
   final _notes = TextEditingController();
+  final _website = TextEditingController();
   final _place = TextEditingController();
   final _address = TextEditingController();
   final _locationNote = TextEditingController();
@@ -138,6 +140,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   // missing title was marked off screen).
   final _titleFocus = FocusNode();
   final _notesFocus = FocusNode();
+  final _websiteFocus = FocusNode();
   final _placeFocus = FocusNode();
   final _addressFocus = FocusNode();
   final _locationNoteFocus = FocusNode();
@@ -209,6 +212,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         ? _draft.title
         : '';
     _notes.text = _draft.description;
+    _website.text = _draft.website;
     _place.text = _draft.locationName;
     _address.text = _draft.locationAddress;
     _locationNote.text = _draft.locationNote;
@@ -226,6 +230,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     for (final c in [
       _title,
       _notes,
+      _website,
       _place,
       _address,
       _locationNote,
@@ -236,6 +241,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     for (final f in [
       _titleFocus,
       _notesFocus,
+      _websiteFocus,
       _placeFocus,
       _addressFocus,
       _locationNoteFocus,
@@ -260,6 +266,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         ) ??
         _title.text,
     description: _notes.text,
+    website: _website.text,
     locationName: _place.text,
     locationAddress: _address.text,
     locationNote: _locationNote.text,
@@ -479,6 +486,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   FocusNode _focusFor(DraftProblem problem, EventDraft d) => switch (problem) {
     DraftProblem.title => _titleFocus,
     DraftProblem.notes => _notesFocus,
+    DraftProblem.website => _websiteFocus,
     DraftProblem.location =>
       tooLong(d.locationName, Limits.locationNameMax)
           ? _placeFocus
@@ -663,6 +671,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     DraftProblem.date => l10n.eventProblemDate,
     DraftProblem.deadline => l10n.eventProblemDeadline,
     DraftProblem.repeat => l10n.eventProblemRepeat,
+    DraftProblem.website => l10n.eventProblemWebsite,
     DraftProblem.notes ||
     DraftProblem.location ||
     DraftProblem.opponent ||
@@ -1072,6 +1081,32 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
                       labelText: l10n.eventNotes,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  // A web page for the event (#185): the tournament's
+                  // page, a sign-up form. Typed as people say it,
+                  // "example.com/cup"; saved as an https link, and only
+                  // a web address is taken (EventDraft.savedWebsite).
+                  TextField(
+                    controller: _website,
+                    focusNode: _websiteFocus,
+                    maxLength: Limits.eventWebsiteMax,
+                    buildCounter: _nearLimit,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: l10n.eventWebsite,
+                      hintText: l10n.eventWebsiteHint,
+                      // Marked once Save has been tried, as the title is.
+                      errorText: switch (d.savedWebsite) {
+                        final link? when _tried && !isWebsite(link) =>
+                          l10n.eventProblemWebsite,
+                        _ => null,
+                      },
                       border: const OutlineInputBorder(),
                     ),
                     onChanged: (_) => setState(() {}),

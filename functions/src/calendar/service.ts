@@ -11,6 +11,7 @@ import { Collections, Limits } from '../shared/constants.js';
 import { appUrl } from '../links/service.js';
 import { TEAM_ROLES, requireOpenTeam, roleOf, teamMembershipsOf } from '../shared/roles.js';
 import { hasGameFields } from '../schedule/event_type.js';
+import { websiteOf } from '../schedule/website.js';
 import { buildCalendar, type CalendarEvent, type FeedEvent } from './ics.js';
 
 const HOUR_MS = 3_600_000;
@@ -111,6 +112,7 @@ const FEED_FIELDS = new Set([
   'endDate',
   'location',
   'description',
+  'website',
   'arriveMinutesBefore',
   'canceledAt',
 ]);
@@ -161,6 +163,7 @@ export async function markTeamCalendarChanged(groupId: string): Promise<void> {
 export function calendarEventOf(id: string, d: DocumentData): CalendarEvent {
   const location = d.location && typeof d.location === 'object' ? (d.location as Record<string, unknown>) : null;
   const arrive = typeof d.arriveMinutesBefore === 'number' ? d.arriveMinutesBefore : null;
+  const website = websiteOf(d.website);
   return {
     id,
     title: String(d.title ?? '').trim() || 'Event',
@@ -181,6 +184,8 @@ export function calendarEventOf(id: string, d: DocumentData): CalendarEvent {
         }
       : null,
     description: String(d.description ?? ''),
+    // Its web page, only a web address (#185); left out when it has none.
+    ...(website ? { website } : {}),
     // A game's or a scrimmage's "Arrive 30 minutes early." (#183).
     arriveMinutesBefore: hasGameFields(d.type) ? arrive : null,
     canceled: d.canceledAt != null,

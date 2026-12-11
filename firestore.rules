@@ -932,8 +932,9 @@ service cloud.firestore {
 
     // An event's own fields (SCHED-3, ARCH §6.2). Game fields only on games
     // and scrimmages (#183); all-day events carry their dates, timed ones none.
+    // A website (#185) is a web address or isn't there (validWebsite).
     function validEvent(e) {
-      return e.keys().hasOnly(['groupId', 'type', 'title', 'description', 'location', 'allDay',
+      return e.keys().hasOnly(['groupId', 'type', 'title', 'description', 'location', 'website', 'allDay',
             'startAt', 'endAt', 'startDate', 'endDate', 'timeZone', 'arriveMinutesBefore',
             'opponent', 'homeAway', 'rsvpEnabled', 'rsvpFor', 'rsvpDeadline', 'reminderOffsets',
             'notifyTeam', 'postToChat', 'seriesId', 'seriesDate', 'seriesOverrides', 'rsvpCounts',
@@ -943,6 +944,7 @@ service cloud.firestore {
         && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 100
         && e.description is string && e.description.size() <= 2000
         && validLocation(e.get('location', null))
+        && validWebsite(e.get('website', null))
         && e.startAt is timestamp && e.endAt is timestamp && e.endAt > e.startAt
         && (e.allDay == true
             ? e.startDate is string && e.startDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
@@ -981,6 +983,18 @@ service cloud.firestore {
             && l.get('note', '') is string && l.get('note', '').size() <= 100
             && (l.get('name', '').size() > 0 || l.get('address', '').size() > 0
                 || l.get('placeId', null) != null));
+    }
+    // An event's website (#185): none, or a web address of up to 500
+    // characters, which the event's page opens in the browser. "http://" or
+    // "https://", a host of plain letters, digits, hyphens and dots with a
+    // dot in it, a port if any, and a path, query or fragment with no
+    // spaces: so never "javascript:" or "mailto:", never "name@host", and
+    // never a host in look-alike letters. The app (website.dart) and the
+    // server (schedule/website.ts) check the same shape.
+    function validWebsite(w) {
+      return w == null
+        || (w is string && w.size() <= 500
+            && w.matches('^https?://[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'));
     }
     // An opponent, home or away, and an arrival time: a game's and a
     // scrimmage's (#183), and no other type's.

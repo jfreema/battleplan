@@ -68,6 +68,7 @@ abstract final class Limits {
   static const int eventTitleMax = 100;
   static const int eventNotesMax = 2000;
   static const int eventCancelNoteMax = 200;
+  static const int eventWebsiteMax = 500;
   static const int locationNameMax = 100;
   static const int locationAddressMax = 200;
   static const int locationNoteMax = 100;

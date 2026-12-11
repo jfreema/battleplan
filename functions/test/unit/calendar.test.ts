@@ -116,6 +116,18 @@ describe('what an event shows', () => {
       'Open in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1',
     );
   });
+
+  it("notes the event's website after its notes, before the way back to the app (#185)", () => {
+    expect(feedNotes(event({ description: 'White jerseys.', website: 'https://example.com/cup?day=2' }))).toBe(
+      'White jerseys.\n\nWebsite: https://example.com/cup?day=2\n\nOpen in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1',
+    );
+    // None, as on a copy cached before the field: nothing about it.
+    expect(feedNotes(event({ website: null }))).toBe('Open in BattlePlan: https://getbattleplan.app/app/g/t1/schedule/e/e1');
+    // The entry's own URL stays the event in the app.
+    const ics = buildCalendar('Thunder', [event({ website: 'https://example.com/cup' })], START);
+    expect(ics).toContain('URL:https://getbattleplan.app/app/g/t1/schedule/e/e1');
+    expect(ics).toContain('Website: https://example.com/cup');
+  });
 });
 
 describe('a whole calendar', () => {
@@ -202,6 +214,14 @@ describe('links and the team copy', () => {
     const noted = (note: string) => ({ ...base, location: { name: 'Field 3', address: '', note } });
     expect(calendarChanged('e1', noted('Gate B'), noted('Gate C'))).toBe(true);
     expect(calendarChanged('e1', noted('Gate B'), noted('Gate B'))).toBe(false);
+    // And a website added, changed or taken off, which the notes print (#185).
+    const site = (website?: string | null) => ({ ...base, ...(website === undefined ? {} : { website }) });
+    expect(calendarChanged('e1', site(), site('https://example.com/cup'))).toBe(true);
+    expect(calendarChanged('e1', site('https://example.com/cup'), site('https://example.com/new'))).toBe(true);
+    expect(calendarChanged('e1', site('https://example.com/cup'), site())).toBe(true);
+    expect(calendarChanged('e1', site('https://example.com/cup'), site('https://example.com/cup'))).toBe(false);
+    // None is none, written as null (a series' event) or left out.
+    expect(calendarChanged('e1', site(), site(null))).toBe(false);
   });
 
   it("keeps what a feed prints, and a game's arrival time only", () => {
@@ -254,5 +274,10 @@ describe('links and the team copy', () => {
       name: 'Field 3',
       address: '',
     });
+    // The website, only a web address; left out when there's none (#185).
+    expect(calendarEventOf('e9', { ...doc, website: 'https://example.com/cup' }).website).toBe('https://example.com/cup');
+    for (const none of [null, '', 'javascript:alert(1)', 'example.com']) {
+      expect('website' in calendarEventOf('e9', { ...doc, website: none })).toBe(false);
+    }
   });
 });
