@@ -62,6 +62,8 @@ export const BACKUP_COLLECTIONS = [
   Collections.dues,
   Collections.dueCharges,
   Collections.duesPayments,
+  // Who runs the dues without being an admin (DUES-6).
+  Collections.duesAdmins,
   // The ledger (#182) after dues, whose payments its dues lines copy.
   Collections.ledgerAccess,
   Collections.ledgerEntries,
@@ -86,7 +88,8 @@ export const NOT_BACKED_UP: Record<string, string> = {
   [Collections.playShares]: 'temporary',
   // The calendar feed's cache, built again from the events.
   [Collections.teamCalendars]: 'cache',
-  // The ledger's balance (#182), recomputed from its lines as they're restored.
+  // The ledger's balance (#182), recomputed from its lines as they're
+  // restored, and the unpaid dues beside it, from the shares.
   [Collections.ledgerSummaries]: 'recomputed',
 };
 

@@ -267,6 +267,13 @@ void main() {
       expect(e.receipts.single.sizeBytes, 9);
       expect(e.amountCents, 0);
       expect(ledgerSummaryFromFirestore(const {}).balanceCents, 0);
+      // Unpaid dues (DUES-6): none until the team has had dues.
+      expect(ledgerSummaryFromFirestore(const {}).duesUnpaidCents, isNull);
+      expect(
+        ledgerSummaryFromFirestore(const {'duesUnpaidCents': 12000.0})
+            .duesUnpaidCents,
+        12000,
+      );
 
       // A server-removed line counts as removed before its time arrives.
       final undone = ledgerEntryFromFirestore('y', {

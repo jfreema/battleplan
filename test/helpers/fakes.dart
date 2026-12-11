@@ -5167,6 +5167,35 @@ class FakeDuesRepository implements DuesRepository {
     this.payments = payments.copyWith(updatedBy: by.value);
     _changed();
   }
+
+  /// Each team's Dues Admins (DUES-6); a person's own teams are the ones
+  /// that list them.
+  final Map<GroupId, List<UserId>> duesAdmins = {};
+
+  @override
+  Stream<Set<GroupId>> watchMyDuesAdmin(UserId uid) => _live(
+    () => {
+      for (final MapEntry(:key, :value) in duesAdmins.entries)
+        if (value.contains(uid)) key,
+    },
+  );
+
+  @override
+  Stream<List<UserId>> watchDuesAdmins(GroupId groupId) =>
+      _live(() => List.of(duesAdmins[groupId] ?? const []));
+
+  @override
+  Future<void> setDuesAdmin(
+    GroupId groupId,
+    UserId uid, {
+    required bool on,
+  }) async {
+    _check();
+    calls.add('duesAdmin ${uid.value} $on');
+    final list = duesAdmins.putIfAbsent(groupId, () => [])..remove(uid);
+    if (on) list.add(uid);
+    _changed();
+  }
 }
 
 /// How the admin lists compare one column's values, as the server does:
@@ -5193,6 +5222,10 @@ class FakeLedgerRepository implements LedgerRepository {
   /// The server's summaries, by team; one is made from [entries] when a
   /// team has none here.
   final Map<GroupId, LedgerSummary> summaries = {};
+
+  /// What's unpaid across a team's dues, kept beside the balance (DUES-6,
+  /// LEDGER-1), for a summary made from [entries].
+  final Map<GroupId, int> duesUnpaid = {};
 
   /// The payments in the ledger, by share.
   final Map<String, Set<String>> duesLines = {};
@@ -5247,13 +5280,15 @@ class FakeLedgerRepository implements LedgerRepository {
   Stream<LedgerSummary?> watchSummary(GroupId groupId) => _live(() {
     if (summaries[groupId] case final s?) return s;
     final mine = entries.where((e) => e.groupId == groupId);
-    if (mine.isEmpty) return null;
+    final unpaid = duesUnpaid[groupId];
+    if (mine.isEmpty && unpaid == null) return null;
     final t = ledgerTotals(mine);
     return LedgerSummary(
       inCents: t.inCents,
       outCents: t.outCents,
       balanceCents: t.inCents - t.outCents,
       entryCount: mine.where((e) => !e.removed).length,
+      duesUnpaidCents: unpaid,
     );
   });
 

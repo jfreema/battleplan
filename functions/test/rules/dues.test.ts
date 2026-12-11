@@ -100,7 +100,8 @@ const listOwn = (db: Db, type: string, id: string, g = 'teamA') =>
     .get();
 
 // teamA (a team): alice owner, carol admin, bob, dan, and erin members,
-// and kim a member its admins marked Coach. Players emma (dan is her
+// kim a member its admins marked Coach, and nell a member the owner made
+// a Dues Admin (DUES-6). Players emma (dan is her
 // guardian), finn (erin is the player, 'self'), and gus (nobody's). Due d1
 // with charges d1_emma, d1_finn, d1_gus, and dO with dO_bob, bob's own from
 // before teamA was a group made a team (TEAM-14). clubC (a basic group):
@@ -124,6 +125,8 @@ async function seed() {
     await member('teamA', 'dan', 'member');
     await member('teamA', 'erin', 'member');
     await member('teamA', 'kim', 'member', { coach: true });
+    // nell runs teamA's dues as a Dues Admin (DUES-6), without being an admin.
+    await member('teamA', 'nell', 'member');
     await member('teamB', 'gina', 'admin');
     await member('clubC', 'hana', 'owner');
     await member('clubC', 'ivan', 'member');
@@ -155,6 +158,9 @@ async function seed() {
       dueId: 'dO', title: 'Snacks', participantType: 'member', participantId: 'bob', participantName: 'bob',
     }));
     await db.doc('duesPayments/teamA').set({ ...payments('alice'), updatedAt: OLD });
+    await db.doc('duesAdmins/teamA_nell').set({ groupId: 'teamA', uid: 'nell', grantedBy: 'alice', createdAt: OLD });
+    // A record on a team dan isn't on counts for nothing.
+    await db.doc('duesAdmins/teamB_dan').set({ groupId: 'teamB', uid: 'dan', grantedBy: 'gina', createdAt: OLD });
   });
 }
 
@@ -806,5 +812,58 @@ describe('an archived team (TEAM-9)', () => {
     await assertSucceeds(record(as('carol'), 'carol', 'd1_emma', pay('carol', 1000)));
     await assertSucceeds(editCharge(as('carol'), 'carol', 'd1_finn', { status: 'owed', paidAt: null }));
     await assertSucceeds(as('alice').doc('duesPayments/teamA').set(payments('alice')));
+  });
+});
+
+describe('Dues Admins (DUES-6)', () => {
+  it('read every due and share of their team, as admins do, and nobody else\'s', async () => {
+    await assertSucceeds(as('nell').doc('dues/d1').get());
+    await assertSucceeds(listAll(as('nell'), 'dues'));
+    await assertSucceeds(listAll(as('nell'), 'dueCharges'));
+    await assertSucceeds(as('nell').doc('dueCharges/d1_gus').get());
+    await assertFails(as('nell').doc('dues/dB').get());
+    await assertFails(listAll(as('nell'), 'dueCharges', 'teamB'));
+    // dan's record is for a team he isn't on.
+    await assertFails(as('dan').doc('dues/dB').get());
+    await assertFails(listAll(as('dan'), 'dues', 'teamB'));
+  });
+
+  it('record payments, waive part or the rest, and write how to pay', async () => {
+    await assertSucceeds(record(as('nell'), 'nell', 'd1_emma', pay('nell', 2000)));
+    await assertSucceeds(waive(as('nell'), 'nell', 'd1_emma', waiver('nell', 500)));
+    await assertSucceeds(editCharge(as('nell'), 'nell', 'd1_emma', { status: 'waived' }));
+    await assertSucceeds(as('nell').doc('duesPayments/teamA').set(payments('nell')));
+    // Never a due itself: the callables write those, for them too.
+    await assertFails(as('nell').doc('dues/d1').update({ title: 'Jerseys', updatedAt: now() }));
+  });
+
+  it("each reads their own record; the owner and super admins read all; nobody else sees who's one", async () => {
+    await assertSucceeds(as('nell').doc('duesAdmins/teamA_nell').get());
+    await assertSucceeds(as('nell').collection('duesAdmins').where('uid', '==', 'nell').limit(10).get());
+    await assertSucceeds(as('alice').doc('duesAdmins/teamA_nell').get());
+    await assertSucceeds(listAll(as('alice'), 'duesAdmins'));
+    await assertSucceeds(listAll(root(), 'duesAdmins'));
+    for (const uid of ['carol', 'bob', 'kim']) {
+      await assertFails(as(uid).doc('duesAdmins/teamA_nell').get());
+      await assertFails(listAll(as(uid), 'duesAdmins'));
+    }
+  });
+
+  it('only setDuesAdmin writes the records: not the owner, a super admin, or a Dues Admin in the app', async () => {
+    const rec = { groupId: 'teamA', uid: 'bob', grantedBy: 'alice', createdAt: now() };
+    for (const db of [as('alice'), as('nell'), root()]) {
+      await assertFails(db.doc('duesAdmins/teamA_bob').set(rec));
+      await assertFails(db.doc('duesAdmins/teamA_nell').update({ grantedBy: 'x' }));
+      await assertFails(db.doc('duesAdmins/teamA_nell').delete());
+    }
+  });
+
+  it('an archived team: they read, and change nothing; a suspended one: they read nothing', async () => {
+    await setGroup('teamA', { archivedAt: OLD });
+    await assertSucceeds(listAll(as('nell'), 'dueCharges'));
+    await assertFails(record(as('nell'), 'nell', 'd1_emma', pay('nell', 1000)));
+    await setGroup('teamA', { archivedAt: null, suspendedAt: OLD });
+    await assertFails(as('nell').doc('dues/d1').get());
+    await assertFails(listAll(as('nell'), 'dueCharges'));
   });
 });

@@ -1,6 +1,6 @@
 // Ledger triggers (ARCH §6.4 trigger map).
-import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { ledgerEntryWritten, removeUndonePayments, type LedgerEntryData } from './service.js';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { dueChargeWritten, ledgerEntryWritten, type DueChargeData, type LedgerEntryData } from './service.js';
 
 /**
  * ledgerEntries written → the team's balance in ledgerSummaries recomputed
@@ -15,13 +15,14 @@ export const onLedgerEntryWritten = onDocumentWritten('ledgerEntries/{entryId}',
 });
 
 /**
- * dueCharges updated → a payment taken back in Dues takes its line out of
- * the ledger (#182). Exits unless a payment left the charge's list.
+ * dueCharges written → a payment taken back in Dues takes its line out of
+ * the ledger (#182), and the unpaid dues total the Ledger shows is
+ * recomputed when the share's status, amount, or payments changed.
  */
-export const onDueChargeUpdated = onDocumentUpdated('dueCharges/{chargeId}', async (event) => {
-  await removeUndonePayments(
+export const onDueChargeWritten = onDocumentWritten('dueCharges/{chargeId}', async (event) => {
+  await dueChargeWritten(
     event.params.chargeId,
-    event.data?.before.data() as { payments?: { id?: unknown }[] } | undefined,
-    event.data?.after.data() as { payments?: { id?: unknown }[] } | undefined,
+    event.data?.before.data() as DueChargeData | undefined,
+    event.data?.after.data() as DueChargeData | undefined,
   );
 });

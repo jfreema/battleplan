@@ -1356,7 +1356,8 @@ void main() {
       // Checking people charges them; it shows nobody anyone else's (#153).
       expect(
         find.text(
-          "Each person sees only their own share. Only admins see everyone's.",
+          'Each person sees only their own share. Only admins and Dues Admins '
+          "see everyone's.",
         ),
         findsOneWidget,
       );
@@ -2670,7 +2671,10 @@ void main() {
       final dues = twoDues();
       await pumpDues(tester, dues, playerRepo: linkedToEmma());
       await go(tester, '/g/a/dues/people');
-      expect(find.text('Only admins see what everyone owes.'), findsOneWidget);
+      expect(
+        find.text('Only admins and Dues Admins see what everyone owes.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Liam'), findsNothing);
     });
 

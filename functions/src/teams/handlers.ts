@@ -45,6 +45,7 @@ import {
   setGroupArchived,
 } from './service.js';
 import { deleteMedia, listMedia } from './media.js';
+import { deleteDuesAdmin } from '../dues/admins.js';
 import { canReadLedger, deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
 import { copyTeamForSeason, seasonCopyId } from './season.js';
 import { removeGuardianFromTeam } from '../players/service.js';
@@ -371,8 +372,10 @@ export const transferOwnership = onCall(async (request) => {
     .update(db().collection(Collections.groupMembers).doc(groupMemberId(input.groupId, ownerId)), { role: 'admin' })
     .update(groupRef, { ownerId: input.uid, updatedAt: FieldValue.serverTimestamp() })
     .commit();
-  // The old owner stays a Read and write treasurer (#182, LEDGER-2).
+  // The old owner stays a Read and write treasurer (#182, LEDGER-2). The
+  // new owner runs the dues as owner, so a Dues Admin record goes.
   await handOverLedger(input.groupId, ownerId, input.uid);
+  await deleteDuesAdmin(input.groupId, input.uid);
   await hideReportsAbout(input.groupId, input.uid);
   await audit({
     actorId: actorUid,
@@ -402,8 +405,9 @@ export const leaveGroup = onCall(async (request) => {
   await ref.delete();
   // What they shared with the team goes with them (TEAM-10, #45).
   await deleteSharedContact(input.groupId, uid);
-  // And any ledger access (#182).
+  // And any ledger access (#182), and their Dues Admin record (DUES-6).
   await deleteLedgerAccess(input.groupId, uid);
+  await deleteDuesAdmin(input.groupId, uid);
   // They stop being a guardian here too (TEAM-8, PLAYER-3).
   await removeGuardianFromTeam(input.groupId, uid);
   await refreshMemberCount(input.groupId);

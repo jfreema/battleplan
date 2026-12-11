@@ -109,6 +109,11 @@ abstract class LedgerSummary with _$LedgerSummary {
     @Default(0) int outCents,
     @Default(0) int balanceCents,
     @Default(0) int entryCount,
+
+    /// What's still unpaid across every due (DUES-5's Unpaid), kept beside
+    /// the balance for the owner and the treasurers, who don't see whose
+    /// it is (LEDGER-1); null on a team that has never had dues.
+    int? duesUnpaidCents,
   }) = _LedgerSummary;
 }
 

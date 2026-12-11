@@ -680,4 +680,44 @@ void main() {
       'Jersey and hat.',
     );
   });
+
+  test("Dues Admins (DUES-6): each person's teams from their own records, "
+      "the team's for its owner, and set through setDuesAdmin", () async {
+    final db = FakeFirebaseFirestore();
+    final fns = FakeFunctions();
+    final repo = FirestoreDuesRepository(db, fns);
+    final admins = db.collection(Collections.duesAdmins);
+    await admins.doc('a_dana').set({'groupId': 'a', 'uid': 'dana'});
+    await admins.doc('b_dana').set({'groupId': 'b', 'uid': 'dana'});
+    await admins.doc('a_una').set({'groupId': 'a', 'uid': 'una'});
+    // A record missing its team or person counts for nothing.
+    await admins.doc('x').set({'uid': 'dana'});
+    await admins.doc('y').set({'groupId': 'a'});
+    expect(await repo.watchMyDuesAdmin(const UserId('dana')).first, {
+      g,
+      const GroupId('b'),
+    });
+    expect((await repo.watchDuesAdmins(g).first).map((u) => u.value).toSet(), {
+      'dana',
+      'una',
+    });
+
+    await repo.setDuesAdmin(g, const UserId('una'), on: false);
+    expect(fns.lastData('setDuesAdmin'), {
+      'groupId': 'a',
+      'uid': 'una',
+      'on': false,
+    });
+    for (final (code, type) in [
+      ('permission-denied', PermissionDenied),
+      ('not-found', NotFound),
+      ('invalid-argument', InvalidInput),
+    ]) {
+      fns.fail('setDuesAdmin', code);
+      await expectLater(
+        repo.setDuesAdmin(g, const UserId('una'), on: true),
+        throwsA(isA<AppFailure>().having((f) => f.runtimeType, 'type', type)),
+      );
+    }
+  });
 }

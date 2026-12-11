@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { findOrProvisionUser, sendSetupEmail } from '../accounts/service.js';
 import { tryDeleteCalendarLinksOf } from '../calendar/service.js';
 import { joinedLine, nameJoinLines, postSystemMessage } from '../chat/service.js';
+import { deleteDuesAdmin } from '../dues/admins.js';
 import { renameDueCharges } from '../dues/service.js';
 import { emailRoom } from '../email/budget.js';
 import { deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
@@ -82,7 +83,9 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
           .update(db().collection(Collections.groupMembers).doc(groupMemberId(groupId, heir)), { role: 'owner' })
           .commit();
         // The heir sees the ledger as its owner (#182); the old owner is gone.
+        // As owner they run the dues too, so a Dues Admin record goes.
         await handOverLedger(groupId, null, heir);
+        await deleteDuesAdmin(groupId, heir);
         await hideReportsAbout(groupId, heir);
       } else {
         const suspended = (await groupRef.get()).get('suspendedAt') != null;
@@ -96,6 +99,7 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
     await m.ref.delete();
     await deleteSharedContact(groupId, uid);
     await deleteLedgerAccess(groupId, uid);
+    await deleteDuesAdmin(groupId, uid);
     // Counts are recomputed, never incremented (D12).
     const count = await db().collection(Collections.groupMembers).where('groupId', '==', groupId).count().get();
     await groupRef.update({ memberCount: count.data().count }).catch(() => undefined);
@@ -361,8 +365,9 @@ export async function removeFromTeam(groupId: string, uid: string, actorUid: str
   if (!target.exists) return null;
   await ref.delete();
   await deleteSharedContact(groupId, uid);
-  // Their ledger access goes too (#182).
+  // Their ledger access goes too (#182), and their Dues Admin record.
   await deleteLedgerAccess(groupId, uid);
+  await deleteDuesAdmin(groupId, uid);
   await removeGuardianFromTeam(groupId, uid);
   await refreshMemberCount(groupId);
   const name = (target.get('displayName') as string) || 'Someone';
@@ -566,6 +571,8 @@ export const TEAM_COLLECTIONS = [
   Collections.ledgerEntries,
   Collections.ledgerSummaries,
   Collections.ledgerAccess,
+  // Who runs the dues without being an admin (DUES-6).
+  Collections.duesAdmins,
   Collections.events,
   Collections.eventSeries,
   Collections.groupDocuments,

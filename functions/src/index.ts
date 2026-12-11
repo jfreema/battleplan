@@ -47,9 +47,9 @@ export {
 } from './teams/triggers.js';
 export { deleteMessage, openDirectChat, pinMessage } from './chat/handlers.js';
 export { onDocumentCreated, onDocumentDeleted } from './documents/triggers.js';
-export { deleteDue, saveDue } from './dues/handlers.js';
+export { deleteDue, saveDue, setDuesAdmin } from './dues/handlers.js';
 export { setLedgerAccess } from './ledger/handlers.js';
-export { onDueChargeUpdated, onLedgerEntryWritten } from './ledger/triggers.js';
+export { onDueChargeWritten, onLedgerEntryWritten } from './ledger/triggers.js';
 export { reportContent, resolveReport } from './safety/handlers.js';
 export { onMessageCreated, onMessageUpdated } from './chat/triggers.js';
 export {

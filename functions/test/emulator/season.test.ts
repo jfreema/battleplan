@@ -272,6 +272,10 @@ describe('starting a new season (TEAM-16)', () => {
     const access = db().collection(Collections.ledgerAccess);
     await access.doc('fall_gia').set({ groupId: 'fall', uid: 'gia', level: 'readWrite', grantedBy: 'pat' });
     await access.doc('fall_una').set({ groupId: 'fall', uid: 'una', level: 'read', grantedBy: 'pat' });
+    // Dues Admins who come stay Dues Admins (DUES-6).
+    const duesAdmins = db().collection(Collections.duesAdmins);
+    await duesAdmins.doc('fall_gia').set({ groupId: 'fall', uid: 'gia', grantedBy: 'pat' });
+    await duesAdmins.doc('fall_una').set({ groupId: 'fall', uid: 'una', grantedBy: 'pat' });
 
     // Without the members, una stays behind; gia, staff, comes as a Read and write treasurer.
     const { groupId } = await start({ ledgerBalance: true, members: false });
@@ -283,12 +287,14 @@ describe('starting a new season (TEAM-16)', () => {
       }),
     ]);
     expect((await byTeam(Collections.ledgerAccess, groupId)).map((d) => [d.get('uid'), d.get('level')])).toEqual([['gia', 'readWrite']]);
+    expect((await byTeam(Collections.duesAdmins, groupId)).map((d) => d.get('uid'))).toEqual(['gia']);
 
     // Not asked (an older app leaves it out): no line.
     await groups().doc('fall').update({ archivedAt: null, status: 'active' });
     const second = await start({ name: 'Thunder Summer' });
     expect(await byTeam(Collections.ledgerEntries, second.groupId)).toHaveLength(0);
     expect((await byTeam(Collections.ledgerAccess, second.groupId)).map((d) => d.get('uid')).sort()).toEqual(['gia', 'una']);
+    expect((await byTeam(Collections.duesAdmins, second.groupId)).map((d) => d.get('uid')).sort()).toEqual(['gia', 'una']);
   });
 
   it('leaves the staff behind when asked: a coach who is a parent comes as a parent', async () => {

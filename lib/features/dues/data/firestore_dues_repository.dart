@@ -125,6 +125,43 @@ class FirestoreDuesRepository implements DuesRepository {
   @override
   Future<void> remove(Due due) => _call('deleteDue', {'dueId': due.id});
 
+  CollectionReference<Map<String, dynamic>> get _admins =>
+      _db.collection(Collections.duesAdmins);
+
+  @override
+  Stream<Set<GroupId>> watchMyDuesAdmin(UserId uid) => _admins
+      .where('uid', isEqualTo: uid.value)
+      .limit(Limits.queryLimitMax)
+      .snapshots()
+      .map(
+        (q) => {
+          for (final d in q.docs)
+            if (d.data()['groupId'] case final String g when g.isNotEmpty)
+              GroupId(g),
+        },
+      );
+
+  @override
+  Stream<List<UserId>> watchDuesAdmins(GroupId groupId) => _admins
+      .where('groupId', isEqualTo: groupId.value)
+      .limit(Limits.queryLimitMax)
+      .snapshots()
+      .map(
+        (q) => [
+          for (final d in q.docs)
+            if (d.data()['uid'] case final String uid when uid.isNotEmpty)
+              UserId(uid),
+        ],
+      );
+
+  @override
+  Future<void> setDuesAdmin(GroupId groupId, UserId uid, {required bool on}) =>
+      _call('setDuesAdmin', {
+        'groupId': groupId.value,
+        'uid': uid.value,
+        'on': on,
+      });
+
   /// Calls [name], turning its refusals into the app's failures.
   Future<void> _call(String name, Map<String, Object?> input) async {
     try {

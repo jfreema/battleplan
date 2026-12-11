@@ -18,7 +18,7 @@ import { db } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
 import { Collections, ID_SEPARATOR, Limits } from '../shared/constants.js';
 import { dueChargeId, groupMemberId } from '../shared/ids.js';
-import { requireTeamAdmin } from '../shared/roles.js';
+import { requireDuesManager } from './admins.js';
 
 /** Who's asking: their uid, and whether they're a super admin (§3). */
 export interface Actor {
@@ -160,7 +160,7 @@ export async function createDue(
   actor: Actor,
   requestId?: string,
 ): Promise<string> {
-  await requireTeamAdmin(groupId, actor.uid, actor.superAdmin);
+  await requireDuesManager(groupId, actor.uid, actor.superAdmin);
   const dues = db().collection(Collections.dues);
   const due = requestId ? dues.doc(dueIdFor(actor.uid, requestId)) : dues.doc();
   const alreadyMade = async () => {
@@ -289,7 +289,7 @@ export async function editDue(
   actor: Actor,
   addIds: string[] = [],
 ): Promise<void> {
-  await requireTeamAdmin(groupId, actor.uid, actor.superAdmin);
+  await requireDuesManager(groupId, actor.uid, actor.superAdmin);
   const group = await db().collection(Collections.groups).doc(groupId).get();
   const isGroup = group.get('kind') === 'group';
   const today = new Date().toISOString().slice(0, 10);
@@ -343,7 +343,7 @@ export async function editDue(
 export async function deleteDueAndCharges(dueId: string, actor: Actor): Promise<void> {
   const due = await dueOn(undefined, dueId);
   const groupId = String(due.get('groupId'));
-  await requireTeamAdmin(groupId, actor.uid, actor.superAdmin);
+  await requireDuesManager(groupId, actor.uid, actor.superAdmin);
   const charges = await chargesOf(groupId, dueId).get();
   const batch = db().batch();
   batch.delete(due.ref);

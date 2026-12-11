@@ -72,6 +72,9 @@ abstract final class AppIcons {
 
   /// The ledger's Treasurers (#182).
   static const IconData treasurers = Symbols.manage_accounts_rounded;
+
+  /// Dues Admins (DUES-6), the owner's, like Treasurers.
+  static const IconData duesAdmins = Symbols.manage_accounts_rounded;
   static const IconData openInNew = Symbols.open_in_new_rounded;
   static const IconData reply = Symbols.reply_rounded;
   static const IconData delete = Symbols.delete_rounded;

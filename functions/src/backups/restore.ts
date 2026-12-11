@@ -84,6 +84,8 @@ const BELONGING: ReadonlySet<string> = new Set([
   Collections.calendarLinks,
   // Who sees the ledger (#182).
   Collections.ledgerAccess,
+  // Who runs the dues without being an admin (DUES-6).
+  Collections.duesAdmins,
 ]);
 
 export interface RestoreInput {

@@ -56,6 +56,7 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   ['duesPayments', 'teamA', 'groupId', 'teamA'],
   ['ledgerEntries', 'l1', 'groupId', 'teamA'],
   ['ledgerAccess', 'teamA_bob', 'uid', 'bob'],
+  ['duesAdmins', 'teamA_bob', 'uid', 'bob'],
   ['ledgerSummaries', 'teamA', 'groupId', 'teamA'],
   ['groupDocuments', 'd1', 'groupId', 'teamA'],
   ['plays', 'pl1', 'groupId', 'teamA'],
@@ -154,6 +155,8 @@ async function seed(group: object = {}) {
     // The ledger (#182): a line, bob's Read access, and the balance.
     await db.doc('ledgerEntries/l1').set({ groupId: 'teamA', direction: 'moneyIn', amountCents: 100, removedAt: null, createdBy: 'alice' });
     await db.doc('ledgerAccess/teamA_bob').set({ groupId: 'teamA', uid: 'bob', level: 'read' });
+    // bob runs the dues as a Dues Admin (DUES-6).
+    await db.doc('duesAdmins/teamA_bob').set({ groupId: 'teamA', uid: 'bob', grantedBy: 'alice' });
     await db.doc('ledgerSummaries/teamA').set({ groupId: 'teamA', balanceCents: 100 });
     await db.doc('plays/pl1').set({ groupId: 'teamA', board: 'soccer', variant: 'full', title: 'Corner', note: '', steps: [{ elements: [] }], createdBy: 'alice' });
     // A shared copy of it (#141), still within its 30 days.

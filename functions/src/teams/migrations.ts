@@ -5,6 +5,7 @@ import { logger } from 'firebase-functions/v2';
 import { profilePhone } from '../accounts/service.js';
 import { audit } from '../audit/service.js';
 import { DELETED_USER_NAME, isNamelessJoinLine, joinedLine, rebuildLastMessagePreview } from '../chat/service.js';
+import { recomputeDuesUnpaid } from '../ledger/service.js';
 import { db } from '../shared/admin.js';
 import { Collections, Limits } from '../shared/constants.js';
 
@@ -300,5 +301,35 @@ export async function fillProfilePhones(now = new Date()): Promise<number | null
     },
   });
   logger.info('profile_phones_filled', { profiles: filled, shared: shared.size });
+  return filled;
+}
+
+/**
+ * DUES-6 and LEDGER-1 (the owner, 2026-12-10): every team that has dues
+ * gets its unpaid total in `ledgerSummaries/{g}.duesUnpaidCents`, which
+ * the Ledger shows its owner and treasurers. A share written since keeps
+ * it right by itself (onDueChargeWritten); this fills it for teams whose
+ * shares were all written before. It runs once, recorded in
+ * `ops/migrations.duesUnpaidFilled`. Returns how many teams it filled, or
+ * null when it had run before.
+ */
+export async function fillDuesUnpaid(now = new Date()): Promise<number | null> {
+  if ((await migrations().get()).get('duesUnpaidFilled') != null) return null;
+  const claimed = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(migrations());
+    if (snap.get('duesUnpaidFilled') != null) return false;
+    tx.set(migrations(), { duesUnpaidFilled: { startedAt: Timestamp.fromDate(now) } }, { merge: true });
+    return true;
+  });
+  if (!claimed) return null;
+  // Each team with a due, once.
+  const dues = await db().collection(Collections.dues).select('groupId').get();
+  const teams = new Set(dues.docs.map((d) => String(d.get('groupId') ?? '')).filter(Boolean));
+  let filled = 0;
+  for (const groupId of teams) {
+    if ((await recomputeDuesUnpaid(groupId)) != null) filled++;
+  }
+  await migrations().set({ duesUnpaidFilled: { ranAt: Timestamp.fromDate(now), count: filled } }, { merge: true });
+  logger.info('dues_unpaid_filled', { teams: filled });
   return filled;
 }

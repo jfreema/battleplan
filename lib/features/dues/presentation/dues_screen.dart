@@ -112,6 +112,16 @@ class DuesScreen extends ConsumerWidget {
         context,
         isGroup ? l10n.groupPeople : l10n.tabTeam,
       ),
+      // The owner's Dues Admins (DUES-6), like the ledger's Treasurers.
+      actions: [
+        if (ref.watch(canManageDuesAdminsProvider(groupId)) && group != null)
+          IconButton(
+            tooltip: l10n.duesAdmins,
+            icon: const Icon(AppIcons.duesAdmins),
+            onPressed: () =>
+                unawaited(context.push('/g/${groupId.value}/dues/admins')),
+          ),
+      ],
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

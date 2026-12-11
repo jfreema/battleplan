@@ -11,6 +11,7 @@ import { teamMembershipsOf } from '../shared/roles.js';
 import { anonymizeAuthor, joinedLine, postSystemMessage } from '../chat/service.js';
 import { deleteCalendarLinksOf } from '../calendar/service.js';
 import { anonymizeUploader } from '../documents/service.js';
+import { removeAccountFromDuesAdmins } from '../dues/admins.js';
 import { removeAccountFromDues } from '../dues/service.js';
 import { removeAccountFromLedger } from '../ledger/service.js';
 import { removeAccountNotifications, removeDevices } from '../notify/service.js';
@@ -369,6 +370,8 @@ export async function deleteAccount(uid: string, newOwners: Record<string, strin
   await removeAccountFromDues(uid);
   // Any ledger access left (#182); the lines they added stay with the team.
   await removeAccountFromLedger(uid);
+  // And any Dues Admin records (DUES-6).
+  await removeAccountFromDuesAdmins(uid);
   await removeAccountNotifications(uid);
   await removeAccountBlocks(uid);
   await deleteCalendarLinksOf(uid);

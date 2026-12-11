@@ -41,6 +41,7 @@ abstract final class Collections {
   static const String dues = 'dues';
   static const String dueCharges = 'dueCharges';
   static const String duesPayments = 'duesPayments';
+  static const String duesAdmins = 'duesAdmins';
   static const String ledgerEntries = 'ledgerEntries';
   static const String ledgerAccess = 'ledgerAccess';
   static const String ledgerSummaries = 'ledgerSummaries';

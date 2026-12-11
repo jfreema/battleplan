@@ -639,7 +639,10 @@ as DateTime?,
 /// @nodoc
 mixin _$LedgerSummary {
 
- int get inCents; int get outCents; int get balanceCents; int get entryCount;
+ int get inCents; int get outCents; int get balanceCents; int get entryCount;/// What's still unpaid across every due (DUES-5's Unpaid), kept beside
+/// the balance for the owner and the treasurers, who don't see whose
+/// it is (LEDGER-1); null on a team that has never had dues.
+ int? get duesUnpaidCents;
 /// Create a copy of LedgerSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -651,20 +654,20 @@ $LedgerSummaryCopyWith<LedgerSummary> get copyWith => _$LedgerSummaryCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as LedgerSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LedgerSummary&&(identical(other.inCents, _this.inCents) || other.inCents == _this.inCents)&&(identical(other.outCents, _this.outCents) || other.outCents == _this.outCents)&&(identical(other.balanceCents, _this.balanceCents) || other.balanceCents == _this.balanceCents)&&(identical(other.entryCount, _this.entryCount) || other.entryCount == _this.entryCount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LedgerSummary&&(identical(other.inCents, _this.inCents) || other.inCents == _this.inCents)&&(identical(other.outCents, _this.outCents) || other.outCents == _this.outCents)&&(identical(other.balanceCents, _this.balanceCents) || other.balanceCents == _this.balanceCents)&&(identical(other.entryCount, _this.entryCount) || other.entryCount == _this.entryCount)&&(identical(other.duesUnpaidCents, _this.duesUnpaidCents) || other.duesUnpaidCents == _this.duesUnpaidCents));
 }
 
 
 @override
 int get hashCode {
   final _this = this as LedgerSummary;
-  return Object.hash(runtimeType,_this.inCents,_this.outCents,_this.balanceCents,_this.entryCount);
+  return Object.hash(runtimeType,_this.inCents,_this.outCents,_this.balanceCents,_this.entryCount,_this.duesUnpaidCents);
 }
 
 @override
 String toString() {
   final _this = this as LedgerSummary;
-  return 'LedgerSummary(inCents: ${_this.inCents}, outCents: ${_this.outCents}, balanceCents: ${_this.balanceCents}, entryCount: ${_this.entryCount})';
+  return 'LedgerSummary(inCents: ${_this.inCents}, outCents: ${_this.outCents}, balanceCents: ${_this.balanceCents}, entryCount: ${_this.entryCount}, duesUnpaidCents: ${_this.duesUnpaidCents})';
 }
 
 
@@ -675,7 +678,7 @@ abstract mixin class $LedgerSummaryCopyWith<$Res>  {
   factory $LedgerSummaryCopyWith(LedgerSummary value, $Res Function(LedgerSummary) _then) = _$LedgerSummaryCopyWithImpl;
 @useResult
 $Res call({
- int inCents, int outCents, int balanceCents, int entryCount
+ int inCents, int outCents, int balanceCents, int entryCount, int? duesUnpaidCents
 });
 
 
@@ -692,13 +695,14 @@ class _$LedgerSummaryCopyWithImpl<$Res>
 
 /// Create a copy of LedgerSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? inCents = null,Object? outCents = null,Object? balanceCents = null,Object? entryCount = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? inCents = null,Object? outCents = null,Object? balanceCents = null,Object? entryCount = null,Object? duesUnpaidCents = freezed,}) {
   return _then(LedgerSummary(
 inCents: null == inCents ? _self.inCents : inCents // ignore: cast_nullable_to_non_nullable
 as int,outCents: null == outCents ? _self.outCents : outCents // ignore: cast_nullable_to_non_nullable
 as int,balanceCents: null == balanceCents ? _self.balanceCents : balanceCents // ignore: cast_nullable_to_non_nullable
 as int,entryCount: null == entryCount ? _self.entryCount : entryCount // ignore: cast_nullable_to_non_nullable
-as int,
+as int,duesUnpaidCents: freezed == duesUnpaidCents ? _self.duesUnpaidCents : duesUnpaidCents // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -783,10 +787,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int inCents,  int outCents,  int balanceCents,  int entryCount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int inCents,  int outCents,  int balanceCents,  int entryCount,  int? duesUnpaidCents)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LedgerSummary() when $default != null:
-return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount);case _:
+return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount,_that.duesUnpaidCents);case _:
   return orElse();
 
 }
@@ -804,10 +808,10 @@ return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int inCents,  int outCents,  int balanceCents,  int entryCount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int inCents,  int outCents,  int balanceCents,  int entryCount,  int? duesUnpaidCents)  $default,) {final _that = this;
 switch (_that) {
 case _LedgerSummary():
-return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount);case _:
+return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount,_that.duesUnpaidCents);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -824,10 +828,10 @@ return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int inCents,  int outCents,  int balanceCents,  int entryCount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int inCents,  int outCents,  int balanceCents,  int entryCount,  int? duesUnpaidCents)?  $default,) {final _that = this;
 switch (_that) {
 case _LedgerSummary() when $default != null:
-return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount);case _:
+return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount,_that.duesUnpaidCents);case _:
   return null;
 
 }
@@ -839,13 +843,17 @@ return $default(_that.inCents,_that.outCents,_that.balanceCents,_that.entryCount
 
 
 class _LedgerSummary implements LedgerSummary {
-  const _LedgerSummary({this.inCents = 0, this.outCents = 0, this.balanceCents = 0, this.entryCount = 0});
+  const _LedgerSummary({this.inCents = 0, this.outCents = 0, this.balanceCents = 0, this.entryCount = 0, this.duesUnpaidCents});
   
 
 @override@JsonKey() final  int inCents;
 @override@JsonKey() final  int outCents;
 @override@JsonKey() final  int balanceCents;
 @override@JsonKey() final  int entryCount;
+/// What's still unpaid across every due (DUES-5's Unpaid), kept beside
+/// the balance for the owner and the treasurers, who don't see whose
+/// it is (LEDGER-1); null on a team that has never had dues.
+@override final  int? duesUnpaidCents;
 
 /// Create a copy of LedgerSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -857,18 +865,18 @@ _$LedgerSummaryCopyWith<_LedgerSummary> get copyWith => __$LedgerSummaryCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LedgerSummary&&(identical(other.inCents, inCents) || other.inCents == inCents)&&(identical(other.outCents, outCents) || other.outCents == outCents)&&(identical(other.balanceCents, balanceCents) || other.balanceCents == balanceCents)&&(identical(other.entryCount, entryCount) || other.entryCount == entryCount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LedgerSummary&&(identical(other.inCents, inCents) || other.inCents == inCents)&&(identical(other.outCents, outCents) || other.outCents == outCents)&&(identical(other.balanceCents, balanceCents) || other.balanceCents == balanceCents)&&(identical(other.entryCount, entryCount) || other.entryCount == entryCount)&&(identical(other.duesUnpaidCents, duesUnpaidCents) || other.duesUnpaidCents == duesUnpaidCents));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,inCents,outCents,balanceCents,entryCount);
+    return Object.hash(runtimeType,inCents,outCents,balanceCents,entryCount,duesUnpaidCents);
 }
 
 @override
 String toString() {
-    return 'LedgerSummary(inCents: $inCents, outCents: $outCents, balanceCents: $balanceCents, entryCount: $entryCount)';
+    return 'LedgerSummary(inCents: $inCents, outCents: $outCents, balanceCents: $balanceCents, entryCount: $entryCount, duesUnpaidCents: $duesUnpaidCents)';
 }
 
 
@@ -879,7 +887,7 @@ abstract mixin class _$LedgerSummaryCopyWith<$Res> implements $LedgerSummaryCopy
   factory _$LedgerSummaryCopyWith(_LedgerSummary value, $Res Function(_LedgerSummary) _then) = __$LedgerSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- int inCents, int outCents, int balanceCents, int entryCount
+ int inCents, int outCents, int balanceCents, int entryCount, int? duesUnpaidCents
 });
 
 
@@ -896,13 +904,14 @@ class __$LedgerSummaryCopyWithImpl<$Res>
 
 /// Create a copy of LedgerSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? inCents = null,Object? outCents = null,Object? balanceCents = null,Object? entryCount = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? inCents = null,Object? outCents = null,Object? balanceCents = null,Object? entryCount = null,Object? duesUnpaidCents = freezed,}) {
   return _then(_LedgerSummary(
 inCents: null == inCents ? _self.inCents : inCents // ignore: cast_nullable_to_non_nullable
 as int,outCents: null == outCents ? _self.outCents : outCents // ignore: cast_nullable_to_non_nullable
 as int,balanceCents: null == balanceCents ? _self.balanceCents : balanceCents // ignore: cast_nullable_to_non_nullable
 as int,entryCount: null == entryCount ? _self.entryCount : entryCount // ignore: cast_nullable_to_non_nullable
-as int,
+as int,duesUnpaidCents: freezed == duesUnpaidCents ? _self.duesUnpaidCents : duesUnpaidCents // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

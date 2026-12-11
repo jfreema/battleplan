@@ -1164,8 +1164,13 @@ service cloud.firestore {
     // admins, who's charged, and the cap (Limits.duesChargesMax); admins
     // record payments here, and they and coaches write how to pay.
     // Archived teams are read-only (TEAM-9), and a direct conversation has
-    // no dues.
-    function duesReader(g) { return superAdmin() || isAdmin(g); }
+    // no dues. Dues Admins (DUES-6) do everything admins do here: the
+    // owner makes someone one without making them a team admin, with a
+    // record, duesAdmins/{g}_{uid}, that only setDuesAdmin writes.
+    function duesReader(g) { return superAdmin() || isAdmin(g) || isDuesAdminOf(g); }
+    function isDuesAdminOf(g) {
+      return isMember(g) && exists(/databases/$(database)/documents/duesAdmins/$(g + '_' + uid()));
+    }
     function duesAdmin(g) { return active(g) && duesReader(g); }
     // Who edits how to pay (DUES-3): admins, and on a team a member its
     // admins marked Coach (TEAM-3; an owner coaches unless marked
@@ -1174,6 +1179,18 @@ service cloud.firestore {
     function duesPayEditor(g) {
       return duesAdmin(g)
         || (active(g) && !isGroupKind(g) && isMember(g) && member(g).get('coach', false) == true);
+    }
+
+    // Who runs the dues without being an admin (DUES-6): one record per
+    // Dues Admin, read by that person (so the app knows to show them every
+    // due), by the team's owner (Dues Admins), and by super admins. Nobody
+    // else on the team learns who they are. Only setDuesAdmin writes them.
+    match /duesAdmins/{recordId} {
+      allow get: if signedIn()
+        && (resource.data.uid == uid() || ledgerOwner(resource.data.groupId) || superAdmin());
+      allow list: if boundedQuery() && signedIn()
+        && (resource.data.uid == uid() || ledgerOwner(resource.data.groupId) || superAdmin());
+      allow create, update, delete: if false;
     }
 
     // A due: its title, amount, date, and note. Members read their charges

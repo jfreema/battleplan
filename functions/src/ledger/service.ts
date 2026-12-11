@@ -211,11 +211,85 @@ export async function recomputeLedgerSummary(groupId: string): Promise<LedgerTot
   const group = await db().collection(Collections.groups).doc(groupId).get();
   if (!group.exists || group.get('deletingAt') != null) return null;
   const totals = await ledgerTotalsOf(groupId);
+  // Merged, so the unpaid dues total kept beside it stays.
   await db()
     .collection(Collections.ledgerSummaries)
     .doc(groupId)
-    .set({ groupId, ...totals, updatedAt: FieldValue.serverTimestamp() });
+    .set({ groupId, ...totals, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   return totals;
+}
+
+/**
+ * What's still unpaid across every due of [groupId], in cents (DUES-5's
+ * Unpaid), as it is now: each owed share's amount less what was paid on
+ * it, with two aggregate sums over the owed shares. Paid and waived
+ * shares have nothing left; a share's amount is already less what was
+ * waived (#175), and one from before payments were recorded has no
+ * paidCents, which a sum counts as nothing.
+ */
+export async function duesUnpaidOf(groupId: string): Promise<number> {
+  const owed = db().collection(Collections.dueCharges).where('groupId', '==', groupId).where('status', '==', 'owed');
+  const sumOf = async (field: string) =>
+    Number((await owed.aggregate({ cents: AggregateField.sum(field) }).get()).data().cents ?? 0);
+  const [amount, paid] = await Promise.all([sumOf('amountCents'), sumOf('paidCents')]);
+  return Math.max(0, amount - paid);
+}
+
+/**
+ * Recomputes [groupId]'s unpaid dues and keeps it in
+ * ledgerSummaries/{groupId}.duesUnpaidCents (D12), where the owner and the
+ * treasurers read it on the Ledger (LEDGER-1, the owner, 2026-12-10:
+ * "the accounting role only give access to the ledger and the overall
+ * unpaid amount"), without reading anyone's share. A team gone or being
+ * deleted is left alone.
+ */
+export async function recomputeDuesUnpaid(groupId: string): Promise<number | null> {
+  const group = await db().collection(Collections.groups).doc(groupId).get();
+  if (!group.exists || group.get('deletingAt') != null || group.get('kind') === 'direct') return null;
+  const unpaid = await duesUnpaidOf(groupId);
+  await db()
+    .collection(Collections.ledgerSummaries)
+    .doc(groupId)
+    .set({ groupId, duesUnpaidCents: unpaid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return unpaid;
+}
+
+/** A share, as much of it as the unpaid total reads. */
+export interface DueChargeData {
+  groupId?: string;
+  status?: unknown;
+  amountCents?: unknown;
+  paidCents?: unknown;
+  payments?: PaymentRef[];
+}
+
+/**
+ * Whether a write from [before] to [after] can change what's unpaid: a
+ * share added or deleted, or its status, amount, or what was paid on it
+ * changed. A renamed share can't.
+ */
+export function movesUnpaid(before: DueChargeData | undefined, after: DueChargeData | undefined): boolean {
+  if (!before || !after) return true;
+  return (
+    before.status !== after.status ||
+    before.amountCents !== after.amountCents ||
+    before.paidCents !== after.paidCents
+  );
+}
+
+/**
+ * dueCharges written (onDueChargeWritten): a payment taken back takes its
+ * line out of the ledger, and the unpaid dues total is recomputed when the
+ * write could change it.
+ */
+export async function dueChargeWritten(
+  chargeId: string,
+  before: DueChargeData | undefined,
+  after: DueChargeData | undefined,
+): Promise<void> {
+  if (before && after) await removeUndonePayments(chargeId, before, after);
+  const groupId = after?.groupId ?? before?.groupId;
+  if (groupId && movesUnpaid(before, after)) await recomputeDuesUnpaid(groupId);
 }
 
 /**
@@ -280,7 +354,7 @@ async function removeDuesLines(ids: string[], reason: 'paymentUndone' | 'dueDele
 }
 
 /**
- * dueCharges updated (onDueChargeUpdated): a payment taken back in Dues
+ * dueCharges updated (onDueChargeWritten): a payment taken back in Dues
  * (DUES-2) takes its line out of the ledger, so the balance never counts
  * money that wasn't collected. Exits unless a payment left the list.
  */

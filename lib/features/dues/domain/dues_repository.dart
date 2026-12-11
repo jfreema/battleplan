@@ -2,7 +2,8 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 
-/// Owns `dues`, `dueCharges` and `duesPayments` (DUES-1 to DUES-3, ARCH
+/// Owns `dues`, `dueCharges`, `duesPayments` and `duesAdmins` (DUES-1 to
+/// DUES-3, DUES-6, ARCH
 /// §6.2). A due and its charges are created, edited and deleted together
 /// by the `saveDue` and `deleteDue` callables; admins record payments on
 /// charges, waive them, and write how to pay straight to Firestore, each
@@ -141,4 +142,17 @@ abstract interface class DuesRepository {
     DuesPayments payments, {
     required UserId by,
   });
+
+  /// The teams where [uid] is a Dues Admin (DUES-6), from their own
+  /// records: they run those teams' dues as admins do.
+  Stream<Set<GroupId>> watchMyDuesAdmin(UserId uid);
+
+  /// The team's Dues Admins (DUES-6), for its owner; the rules let only
+  /// the owner, and super admins, read them all.
+  Stream<List<UserId>> watchDuesAdmins(GroupId groupId);
+
+  /// Makes [uid] a Dues Admin of [groupId] ([on]), or no longer one, on
+  /// the server (`setDuesAdmin`), the owner's alone. Refused with a
+  /// `PermissionDenied` for anyone else, or on an archived team.
+  Future<void> setDuesAdmin(GroupId groupId, UserId uid, {required bool on});
 }

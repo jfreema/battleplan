@@ -6,7 +6,13 @@ import { removeAllOrphanReceiptFiles } from '../ledger/service.js';
 import { pruneDevices } from '../notify/service.js';
 import { prunePlayShares } from '../plays/service.js';
 import { remindOpenReports } from '../safety/alerts.js';
-import { fillProfilePhones, moveSharedContacts, nameOldJoinLines, turnOffOldReminderDefaults } from './migrations.js';
+import {
+  fillDuesUnpaid,
+  fillProfilePhones,
+  moveSharedContacts,
+  nameOldJoinLines,
+  turnOffOldReminderDefaults,
+} from './migrations.js';
 import { reconcileAllStorage, type RecountResult } from './storage.js';
 
 const MINUTE_MS = 60_000;
@@ -36,8 +42,8 @@ const STEPS: CleanupSteps = {
   remindOpenReports: () => remindOpenReports(),
   // #48: old teams' default reminders off; #45: shared contacts off
   // memberships; #101: "Someone joined" lines named; #157: shared phones
-  // on profiles. Each is a no-op after its first night, and one failing
-  // doesn't stop the next.
+  // on profiles; DUES-6: unpaid dues on the Ledger. Each is a no-op after
+  // its first night, and one failing doesn't stop the next.
   runMigrations: async () => {
     let changed = 0;
     const runs = [
@@ -45,6 +51,7 @@ const STEPS: CleanupSteps = {
       async () => (await moveSharedContacts()) ?? 0,
       async () => (await nameOldJoinLines()) ?? 0,
       async () => (await fillProfilePhones()) ?? 0,
+      async () => (await fillDuesUnpaid()) ?? 0,
     ];
     for (const run of runs) {
       try {

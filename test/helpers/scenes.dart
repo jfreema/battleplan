@@ -263,11 +263,16 @@ FakeLedgerRepository sceneLedger() {
     ..treasurers[_team] = [
       (uid: const UserId('sam'), level: LedgerLevel.readWrite),
       (uid: const UserId('alex'), level: LedgerLevel.read),
-    ];
+    ]
+    // What's unpaid across [sceneDues], as the server keeps it beside the
+    // balance (DUES-6): Leo's $25 and Ava's $45, Leo's $30 and Ava's $20.
+    ..duesUnpaid[_team] = 12000;
 }
 
 FakeDuesRepository sceneDues() {
   final repo = FakeDuesRepository()
+    // Jo runs the dues without being an admin (DUES-6).
+    ..duesAdmins[_team] = [const UserId('jo')]
     ..payments = const DuesPayments(
       venmo: '@thunder-u14',
       appleCash: '(555) 010-0144',
@@ -1215,6 +1220,12 @@ goldenScreens = {
   'dues_people': (tester, {required scheme}) async {
     await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
     await pushTo(tester, '/g/a/dues/people');
+  },
+  // Who runs the dues without being an admin (DUES-6): the owner's Dues
+  // Admins, Jo, and Add a Dues Admin.
+  'dues_admins': (tester, {required scheme}) async {
+    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
+    await pushTo(tester, '/g/a/dues/admins');
   },
   // Every tag a share can have (#175): Who owes what on a Monday, with a
   // share due Friday (Due soon), one due today, one 5 days ago (no date

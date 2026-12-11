@@ -39,6 +39,7 @@ export const Collections = {
   dues: 'dues',
   dueCharges: 'dueCharges',
   duesPayments: 'duesPayments',
+  duesAdmins: 'duesAdmins',
   ledgerEntries: 'ledgerEntries',
   ledgerAccess: 'ledgerAccess',
   ledgerSummaries: 'ledgerSummaries',

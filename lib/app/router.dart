@@ -921,6 +921,16 @@ GoRouter router(Ref ref) {
                   ),
                 ),
               ),
+              // Dues Admins (DUES-6): the owner's, like Treasurers.
+              GoRoute(
+                path: 'admins',
+                pageBuilder: (_, state) => PanelPage(
+                  key: state.pageKey,
+                  child: DuesAdminsScreen(
+                    groupId: GroupId(state.pathParameters['groupId']!),
+                  ),
+                ),
+              ),
               // Who owes what (DUES-5): everyone's dues, person by person.
               GoRoute(
                 path: 'people',

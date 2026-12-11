@@ -215,7 +215,8 @@ class LedgerRow extends StatelessWidget {
 }
 
 /// The balance, money in, and money out at the top of the Ledger
-/// (LEDGER-1): "$1,240 balance · $3,100 in · $1,860 out".
+/// (LEDGER-1): "$1,240 balance · $3,100 in · $1,860 out", and what's
+/// unpaid across every due once the team has had dues.
 class LedgerTotalsPanel extends StatelessWidget {
   const new({required this.summary, super.key});
 
@@ -255,9 +256,18 @@ class LedgerTotalsPanel extends StatelessWidget {
     final balance = ledgerBalance(l10n, summary.balanceCents);
     final moneyIn = ledgerMoney(l10n, summary.inCents);
     final moneyOut = ledgerMoney(l10n, summary.outCents);
+    // What's unpaid across every due, as one figure (the owner, 2026-12-10:
+    // "the accounting role only give access to the ledger and the overall
+    // unpaid amount"): never whose it is. Not on a team that never had dues.
+    final unpaid = switch (summary.duesUnpaidCents) {
+      final cents? => ledgerMoney(l10n, cents),
+      null => null,
+    };
     return Semantics(
       container: true,
-      label: l10n.ledgerTotalsSentence(balance, moneyIn, moneyOut),
+      label: unpaid == null
+          ? l10n.ledgerTotalsSentence(balance, moneyIn, moneyOut)
+          : l10n.ledgerTotalsSentenceDues(balance, moneyIn, moneyOut, unpaid),
       excludeSemantics: true,
       child: Wrap(
         spacing: 24,
@@ -266,6 +276,7 @@ class LedgerTotalsPanel extends StatelessWidget {
           figure(l10n.ledgerBalance, balance),
           figure(l10n.ledgerMoneyIn, moneyIn),
           figure(l10n.ledgerMoneyOut, moneyOut),
+          if (unpaid != null) figure(l10n.ledgerUnpaidDues, unpaid),
         ],
       ),
     );

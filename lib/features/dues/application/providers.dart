@@ -1,5 +1,6 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/domain/dues_repository.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -9,6 +10,7 @@ import 'package:battleplan/features/schedule/domain/schedule_rules.dart'
     show participantsFor;
 import 'package:battleplan/features/settings/application/providers.dart'
     show localPrefsRepositoryProvider;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'providers.g.dart';
@@ -17,6 +19,50 @@ part 'providers.g.dart';
 @Riverpod(keepAlive: true)
 DuesRepository duesRepository(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
+
+/// The teams where I'm a Dues Admin (DUES-6), from my own records. Empty
+/// while signed out.
+@Riverpod(keepAlive: true)
+Stream<Set<GroupId>> myDuesAdminTeams(Ref ref) {
+  final uid = ref.watch(authUserProvider.select((a) => a.value?.uid));
+  if (uid == null) return Stream.value(const {});
+  return ref.watch(duesRepositoryProvider).watchMyDuesAdmin(UserId(uid));
+}
+
+/// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+/// admins, the Dues Admins its owner makes, and super admins. A Dues
+/// Admin's record counts only while they're on the team, as the rules
+/// say.
+@riverpod
+bool canRunDues(Ref ref, GroupId groupId) {
+  final me = ref.watch(myMembershipProvider(groupId));
+  if (me?.isAdmin ?? false) return true;
+  if (ref.watch(
+    authUserProvider.select((a) => a.value?.isSuperAdmin ?? false),
+  )) {
+    return true;
+  }
+  if (me == null) return false;
+  return ref.watch(
+    myDuesAdminTeamsProvider.select((t) => t.value?.contains(groupId) ?? false),
+  );
+}
+
+/// Whether I see the Dues Admins screen for [groupId] (DUES-6): its owner,
+/// and super admins for support.
+@riverpod
+bool canManageDuesAdmins(Ref ref, GroupId groupId) {
+  final owner = ref.watch(
+    myMembershipProvider(groupId).select((m) => m?.role == MemberRole.owner),
+  );
+  return owner ||
+      ref.watch(authUserProvider.select((a) => a.value?.isSuperAdmin ?? false));
+}
+
+/// The team's Dues Admins (DUES-6), for its owner.
+@riverpod
+Stream<List<UserId>> duesAdmins(Ref ref, GroupId groupId) =>
+    ref.watch(duesRepositoryProvider).watchDuesAdmins(groupId);
 
 /// The team's dues (admins, DUES-1).
 @riverpod

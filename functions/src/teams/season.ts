@@ -20,6 +20,7 @@ import { compositeId, groupMemberId } from '../shared/ids.js';
 import { teamCountOf } from '../shared/roles.js';
 import { DEFAULT_SETTINGS, newMemberLevelOf, refreshMemberCount } from './service.js';
 import { maxUploadBytes } from './storage.js';
+import { seasonDuesAdmins } from '../dues/admins.js';
 import { ledgerTotalsOf, seasonLedgerAccess, startingBalanceLine } from '../ledger/service.js';
 
 /** Who and what the owner brings to the new season (TEAM-16). */
@@ -393,6 +394,10 @@ export async function copyTeamForSeason(
   // so a retry writes it once.
   for (const [id, record] of await seasonLedgerAccess(oldGroupId, newGroupId, uids, uid)) {
     await writes.set(db().collection(Collections.ledgerAccess).doc(id), record);
+  }
+  // Dues Admins who came stay Dues Admins (DUES-6).
+  for (const [id, record] of await seasonDuesAdmins(oldGroupId, newGroupId, uids, uid)) {
+    await writes.set(db().collection(Collections.duesAdmins).doc(id), record);
   }
   let ledgerBalanceCents = 0;
   if (choices.ledgerBalance) {

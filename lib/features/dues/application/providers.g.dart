@@ -54,6 +54,329 @@ final class DuesRepositoryProvider
 
 String _$duesRepositoryHash() => r'd9472d1702e7d0d016169120aa779a83fa21d35b';
 
+/// The teams where I'm a Dues Admin (DUES-6), from my own records. Empty
+/// while signed out.
+
+@ProviderFor(myDuesAdminTeams)
+final myDuesAdminTeamsProvider = MyDuesAdminTeamsProvider._();
+
+/// The teams where I'm a Dues Admin (DUES-6), from my own records. Empty
+/// while signed out.
+
+final class MyDuesAdminTeamsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Set<GroupId>>,
+          Set<GroupId>,
+          Stream<Set<GroupId>>
+        >
+    with $FutureModifier<Set<GroupId>>, $StreamProvider<Set<GroupId>> {
+  /// The teams where I'm a Dues Admin (DUES-6), from my own records. Empty
+  /// while signed out.
+  MyDuesAdminTeamsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'myDuesAdminTeamsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$myDuesAdminTeamsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<Set<GroupId>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<Set<GroupId>> create(Ref ref) {
+    return myDuesAdminTeams(ref);
+  }
+}
+
+String _$myDuesAdminTeamsHash() => r'dbf1f52bbe7c81a1f65fa081db61d85d12cf471b';
+
+/// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+/// admins, the Dues Admins its owner makes, and super admins. A Dues
+/// Admin's record counts only while they're on the team, as the rules
+/// say.
+
+@ProviderFor(canRunDues)
+final canRunDuesProvider = CanRunDuesFamily._();
+
+/// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+/// admins, the Dues Admins its owner makes, and super admins. A Dues
+/// Admin's record counts only while they're on the team, as the rules
+/// say.
+
+final class CanRunDuesProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+  /// admins, the Dues Admins its owner makes, and super admins. A Dues
+  /// Admin's record counts only while they're on the team, as the rules
+  /// say.
+  CanRunDuesProvider._({
+    required CanRunDuesFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'canRunDuesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$canRunDuesHash();
+
+  @override
+  String toString() {
+    return r'canRunDuesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return canRunDues(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CanRunDuesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$canRunDuesHash() => r'efc7a475b749937252a896fc47ba9b2735d1e2f9';
+
+/// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+/// admins, the Dues Admins its owner makes, and super admins. A Dues
+/// Admin's record counts only while they're on the team, as the rules
+/// say.
+
+final class CanRunDuesFamily extends $Family
+    with $FunctionalFamilyOverride<bool, GroupId> {
+  CanRunDuesFamily._()
+    : super(
+        retry: null,
+        name: r'canRunDuesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+  /// admins, the Dues Admins its owner makes, and super admins. A Dues
+  /// Admin's record counts only while they're on the team, as the rules
+  /// say.
+
+  CanRunDuesProvider call(GroupId groupId) =>
+      CanRunDuesProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'canRunDuesProvider';
+}
+
+/// Whether I see the Dues Admins screen for [groupId] (DUES-6): its owner,
+/// and super admins for support.
+
+@ProviderFor(canManageDuesAdmins)
+final canManageDuesAdminsProvider = CanManageDuesAdminsFamily._();
+
+/// Whether I see the Dues Admins screen for [groupId] (DUES-6): its owner,
+/// and super admins for support.
+
+final class CanManageDuesAdminsProvider
+    extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether I see the Dues Admins screen for [groupId] (DUES-6): its owner,
+  /// and super admins for support.
+  CanManageDuesAdminsProvider._({
+    required CanManageDuesAdminsFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'canManageDuesAdminsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$canManageDuesAdminsHash();
+
+  @override
+  String toString() {
+    return r'canManageDuesAdminsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return canManageDuesAdmins(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CanManageDuesAdminsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$canManageDuesAdminsHash() =>
+    r'fb6bf219aaa29e91df7849970c7d6f073d49d11e';
+
+/// Whether I see the Dues Admins screen for [groupId] (DUES-6): its owner,
+/// and super admins for support.
+
+final class CanManageDuesAdminsFamily extends $Family
+    with $FunctionalFamilyOverride<bool, GroupId> {
+  CanManageDuesAdminsFamily._()
+    : super(
+        retry: null,
+        name: r'canManageDuesAdminsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether I see the Dues Admins screen for [groupId] (DUES-6): its owner,
+  /// and super admins for support.
+
+  CanManageDuesAdminsProvider call(GroupId groupId) =>
+      CanManageDuesAdminsProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'canManageDuesAdminsProvider';
+}
+
+/// The team's Dues Admins (DUES-6), for its owner.
+
+@ProviderFor(duesAdmins)
+final duesAdminsProvider = DuesAdminsFamily._();
+
+/// The team's Dues Admins (DUES-6), for its owner.
+
+final class DuesAdminsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<UserId>>,
+          List<UserId>,
+          Stream<List<UserId>>
+        >
+    with $FutureModifier<List<UserId>>, $StreamProvider<List<UserId>> {
+  /// The team's Dues Admins (DUES-6), for its owner.
+  DuesAdminsProvider._({
+    required DuesAdminsFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'duesAdminsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$duesAdminsHash();
+
+  @override
+  String toString() {
+    return r'duesAdminsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<List<UserId>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<UserId>> create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return duesAdmins(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DuesAdminsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$duesAdminsHash() => r'52512a23e25b8bf082353156fb5f142833a7cf32';
+
+/// The team's Dues Admins (DUES-6), for its owner.
+
+final class DuesAdminsFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<List<UserId>>, GroupId> {
+  DuesAdminsFamily._()
+    : super(
+        retry: null,
+        name: r'duesAdminsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The team's Dues Admins (DUES-6), for its owner.
+
+  DuesAdminsProvider call(GroupId groupId) =>
+      DuesAdminsProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'duesAdminsProvider';
+}
+
 /// The team's dues (admins, DUES-1).
 
 @ProviderFor(teamDues)

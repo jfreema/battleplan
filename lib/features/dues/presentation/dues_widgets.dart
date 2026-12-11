@@ -14,11 +14,9 @@ import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/features/admin/application/providers.dart'
     show appConfigProvider;
-import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/domain/due_tags.dart';
-import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,11 +71,10 @@ String? shareDueLine(AppLocalizations l10n, DueCharge c) => switch (c.dueOn) {
   _ => null,
 };
 
-/// Whether I see and change every due on [groupId] (DUES-4): its admins,
-/// and super admins.
+/// Whether I see and change every due on [groupId] (DUES-4, DUES-6): its
+/// admins, its Dues Admins, and super admins ([canRunDues]).
 bool isDuesAdmin(WidgetRef ref, GroupId groupId) =>
-    (ref.watch(myMembershipProvider(groupId))?.isAdmin ?? false) ||
-    (ref.watch(authUserProvider).value?.isSuperAdmin ?? false);
+    ref.watch(canRunDuesProvider(groupId));
 
 /// Reads every due's shares on [groupId] again, after [teamChargesProvider]
 /// failed (#42): it's made from the dues and each one's shares, so those

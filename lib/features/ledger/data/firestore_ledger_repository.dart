@@ -369,4 +369,5 @@ LedgerSummary ledgerSummaryFromFirestore(Map<String, dynamic> x) =>
       outCents: (x['outCents'] as num?)?.toInt() ?? 0,
       balanceCents: (x['balanceCents'] as num?)?.toInt() ?? 0,
       entryCount: (x['entryCount'] as num?)?.toInt() ?? 0,
+      duesUnpaidCents: (x['duesUnpaidCents'] as num?)?.toInt(),
     );
