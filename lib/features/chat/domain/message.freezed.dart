@@ -38,7 +38,10 @@ mixin _$Message {
  bool get announcement; Map<String, Reaction> get reactions; DateTime? get deletedAt;/// Set when the author edited the text (CHAT-15); shows "edited".
  DateTime? get editedAt;/// Who deleted it: the author ("This message was deleted") or an admin
 /// ("Removed by a team admin") (CHAT-8).
- String? get deletedReason;/// When the server stamped it. Null while a sent message is still local.
+ String? get deletedReason;/// Hidden by a team admin, or a reminder card that hid itself a day
+/// after its event (#190): kept as it is, left out for members, and
+/// shown to the team's admins and super admins marked hidden.
+ bool get hidden;/// When the server stamped it. Null while a sent message is still local.
 /// An imported message keeps the time it was sent in the other app.
  DateTime? get createdAt;/// The app it was imported from ('groupme'), with its author's name
 /// there; no BattlePlan account wrote it (SPEC IMPORT-9).
@@ -55,20 +58,20 @@ $MessageCopyWith<Message> get copyWith => _$MessageCopyWithImpl<Message>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Message;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Message&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.authorId, _this.authorId) || other.authorId == _this.authorId)&&(identical(other.authorName, _this.authorName) || other.authorName == _this.authorName)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.authorPhotoPath, _this.authorPhotoPath) || other.authorPhotoPath == _this.authorPhotoPath)&&(identical(other.authorAvatarColor, _this.authorAvatarColor) || other.authorAvatarColor == _this.authorAvatarColor)&&(identical(other.authorPlayerSummary, _this.authorPlayerSummary) || other.authorPlayerSummary == _this.authorPlayerSummary)&&(identical(other.replyToId, _this.replyToId) || other.replyToId == _this.replyToId)&&(identical(other.pollId, _this.pollId) || other.pollId == _this.pollId)&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.reminder, _this.reminder) || other.reminder == _this.reminder)&&(identical(other.canceledCount, _this.canceledCount) || other.canceledCount == _this.canceledCount)&&(identical(other.replyPreview, _this.replyPreview) || other.replyPreview == _this.replyPreview)&&const DeepCollectionEquality().equals(other.attachments, _this.attachments)&&(identical(other.playId, _this.playId) || other.playId == _this.playId)&&const DeepCollectionEquality().equals(other.mentions, _this.mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _this.mentionNames)&&(identical(other.mentionsEveryone, _this.mentionsEveryone) || other.mentionsEveryone == _this.mentionsEveryone)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement)&&const DeepCollectionEquality().equals(other.reactions, _this.reactions)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&(identical(other.editedAt, _this.editedAt) || other.editedAt == _this.editedAt)&&(identical(other.deletedReason, _this.deletedReason) || other.deletedReason == _this.deletedReason)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.importedFrom, _this.importedFrom) || other.importedFrom == _this.importedFrom)&&(identical(other.pending, _this.pending) || other.pending == _this.pending));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Message&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.authorId, _this.authorId) || other.authorId == _this.authorId)&&(identical(other.authorName, _this.authorName) || other.authorName == _this.authorName)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.authorPhotoPath, _this.authorPhotoPath) || other.authorPhotoPath == _this.authorPhotoPath)&&(identical(other.authorAvatarColor, _this.authorAvatarColor) || other.authorAvatarColor == _this.authorAvatarColor)&&(identical(other.authorPlayerSummary, _this.authorPlayerSummary) || other.authorPlayerSummary == _this.authorPlayerSummary)&&(identical(other.replyToId, _this.replyToId) || other.replyToId == _this.replyToId)&&(identical(other.pollId, _this.pollId) || other.pollId == _this.pollId)&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.reminder, _this.reminder) || other.reminder == _this.reminder)&&(identical(other.canceledCount, _this.canceledCount) || other.canceledCount == _this.canceledCount)&&(identical(other.replyPreview, _this.replyPreview) || other.replyPreview == _this.replyPreview)&&const DeepCollectionEquality().equals(other.attachments, _this.attachments)&&(identical(other.playId, _this.playId) || other.playId == _this.playId)&&const DeepCollectionEquality().equals(other.mentions, _this.mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _this.mentionNames)&&(identical(other.mentionsEveryone, _this.mentionsEveryone) || other.mentionsEveryone == _this.mentionsEveryone)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement)&&const DeepCollectionEquality().equals(other.reactions, _this.reactions)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&(identical(other.editedAt, _this.editedAt) || other.editedAt == _this.editedAt)&&(identical(other.deletedReason, _this.deletedReason) || other.deletedReason == _this.deletedReason)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.importedFrom, _this.importedFrom) || other.importedFrom == _this.importedFrom)&&(identical(other.pending, _this.pending) || other.pending == _this.pending));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Message;
-  return Object.hashAll([runtimeType,_this.id,_this.groupId,_this.authorId,_this.authorName,_this.type,_this.text,_this.authorPhotoPath,_this.authorAvatarColor,_this.authorPlayerSummary,_this.replyToId,_this.pollId,_this.eventId,_this.seriesId,_this.reminder,_this.canceledCount,_this.replyPreview,const DeepCollectionEquality().hash(_this.attachments),_this.playId,const DeepCollectionEquality().hash(_this.mentions),const DeepCollectionEquality().hash(_this.mentionNames),_this.mentionsEveryone,_this.announcement,const DeepCollectionEquality().hash(_this.reactions),_this.deletedAt,_this.editedAt,_this.deletedReason,_this.createdAt,_this.importedFrom,_this.pending]);
+  return Object.hashAll([runtimeType,_this.id,_this.groupId,_this.authorId,_this.authorName,_this.type,_this.text,_this.authorPhotoPath,_this.authorAvatarColor,_this.authorPlayerSummary,_this.replyToId,_this.pollId,_this.eventId,_this.seriesId,_this.reminder,_this.canceledCount,_this.replyPreview,const DeepCollectionEquality().hash(_this.attachments),_this.playId,const DeepCollectionEquality().hash(_this.mentions),const DeepCollectionEquality().hash(_this.mentionNames),_this.mentionsEveryone,_this.announcement,const DeepCollectionEquality().hash(_this.reactions),_this.deletedAt,_this.editedAt,_this.deletedReason,_this.hidden,_this.createdAt,_this.importedFrom,_this.pending]);
 }
 
 @override
 String toString() {
   final _this = this as Message;
-  return 'Message(id: ${_this.id}, groupId: ${_this.groupId}, authorId: ${_this.authorId}, authorName: ${_this.authorName}, type: ${_this.type}, text: ${_this.text}, authorPhotoPath: ${_this.authorPhotoPath}, authorAvatarColor: ${_this.authorAvatarColor}, authorPlayerSummary: ${_this.authorPlayerSummary}, replyToId: ${_this.replyToId}, pollId: ${_this.pollId}, eventId: ${_this.eventId}, seriesId: ${_this.seriesId}, reminder: ${_this.reminder}, canceledCount: ${_this.canceledCount}, replyPreview: ${_this.replyPreview}, attachments: ${_this.attachments}, playId: ${_this.playId}, mentions: ${_this.mentions}, mentionNames: ${_this.mentionNames}, mentionsEveryone: ${_this.mentionsEveryone}, announcement: ${_this.announcement}, reactions: ${_this.reactions}, deletedAt: ${_this.deletedAt}, editedAt: ${_this.editedAt}, deletedReason: ${_this.deletedReason}, createdAt: ${_this.createdAt}, importedFrom: ${_this.importedFrom}, pending: ${_this.pending})';
+  return 'Message(id: ${_this.id}, groupId: ${_this.groupId}, authorId: ${_this.authorId}, authorName: ${_this.authorName}, type: ${_this.type}, text: ${_this.text}, authorPhotoPath: ${_this.authorPhotoPath}, authorAvatarColor: ${_this.authorAvatarColor}, authorPlayerSummary: ${_this.authorPlayerSummary}, replyToId: ${_this.replyToId}, pollId: ${_this.pollId}, eventId: ${_this.eventId}, seriesId: ${_this.seriesId}, reminder: ${_this.reminder}, canceledCount: ${_this.canceledCount}, replyPreview: ${_this.replyPreview}, attachments: ${_this.attachments}, playId: ${_this.playId}, mentions: ${_this.mentions}, mentionNames: ${_this.mentionNames}, mentionsEveryone: ${_this.mentionsEveryone}, announcement: ${_this.announcement}, reactions: ${_this.reactions}, deletedAt: ${_this.deletedAt}, editedAt: ${_this.editedAt}, deletedReason: ${_this.deletedReason}, hidden: ${_this.hidden}, createdAt: ${_this.createdAt}, importedFrom: ${_this.importedFrom}, pending: ${_this.pending})';
 }
 
 
@@ -79,7 +82,7 @@ abstract mixin class $MessageCopyWith<$Res>  {
   factory $MessageCopyWith(Message value, $Res Function(Message) _then) = _$MessageCopyWithImpl;
 @useResult
 $Res call({
- String id, GroupId groupId, String authorId, String authorName, MessageType type, String text, String? authorPhotoPath, AvatarColor? authorAvatarColor, String? authorPlayerSummary, String? replyToId, String? pollId, String? eventId, String? seriesId, bool reminder, int canceledCount, ReplyPreview? replyPreview, List<Attachment> attachments, String? playId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement, Map<String, Reaction> reactions, DateTime? deletedAt, DateTime? editedAt, String? deletedReason, DateTime? createdAt, String? importedFrom, bool pending
+ String id, GroupId groupId, String authorId, String authorName, MessageType type, String text, String? authorPhotoPath, AvatarColor? authorAvatarColor, String? authorPlayerSummary, String? replyToId, String? pollId, String? eventId, String? seriesId, bool reminder, int canceledCount, ReplyPreview? replyPreview, List<Attachment> attachments, String? playId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement, Map<String, Reaction> reactions, DateTime? deletedAt, DateTime? editedAt, String? deletedReason, bool hidden, DateTime? createdAt, String? importedFrom, bool pending
 });
 
 
@@ -96,7 +99,7 @@ class _$MessageCopyWithImpl<$Res>
 
 /// Create a copy of Message
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? authorId = null,Object? authorName = null,Object? type = null,Object? text = null,Object? authorPhotoPath = freezed,Object? authorAvatarColor = freezed,Object? authorPlayerSummary = freezed,Object? replyToId = freezed,Object? pollId = freezed,Object? eventId = freezed,Object? seriesId = freezed,Object? reminder = null,Object? canceledCount = null,Object? replyPreview = freezed,Object? attachments = null,Object? playId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,Object? reactions = null,Object? deletedAt = freezed,Object? editedAt = freezed,Object? deletedReason = freezed,Object? createdAt = freezed,Object? importedFrom = freezed,Object? pending = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? authorId = null,Object? authorName = null,Object? type = null,Object? text = null,Object? authorPhotoPath = freezed,Object? authorAvatarColor = freezed,Object? authorPlayerSummary = freezed,Object? replyToId = freezed,Object? pollId = freezed,Object? eventId = freezed,Object? seriesId = freezed,Object? reminder = null,Object? canceledCount = null,Object? replyPreview = freezed,Object? attachments = null,Object? playId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,Object? reactions = null,Object? deletedAt = freezed,Object? editedAt = freezed,Object? deletedReason = freezed,Object? hidden = null,Object? createdAt = freezed,Object? importedFrom = freezed,Object? pending = null,}) {
   return _then(Message(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -124,7 +127,8 @@ as bool,reactions: null == reactions ? _self.reactions : reactions // ignore: ca
 as Map<String, Reaction>,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,editedAt: freezed == editedAt ? _self.editedAt : editedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,deletedReason: freezed == deletedReason ? _self.deletedReason : deletedReason // ignore: cast_nullable_to_non_nullable
-as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as String?,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
+as bool,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,importedFrom: freezed == importedFrom ? _self.importedFrom : importedFrom // ignore: cast_nullable_to_non_nullable
 as String?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -224,10 +228,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String authorId,  String authorName,  MessageType type,  String text,  String? authorPhotoPath,  AvatarColor? authorAvatarColor,  String? authorPlayerSummary,  String? replyToId,  String? pollId,  String? eventId,  String? seriesId,  bool reminder,  int canceledCount,  ReplyPreview? replyPreview,  List<Attachment> attachments,  String? playId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement,  Map<String, Reaction> reactions,  DateTime? deletedAt,  DateTime? editedAt,  String? deletedReason,  DateTime? createdAt,  String? importedFrom,  bool pending)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String authorId,  String authorName,  MessageType type,  String text,  String? authorPhotoPath,  AvatarColor? authorAvatarColor,  String? authorPlayerSummary,  String? replyToId,  String? pollId,  String? eventId,  String? seriesId,  bool reminder,  int canceledCount,  ReplyPreview? replyPreview,  List<Attachment> attachments,  String? playId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement,  Map<String, Reaction> reactions,  DateTime? deletedAt,  DateTime? editedAt,  String? deletedReason,  bool hidden,  DateTime? createdAt,  String? importedFrom,  bool pending)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Message() when $default != null:
-return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.type,_that.text,_that.authorPhotoPath,_that.authorAvatarColor,_that.authorPlayerSummary,_that.replyToId,_that.pollId,_that.eventId,_that.seriesId,_that.reminder,_that.canceledCount,_that.replyPreview,_that.attachments,_that.playId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement,_that.reactions,_that.deletedAt,_that.editedAt,_that.deletedReason,_that.createdAt,_that.importedFrom,_that.pending);case _:
+return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.type,_that.text,_that.authorPhotoPath,_that.authorAvatarColor,_that.authorPlayerSummary,_that.replyToId,_that.pollId,_that.eventId,_that.seriesId,_that.reminder,_that.canceledCount,_that.replyPreview,_that.attachments,_that.playId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement,_that.reactions,_that.deletedAt,_that.editedAt,_that.deletedReason,_that.hidden,_that.createdAt,_that.importedFrom,_that.pending);case _:
   return orElse();
 
 }
@@ -245,10 +249,10 @@ return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.typ
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String authorId,  String authorName,  MessageType type,  String text,  String? authorPhotoPath,  AvatarColor? authorAvatarColor,  String? authorPlayerSummary,  String? replyToId,  String? pollId,  String? eventId,  String? seriesId,  bool reminder,  int canceledCount,  ReplyPreview? replyPreview,  List<Attachment> attachments,  String? playId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement,  Map<String, Reaction> reactions,  DateTime? deletedAt,  DateTime? editedAt,  String? deletedReason,  DateTime? createdAt,  String? importedFrom,  bool pending)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String authorId,  String authorName,  MessageType type,  String text,  String? authorPhotoPath,  AvatarColor? authorAvatarColor,  String? authorPlayerSummary,  String? replyToId,  String? pollId,  String? eventId,  String? seriesId,  bool reminder,  int canceledCount,  ReplyPreview? replyPreview,  List<Attachment> attachments,  String? playId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement,  Map<String, Reaction> reactions,  DateTime? deletedAt,  DateTime? editedAt,  String? deletedReason,  bool hidden,  DateTime? createdAt,  String? importedFrom,  bool pending)  $default,) {final _that = this;
 switch (_that) {
 case _Message():
-return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.type,_that.text,_that.authorPhotoPath,_that.authorAvatarColor,_that.authorPlayerSummary,_that.replyToId,_that.pollId,_that.eventId,_that.seriesId,_that.reminder,_that.canceledCount,_that.replyPreview,_that.attachments,_that.playId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement,_that.reactions,_that.deletedAt,_that.editedAt,_that.deletedReason,_that.createdAt,_that.importedFrom,_that.pending);case _:
+return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.type,_that.text,_that.authorPhotoPath,_that.authorAvatarColor,_that.authorPlayerSummary,_that.replyToId,_that.pollId,_that.eventId,_that.seriesId,_that.reminder,_that.canceledCount,_that.replyPreview,_that.attachments,_that.playId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement,_that.reactions,_that.deletedAt,_that.editedAt,_that.deletedReason,_that.hidden,_that.createdAt,_that.importedFrom,_that.pending);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -265,10 +269,10 @@ return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.typ
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  GroupId groupId,  String authorId,  String authorName,  MessageType type,  String text,  String? authorPhotoPath,  AvatarColor? authorAvatarColor,  String? authorPlayerSummary,  String? replyToId,  String? pollId,  String? eventId,  String? seriesId,  bool reminder,  int canceledCount,  ReplyPreview? replyPreview,  List<Attachment> attachments,  String? playId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement,  Map<String, Reaction> reactions,  DateTime? deletedAt,  DateTime? editedAt,  String? deletedReason,  DateTime? createdAt,  String? importedFrom,  bool pending)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  GroupId groupId,  String authorId,  String authorName,  MessageType type,  String text,  String? authorPhotoPath,  AvatarColor? authorAvatarColor,  String? authorPlayerSummary,  String? replyToId,  String? pollId,  String? eventId,  String? seriesId,  bool reminder,  int canceledCount,  ReplyPreview? replyPreview,  List<Attachment> attachments,  String? playId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement,  Map<String, Reaction> reactions,  DateTime? deletedAt,  DateTime? editedAt,  String? deletedReason,  bool hidden,  DateTime? createdAt,  String? importedFrom,  bool pending)?  $default,) {final _that = this;
 switch (_that) {
 case _Message() when $default != null:
-return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.type,_that.text,_that.authorPhotoPath,_that.authorAvatarColor,_that.authorPlayerSummary,_that.replyToId,_that.pollId,_that.eventId,_that.seriesId,_that.reminder,_that.canceledCount,_that.replyPreview,_that.attachments,_that.playId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement,_that.reactions,_that.deletedAt,_that.editedAt,_that.deletedReason,_that.createdAt,_that.importedFrom,_that.pending);case _:
+return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.type,_that.text,_that.authorPhotoPath,_that.authorAvatarColor,_that.authorPlayerSummary,_that.replyToId,_that.pollId,_that.eventId,_that.seriesId,_that.reminder,_that.canceledCount,_that.replyPreview,_that.attachments,_that.playId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement,_that.reactions,_that.deletedAt,_that.editedAt,_that.deletedReason,_that.hidden,_that.createdAt,_that.importedFrom,_that.pending);case _:
   return null;
 
 }
@@ -280,7 +284,7 @@ return $default(_that.id,_that.groupId,_that.authorId,_that.authorName,_that.typ
 
 
 class _Message extends Message {
-  const _Message({required this.id, required this.groupId, required this.authorId, required this.authorName, required this.type, this.text = '', this.authorPhotoPath, this.authorAvatarColor, this.authorPlayerSummary, this.replyToId, this.pollId, this.eventId, this.seriesId, this.reminder = false, this.canceledCount = 0, this.replyPreview,  List<Attachment> attachments = const <Attachment>[], this.playId,  List<String> mentions = const <String>[],  Map<String, String> mentionNames = const <String, String>{}, this.mentionsEveryone = false, this.announcement = false,  Map<String, Reaction> reactions = const <String, Reaction>{}, this.deletedAt, this.editedAt, this.deletedReason, this.createdAt, this.importedFrom, this.pending = false}): _attachments = attachments,_mentions = mentions,_mentionNames = mentionNames,_reactions = reactions,super._();
+  const _Message({required this.id, required this.groupId, required this.authorId, required this.authorName, required this.type, this.text = '', this.authorPhotoPath, this.authorAvatarColor, this.authorPlayerSummary, this.replyToId, this.pollId, this.eventId, this.seriesId, this.reminder = false, this.canceledCount = 0, this.replyPreview,  List<Attachment> attachments = const <Attachment>[], this.playId,  List<String> mentions = const <String>[],  Map<String, String> mentionNames = const <String, String>{}, this.mentionsEveryone = false, this.announcement = false,  Map<String, Reaction> reactions = const <String, Reaction>{}, this.deletedAt, this.editedAt, this.deletedReason, this.hidden = false, this.createdAt, this.importedFrom, this.pending = false}): _attachments = attachments,_mentions = mentions,_mentionNames = mentionNames,_reactions = reactions,super._();
   
 
 @override final  String id;
@@ -360,6 +364,10 @@ class _Message extends Message {
 /// Who deleted it: the author ("This message was deleted") or an admin
 /// ("Removed by a team admin") (CHAT-8).
 @override final  String? deletedReason;
+/// Hidden by a team admin, or a reminder card that hid itself a day
+/// after its event (#190): kept as it is, left out for members, and
+/// shown to the team's admins and super admins marked hidden.
+@override@JsonKey() final  bool hidden;
 /// When the server stamped it. Null while a sent message is still local.
 /// An imported message keeps the time it was sent in the other app.
 @override final  DateTime? createdAt;
@@ -379,18 +387,18 @@ _$MessageCopyWith<_Message> get copyWith => __$MessageCopyWithImpl<_Message>(thi
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Message&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.authorName, authorName) || other.authorName == authorName)&&(identical(other.type, type) || other.type == type)&&(identical(other.text, text) || other.text == text)&&(identical(other.authorPhotoPath, authorPhotoPath) || other.authorPhotoPath == authorPhotoPath)&&(identical(other.authorAvatarColor, authorAvatarColor) || other.authorAvatarColor == authorAvatarColor)&&(identical(other.authorPlayerSummary, authorPlayerSummary) || other.authorPlayerSummary == authorPlayerSummary)&&(identical(other.replyToId, replyToId) || other.replyToId == replyToId)&&(identical(other.pollId, pollId) || other.pollId == pollId)&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.reminder, reminder) || other.reminder == reminder)&&(identical(other.canceledCount, canceledCount) || other.canceledCount == canceledCount)&&(identical(other.replyPreview, replyPreview) || other.replyPreview == replyPreview)&&const DeepCollectionEquality().equals(other.attachments, _attachments)&&(identical(other.playId, playId) || other.playId == playId)&&const DeepCollectionEquality().equals(other.mentions, _mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _mentionNames)&&(identical(other.mentionsEveryone, mentionsEveryone) || other.mentionsEveryone == mentionsEveryone)&&(identical(other.announcement, announcement) || other.announcement == announcement)&&const DeepCollectionEquality().equals(other.reactions, _reactions)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.deletedReason, deletedReason) || other.deletedReason == deletedReason)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.importedFrom, importedFrom) || other.importedFrom == importedFrom)&&(identical(other.pending, pending) || other.pending == pending));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Message&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.authorName, authorName) || other.authorName == authorName)&&(identical(other.type, type) || other.type == type)&&(identical(other.text, text) || other.text == text)&&(identical(other.authorPhotoPath, authorPhotoPath) || other.authorPhotoPath == authorPhotoPath)&&(identical(other.authorAvatarColor, authorAvatarColor) || other.authorAvatarColor == authorAvatarColor)&&(identical(other.authorPlayerSummary, authorPlayerSummary) || other.authorPlayerSummary == authorPlayerSummary)&&(identical(other.replyToId, replyToId) || other.replyToId == replyToId)&&(identical(other.pollId, pollId) || other.pollId == pollId)&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.reminder, reminder) || other.reminder == reminder)&&(identical(other.canceledCount, canceledCount) || other.canceledCount == canceledCount)&&(identical(other.replyPreview, replyPreview) || other.replyPreview == replyPreview)&&const DeepCollectionEquality().equals(other.attachments, _attachments)&&(identical(other.playId, playId) || other.playId == playId)&&const DeepCollectionEquality().equals(other.mentions, _mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _mentionNames)&&(identical(other.mentionsEveryone, mentionsEveryone) || other.mentionsEveryone == mentionsEveryone)&&(identical(other.announcement, announcement) || other.announcement == announcement)&&const DeepCollectionEquality().equals(other.reactions, _reactions)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.deletedReason, deletedReason) || other.deletedReason == deletedReason)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.importedFrom, importedFrom) || other.importedFrom == importedFrom)&&(identical(other.pending, pending) || other.pending == pending));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,groupId,authorId,authorName,type,text,authorPhotoPath,authorAvatarColor,authorPlayerSummary,replyToId,pollId,eventId,seriesId,reminder,canceledCount,replyPreview,const DeepCollectionEquality().hash(_attachments),playId,const DeepCollectionEquality().hash(_mentions),const DeepCollectionEquality().hash(_mentionNames),mentionsEveryone,announcement,const DeepCollectionEquality().hash(_reactions),deletedAt,editedAt,deletedReason,createdAt,importedFrom,pending]);
+    return Object.hashAll([runtimeType,id,groupId,authorId,authorName,type,text,authorPhotoPath,authorAvatarColor,authorPlayerSummary,replyToId,pollId,eventId,seriesId,reminder,canceledCount,replyPreview,const DeepCollectionEquality().hash(_attachments),playId,const DeepCollectionEquality().hash(_mentions),const DeepCollectionEquality().hash(_mentionNames),mentionsEveryone,announcement,const DeepCollectionEquality().hash(_reactions),deletedAt,editedAt,deletedReason,hidden,createdAt,importedFrom,pending]);
 }
 
 @override
 String toString() {
-    return 'Message(id: $id, groupId: $groupId, authorId: $authorId, authorName: $authorName, type: $type, text: $text, authorPhotoPath: $authorPhotoPath, authorAvatarColor: $authorAvatarColor, authorPlayerSummary: $authorPlayerSummary, replyToId: $replyToId, pollId: $pollId, eventId: $eventId, seriesId: $seriesId, reminder: $reminder, canceledCount: $canceledCount, replyPreview: $replyPreview, attachments: $attachments, playId: $playId, mentions: $mentions, mentionNames: $mentionNames, mentionsEveryone: $mentionsEveryone, announcement: $announcement, reactions: $reactions, deletedAt: $deletedAt, editedAt: $editedAt, deletedReason: $deletedReason, createdAt: $createdAt, importedFrom: $importedFrom, pending: $pending)';
+    return 'Message(id: $id, groupId: $groupId, authorId: $authorId, authorName: $authorName, type: $type, text: $text, authorPhotoPath: $authorPhotoPath, authorAvatarColor: $authorAvatarColor, authorPlayerSummary: $authorPlayerSummary, replyToId: $replyToId, pollId: $pollId, eventId: $eventId, seriesId: $seriesId, reminder: $reminder, canceledCount: $canceledCount, replyPreview: $replyPreview, attachments: $attachments, playId: $playId, mentions: $mentions, mentionNames: $mentionNames, mentionsEveryone: $mentionsEveryone, announcement: $announcement, reactions: $reactions, deletedAt: $deletedAt, editedAt: $editedAt, deletedReason: $deletedReason, hidden: $hidden, createdAt: $createdAt, importedFrom: $importedFrom, pending: $pending)';
 }
 
 
@@ -401,7 +409,7 @@ abstract mixin class _$MessageCopyWith<$Res> implements $MessageCopyWith<$Res> {
   factory _$MessageCopyWith(_Message value, $Res Function(_Message) _then) = __$MessageCopyWithImpl;
 @override @useResult
 $Res call({
- String id, GroupId groupId, String authorId, String authorName, MessageType type, String text, String? authorPhotoPath, AvatarColor? authorAvatarColor, String? authorPlayerSummary, String? replyToId, String? pollId, String? eventId, String? seriesId, bool reminder, int canceledCount, ReplyPreview? replyPreview, List<Attachment> attachments, String? playId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement, Map<String, Reaction> reactions, DateTime? deletedAt, DateTime? editedAt, String? deletedReason, DateTime? createdAt, String? importedFrom, bool pending
+ String id, GroupId groupId, String authorId, String authorName, MessageType type, String text, String? authorPhotoPath, AvatarColor? authorAvatarColor, String? authorPlayerSummary, String? replyToId, String? pollId, String? eventId, String? seriesId, bool reminder, int canceledCount, ReplyPreview? replyPreview, List<Attachment> attachments, String? playId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement, Map<String, Reaction> reactions, DateTime? deletedAt, DateTime? editedAt, String? deletedReason, bool hidden, DateTime? createdAt, String? importedFrom, bool pending
 });
 
 
@@ -418,7 +426,7 @@ class __$MessageCopyWithImpl<$Res>
 
 /// Create a copy of Message
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? authorId = null,Object? authorName = null,Object? type = null,Object? text = null,Object? authorPhotoPath = freezed,Object? authorAvatarColor = freezed,Object? authorPlayerSummary = freezed,Object? replyToId = freezed,Object? pollId = freezed,Object? eventId = freezed,Object? seriesId = freezed,Object? reminder = null,Object? canceledCount = null,Object? replyPreview = freezed,Object? attachments = null,Object? playId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,Object? reactions = null,Object? deletedAt = freezed,Object? editedAt = freezed,Object? deletedReason = freezed,Object? createdAt = freezed,Object? importedFrom = freezed,Object? pending = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? authorId = null,Object? authorName = null,Object? type = null,Object? text = null,Object? authorPhotoPath = freezed,Object? authorAvatarColor = freezed,Object? authorPlayerSummary = freezed,Object? replyToId = freezed,Object? pollId = freezed,Object? eventId = freezed,Object? seriesId = freezed,Object? reminder = null,Object? canceledCount = null,Object? replyPreview = freezed,Object? attachments = null,Object? playId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,Object? reactions = null,Object? deletedAt = freezed,Object? editedAt = freezed,Object? deletedReason = freezed,Object? hidden = null,Object? createdAt = freezed,Object? importedFrom = freezed,Object? pending = null,}) {
   return _then(_Message(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -446,7 +454,8 @@ as bool,reactions: null == reactions ? _self._reactions : reactions // ignore: c
 as Map<String, Reaction>,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,editedAt: freezed == editedAt ? _self.editedAt : editedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,deletedReason: freezed == deletedReason ? _self.deletedReason : deletedReason // ignore: cast_nullable_to_non_nullable
-as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as String?,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
+as bool,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,importedFrom: freezed == importedFrom ? _self.importedFrom : importedFrom // ignore: cast_nullable_to_non_nullable
 as String?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -1036,7 +1045,9 @@ as int,
 /// @nodoc
 mixin _$ReplyPreview {
 
- String get authorName; String get text; MessageType get type; bool get deleted;
+ String get authorName; String get text; MessageType get type; bool get deleted;/// The original is hidden (#190): members see "Original message was
+/// hidden" instead of the quote, and can't jump to it.
+ bool get hidden;
 /// Create a copy of ReplyPreview
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1048,20 +1059,20 @@ $ReplyPreviewCopyWith<ReplyPreview> get copyWith => _$ReplyPreviewCopyWithImpl<R
 @override
 bool operator ==(Object other) {
   final _this = this as ReplyPreview;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReplyPreview&&(identical(other.authorName, _this.authorName) || other.authorName == _this.authorName)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.deleted, _this.deleted) || other.deleted == _this.deleted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReplyPreview&&(identical(other.authorName, _this.authorName) || other.authorName == _this.authorName)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.deleted, _this.deleted) || other.deleted == _this.deleted)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ReplyPreview;
-  return Object.hash(runtimeType,_this.authorName,_this.text,_this.type,_this.deleted);
+  return Object.hash(runtimeType,_this.authorName,_this.text,_this.type,_this.deleted,_this.hidden);
 }
 
 @override
 String toString() {
   final _this = this as ReplyPreview;
-  return 'ReplyPreview(authorName: ${_this.authorName}, text: ${_this.text}, type: ${_this.type}, deleted: ${_this.deleted})';
+  return 'ReplyPreview(authorName: ${_this.authorName}, text: ${_this.text}, type: ${_this.type}, deleted: ${_this.deleted}, hidden: ${_this.hidden})';
 }
 
 
@@ -1072,7 +1083,7 @@ abstract mixin class $ReplyPreviewCopyWith<$Res>  {
   factory $ReplyPreviewCopyWith(ReplyPreview value, $Res Function(ReplyPreview) _then) = _$ReplyPreviewCopyWithImpl;
 @useResult
 $Res call({
- String authorName, String text, MessageType type, bool deleted
+ String authorName, String text, MessageType type, bool deleted, bool hidden
 });
 
 
@@ -1089,12 +1100,13 @@ class _$ReplyPreviewCopyWithImpl<$Res>
 
 /// Create a copy of ReplyPreview
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? authorName = null,Object? text = null,Object? type = null,Object? deleted = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? authorName = null,Object? text = null,Object? type = null,Object? deleted = null,Object? hidden = null,}) {
   return _then(ReplyPreview(
 authorName: null == authorName ? _self.authorName : authorName // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as MessageType,deleted: null == deleted ? _self.deleted : deleted // ignore: cast_nullable_to_non_nullable
+as bool,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1180,10 +1192,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String authorName,  String text,  MessageType type,  bool deleted)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String authorName,  String text,  MessageType type,  bool deleted,  bool hidden)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ReplyPreview() when $default != null:
-return $default(_that.authorName,_that.text,_that.type,_that.deleted);case _:
+return $default(_that.authorName,_that.text,_that.type,_that.deleted,_that.hidden);case _:
   return orElse();
 
 }
@@ -1201,10 +1213,10 @@ return $default(_that.authorName,_that.text,_that.type,_that.deleted);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String authorName,  String text,  MessageType type,  bool deleted)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String authorName,  String text,  MessageType type,  bool deleted,  bool hidden)  $default,) {final _that = this;
 switch (_that) {
 case _ReplyPreview():
-return $default(_that.authorName,_that.text,_that.type,_that.deleted);case _:
+return $default(_that.authorName,_that.text,_that.type,_that.deleted,_that.hidden);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1221,10 +1233,10 @@ return $default(_that.authorName,_that.text,_that.type,_that.deleted);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String authorName,  String text,  MessageType type,  bool deleted)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String authorName,  String text,  MessageType type,  bool deleted,  bool hidden)?  $default,) {final _that = this;
 switch (_that) {
 case _ReplyPreview() when $default != null:
-return $default(_that.authorName,_that.text,_that.type,_that.deleted);case _:
+return $default(_that.authorName,_that.text,_that.type,_that.deleted,_that.hidden);case _:
   return null;
 
 }
@@ -1236,13 +1248,16 @@ return $default(_that.authorName,_that.text,_that.type,_that.deleted);case _:
 
 
 class _ReplyPreview implements ReplyPreview {
-  const _ReplyPreview({required this.authorName, required this.text, this.type = MessageType.text, this.deleted = false});
+  const _ReplyPreview({required this.authorName, required this.text, this.type = MessageType.text, this.deleted = false, this.hidden = false});
   
 
 @override final  String authorName;
 @override final  String text;
 @override@JsonKey() final  MessageType type;
 @override@JsonKey() final  bool deleted;
+/// The original is hidden (#190): members see "Original message was
+/// hidden" instead of the quote, and can't jump to it.
+@override@JsonKey() final  bool hidden;
 
 /// Create a copy of ReplyPreview
 /// with the given fields replaced by the non-null parameter values.
@@ -1254,18 +1269,18 @@ _$ReplyPreviewCopyWith<_ReplyPreview> get copyWith => __$ReplyPreviewCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReplyPreview&&(identical(other.authorName, authorName) || other.authorName == authorName)&&(identical(other.text, text) || other.text == text)&&(identical(other.type, type) || other.type == type)&&(identical(other.deleted, deleted) || other.deleted == deleted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReplyPreview&&(identical(other.authorName, authorName) || other.authorName == authorName)&&(identical(other.text, text) || other.text == text)&&(identical(other.type, type) || other.type == type)&&(identical(other.deleted, deleted) || other.deleted == deleted)&&(identical(other.hidden, hidden) || other.hidden == hidden));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,authorName,text,type,deleted);
+    return Object.hash(runtimeType,authorName,text,type,deleted,hidden);
 }
 
 @override
 String toString() {
-    return 'ReplyPreview(authorName: $authorName, text: $text, type: $type, deleted: $deleted)';
+    return 'ReplyPreview(authorName: $authorName, text: $text, type: $type, deleted: $deleted, hidden: $hidden)';
 }
 
 
@@ -1276,7 +1291,7 @@ abstract mixin class _$ReplyPreviewCopyWith<$Res> implements $ReplyPreviewCopyWi
   factory _$ReplyPreviewCopyWith(_ReplyPreview value, $Res Function(_ReplyPreview) _then) = __$ReplyPreviewCopyWithImpl;
 @override @useResult
 $Res call({
- String authorName, String text, MessageType type, bool deleted
+ String authorName, String text, MessageType type, bool deleted, bool hidden
 });
 
 
@@ -1293,12 +1308,13 @@ class __$ReplyPreviewCopyWithImpl<$Res>
 
 /// Create a copy of ReplyPreview
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? authorName = null,Object? text = null,Object? type = null,Object? deleted = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? authorName = null,Object? text = null,Object? type = null,Object? deleted = null,Object? hidden = null,}) {
   return _then(_ReplyPreview(
 authorName: null == authorName ? _self.authorName : authorName // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as MessageType,deleted: null == deleted ? _self.deleted : deleted // ignore: cast_nullable_to_non_nullable
+as bool,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

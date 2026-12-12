@@ -467,6 +467,103 @@ void main() {
     );
   });
 
+  test('unread counts leave out hidden messages for a member (#190)', () async {
+    final since = DateTime.utc(2026, 10, 2);
+    final batch = db.batch();
+    // 150 since the marker: every third one hidden, and Pat's blocked.
+    for (var i = 0; i < 150; i++) {
+      batch.set(db.doc('messages/m$i'), {
+        'groupId': 'g1',
+        'type': 'text',
+        'authorId': i < 10 ? 'pat' : 'sam',
+        'text': 'Message $i',
+        if (i % 3 == 0) 'hidden': true,
+        'createdAt': Timestamp.fromDate(since.add(Duration(minutes: i + 1))),
+      });
+    }
+    await batch.commit();
+    // 100 shown: the cap still, counted again past it.
+    expect(await repo.countUnread(_g, since, skipHidden: true), 100);
+    final late = since.add(const Duration(minutes: 90));
+    // From the 91st: 60 messages, 20 hidden.
+    expect(await repo.countUnread(_g, late), 60);
+    expect(await repo.countUnread(_g, late, skipHidden: true), 40);
+    // Blocked and hidden together: Pat's are all before the 11th.
+    expect(
+      await repo.countUnread(_g, late, skipAuthors: {'pat'}, skipHidden: true),
+      40,
+    );
+    final early = since.add(const Duration(minutes: 140));
+    // From the 141st: 10, of which 3 are hidden (141, 144, 147).
+    expect(await repo.countUnread(_g, early, skipHidden: true), 7);
+  });
+
+  test('reads a hidden message and a quote of one (#190)', () async {
+    await db.doc('messages/h1').set({
+      'groupId': 'g1',
+      'authorId': 'sam',
+      'authorName': 'Sam',
+      'type': 'event',
+      'eventId': 'e1',
+      'reminder': true,
+      'text': 'Practice',
+      'hidden': true,
+      'createdAt': Timestamp.fromDate(DateTime.utc(2026, 10, 1, 12)),
+    });
+    await db.doc('messages/r1').set({
+      'groupId': 'g1',
+      'authorId': 'pat',
+      'authorName': 'Pat',
+      'type': 'text',
+      'text': 'On my way',
+      'replyToId': 'h1',
+      'replyPreview': {
+        'authorName': 'Sam',
+        'text': 'Practice',
+        'type': 'event',
+        'deleted': false,
+        'hidden': true,
+      },
+      'createdAt': Timestamp.fromDate(DateTime.utc(2026, 10, 1, 13)),
+    });
+    final page = await repo.watchNewest(_g, limit: 5).first;
+    final [reply, card] = page.messages;
+    expect(card.hidden, isTrue);
+    expect(card.reminder, isTrue);
+    expect(reply.hidden, isFalse);
+    expect(reply.replyPreview!.hidden, isTrue);
+    expect(reply.replyPreview!.text, 'Practice');
+  });
+
+  test('hides through hideMessage, mapping refusals (#190)', () async {
+    await repo.setHidden('m1', hidden: true);
+    expect(functions.lastData('hideMessage'), {
+      'messageId': 'm1',
+      'hidden': true,
+    });
+    await repo.setHidden('m1', hidden: false);
+    expect(functions.lastData('hideMessage'), {
+      'messageId': 'm1',
+      'hidden': false,
+    });
+    functions.fail('hideMessage', 'failed-precondition', 'not-hideable');
+    await expectLater(
+      repo.setHidden('m2', hidden: true),
+      throwsA(
+        isA<InvalidInput>().having((e) => e.message, 'message', 'not-hideable'),
+      ),
+    );
+    for (final (code, type) in [
+      ('permission-denied', isA<PermissionDenied>()),
+      ('not-found', isA<NotFound>()),
+      ('unavailable', isA<Offline>()),
+      ('internal', isA<UnknownFailure>()),
+    ]) {
+      functions.fail('hideMessage', code);
+      await expectLater(repo.setHidden('m1', hidden: true), throwsA(type));
+    }
+  });
+
   test("a watched message is null when it's gone or another team's", () async {
     expect(await repo.watchMessage(_g, 'nope').first, isNull);
     await db.doc('messages/x1').set({

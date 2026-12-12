@@ -82,6 +82,11 @@ abstract class Message with _$Message {
     /// ("Removed by a team admin") (CHAT-8).
     String? deletedReason,
 
+    /// Hidden by a team admin, or a reminder card that hid itself a day
+    /// after its event (#190): kept as it is, left out for members, and
+    /// shown to the team's admins and super admins marked hidden.
+    @Default(false) bool hidden,
+
     /// When the server stamped it. Null while a sent message is still local.
     /// An imported message keeps the time it was sent in the other app.
     DateTime? createdAt,
@@ -166,5 +171,9 @@ abstract class ReplyPreview with _$ReplyPreview {
     required String text,
     @Default(MessageType.text) MessageType type,
     @Default(false) bool deleted,
+
+    /// The original is hidden (#190): members see "Original message was
+    /// hidden" instead of the quote, and can't jump to it.
+    @Default(false) bool hidden,
   }) = _ReplyPreview;
 }

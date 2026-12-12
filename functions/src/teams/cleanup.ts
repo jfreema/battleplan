@@ -7,6 +7,7 @@ import { pruneDevices } from '../notify/service.js';
 import { prunePlayShares } from '../plays/service.js';
 import { remindOpenReports } from '../safety/alerts.js';
 import {
+  armOldReminderCards,
   fillDuesUnpaid,
   fillProfilePhones,
   moveSharedContacts,
@@ -42,7 +43,8 @@ const STEPS: CleanupSteps = {
   remindOpenReports: () => remindOpenReports(),
   // #48: old teams' default reminders off; #45: shared contacts off
   // memberships; #101: "Someone joined" lines named; #157: shared phones
-  // on profiles; DUES-6: unpaid dues on the Ledger. Each is a no-op after
+  // on profiles; DUES-6: unpaid dues on the Ledger; #190: old reminder
+  // cards get a time to hide. Each is a no-op after
   // its first night, and one failing doesn't stop the next.
   runMigrations: async () => {
     let changed = 0;
@@ -52,6 +54,7 @@ const STEPS: CleanupSteps = {
       async () => (await nameOldJoinLines()) ?? 0,
       async () => (await fillProfilePhones()) ?? 0,
       async () => (await fillDuesUnpaid()) ?? 0,
+      async () => (await armOldReminderCards()) ?? 0,
     ];
     for (const run of runs) {
       try {

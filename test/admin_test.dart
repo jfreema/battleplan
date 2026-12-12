@@ -930,6 +930,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(admin.calls.last, 'team t1 ledgerEnabled=true');
 
+      // Hide past event reminders turned off (#190).
+      final hide = find.widgetWithText(
+        SwitchListTile,
+        'Hide past event reminders',
+      );
+      await tester.ensureVisible(hide);
+      await tester.tap(hide);
+      await tester.pumpAndSettle();
+      expect(admin.calls.last, 'team t1 hidePastReminders=false');
+
       // Nothing was written to the team directly, which the rules refuse.
       expect(groups.updates, isEmpty);
       expect(groups.savedTheme, isNull);

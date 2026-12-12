@@ -10,7 +10,7 @@ import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { openDirectChat as open } from '../teams/direct.js';
-import { eraseMessage, setPinned } from './service.js';
+import { eraseMessage, setMessageHidden, setPinned } from './service.js';
 
 /**
  * Opens the caller's direct conversation with someone (CHAT-19), making it
@@ -74,8 +74,9 @@ export const deleteMessage = onCall(async (request) => {
  * Pins or unpins a message on the bar at the top of the chat (CHAT-15):
  * team admins, and super admins. Up to Limits.pinnedMessagesMax are pinned
  * at once; one more is refused with `too-many-pins`. Deleted messages and
- * system lines can't be pinned, but either can be unpinned. Not on a
- * suspended or archived team (requireTeamAdmin). Each change is audited.
+ * system lines can't be pinned, nor hidden ones (#190), but any can be
+ * unpinned. Not on a suspended or archived team (requireTeamAdmin). Each
+ * change is audited.
  */
 export const pinMessage = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -87,13 +88,49 @@ export const pinMessage = onCall(async (request) => {
   if (!message.exists) throw new HttpsError('not-found', 'No such message.');
   const groupId = message.get('groupId') as string;
   await requireTeamAdmin(groupId, uid, request.auth?.token.superAdmin === true);
-  if (pinned && (message.get('deletedAt') || message.get('type') === 'system')) {
+  // A hidden message (#190) isn't pinned either: members would see it on
+  // the bar. Unhide it first.
+  if (
+    pinned &&
+    (message.get('deletedAt') || message.get('type') === 'system' || message.get('hidden') === true)
+  ) {
     throw new HttpsError('failed-precondition', 'not-pinnable');
   }
   if (await setPinned(groupId, messageId, pinned)) {
     await audit({
       actorId: uid,
       action: pinned ? 'pinMessage' : 'unpinMessage',
+      groupId,
+      targetType: 'message',
+      targetId: messageId,
+      before: { authorId: message.get('authorId'), type: message.get('type') },
+    });
+  }
+  return { ok: true };
+});
+
+/**
+ * Hides or shows a message in a team's chat (#190): team admins, and super
+ * admins. A hidden message is kept as it is; members' apps leave it out,
+ * and its admins see it marked hidden, with Unhide. Not in a direct
+ * conversation (no admins there), nor on a suspended or archived team
+ * (requireTeamAdmin). System lines and deleted messages can't be hidden
+ * (`not-hideable`). Each change is audited.
+ */
+export const hideMessage = onCall(async (request) => {
+  const uid = requireAuth(request);
+  const { messageId, hidden } = parse(
+    z.object({ messageId: z.string().min(1).max(64), hidden: z.boolean() }),
+    request.data,
+  );
+  const message = await db().collection(Collections.messages).doc(messageId).get();
+  if (!message.exists) throw new HttpsError('not-found', 'No such message.');
+  const groupId = message.get('groupId') as string;
+  await requireTeamAdmin(groupId, uid, request.auth?.token.superAdmin === true);
+  if (await setMessageHidden(messageId, hidden, uid)) {
+    await audit({
+      actorId: uid,
+      action: hidden ? 'hideMessage' : 'unhideMessage',
       groupId,
       targetType: 'message',
       targetId: messageId,

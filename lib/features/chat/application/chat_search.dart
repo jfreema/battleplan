@@ -40,8 +40,9 @@ abstract class ChatSearchState with _$ChatSearchState {
   bool get searched => terms.isNotEmpty;
 }
 
-/// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-/// messages from people I blocked (SAFE-2). Kept while the app runs, so
+/// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+/// messages from people I blocked (SAFE-2), and for members hidden ones
+/// (#190). Kept while the app runs, so
 /// coming back to search from a result finds it as it was left.
 @Riverpod(keepAlive: true)
 class ChatSearch extends _$ChatSearch {
@@ -94,6 +95,8 @@ class ChatSearch extends _$ChatSearch {
     try {
       final repository = ref.read(messageRepositoryProvider);
       final blocked = ref.read(blockedIdsProvider);
+      // Hidden messages (#190) only for those who see them in the chat.
+      final seesHidden = ref.read(seesHiddenMessagesProvider(groupId));
       final found = <Message>[];
       var next = _next;
       var end = false;
@@ -110,7 +113,10 @@ class ChatSearch extends _$ChatSearch {
         fromCache = fromCache || page.fromCache;
         found.addAll(
           page.messages.where(
-            (m) => !m.isSystem && !blocked.contains(m.authorId),
+            (m) =>
+                !m.isSystem &&
+                !blocked.contains(m.authorId) &&
+                shownInChat(m, seesHidden: seesHidden),
           ),
         );
       }

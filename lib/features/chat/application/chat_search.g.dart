@@ -8,20 +8,23 @@ part of 'chat_search.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-/// messages from people I blocked (SAFE-2). Kept while the app runs, so
+/// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+/// messages from people I blocked (SAFE-2), and for members hidden ones
+/// (#190). Kept while the app runs, so
 /// coming back to search from a result finds it as it was left.
 
 @ProviderFor(ChatSearch)
 final chatSearchProvider = ChatSearchFamily._();
 
-/// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-/// messages from people I blocked (SAFE-2). Kept while the app runs, so
+/// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+/// messages from people I blocked (SAFE-2), and for members hidden ones
+/// (#190). Kept while the app runs, so
 /// coming back to search from a result finds it as it was left.
 final class ChatSearchProvider
     extends $NotifierProvider<ChatSearch, ChatSearchState> {
-  /// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-  /// messages from people I blocked (SAFE-2). Kept while the app runs, so
+  /// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+  /// messages from people I blocked (SAFE-2), and for members hidden ones
+  /// (#190). Kept while the app runs, so
   /// coming back to search from a result finds it as it was left.
   ChatSearchProvider._({
     required ChatSearchFamily super.from,
@@ -67,10 +70,11 @@ final class ChatSearchProvider
   }
 }
 
-String _$chatSearchHash() => r'8db43c22a6ded2597e631e84846131164cc34c00';
+String _$chatSearchHash() => r'572f7b7382b67325b58e5a956843002e7cc96230';
 
-/// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-/// messages from people I blocked (SAFE-2). Kept while the app runs, so
+/// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+/// messages from people I blocked (SAFE-2), and for members hidden ones
+/// (#190). Kept while the app runs, so
 /// coming back to search from a result finds it as it was left.
 
 final class ChatSearchFamily extends $Family
@@ -91,8 +95,9 @@ final class ChatSearchFamily extends $Family
         isAutoDispose: false,
       );
 
-  /// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-  /// messages from people I blocked (SAFE-2). Kept while the app runs, so
+  /// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+  /// messages from people I blocked (SAFE-2), and for members hidden ones
+  /// (#190). Kept while the app runs, so
   /// coming back to search from a result finds it as it was left.
 
   ChatSearchProvider call(GroupId groupId) =>
@@ -102,8 +107,9 @@ final class ChatSearchFamily extends $Family
   String toString() => r'chatSearchProvider';
 }
 
-/// A chat's search (CHAT-20), a page at a time, leaving out system lines and
-/// messages from people I blocked (SAFE-2). Kept while the app runs, so
+/// A chat's search (CHAT-20), a page at a time, leaving out system lines,
+/// messages from people I blocked (SAFE-2), and for members hidden ones
+/// (#190). Kept while the app runs, so
 /// coming back to search from a result finds it as it was left.
 
 abstract class _$ChatSearch extends $Notifier<ChatSearchState> {

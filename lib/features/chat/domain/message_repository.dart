@@ -85,6 +85,12 @@ abstract interface class MessageRepository {
   /// when the bar is full.
   Future<void> setPinned(String messageId, {required bool pinned});
 
+  /// Hides or shows a message through the `hideMessage` callable (#190):
+  /// team admins and super admins. Hidden, it's kept as it is and left out
+  /// for members. Throws `InvalidInput('not-hideable')` for a system line
+  /// or a deleted message.
+  Future<void> setHidden(String messageId, {required bool hidden});
+
   /// Uploads up to 10 photos for a new message (CHAT-3). [onProgress] gets
   /// 0 to 1 as bytes upload. Needs a connection; photos don't queue offline
   /// (CHAT-4).
@@ -139,13 +145,15 @@ abstract interface class MessageRepository {
   Future<Uint8List?> attachmentBytes(String path);
 
   /// How many messages arrived after [since], up to [cap] (CHAT-9): people's
-  /// messages, not system lines ("Sam joined"), and not from [skipAuthors]
-  /// (people I blocked, CHAT-12). Aggregate reads, not one per message.
+  /// messages, not system lines ("Sam joined"), not from [skipAuthors]
+  /// (people I blocked, CHAT-12), and with [skipHidden] not hidden ones
+  /// (#190). Aggregate reads, not one per message.
   Future<int> countUnread(
     GroupId groupId,
     DateTime since, {
     int cap = 100,
     Set<String> skipAuthors = const {},
+    bool skipHidden = false,
   });
 
   /// Deletes a message through the `deleteMessage` callable (CHAT-8): the

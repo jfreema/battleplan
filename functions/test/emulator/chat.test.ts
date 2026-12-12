@@ -2,7 +2,7 @@
 // team switcher's preview after a message is erased, and the quotes,
 // previews, and notification-center items naming someone who deleted their
 // account, and a report's copy of what was reported once a team admin
-// resolves it. Runs against the Auth, Firestore, and Storage emulators with
+// resolves it. And pinning (CHAT-15) and hiding (#190). Runs against the Auth, Firestore, and Storage emulators with
 // FCM faked:
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
@@ -16,7 +16,7 @@ import {
   removeAttachment,
 } from '../../src/chat/service.js';
 import { clearPendingMemberships } from '../../src/accounts/service.js';
-import { pinMessage } from '../../src/chat/handlers.js';
+import { hideMessage, pinMessage } from '../../src/chat/handlers.js';
 import { resolveReport } from '../../src/safety/handlers.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
@@ -288,5 +288,93 @@ describe('pinning messages (CHAT-15)', () => {
     await db().collection(Collections.groups).doc(G).update({ archivedAt: null });
     await pin('boss', 'm1', true, { superAdmin: true });
     expect(await pins()).toEqual(['m1']);
+  });
+});
+
+describe('hiding messages (#190)', () => {
+  type CallRequest = Parameters<typeof hideMessage.run>[0];
+  const call = (uid: string, data: object, token: object = {}) =>
+    ({ data, auth: { uid, token }, rawRequest: {} }) as unknown as CallRequest;
+  const hide = (uid: string, messageId: string, hidden = true, token: object = {}) =>
+    hideMessage.run(call(uid, { messageId, hidden }, token));
+  const pin = (uid: string, messageId: string) =>
+    pinMessage.run(call(uid, { messageId, pinned: true }) as unknown as Parameters<typeof pinMessage.run>[0]);
+  const doc = async (id: string) => (await messages().doc(id).get()).data() ?? {};
+  const group = async () => (await db().collection(Collections.groups).doc(G).get()).data() ?? {};
+
+  beforeEach(async () => {
+    await message('m1', 1, { text: 'Field 3 is open' });
+    await reply('r1', 2, 'm1', { text: 'Field 3 is open' });
+    await message('m2', 3, { text: 'Carpool from the school' });
+  });
+
+  it('team admins hide a message, kept as it was, and show it again; each change is audited', async () => {
+    await pin('pat', 'm2');
+    await hide('pat', 'm2');
+    const hidden = await doc('m2');
+    expect(hidden).toMatchObject({ hidden: true, hiddenBy: 'pat', text: 'Carpool from the school' });
+    expect(hidden.hiddenAt).toBeInstanceOf(Timestamp);
+    // Off the pinned bar, and the switcher's preview is the newest shown.
+    expect((await group()).pinnedMessageIds).toEqual([]);
+    expect(await preview()).toEqual({ authorName: 'Pat Lee', text: 'Message r1', type: 'text' });
+    expect((await group()).lastHiddenAt).toEqual(at(3));
+    // Hiding again changes nothing, and isn't audited.
+    await hide('pat', 'm2');
+    // A hidden message can't be pinned; shown again, it can.
+    await expect(pin('pat', 'm2')).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-pinnable' });
+    await hide('pat', 'm2', false);
+    const shown = await doc('m2');
+    for (const field of ['hidden', 'hiddenAt', 'hiddenBy', 'hideAt']) expect(shown).not.toHaveProperty(field);
+    expect(await preview()).toEqual({ authorName: 'Sam Rivera', text: 'Carpool from the school', type: 'text' });
+    // lastHiddenAt stays: it only says when the newest hide was.
+    expect((await group()).lastHiddenAt).toEqual(at(3));
+    await pin('pat', 'm2');
+    const audited = await db().collection(Collections.auditLogs).where('actorId', '==', 'pat').get();
+    expect(audited.docs.map((d) => `${d.get('action')} ${d.get('targetId')}`).sort()).toEqual([
+      'hideMessage m2',
+      'pinMessage m2',
+      'pinMessage m2',
+      'unhideMessage m2',
+    ]);
+  });
+
+  it('marks the quotes on replies to it, and takes the mark off again', async () => {
+    await hide('pat', 'm1');
+    expect((await doc('r1')).replyPreview).toMatchObject({ hidden: true, text: 'Field 3 is open', deleted: false });
+    await hide('pat', 'm1', false);
+    expect((await doc('r1')).replyPreview).not.toHaveProperty('hidden');
+  });
+
+  it('an admin unhiding a reminder keeps it from hiding itself again', async () => {
+    await message('c1', 4, { type: 'event', eventId: 'e1', reminder: true, hideAt: at(30) });
+    await hide('pat', 'c1');
+    expect(await doc('c1')).not.toHaveProperty('hideAt');
+    await hide('pat', 'c1', false);
+    expect(await doc('c1')).not.toHaveProperty('hideAt');
+  });
+
+  it('members, other teams, direct conversations, system lines, and deleted messages are refused', async () => {
+    await expect(hide('sam', 'm1')).rejects.toMatchObject({ code: 'permission-denied' });
+    await message('h1', 5, {}, H);
+    await db().collection(Collections.groupMembers).doc(groupMemberId(H, 'pat')).delete();
+    await expect(hide('pat', 'h1')).rejects.toMatchObject({ code: 'permission-denied' });
+    await message('sys', 6, { type: 'system', authorId: 'system' });
+    await expect(hide('pat', 'sys')).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-hideable' });
+    await eraseMessage('m2', 'sam', 'author');
+    await expect(hide('pat', 'm2')).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-hideable' });
+    await expect(hide('pat', 'nope')).rejects.toMatchObject({ code: 'not-found' });
+    await db().collection(Collections.groups).doc(H).update({ kind: 'direct' });
+    await db().collection(Collections.groupMembers).doc(groupMemberId(H, 'pat')).set({ groupId: H, uid: 'pat', role: 'owner' });
+    // A direct conversation has no admins: no such team.
+    await expect(hide('pat', 'h1')).rejects.toMatchObject({ code: 'not-found' });
+    expect(await doc('m1')).not.toHaveProperty('hidden');
+  });
+
+  it('archived teams are read-only; super admins hide on any open team', async () => {
+    await db().collection(Collections.groups).doc(G).update({ archivedAt: Timestamp.now() });
+    await expect(hide('pat', 'm1')).rejects.toMatchObject({ code: 'failed-precondition', message: 'team-archived' });
+    await db().collection(Collections.groups).doc(G).update({ archivedAt: null });
+    await hide('boss', 'm1', true, { superAdmin: true });
+    expect(await doc('m1')).toMatchObject({ hidden: true, hiddenBy: 'boss' });
   });
 });

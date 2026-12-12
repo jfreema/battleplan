@@ -243,6 +243,28 @@ class PhotoTray extends _$PhotoTray {
   }
 }
 
+/// Whether I see [groupId]'s hidden messages (#190): its admins and super
+/// admins do, marked hidden, with Unhide; members don't see them at all.
+/// Nobody does in a direct conversation, which has no admins.
+@riverpod
+bool seesHiddenMessages(Ref ref, GroupId groupId) {
+  if (ref.watch(
+    groupProvider(groupId).select((g) => g.value?.isDirect ?? false),
+  )) {
+    return false;
+  }
+  return ref.watch(
+        authUserProvider.select((a) => a.value?.isSuperAdmin ?? false),
+      ) ||
+      ref.watch(
+        myMembershipProvider(groupId).select((m) => m?.isAdmin ?? false),
+      );
+}
+
+/// Whether [m] shows in the chat for someone who [seesHidden] (#190).
+bool shownInChat(Message m, {required bool seesHidden}) =>
+    seesHidden || !m.hidden;
+
 /// A team's unread message count for the switcher and the Chat tab, up to
 /// 100 (CHAT-9). It only queries when the team's last message is newer
 /// than the person's read marker, so a read team costs nothing.
@@ -258,12 +280,22 @@ Future<int> unreadCount(Ref ref, GroupId groupId) async {
   // Messages from people I blocked are collapsed, so they don't count
   // (CHAT-12); nor do system lines like "Sam joined".
   final blocked = ref.watch(blockedIdsProvider);
+  // Nor, for a member, hidden ones (#190), which their chat leaves out:
+  // counted only when one hidden may be after my marker, which is rare.
+  final lastHidden = ref.watch(
+    groupProvider(groupId).select((g) => g.value?.lastHiddenAt),
+  );
+  final skipHidden =
+      lastHidden != null &&
+      (read == null || lastHidden.isAfter(read)) &&
+      !ref.watch(seesHiddenMessagesProvider(groupId));
   return await ref
       .read(messageRepositoryProvider)
       .countUnread(
         groupId,
         read ?? DateTime.fromMillisecondsSinceEpoch(0),
         skipAuthors: blocked,
+        skipHidden: skipHidden,
       );
 }
 
@@ -278,7 +310,8 @@ Future<String?> attachmentUrl(Ref ref, String path) =>
 /// One team's chat: the live newest page plus any older pages loaded by
 /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
 /// of the live page as new ones arrive are kept, so no gap opens between
-/// the live page and the older ones.
+/// the live page and the older ones. Hidden messages (#190) are left out
+/// for anyone but the team's admins and super admins.
 @riverpod
 class ChatMessages extends _$ChatMessages {
   final Map<String, Message> _known = {};
@@ -308,8 +341,17 @@ class ChatMessages extends _$ChatMessages {
   Future<void> _sendQueue = Future.value();
   DateTime _lastSend = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Whether hidden messages show (#190): the team's admins. Listened to,
+  /// not watched, so becoming an admin shows them without starting over.
+  bool _seesHidden = false;
+
   @override
   ChatState build(GroupId groupId) {
+    _seesHidden = ref.listen(seesHiddenMessagesProvider(groupId), (_, sees) {
+      if (sees == _seesHidden) return;
+      _seesHidden = sees;
+      if (!state.loading) _publish();
+    }).read();
     final saved = ref.read(chatQueueStoreProvider).load(groupId);
     _restore = saved.isEmpty ? null : saved;
     final sub = ref
@@ -518,13 +560,16 @@ class ChatMessages extends _$ChatMessages {
   }
 
   void _publish({bool? loadingOlder, bool? reachedStart}) {
-    final sorted = _known.values.toList()
-      ..sort((a, b) {
-        final at = a.createdAt;
-        final bt = b.createdAt;
-        if (at == null || bt == null) return at == null ? -1 : 1;
-        return bt.compareTo(at);
-      });
+    final sorted =
+        [
+          for (final m in _known.values)
+            if (shownInChat(m, seesHidden: _seesHidden)) m,
+        ]..sort((a, b) {
+          final at = a.createdAt;
+          final bt = b.createdAt;
+          if (at == null || bt == null) return at == null ? -1 : 1;
+          return bt.compareTo(at);
+        });
     state = state.copyWith(
       messages: sorted,
       loading: false,
@@ -856,12 +901,19 @@ class ChatMessages extends _$ChatMessages {
       await loadNewer();
     }
     for (var i = 0; i < maxPages; i++) {
-      if (_known.containsKey(messageId)) return true;
+      if (_known.containsKey(messageId)) return _shows(messageId);
       if (state.reachedStart) return false;
       await loadOlder();
     }
-    return _known.containsKey(messageId);
+    return _shows(messageId);
   }
+
+  /// Whether [messageId] is loaded and shows: a hidden one, for a member,
+  /// is there but not to be scrolled to (#190).
+  bool _shows(String messageId) => switch (_known[messageId]) {
+    final m? => shownInChat(m, seesHidden: _seesHidden),
+    null => false,
+  };
 
   /// Deletes a message for everyone (CHAT-8).
   Future<void> delete(Message message) =>
@@ -888,7 +940,11 @@ class ChatMessages extends _$ChatMessages {
     // a gap below, the newest message isn't the last one: say so exactly.
     final partial = upTo != null && upTo.isBefore(newestAt) ? upTo : null;
     final read = ref.read(myMembershipProvider(groupId))?.lastReadAt;
-    if (read != null && !(partial ?? newestAt).isAfter(read)) return;
+    // All of it reaches the team's last message, which may be one hidden
+    // from me (#190), so the switcher's dot goes when I've read the rest.
+    final last = ref.read(groupProvider(groupId)).value?.lastMessageAt;
+    final all = last != null && last.isAfter(newestAt) ? last : newestAt;
+    if (read != null && !(partial ?? all).isAfter(read)) return;
     final since = DateTime.now().difference(_lastMarked);
     if (since < readMarkerSpacing) {
       // Try again once the time is up, so the last message counts.
@@ -921,6 +977,10 @@ class ChatMessages extends _$ChatMessages {
   /// Pins or unpins a message on the bar at the top (CHAT-15). Admins.
   Future<void> setPinned(Message message, {required bool pinned}) =>
       ref.read(messageRepositoryProvider).setPinned(message.id, pinned: pinned);
+
+  /// Hides a message from members, or shows it again (#190). Admins.
+  Future<void> setHidden(Message message, {required bool hidden}) =>
+      ref.read(messageRepositoryProvider).setHidden(message.id, hidden: hidden);
 }
 
 /// A pinned message, live, for the bar at the top of the chat (CHAT-15).
@@ -990,8 +1050,8 @@ abstract class TeamPhotosState with _$TeamPhotosState {
 
 /// Every photo shared in a team's chat, newest first (DOC-7), a page of
 /// photo messages at a time, leaving out deleted messages, those from
-/// people I blocked (SAFE-2), and plays posted from Plays, which are
-/// drawings rather than photos (BOARD-5).
+/// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+/// rather than photos (BOARD-5), and for members hidden ones (#190).
 @riverpod
 class TeamPhotos extends _$TeamPhotos {
   PageCursor? _next;
@@ -1017,13 +1077,16 @@ class TeamPhotos extends _$TeamPhotos {
       if (!ref.mounted) return;
       _next = page.next;
       final blocked = ref.read(blockedIdsProvider);
+      // Hidden photos (#190) only for those who see hidden messages.
+      final seesHidden = ref.read(seesHiddenMessagesProvider(groupId));
       state = state.copyWith(
         photos: [
           ...state.photos,
           for (final m in page.messages)
             if (m.deletedAt == null &&
                 m.playId == null &&
-                !blocked.contains(m.authorId))
+                !blocked.contains(m.authorId) &&
+                shownInChat(m, seesHidden: seesHidden))
               for (final a in m.attachments) (message: m, photo: a),
         ],
         loading: false,

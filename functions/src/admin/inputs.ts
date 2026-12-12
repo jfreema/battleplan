@@ -135,6 +135,8 @@ export const UpdateGroupInput = z
     // them.
     duesEnabled: z.boolean().optional(),
     ledgerEnabled: z.boolean().optional(),
+    // Hide past event reminders on or off (#190), as the rules check it.
+    hidePastReminders: z.boolean().optional(),
     photoPath: StoragePath,
     backgroundPath: StoragePath,
   })

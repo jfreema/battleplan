@@ -3,6 +3,7 @@ import { profilePhone } from '../../src/accounts/service.js';
 import { phoneChanged, snapshotChanged } from '../../src/accounts/triggers.js';
 import {
   announcementPushBody,
+  hidesPastReminders,
   isAnnouncement,
   isNamelessJoinLine,
   joinedLine,
@@ -99,6 +100,26 @@ describe('replyPreviewOf', () => {
   it('reads a missing or deleted original as deleted', () => {
     expect(replyPreviewOf(undefined).deleted).toBe(true);
     expect(replyPreviewOf({ authorName: 'Sam', text: 'hi', deletedAt: new Date() }).deleted).toBe(true);
+  });
+
+  it('marks a hidden original, keeping its quote for its admins (#190)', () => {
+    expect(replyPreviewOf({ authorName: 'Sam', text: 'hi', type: 'text', hidden: true })).toEqual({
+      authorName: 'Sam',
+      text: 'hi',
+      type: 'text',
+      deleted: false,
+      hidden: true,
+    });
+    expect(replyPreviewOf({ authorName: 'Sam', text: 'hi', hidden: false })).not.toHaveProperty('hidden');
+  });
+});
+
+describe('hidesPastReminders (#190)', () => {
+  it('is on unless the team turned it off', () => {
+    expect(hidesPastReminders(undefined)).toBe(true);
+    expect(hidesPastReminders({})).toBe(true);
+    expect(hidesPastReminders({ hidePastReminders: true })).toBe(true);
+    expect(hidesPastReminders({ hidePastReminders: false })).toBe(false);
   });
 });
 

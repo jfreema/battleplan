@@ -208,7 +208,8 @@ async function adminArchiveGroup(actor: string, data: unknown) {
  * Changes the profile and settings of a team the super admin isn't on
  * (ADMIN-3): any of name, description, color, sport, timeZone, settings
  * (merged), chatTheme, photoPath, backgroundPath (the chat look's photo),
- * and Dues and the ledger turned on or off (TEAM-17), validated as the
+ * Dues and the ledger turned on or off (TEAM-17), and Hide past event
+ * reminders (#190), validated as the
  * rules validate its admins' writes. A new logo or
  * background is uploaded first; its path must name a file there
  * (`no-such-file`). An archived team is `archived`. Audited with each

@@ -40,6 +40,10 @@ abstract interface class GroupRepository {
   /// Nothing in the feature is deleted or changed.
   Future<void> setFeature(GroupId id, TeamFeature feature, {required bool on});
 
+  /// Turns Hide past event reminders on or off (#190). Admins only. The
+  /// server then hides, or shows again, the reminders that hid themselves.
+  Future<void> setHidePastReminders(GroupId id, {required bool on});
+
   /// Sets where team notifications start for people who join (TEAM-5,
   /// NOTIF-3). Admins only.
   Future<void> updateNewMemberNotificationLevel(

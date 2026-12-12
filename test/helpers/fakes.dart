@@ -429,6 +429,13 @@ class FakeGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setHidePastReminders(GroupId id, {required bool on}) async {
+    updates.add('hidePastReminders $on');
+    final g = groups[id.value];
+    if (g != null) setGroup(g.copyWith(hidePastReminders: on));
+  }
+
+  @override
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) async =>
       'groups/${id.value}/theme/bg.jpg';
 
@@ -2241,13 +2248,15 @@ class FakeMessageRepository implements MessageRepository {
     DateTime since, {
     int cap = 100,
     Set<String> skipAuthors = const {},
+    bool skipHidden = false,
   }) async => messages
       .where(
         (m) =>
             m.groupId == groupId &&
             (m.createdAt?.isAfter(since) ?? false) &&
             !m.isSystem &&
-            !skipAuthors.contains(m.authorId),
+            !skipAuthors.contains(m.authorId) &&
+            !(skipHidden && m.hidden),
       )
       .take(cap)
       .length;
@@ -2417,6 +2426,30 @@ class FakeMessageRepository implements MessageRepository {
     if (m != null) groups?.setPinned(m.groupId, messageId, pinned: pinned);
   }
 
+  /// Every hide and show asked for, as "id hidden" or "id shown" (#190).
+  final List<String> hides = [];
+
+  /// When set, hiding fails with this.
+  AppFailure? failHides;
+
+  @override
+  Future<void> setHidden(String messageId, {required bool hidden}) async {
+    if (failHides case final error?) throw error;
+    hides.add('$messageId ${hidden ? 'hidden' : 'shown'}');
+    final i = messages.indexWhere((m) => m.id == messageId);
+    if (i < 0) return;
+    messages[i] = messages[i].copyWith(hidden: hidden);
+    // Replies' quotes follow, as the server's would.
+    for (final (j, r) in messages.indexed) {
+      if (r.replyToId == messageId && r.replyPreview != null) {
+        messages[j] = r.copyWith(
+          replyPreview: r.replyPreview!.copyWith(hidden: hidden),
+        );
+      }
+    }
+    _changes.add(null);
+  }
+
   /// What the server's trigger would write.
   ReplyPreview _previewOf(String id) {
     final o = messages.where((m) => m.id == id).firstOrNull;
@@ -2426,6 +2459,7 @@ class FakeMessageRepository implements MessageRepository {
             authorName: o.authorName,
             text: o.text.split('\n').first,
             type: o.type,
+            hidden: o.hidden,
           );
   }
 }
@@ -3984,6 +4018,7 @@ class FakeAdminRepository implements AdminRepository {
     NotificationLevel? newMemberNotificationLevel,
     bool? duesEnabled,
     bool? ledgerEnabled,
+    bool? hidePastReminders,
     String? photoPath,
   }) => _act(
     [
@@ -4001,6 +4036,7 @@ class FakeAdminRepository implements AdminRepository {
         'newMemberNotificationLevel=${newMemberNotificationLevel.value}',
       if (duesEnabled != null) 'duesEnabled=$duesEnabled',
       if (ledgerEnabled != null) 'ledgerEnabled=$ledgerEnabled',
+      if (hidePastReminders != null) 'hidePastReminders=$hidePastReminders',
       if (photoPath != null) 'photoPath=$photoPath',
     ].join(' '),
   );

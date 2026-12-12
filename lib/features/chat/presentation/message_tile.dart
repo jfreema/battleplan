@@ -115,6 +115,16 @@ class _MessageTileState extends ConsumerState<MessageTile> {
   /// A blocked person's message the viewer chose to see.
   bool _revealed = false;
 
+  /// A hidden message (#190) an admin chose to see whole.
+  bool _showHidden = false;
+
+  @override
+  void didUpdateWidget(MessageTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Hidden again after Show and Unhide: back to its line.
+    if (oldWidget.message.hidden != widget.message.hidden) _showHidden = false;
+  }
+
   /// How far the bubble is dragged right toward a reply (phones).
   double _swipe = 0;
   static const _swipeToReply = 64.0;
@@ -193,6 +203,21 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             ? l10n.pinLimitReached(Limits.pinnedMessagesMax)
             : l10n.pinFailed,
       );
+    }
+  }
+
+  /// Hides it from members, or shows it to everyone again (#190).
+  Future<void> _setHidden({required bool hidden}) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(chatMessagesProvider(widget.message.groupId).notifier)
+          .setHidden(widget.message, hidden: hidden);
+      if (mounted) {
+        showAppSnackBar(context, hidden ? l10n.hiddenDone : l10n.unhiddenDone);
+      }
+    } on AppFailure {
+      if (mounted) showAppSnackBar(context, l10n.hideFailed);
     }
   }
 
@@ -304,8 +329,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                   },
                 ),
               // Admins pin to the bar at the top (CHAT-15); not on an
-              // archived team, which is read-only.
-              if (canModerate && !archived && !m.pending)
+              // archived team, which is read-only. A hidden message isn't
+              // pinned (#190): members would see it on the bar.
+              if (canModerate &&
+                  !archived &&
+                  !m.pending &&
+                  (!m.hidden || widget.pinned))
                 ListTile(
                   leading: Icon(widget.pinned ? AppIcons.unpin : AppIcons.pin),
                   title: Text(
@@ -314,6 +343,19 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                   onTap: () {
                     Navigator.of(sheet).pop();
                     unawaited(_setPinned(pinned: !widget.pinned));
+                  },
+                ),
+              // Admins hide a message from members, or show it again
+              // (#190); not on an archived team, which is read-only.
+              if (canModerate && !archived && !m.pending)
+                ListTile(
+                  leading: Icon(
+                    m.hidden ? AppIcons.visibility : AppIcons.visibilityOff,
+                  ),
+                  title: Text(m.hidden ? l10n.unhideMessage : l10n.hideMessage),
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    unawaited(_setHidden(hidden: !m.hidden));
                   },
                 ),
               // Other people's messages: report them or block their author
@@ -468,6 +510,10 @@ class _MessageTileState extends ConsumerState<MessageTile> {
         ),
       );
     }
+    // A hidden message (#190) reaches only its admins' chats: a slim line
+    // until Show, as a blocked person's message is, so past reminders
+    // don't fill an admin's chat either. Its menu has Unhide.
+    if (m.hidden && !_showHidden) return _hiddenLine(m, theme, c, l10n);
     final deleted = m.deletedAt != null;
     // An admin's announcement (CHAT-15) looks the same from everyone: a
     // mustard balloon.
@@ -536,6 +582,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     final marks = [
       if (m.editedAt != null && !deleted) l10n.edited,
       if (widget.pinned && !deleted) l10n.pinnedBadge,
+      // Only admins see a hidden message (#190).
+      if (m.hidden) l10n.hiddenBadge,
     ].join(' · ');
     final headerMarks = [
       if (m.importedFrom case final from?) l10n.importedMark(_appName(from)),
@@ -547,6 +595,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     // until the server has written it.
     final preview = m.replyPreview;
     final original = widget.quoted;
+    // A quote of a hidden message (#190): its admins see it, members are
+    // told it's hidden, with nothing to jump to.
+    final quoteHidden =
+        m.replyToId != null &&
+        (preview?.hidden ?? false) &&
+        !ref.watch(seesHiddenMessagesProvider(m.groupId));
     final quote = m.replyToId == null || deleted
         ? null
         : Padding(
@@ -560,7 +614,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                   : quoteText(l10n, original.type, original.text),
               deleted:
                   (preview?.deleted ?? false) || original?.deletedAt != null,
-              onTap: widget.onOpenQuote,
+              hidden: quoteHidden,
+              onTap: quoteHidden ? null : widget.onOpenQuote,
               // In my bubble or an announcement it takes the bubble's
               // colors; others' sit on the page.
               bubble: background,
@@ -1091,6 +1146,62 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             color: tint,
             child: row,
           ),
+        ),
+      ),
+    );
+  }
+
+  /// An admin's line for a hidden message (#190): what it is, and Show to
+  /// see it whole. Long-press or right-click opens its menu, with Unhide.
+  Widget _hiddenLine(
+    Message m,
+    ThemeData theme,
+    GumdropColors c,
+    AppLocalizations l10n,
+  ) {
+    final first = m.text.trim().split('\n').first.trim();
+    final name = m.authorName.trim();
+    final label = m.reminder && first.isNotEmpty
+        ? l10n.hiddenReminder(first)
+        : l10n.hiddenMessageFrom(name.isEmpty ? deletedUserName : name);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: () {
+        Haptics.medium();
+        unawaited(_openMenu());
+      },
+      onSecondaryTap: () => unawaited(_openMenu()),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.lg,
+          vertical: Space.xs,
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                AppIcons.visibilityOff,
+                size: 18,
+                color: c.textMutedOnPage,
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.textMutedOnPage,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _showHidden = true),
+              child: Text(l10n.show),
+            ),
+          ],
         ),
       ),
     );

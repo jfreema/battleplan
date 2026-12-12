@@ -460,6 +460,8 @@ export interface GroupEdit {
   duesEnabled?: boolean;
   /** The ledger turned on or off (TEAM-17). */
   ledgerEnabled?: boolean;
+  /** Hide past event reminders turned on or off (#190). */
+  hidePastReminders?: boolean;
   photoPath?: string | null;
   backgroundPath?: string | null;
 }
@@ -493,6 +495,7 @@ export async function updateGroupProfile(
       'newMemberNotificationLevel',
       'duesEnabled',
       'ledgerEnabled',
+      'hidePastReminders',
     ] as const) {
       if (edit[key] !== undefined) after[key] = edit[key];
     }

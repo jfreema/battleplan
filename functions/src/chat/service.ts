@@ -199,9 +199,17 @@ export interface ReplyPreview {
   text: string;
   type: string;
   deleted: boolean;
+  /**
+   * The original is hidden (#190): members' apps say "Original message was
+   * hidden" instead of the quote, and its admins still see the quote.
+   */
+  hidden?: true;
 }
 
-/** The quote for [original]: the author and first line, up to 120 characters. */
+/**
+ * The quote for [original]: the author and first line, up to 120
+ * characters, marked hidden while the original is (#190).
+ */
 export function replyPreviewOf(original: Record<string, unknown> | undefined): ReplyPreview {
   if (!original || original.deletedAt) return { authorName: '', text: '', type: 'text', deleted: true };
   const firstLine = String(original.text ?? '').split('\n')[0].trim();
@@ -210,6 +218,7 @@ export function replyPreviewOf(original: Record<string, unknown> | undefined): R
     text: firstLine.length > 120 ? `${firstLine.slice(0, 119)}…` : firstLine,
     type: String(original.type ?? 'text'),
     deleted: false,
+    ...(original.hidden === true ? { hidden: true as const } : {}),
   };
 }
 
@@ -248,6 +257,8 @@ function erasedFields(deletedBy: string, reason: 'author' | 'admin' | 'media'): 
     playId: FieldValue.delete(),
     // Search no longer finds it (CHAT-20).
     words: FieldValue.delete(),
+    // A deleted reminder card has nothing left to hide (#190).
+    hideAt: FieldValue.delete(),
     deletedAt: FieldValue.serverTimestamp(),
     deletedBy,
     deletedReason: reason,
@@ -324,6 +335,148 @@ export async function eraseMessage(
   // Deleting a poll's message deletes the poll and its votes (POLL-5).
   if (message.get('type') === 'poll') await deletePoll(String(message.get('pollId') ?? messageId));
   await afterErase(messageId, message.get('groupId') as string);
+}
+
+// ---- Hiding (#190) -----------------------------------------------------
+
+/**
+ * How long after its event ends a reminder card hides itself (#190): a
+ * day, so the morning after a game its reminder is still there.
+ */
+export const REMINDER_HIDE_AFTER_MS = DAY_MS;
+
+/**
+ * Whether a team tucks its past event reminders away (#190): on unless its
+ * admins turned Hide past event reminders off (`groups.hidePastReminders`).
+ */
+export function hidesPastReminders(group: Record<string, unknown> | undefined): boolean {
+  return group?.hidePastReminders !== false;
+}
+
+/**
+ * The fields that hide a message (#190): nothing in it changes, and only
+ * the team's admins and super admins see it. [by] is the admin who hid it;
+ * a reminder that hid itself after its event has no hiddenBy. Hidden, it
+ * never hides itself again (hideAt goes).
+ */
+export function hiddenFields(by: string | null): Record<string, unknown> {
+  return {
+    hidden: true,
+    hiddenAt: FieldValue.serverTimestamp(),
+    hiddenBy: by ?? FieldValue.delete(),
+    hideAt: FieldValue.delete(),
+  };
+}
+
+/**
+ * The fields that show a hidden message again (#190). An admin's Unhide
+ * leaves it shown for good (no hideAt); [keepRearmable] marks a reminder
+ * shown again because the team turned Hide past event reminders off
+ * (hideAt null), so turning it back on hides it again.
+ */
+export function shownFields(keepRearmable = false): Record<string, unknown> {
+  return {
+    hidden: FieldValue.delete(),
+    hiddenAt: FieldValue.delete(),
+    hiddenBy: FieldValue.delete(),
+    hideAt: keepRearmable ? null : FieldValue.delete(),
+  };
+}
+
+/** A message just hidden or shown: its ID, when it was sent, and how it now reads. */
+export interface HiddenChange {
+  id: string;
+  createdAt: unknown;
+  data: Record<string, unknown>;
+}
+
+/**
+ * What follows hiding or showing messages of one team (#190): the quotes
+ * on replies to them say whether they're hidden, a hidden one leaves the
+ * pinned bar (CHAT-15), the team's `lastHiddenAt` moves up to the newest
+ * hidden one's send time (so unread counts know to leave hidden ones out,
+ * CHAT-9), and the switcher's preview is rebuilt without hidden ones.
+ */
+export async function afterHiddenChange(groupId: string, changes: HiddenChange[], hidden: boolean): Promise<void> {
+  if (!changes.length) return;
+  for (const c of changes) {
+    await refreshReplyPreviews(c.id, c.data);
+    if (hidden) await setPinned(groupId, c.id, false);
+  }
+  if (hidden) {
+    const newest = changes
+      .map((c) => c.createdAt)
+      .filter((at): at is Timestamp => at instanceof Timestamp)
+      .reduce<Timestamp | null>((a, b) => (a && a.toMillis() >= b.toMillis() ? a : b), null);
+    if (newest) {
+      const ref = db().collection(Collections.groups).doc(groupId);
+      await db().runTransaction(async (tx) => {
+        const group = await tx.get(ref);
+        if (!group.exists) return;
+        const current = group.get('lastHiddenAt');
+        if (current instanceof Timestamp && current.toMillis() >= newest.toMillis()) return;
+        tx.update(ref, { lastHiddenAt: newest });
+      });
+    }
+  }
+  await rebuildLastMessagePreview(groupId);
+}
+
+/**
+ * Hides or shows one message for its team's admin [by] (#190). System
+ * lines and deleted messages can't be hidden, but either can be shown.
+ * Returns whether anything changed: hiding a hidden message, or showing
+ * one that isn't, does nothing.
+ */
+export async function setMessageHidden(messageId: string, hidden: boolean, by: string): Promise<boolean> {
+  const ref = db().collection(Collections.messages).doc(messageId);
+  const message = await ref.get();
+  if (!message.exists) return false;
+  if ((message.get('hidden') === true) === hidden) return false;
+  if (hidden && (message.get('type') === 'system' || message.get('deletedAt'))) {
+    throw new HttpsError('failed-precondition', 'not-hideable');
+  }
+  await ref.update(hidden ? hiddenFields(by) : shownFields());
+  const data: Record<string, unknown> = { ...message.data() };
+  if (hidden) data.hidden = true;
+  else delete data.hidden;
+  await afterHiddenChange(String(message.get('groupId')), [{ id: messageId, createdAt: message.get('createdAt'), data }], hidden);
+  return true;
+}
+
+/**
+ * A team's Hide past event reminders turned on or off (#190). Off shows
+ * again every reminder that hid itself (an admin's own hides stay), marked
+ * so turning it on hides them again; on hides those again, and the rest as
+ * each one's day after comes (the next tick checks each event). Reminders
+ * an admin showed again with Unhide stay shown either way. Returns how
+ * many messages it changed.
+ */
+export async function applyPastReminderSetting(groupId: string, on: boolean, nowMs = Date.now()): Promise<number> {
+  const messages = db().collection(Collections.messages);
+  if (on) {
+    // Shown because the team had it off: due now, so the tick hides them.
+    return forEachPage(messages.where('groupId', '==', groupId).where('hideAt', '==', null), (batch, d) =>
+      batch.update(d.ref, { hideAt: Timestamp.fromMillis(nowMs) }),
+    );
+  }
+  const hidden = await messages.where('groupId', '==', groupId).where('hidden', '==', true).get();
+  const own = hidden.docs.filter((d) => d.get('reminder') === true && d.get('hiddenBy') == null);
+  for (let i = 0; i < own.length; i += 400) {
+    const batch = db().batch();
+    for (const d of own.slice(i, i + 400)) batch.update(d.ref, shownFields(true));
+    await batch.commit();
+  }
+  await afterHiddenChange(
+    groupId,
+    own.map((d) => {
+      const data = { ...d.data() };
+      delete data.hidden;
+      return { id: d.id, createdAt: d.get('createdAt'), data };
+    }),
+    false,
+  );
+  return own.length;
 }
 
 /** The parts of a message photo this service reads (ARCH §6.2 attachments). */
@@ -525,8 +678,9 @@ const PREVIEW_SCAN = 20;
 
 /**
  * Rebuilds the team switcher's preview (CHAT-9) from the team's newest
- * message that isn't deleted, or blanks it when the newest few all are, so
- * a deleted message's text doesn't stay there (CHAT-8). Messages by
+ * message that isn't deleted or hidden (#190), or blanks it when the newest
+ * few all are, so a deleted or hidden message's text doesn't stay there
+ * (CHAT-8). Messages by
  * [anonymizedUid] show from "Deleted user" (AUTH-10), even before their
  * own documents are renamed. `lastMessageAt` stays, so unread dots don't
  * change. Writes only when the preview changes; safe to run twice.
@@ -541,7 +695,7 @@ export async function rebuildLastMessagePreview(groupId: string, anonymizedUid?:
   await db().runTransaction(async (tx) => {
     const group = await tx.get(ref);
     if (!group.exists) return;
-    const latest = (await tx.get(newest)).docs.find((d) => !d.get('deletedAt'))?.data();
+    const latest = (await tx.get(newest)).docs.find((d) => !d.get('deletedAt') && d.get('hidden') !== true)?.data();
     const preview = latest
       ? lastMessagePreviewOf(
           anonymizedUid && latest.authorId === anonymizedUid ? { ...latest, authorName: DELETED_USER_NAME } : latest,

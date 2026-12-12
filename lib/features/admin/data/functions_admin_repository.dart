@@ -240,6 +240,7 @@ class FunctionsAdminRepository implements AdminRepository {
     NotificationLevel? newMemberNotificationLevel,
     bool? duesEnabled,
     bool? ledgerEnabled,
+    bool? hidePastReminders,
     String? photoPath,
   }) => _call('updateGroup', {
     'groupId': id.value,
@@ -275,6 +276,8 @@ class FunctionsAdminRepository implements AdminRepository {
     // A feature turned on or off (TEAM-17).
     'duesEnabled': ?duesEnabled,
     'ledgerEnabled': ?ledgerEnabled,
+    // Hide past event reminders on or off (#190).
+    'hidePastReminders': ?hidePastReminders,
     'photoPath': ?photoPath,
   });
 

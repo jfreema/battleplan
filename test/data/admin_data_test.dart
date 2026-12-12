@@ -308,6 +308,11 @@ void main() {
         'groupId': 'g1',
         'duesEnabled': false,
       });
+      await repo.updateGroup(_g, hidePastReminders: false);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'hidePastReminders': false,
+      });
       await repo.updateGroup(_g, chatTheme: const ChatTheme());
       expect(
         ((functions.lastData('admin.updateGroup')! as Map)['chatTheme']

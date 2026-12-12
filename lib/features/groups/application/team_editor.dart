@@ -101,6 +101,13 @@ class TeamEditor {
         )
       : _groups.setFeature(id, feature, on: on);
 
+  /// Turns Hide past event reminders on or off (#190); a super admin who
+  /// isn't one of the team's admins through the audited callable.
+  Future<void> setHidePastReminders(GroupId id, {required bool on}) =>
+      asSuperAdmin
+      ? _admin.updateGroup(id, hidePastReminders: on)
+      : _groups.setHidePastReminders(id, on: on);
+
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) =>
       _groups.uploadChatBackground(id, jpegBytes);
 }

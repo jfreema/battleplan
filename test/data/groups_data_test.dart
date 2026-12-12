@@ -340,6 +340,27 @@ void main() {
       });
       expect(direct.has(TeamFeature.dues), isFalse);
       expect(direct.has(TeamFeature.ledger), isFalse);
+      // Hide past event reminders (#190): on until the admins turn it
+      // off, its own field outside settings; and when a message of the
+      // team was last hidden, which Functions write.
+      expect(team.hidePastReminders, isTrue);
+      expect(team.lastHiddenAt, isNull);
+      await repo.setHidePastReminders(_g, on: false);
+      d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['hidePastReminders'], isFalse);
+      expect(
+        (d['settings'] as Map?)?.containsKey('hidePastReminders'),
+        isNot(isTrue),
+      );
+      await db.doc('groups/g1').update({
+        'lastHiddenAt': Timestamp.fromDate(DateTime.utc(2026, 12, 12, 9)),
+      });
+      team = (await repo.watchGroup(_g).first)!;
+      expect(team.hidePastReminders, isFalse);
+      expect(
+        team.lastHiddenAt!.isAtSameMomentAs(DateTime.utc(2026, 12, 12, 9)),
+        isTrue,
+      );
     });
 
     test('maps write refusals to failures', () async {

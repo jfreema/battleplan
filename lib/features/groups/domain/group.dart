@@ -198,6 +198,15 @@ abstract class Group with _$Group {
 
     /// The ledger is turned on (TEAM-17): not until the admins turn it on.
     @Default(false) bool ledgerEnabled,
+
+    /// Reminder cards in the chat hide themselves a day after their event
+    /// ends (#190): until the admins turn Hide past event reminders off.
+    @Default(true) bool hidePastReminders,
+
+    /// When the newest message ever hidden in the chat was sent (#190),
+    /// kept by the server, so an unread count leaves hidden ones out only
+    /// when one may be unread (CHAT-9). Null until one is hidden.
+    DateTime? lastHiddenAt,
   }) = _Group;
 
   const new _();

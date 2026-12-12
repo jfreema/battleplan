@@ -589,6 +589,17 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
     expect(second).toMatchObject({ before: { duesEnabled: null }, after: { duesEnabled: false } });
   });
 
+  it('turns Hide past event reminders off or on (#190), audited', async () => {
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', hidePastReminders: false });
+    const t = (await groups().doc('thunder').get()).data()!;
+    expect(t.hidePastReminders).toBe(false);
+    expect(t.settings).not.toHaveProperty('hidePastReminders');
+    expect((await audits('updateGroup'))[0]).toMatchObject({
+      before: { hidePastReminders: null },
+      after: { hidePastReminders: false },
+    });
+  });
+
   it("keeps a basic group without a sport (TEAM-14)", async () => {
     await groups().doc('thunder').update({ kind: 'group', sport: 'other' });
     await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', sport: 'soccer' })).rejects.toMatchObject({
@@ -620,6 +631,7 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { chatTheme: { background: 'video' } }, { colorScheme: 'olive' }, { colorScheme: 'Navy' },
       { newMemberNotificationLevel: 'off' }, { newMemberNotificationLevel: null },
       { duesEnabled: 'false' }, { ledgerEnabled: null }, { ledgerEnabled: 1 },
+      { hidePastReminders: 'off' }, { hidePastReminders: null },
       { settings: { newMemberNotificationLevel: 'none' } },
       { photoPath: 'groups/hawks/avatar/1.jpg' },
       { photoPath: 'groups/thunder/avatar/a/b.jpg' }, { backgroundPath: 'groups/thunder/avatar/1.jpg' }, {},

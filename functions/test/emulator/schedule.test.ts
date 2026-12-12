@@ -5,13 +5,20 @@
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eraseMessage, notifyNewMessage } from '../../src/chat/service.js';
+import { applyPastReminderSetting, eraseMessage, notifyNewMessage, replyPreviewOf } from '../../src/chat/service.js';
 import { tick } from '../../src/ops/jobs.js';
 import { repostEvent, saveEventSeries } from '../../src/schedule/handlers.js';
 import { removePlayer } from '../../src/players/service.js';
 import { dateInZone, wallTimeToMs } from '../../src/schedule/recurrence.js';
 import { SaveSeriesInput, saveSeries } from '../../src/schedule/series.js';
-import { eventView, followUpEventWrite, recountEventRsvps, sendDueReminders, settleNextReminder } from '../../src/schedule/service.js';
+import {
+  eventView,
+  followUpEventWrite,
+  hideEndedReminders,
+  recountEventRsvps,
+  sendDueReminders,
+  settleNextReminder,
+} from '../../src/schedule/service.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
 import { groupMemberId } from '../../src/shared/ids.js';
@@ -1252,5 +1259,105 @@ describe('a reminder posted by hand (SCHED-8)', () => {
     await db().collection(Collections.groups).doc(G).update({ archivedAt: Timestamp.now() });
     await expect(repost('alex', 'e1')).rejects.toMatchObject({ code: 'failed-precondition' });
     expect((await eventCards()).filter((c) => c.get('reminder') === true)).toEqual([]);
+  });
+});
+
+describe('reminder cards hide themselves a day after the event (#190)', () => {
+  const repost = (eventId: string) =>
+    repostEvent.run(call('alex', { eventId }) as unknown as Parameters<typeof repostEvent.run>[0]);
+  const msg = async (id: string) => (await db().collection(Collections.messages).doc(id).get()).data() ?? {};
+  const group = async () => (await db().collection(Collections.groups).doc(G).get()).data() ?? {};
+  const runTick = () => tick.run({ scheduleTime: new Date().toISOString() } as Parameters<typeof tick.run>[0]);
+
+  it("is timed for a day after the event ends, then hides, kept, with its replies' quotes marked", async () => {
+    // Three days long, so a day after it starts isn't a day after it ends.
+    const data = oneOff(3 * DAY, { endAt: Timestamp.fromMillis(Date.now() + 6 * DAY) });
+    await writeEvent('e1', data);
+    const { messageId } = await repost('e1');
+    const end = ms(data.endAt);
+    expect(ms((await msg(messageId)).hideAt)).toBe(end + DAY);
+    await db().collection(Collections.messages).doc('r1').set({
+      groupId: G, authorId: 'sam', authorName: 'Sam', type: 'text', text: 'On my way', replyToId: messageId,
+      replyPreview: replyPreviewOf(await msg(messageId)), attachments: [], reactions: {}, createdAt: Timestamp.now(),
+    });
+    expect(await hideEndedReminders(end)).toBe(0);
+    expect(await hideEndedReminders(end + DAY - 60_000)).toBe(0);
+    expect(await hideEndedReminders(end + DAY)).toBe(1);
+    const card = await msg(messageId);
+    expect(card).toMatchObject({ hidden: true, type: 'event', eventId: 'e1', reminder: true });
+    expect(card.text).toMatch(/^Practice · /);
+    expect(card.hiddenAt).toBeInstanceOf(Timestamp);
+    expect(card).not.toHaveProperty('hiddenBy');
+    expect(card).not.toHaveProperty('hideAt');
+    // The event's own card stays; the reply stays, quoting a hidden card.
+    expect(await msg('e1')).not.toHaveProperty('hidden');
+    expect((await msg('r1')).replyPreview).toMatchObject({ hidden: true, text: card.text });
+    // Unread counts know there's something to leave out from then.
+    expect(ms((await group()).lastHiddenAt)).toBe(ms(card.createdAt));
+    expect(await hideEndedReminders(end + 2 * DAY)).toBe(0);
+  });
+
+  it('follows its event when it moves earlier, and puts itself off when it moved later', async () => {
+    await writeEvent('e1', oneOff(3 * DAY));
+    const { messageId } = await repost('e1');
+    const earlier = oneOff(2 * DAY);
+    await writeEvent('e1', earlier);
+    expect(ms((await msg(messageId)).hideAt)).toBe(ms(earlier.endAt) + DAY);
+    // Moved later where the trigger didn't see it: put right when due.
+    const later = oneOff(5 * DAY);
+    await db().collection(Collections.events).doc('e1').set(later);
+    expect(await hideEndedReminders(ms(earlier.endAt) + DAY)).toBe(0);
+    expect(ms((await msg(messageId)).hideAt)).toBe(ms(later.endAt) + DAY);
+  });
+
+  it("hides a deleted event's card, and leaves a deleted card alone", async () => {
+    await writeEvent('e1', oneOff(3 * DAY));
+    await writeEvent('e2', oneOff(3 * DAY));
+    const one = (await repost('e1')).messageId;
+    const two = (await repost('e2')).messageId;
+    await db().collection(Collections.events).doc('e1').delete();
+    await eraseMessage(two, 'alex', 'author');
+    expect(await msg(two)).not.toHaveProperty('hideAt');
+    expect(await hideEndedReminders(Date.now() + 10 * DAY)).toBe(1);
+    expect((await msg(one)).hidden).toBe(true);
+    expect(await msg(two)).not.toHaveProperty('hidden');
+  });
+
+  it('is kept while the team has Hide past event reminders off, and hides once it is on again', async () => {
+    await writeEvent('e1', oneOff(3 * DAY));
+    await writeEvent('e2', oneOff(3 * DAY));
+    const one = (await repost('e1')).messageId;
+    const two = (await repost('e2')).messageId;
+    const later = Date.now() + 5 * DAY;
+    // e1's card hid itself while it was on.
+    await db().collection(Collections.messages).doc(two).update({ hideAt: Timestamp.fromMillis(Date.now() + 9 * DAY) });
+    expect(await hideEndedReminders(later)).toBe(1);
+    expect((await msg(one)).hidden).toBe(true);
+    // Off: e1's card comes back, and e2's is kept when its time comes.
+    await db().collection(Collections.groups).doc(G).update({ hidePastReminders: false });
+    expect(await applyPastReminderSetting(G, false)).toBe(1);
+    expect(await msg(one)).toMatchObject({ hideAt: null });
+    expect(await msg(one)).not.toHaveProperty('hidden');
+    expect(await hideEndedReminders(Date.now() + 10 * DAY)).toBe(0);
+    expect(await msg(two)).toMatchObject({ hideAt: null });
+    // On again: both are due at once, and the next run hides them.
+    await db().collection(Collections.groups).doc(G).update({ hidePastReminders: true });
+    expect(await applyPastReminderSetting(G, true, later)).toBe(2);
+    expect(await hideEndedReminders(later)).toBe(2);
+    expect((await msg(one)).hidden).toBe(true);
+    expect((await msg(two)).hidden).toBe(true);
+  });
+
+  it('runs on the tick', async () => {
+    await writeEvent('e1', oneOff(3 * DAY));
+    const { messageId } = await repost('e1');
+    await db().collection(Collections.messages).doc(messageId).update({ hideAt: Timestamp.fromMillis(Date.now() - 1000) });
+    // The event is ahead, so its card waits for a day after it.
+    await runTick();
+    expect(await msg(messageId)).not.toHaveProperty('hidden');
+    await db().collection(Collections.events).doc('e1').delete();
+    await db().collection(Collections.messages).doc(messageId).update({ hideAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await runTick();
+    expect((await msg(messageId)).hidden).toBe(true);
   });
 });

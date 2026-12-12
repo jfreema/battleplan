@@ -7,6 +7,13 @@ import { forEachPage } from '../shared/batch.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId, rsvpId } from '../shared/ids.js';
 import { searchWords } from '../chat/search_words.js';
+import {
+  afterHiddenChange,
+  hiddenFields,
+  hidesPastReminders,
+  REMINDER_HIDE_AFTER_MS,
+  type HiddenChange,
+} from '../chat/service.js';
 import { chunk, trySend } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
@@ -698,6 +705,11 @@ export async function postEventCard(card: {
   seriesId: string | null;
   /** Posted again by hand as a reminder (SCHED-8). */
   reminder?: boolean;
+  /**
+   * A reminder's: when it hides itself, a day after its event ends
+   * (#190), unless its team turned Hide past event reminders off by then.
+   */
+  hideAt?: Timestamp;
   /** A cancel's card (#171): how many events it canceled, this one first. */
   canceledCount?: number;
 }): Promise<boolean> {
@@ -718,6 +730,7 @@ export async function postEventCard(card: {
         eventId: card.eventId,
         seriesId: card.seriesId,
         ...(card.reminder ? { reminder: true } : {}),
+        ...(card.hideAt ? { hideAt: card.hideAt } : {}),
         ...(card.canceledCount ? { canceledCount: card.canceledCount } : {}),
         attachments: [],
         reactions: {},
@@ -820,6 +833,7 @@ export async function repostEventToChat(
     eventId,
     seriesId: null,
     reminder: true,
+    hideAt: Timestamp.fromMillis(view.endMs + REMINDER_HIDE_AFTER_MS),
   });
   await notifyEventAudience({
     kind: 'eventReminder',
@@ -832,6 +846,107 @@ export async function repostEventToChat(
     dedupeKey: `${eventId}_repost_${messageId}`,
   });
   return { messageId };
+}
+
+// ---- Past reminders (#190) ------------------------------------------------
+
+/** When a reminder card for an event ending at [endMs] hides itself (#190). */
+export function reminderHideAt(endMs: number): Timestamp {
+  return Timestamp.fromMillis(endMs + REMINDER_HIDE_AFTER_MS);
+}
+
+/**
+ * Keeps moved events' reminder cards hiding a day after their new end
+ * (#190): [endsById] is each moved event's end. Only cards still waiting
+ * to hide (hideAt set) change; one hidden, shown again by an admin, or
+ * kept by a team with Hide past event reminders off stays as it is. A
+ * card moved later than this would still be put right when it falls due
+ * (hideEndedReminders), but one moved earlier needs this. Returns how many
+ * cards changed.
+ */
+export async function refreshReminderHideTimes(endsById: Map<string, number>): Promise<number> {
+  let changed = 0;
+  for (const part of chunk([...endsById.keys()], 30)) {
+    const snap = await db().collection(Collections.messages).where('eventId', 'in', part).get();
+    const batch = db().batch();
+    let writes = 0;
+    for (const d of snap.docs) {
+      const hideAt = d.get('hideAt');
+      const endMs = endsById.get(String(d.get('eventId')));
+      if (d.get('reminder') !== true || !(hideAt instanceof Timestamp) || !endMs) continue;
+      const at = reminderHideAt(endMs);
+      if (hideAt.isEqual(at)) continue;
+      batch.update(d.ref, { hideAt: at });
+      writes++;
+    }
+    if (writes) await batch.commit();
+    changed += writes;
+  }
+  return changed;
+}
+
+/**
+ * Hides the reminder cards whose time has come (#190), up to [limit] a
+ * run, on the 5-minute tick: each a day after its event ends. Each event
+ * and team is read once. A team with Hide past event reminders off keeps
+ * its reminders (hideAt null, so turning it on hides them); an event that
+ * moved later puts its card's time off; a deleted event's card hides; a
+ * deleted card, or a deleted team's, is left alone. Then each team's quotes, pins and
+ * preview follow (afterHiddenChange). A quiet tick costs one empty query.
+ * Returns how many it hid.
+ */
+export async function hideEndedReminders(nowMs = Date.now(), limit = 200): Promise<number> {
+  const due = await db()
+    .collection(Collections.messages)
+    .where('hideAt', '<=', Timestamp.fromMillis(nowMs))
+    .orderBy('hideAt')
+    .limit(limit)
+    .get();
+  if (due.empty) return 0;
+  const ids = (field: string) => [
+    ...new Set(due.docs.map((d) => d.get(field)).filter((id): id is string => typeof id === 'string' && id.length > 0)),
+  ];
+  const read = async (collection: string, docIds: string[]) =>
+    new Map(
+      (docIds.length ? await db().getAll(...docIds.map((id) => db().collection(collection).doc(id))) : []).map((d) => [
+        d.id,
+        d,
+      ]),
+    );
+  const events = await read(Collections.events, ids('eventId'));
+  const groups = await read(Collections.groups, ids('groupId'));
+  const batch = db().batch();
+  const hidden = new Map<string, HiddenChange[]>();
+  for (const d of due.docs) {
+    const groupId = String(d.get('groupId') ?? '');
+    const group = groups.get(groupId);
+    // A deleted card, or a deleted team's, is left alone.
+    if (!group?.exists || d.get('deletedAt')) {
+      batch.update(d.ref, { hideAt: FieldValue.delete() });
+      continue;
+    }
+    if (!hidesPastReminders(group.data())) {
+      batch.update(d.ref, { hideAt: null });
+      continue;
+    }
+    const event = events.get(String(d.get('eventId') ?? ''));
+    const endMs = event?.exists ? msOf(event.get('endAt')) : 0;
+    if (endMs && endMs + REMINDER_HIDE_AFTER_MS > nowMs) {
+      batch.update(d.ref, { hideAt: reminderHideAt(endMs) });
+      continue;
+    }
+    batch.update(d.ref, hiddenFields(null));
+    const data: Record<string, unknown> = { ...d.data(), hidden: true };
+    delete data.hideAt;
+    hidden.set(groupId, [...(hidden.get(groupId) ?? []), { id: d.id, createdAt: d.get('createdAt'), data }]);
+  }
+  await batch.commit();
+  let count = 0;
+  for (const [groupId, changes] of hidden) {
+    await afterHiddenChange(groupId, changes, true);
+    count += changes.length;
+  }
+  return count;
 }
 
 // ---- The events trigger ---------------------------------------------------
@@ -972,6 +1087,8 @@ export async function followUpEventWrite(
     if (was.startMs !== view.startMs && after.startAt instanceof Timestamp) {
       await refreshRsvpStartTimes(new Map([[eventId, after.startAt]]));
     }
+    // Its reminder cards hide a day after its new end (#190).
+    if (was.endMs !== view.endMs && view.endMs) await refreshReminderHideTimes(new Map([[eventId, view.endMs]]));
     const line = restored ? null : eventChangedBody(was, view);
     const canceling = !restored && view.canceled && !was.canceled;
     const canceledBy = canceling && typeof after.canceledBy === 'string' && after.canceledBy ? after.canceledBy : null;

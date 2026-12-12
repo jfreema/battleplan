@@ -62,6 +62,7 @@ abstract interface class AdminRepository {
     NotificationLevel? newMemberNotificationLevel,
     bool? duesEnabled,
     bool? ledgerEnabled,
+    bool? hidePastReminders,
     String? photoPath,
   });
 

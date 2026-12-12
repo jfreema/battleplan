@@ -2,13 +2,15 @@
 // against the Firestore emulator: only the teams still on the old default
 // change, once, with a record to undo it and one audit entry. And the
 // one-time move of shared contacts off memberships (#45), and the
-// one-time naming of "Someone joined" lines (#101), and the one-time
-// filling of profile phones from shared ones (#157). Run with:
+// one-time naming of "Someone joined" lines (#101), the one-time
+// filling of profile phones from shared ones (#157), and the one-time
+// time to hide for reminder cards posted before #190. Run with:
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   REMINDERS_OFF_BEFORE,
+  armOldReminderCards,
   fillProfilePhones,
   moveSharedContacts,
   nameOldJoinLines,
@@ -227,5 +229,44 @@ describe('profiles get the phone their people shared with a team (#157)', () => 
     await contacts().doc('old_bo').set({ groupId: 'old', uid: 'bo', phone: '225 555 0155', email: null, updatedAt: ago(1) });
     expect(await fillProfilePhones()).toBeNull();
     expect(await phoneOf('bo')).toBeUndefined();
+  });
+});
+
+describe('reminder cards posted before #190 get a time to hide', () => {
+  const messages = () => db().collection(Collections.messages);
+  const card = (id: string, extra: object = {}) =>
+    messages()
+      .doc(id)
+      .set({ groupId: 'old', type: 'event', eventId: 'e1', reminder: true, text: 'Practice', createdAt: before(1), ...extra });
+  const hideAtOf = async (id: string) => (await messages().doc(id).get()).get('hideAt') as unknown;
+  const now = new Date('2026-12-13T08:00:00Z');
+  beforeEach(async () => {
+    await card('old1');
+    await card('old2');
+    // The first card of an event isn't a reminder: it stays.
+    await messages().doc('e1').set({ groupId: 'old', type: 'event', eventId: 'e1', text: 'Practice', createdAt: before(2) });
+    // Already hidden, already timed, kept by its team, or deleted: left alone.
+    await card('hidden', { hidden: true, hiddenBy: 'pat' });
+    await card('timed', { hideAt: after(10) });
+    await card('kept', { hideAt: null });
+    await card('deleted', { deletedAt: before(1), text: '' });
+  });
+
+  it('times every untimed reminder card for now, once, with one audit entry', async () => {
+    expect(await armOldReminderCards(now)).toBe(2);
+    for (const id of ['old1', 'old2']) expect(await hideAtOf(id)).toEqual(Timestamp.fromDate(now));
+    expect(await hideAtOf('e1')).toBeUndefined();
+    expect(await hideAtOf('hidden')).toBeUndefined();
+    expect(await hideAtOf('timed')).toEqual(after(10));
+    expect(await hideAtOf('kept')).toBeNull();
+    expect(await hideAtOf('deleted')).toBeUndefined();
+    expect((await marker()).reminderCardsArmed).toMatchObject({ count: 2 });
+    const entries = await db().collection(Collections.auditLogs).where('action', '==', 'reminderCardsArmed').get();
+    expect(entries.size).toBe(1);
+    expect(entries.docs[0].get('after')).toMatchObject({ cards: 2 });
+    // A second night does nothing.
+    await card('later');
+    expect(await armOldReminderCards()).toBeNull();
+    expect(await hideAtOf('later')).toBeUndefined();
   });
 });

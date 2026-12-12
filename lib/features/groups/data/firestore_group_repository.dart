@@ -222,6 +222,24 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setHidePastReminders(GroupId id, {required bool on}) async {
+    try {
+      // Top-level, like the features (TEAM-17): older builds write
+      // settings whole and would drop it. The server hides or shows the
+      // team's past reminders as it changes (#190).
+      await _db.collection(Collections.groups).doc(id.value).update({
+        'hidePastReminders': on,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        _ => UnknownFailure(e.code),
+      };
+    }
+  }
+
+  @override
   Future<void> updateNewMemberNotificationLevel(
     GroupId id,
     NotificationLevel level,
@@ -813,6 +831,9 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
     duesEnabled: d[TeamFeature.dues.field] as bool? ?? TeamFeature.dues.on,
     ledgerEnabled:
         d[TeamFeature.ledger.field] as bool? ?? TeamFeature.ledger.on,
+    // Missing is on (#190).
+    hidePastReminders: d['hidePastReminders'] as bool? ?? true,
+    lastHiddenAt: _date(d['lastHiddenAt']),
   );
 }
 

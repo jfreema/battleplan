@@ -223,7 +223,7 @@ service cloud.firestore {
         && onlyChanges(['name', 'nameLower', 'description', 'photoPath', 'color',
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
                         'newMemberNotificationLevel', 'duesEnabled', 'ledgerEnabled',
-                        'updatedAt'])
+                        'hidePastReminders', 'updatedAt'])
         && validGroup(incoming(), g)
         // New events start in the team's zone (SCHED-9), so it must be one.
         && (!('timeZone' in changed()) || zoneId(incoming().timeZone))
@@ -246,7 +246,10 @@ service cloud.firestore {
         // ledger off). Top-level like the level above. Nothing in either is
         // touched: the switch only hides it in the app.
         && (!('duesEnabled' in changed()) || incoming().get('duesEnabled', null) is bool)
-        && (!('ledgerEnabled' in changed()) || incoming().get('ledgerEnabled', null) is bool);
+        && (!('ledgerEnabled' in changed()) || incoming().get('ledgerEnabled', null) is bool)
+        // Hide past event reminders (#190): true or false, absent is on.
+        // Top-level for the same reason; Functions act on the change.
+        && (!('hidePastReminders' in changed()) || incoming().get('hidePastReminders', null) is bool);
       // Created and deleted by Functions (createGroup, deleteGroup).
     }
 
@@ -526,8 +529,16 @@ service cloud.firestore {
     // ---- Chat --------------------------------------------------------------
 
     match /messages/{messageId} {
+      // A hidden message (#190) is still read like any other: hidden keeps
+      // it, out of the way, and the app leaves it out for everyone but the
+      // team's admins and super admins. A rule can't: every chat query
+      // would have to filter on it, and builds from before it don't.
       allow get: if canRead(resource.data.groupId);
       allow list: if boundedQuery() && canRead(resource.data.groupId);
+      // Hiding and showing (hidden, hiddenAt, hiddenBy) and a reminder
+      // card's time to hide (hideAt) are Functions' (hideMessage, the tick,
+      // #190): the create rule's key list and each update's onlyChanges
+      // leave them out, so no member hides, shows, or keeps a message.
 
       // Message create rule (ARCH §6.3), in a function so the message is
       // read once: a write gets 1,000 expressions, and a ten-photo message

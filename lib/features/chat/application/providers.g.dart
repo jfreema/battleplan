@@ -240,6 +240,103 @@ abstract class _$PhotoTray extends $Notifier<List<TrayPhoto>> {
   }
 }
 
+/// Whether I see [groupId]'s hidden messages (#190): its admins and super
+/// admins do, marked hidden, with Unhide; members don't see them at all.
+/// Nobody does in a direct conversation, which has no admins.
+
+@ProviderFor(seesHiddenMessages)
+final seesHiddenMessagesProvider = SeesHiddenMessagesFamily._();
+
+/// Whether I see [groupId]'s hidden messages (#190): its admins and super
+/// admins do, marked hidden, with Unhide; members don't see them at all.
+/// Nobody does in a direct conversation, which has no admins.
+
+final class SeesHiddenMessagesProvider
+    extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether I see [groupId]'s hidden messages (#190): its admins and super
+  /// admins do, marked hidden, with Unhide; members don't see them at all.
+  /// Nobody does in a direct conversation, which has no admins.
+  SeesHiddenMessagesProvider._({
+    required SeesHiddenMessagesFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'seesHiddenMessagesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$seesHiddenMessagesHash();
+
+  @override
+  String toString() {
+    return r'seesHiddenMessagesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return seesHiddenMessages(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is SeesHiddenMessagesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$seesHiddenMessagesHash() =>
+    r'd35dc8bfa1eee3203bcace6e93a6e28ceb2aef65';
+
+/// Whether I see [groupId]'s hidden messages (#190): its admins and super
+/// admins do, marked hidden, with Unhide; members don't see them at all.
+/// Nobody does in a direct conversation, which has no admins.
+
+final class SeesHiddenMessagesFamily extends $Family
+    with $FunctionalFamilyOverride<bool, GroupId> {
+  SeesHiddenMessagesFamily._()
+    : super(
+        retry: null,
+        name: r'seesHiddenMessagesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether I see [groupId]'s hidden messages (#190): its admins and super
+  /// admins do, marked hidden, with Unhide; members don't see them at all.
+  /// Nobody does in a direct conversation, which has no admins.
+
+  SeesHiddenMessagesProvider call(GroupId groupId) =>
+      SeesHiddenMessagesProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'seesHiddenMessagesProvider';
+}
+
 /// A team's unread message count for the switcher and the Chat tab, up to
 /// 100 (CHAT-9). It only queries when the team's last message is newer
 /// than the person's read marker, so a read team costs nothing.
@@ -300,7 +397,7 @@ final class UnreadCountProvider
   }
 }
 
-String _$unreadCountHash() => r'8e0faee83604fe7873ff15c67f75fa7755363b27';
+String _$unreadCountHash() => r'471bbdb0fd29b49550511fdc908fc48000156d63';
 
 /// A team's unread message count for the switcher and the Chat tab, up to
 /// 100 (CHAT-9). It only queries when the team's last message is newer
@@ -409,7 +506,8 @@ final class AttachmentUrlFamily extends $Family
 /// One team's chat: the live newest page plus any older pages loaded by
 /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
 /// of the live page as new ones arrive are kept, so no gap opens between
-/// the live page and the older ones.
+/// the live page and the older ones. Hidden messages (#190) are left out
+/// for anyone but the team's admins and super admins.
 
 @ProviderFor(ChatMessages)
 final chatMessagesProvider = ChatMessagesFamily._();
@@ -417,13 +515,15 @@ final chatMessagesProvider = ChatMessagesFamily._();
 /// One team's chat: the live newest page plus any older pages loaded by
 /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
 /// of the live page as new ones arrive are kept, so no gap opens between
-/// the live page and the older ones.
+/// the live page and the older ones. Hidden messages (#190) are left out
+/// for anyone but the team's admins and super admins.
 final class ChatMessagesProvider
     extends $NotifierProvider<ChatMessages, ChatState> {
   /// One team's chat: the live newest page plus any older pages loaded by
   /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
   /// of the live page as new ones arrive are kept, so no gap opens between
-  /// the live page and the older ones.
+  /// the live page and the older ones. Hidden messages (#190) are left out
+  /// for anyone but the team's admins and super admins.
   ChatMessagesProvider._({
     required ChatMessagesFamily super.from,
     required GroupId super.argument,
@@ -468,12 +568,13 @@ final class ChatMessagesProvider
   }
 }
 
-String _$chatMessagesHash() => r'6067f4a1ef1ce1ec67835e940f607066d4b9290e';
+String _$chatMessagesHash() => r'9fe6f52431a7241f4bf58610b95f54ea76de0047';
 
 /// One team's chat: the live newest page plus any older pages loaded by
 /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
 /// of the live page as new ones arrive are kept, so no gap opens between
-/// the live page and the older ones.
+/// the live page and the older ones. Hidden messages (#190) are left out
+/// for anyone but the team's admins and super admins.
 
 final class ChatMessagesFamily extends $Family
     with
@@ -496,7 +597,8 @@ final class ChatMessagesFamily extends $Family
   /// One team's chat: the live newest page plus any older pages loaded by
   /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
   /// of the live page as new ones arrive are kept, so no gap opens between
-  /// the live page and the older ones.
+  /// the live page and the older ones. Hidden messages (#190) are left out
+  /// for anyone but the team's admins and super admins.
 
   ChatMessagesProvider call(GroupId groupId) =>
       ChatMessagesProvider._(argument: groupId, from: this);
@@ -508,7 +610,8 @@ final class ChatMessagesFamily extends $Family
 /// One team's chat: the live newest page plus any older pages loaded by
 /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out
 /// of the live page as new ones arrive are kept, so no gap opens between
-/// the live page and the older ones.
+/// the live page and the older ones. Hidden messages (#190) are left out
+/// for anyone but the team's admins and super admins.
 
 abstract class _$ChatMessages extends $Notifier<ChatState> {
   late final _$args = ref.$arg as GroupId;
@@ -998,22 +1101,22 @@ final class MentionCandidatesFamily extends $Family
 
 /// Every photo shared in a team's chat, newest first (DOC-7), a page of
 /// photo messages at a time, leaving out deleted messages, those from
-/// people I blocked (SAFE-2), and plays posted from Plays, which are
-/// drawings rather than photos (BOARD-5).
+/// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+/// rather than photos (BOARD-5), and for members hidden ones (#190).
 
 @ProviderFor(TeamPhotos)
 final teamPhotosProvider = TeamPhotosFamily._();
 
 /// Every photo shared in a team's chat, newest first (DOC-7), a page of
 /// photo messages at a time, leaving out deleted messages, those from
-/// people I blocked (SAFE-2), and plays posted from Plays, which are
-/// drawings rather than photos (BOARD-5).
+/// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+/// rather than photos (BOARD-5), and for members hidden ones (#190).
 final class TeamPhotosProvider
     extends $NotifierProvider<TeamPhotos, TeamPhotosState> {
   /// Every photo shared in a team's chat, newest first (DOC-7), a page of
   /// photo messages at a time, leaving out deleted messages, those from
-  /// people I blocked (SAFE-2), and plays posted from Plays, which are
-  /// drawings rather than photos (BOARD-5).
+  /// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+  /// rather than photos (BOARD-5), and for members hidden ones (#190).
   TeamPhotosProvider._({
     required TeamPhotosFamily super.from,
     required GroupId super.argument,
@@ -1058,12 +1161,12 @@ final class TeamPhotosProvider
   }
 }
 
-String _$teamPhotosHash() => r'56d8e3d8c74ab09019f94e9e8cd28b62299e5003';
+String _$teamPhotosHash() => r'eb4aa711d10d7a908b69c70376cc10d34f35ed0c';
 
 /// Every photo shared in a team's chat, newest first (DOC-7), a page of
 /// photo messages at a time, leaving out deleted messages, those from
-/// people I blocked (SAFE-2), and plays posted from Plays, which are
-/// drawings rather than photos (BOARD-5).
+/// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+/// rather than photos (BOARD-5), and for members hidden ones (#190).
 
 final class TeamPhotosFamily extends $Family
     with
@@ -1085,8 +1188,8 @@ final class TeamPhotosFamily extends $Family
 
   /// Every photo shared in a team's chat, newest first (DOC-7), a page of
   /// photo messages at a time, leaving out deleted messages, those from
-  /// people I blocked (SAFE-2), and plays posted from Plays, which are
-  /// drawings rather than photos (BOARD-5).
+  /// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+  /// rather than photos (BOARD-5), and for members hidden ones (#190).
 
   TeamPhotosProvider call(GroupId groupId) =>
       TeamPhotosProvider._(argument: groupId, from: this);
@@ -1097,8 +1200,8 @@ final class TeamPhotosFamily extends $Family
 
 /// Every photo shared in a team's chat, newest first (DOC-7), a page of
 /// photo messages at a time, leaving out deleted messages, those from
-/// people I blocked (SAFE-2), and plays posted from Plays, which are
-/// drawings rather than photos (BOARD-5).
+/// people I blocked (SAFE-2), plays posted from Plays, which are drawings
+/// rather than photos (BOARD-5), and for members hidden ones (#190).
 
 abstract class _$TeamPhotos extends $Notifier<TeamPhotosState> {
   late final _$args = ref.$arg as GroupId;

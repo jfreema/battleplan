@@ -44,6 +44,7 @@ import {
   nextReminderAtMs,
   notifyEventAudience,
   postEventCard,
+  refreshReminderHideTimes,
   refreshRsvpStartTimes,
   REMINDER_GRACE_MS,
   seriesCanceledBody,
@@ -570,6 +571,8 @@ async function updateThis(
   if (timeChanged) await refreshRsvpStartTimes(new Map([[target.id, fields.startAt as Timestamp]]));
   const before = eventView(cur);
   const after = eventView(updates);
+  // Its reminder cards hide a day after its new end (#190).
+  if (timeChanged && after.endMs) await refreshReminderHideTimes(new Map([[target.id, after.endMs]]));
   const line = eventChangedBody(before, after);
   if (line && notify) {
     await notifyEventAudience({
@@ -722,6 +725,14 @@ async function updateFollowing(
       .map((u) => [u.doc.id, u.data.startAt as Timestamp]),
   );
   if (moved.size) await refreshRsvpStartTimes(moved);
+  // Reminder cards hide a day after their event's new end (#190).
+  const ended = new Map(
+    updates
+      .filter((u) => changedFields({ v: u.doc.get('endAt') }, { v: u.data.endAt }).length > 0)
+      .map((u) => [u.doc.id, eventView({ ...u.doc.data(), ...u.data }).endMs] as const)
+      .filter(([, endMs]) => endMs > 0),
+  );
+  if (ended.size) await refreshReminderHideTimes(ended);
 
   // One notification for the whole change (SCHED-6), when the dates,
   // times, or places changed, unless the edit said not to (#179).

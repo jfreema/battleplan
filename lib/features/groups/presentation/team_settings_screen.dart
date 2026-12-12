@@ -896,6 +896,23 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                       ),
                   ]),
                   gap,
+                  // Reminder cards in the chat hide themselves a day after
+                  // their event ends, on unless an admin turns it off
+                  // (#190). Its own field on the team, as dues are.
+                  switchCard(l10n.chatSection, [
+                    switchRow(
+                      title: l10n.hidePastReminders,
+                      subtitle: l10n.hidePastRemindersHelp,
+                      value: group.hidePastReminders,
+                      onChanged: (on) => unawaited(
+                        _save(
+                          () => repo.setHidePastReminders(group.id, on: on),
+                          announce: false,
+                        ),
+                      ),
+                    ),
+                  ]),
+                  gap,
                   // The language filter for chat and polls (SAFE-7).
                   switchCard(l10n.languageSection, [
                     switchRow(

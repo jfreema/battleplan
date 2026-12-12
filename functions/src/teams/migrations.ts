@@ -333,3 +333,50 @@ export async function fillDuesUnpaid(now = new Date()): Promise<number | null> {
   logger.info('dues_unpaid_filled', { teams: filled });
   return filled;
 }
+
+/**
+ * #190: reminder cards posted before reminders hid themselves get a time
+ * to hide (`hideAt`), now, so the next tick hides each whose event ended
+ * more than a day ago (on a team with Hide past event reminders on) and
+ * gives the rest the day after their event, as new ones have. Cards
+ * already hidden, deleted, or with a time of their own, are left alone. It runs
+ * once, recorded in `ops/migrations.reminderCardsArmed`; one audit entry
+ * says how many. Returns how many cards it changed, or null when it had
+ * run before.
+ */
+export async function armOldReminderCards(now = new Date()): Promise<number | null> {
+  if ((await migrations().get()).get('reminderCardsArmed') != null) return null;
+  const claimed = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(migrations());
+    if (snap.get('reminderCardsArmed') != null) return false;
+    tx.set(migrations(), { reminderCardsArmed: { startedAt: Timestamp.fromDate(now) } }, { merge: true });
+    return true;
+  });
+  if (!claimed) return null;
+  const cards = await db()
+    .collection(Collections.messages)
+    .where('reminder', '==', true)
+    .select('hideAt', 'hidden', 'deletedAt')
+    .get();
+  const old = cards.docs.filter((d) => d.get('hideAt') === undefined && d.get('hidden') !== true && !d.get('deletedAt'));
+  for (let i = 0; i < old.length; i += 400) {
+    const batch = db().batch();
+    for (const d of old.slice(i, i + 400)) batch.update(d.ref, { hideAt: Timestamp.fromDate(now) });
+    await batch.commit();
+  }
+  await migrations().set({ reminderCardsArmed: { ranAt: Timestamp.fromDate(now), count: old.length } }, { merge: true });
+  await audit({
+    actorId: SYSTEM_ACTOR,
+    action: 'reminderCardsArmed',
+    targetType: 'platform',
+    targetId: 'reminderCardsArmed',
+    after: {
+      cards: old.length,
+      note:
+        `${old.length} reminder ${old.length === 1 ? 'card' : 'cards'} in chat posted before #190 ` +
+        'now hide a day after their event ends, on teams with Hide past event reminders on.',
+    },
+  });
+  logger.info('reminder_cards_armed', { cards: old.length });
+  return old.length;
+}

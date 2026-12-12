@@ -250,6 +250,8 @@ export async function copyTeamForSeason(
       // did; a team that never did takes the defaults the same way.
       ...(typeof old.duesEnabled === 'boolean' ? { duesEnabled: old.duesEnabled } : {}),
       ...(typeof old.ledgerEnabled === 'boolean' ? { ledgerEnabled: old.ledgerEnabled } : {}),
+      // Hide past event reminders as the admins turned it (#190), if they did.
+      ...(typeof old.hidePastReminders === 'boolean' ? { hidePastReminders: old.hidePastReminders } : {}),
       memberCount: uids.size,
       playerCount: comingPlayers.length,
       lastMessageAt: null,

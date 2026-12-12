@@ -29,6 +29,7 @@ class QuoteBlock extends StatelessWidget {
     required this.authorName,
     required this.text,
     this.deleted = false,
+    this.hidden = false,
     this.onTap,
     this.bubble,
     this.bubbleText,
@@ -40,6 +41,10 @@ class QuoteBlock extends StatelessWidget {
 
   /// The original was deleted: shows "Original message was deleted".
   final bool deleted;
+
+  /// The original is hidden from me (#190): shows "Original message was
+  /// hidden".
+  final bool hidden;
   final VoidCallback? onTap;
 
   /// The bubble it sits in, and the bubble's text color; null on the page.
@@ -80,11 +85,15 @@ class QuoteBlock extends StatelessWidget {
       height: 1.25,
       color: line,
     );
+    // In place of the quote: the original is deleted, or hidden from me.
+    final gone = deleted
+        ? l10n.quoteDeleted
+        : hidden
+        ? l10n.quoteHidden
+        : null;
     return Semantics(
       button: onTap != null,
-      label: deleted
-          ? l10n.quoteDeleted
-          : l10n.quoteSemantics(authorName, text),
+      label: gone ?? l10n.quoteSemantics(authorName, text),
       excludeSemantics: true,
       // Its own node: otherwise its tap and button flag merge into the
       // message around it, and the whole message reads as the quote.
@@ -105,14 +114,14 @@ class QuoteBlock extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(left: BorderSide(color: c.mint.face, width: 4)),
             ),
-            child: deleted
+            child: gone != null
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        l10n.quoteDeleted,
+                        gone,
                         style: muted.copyWith(fontStyle: FontStyle.italic),
                       ),
                     ],

@@ -862,6 +862,146 @@ void main() {
     });
   });
 
+  group('hidden messages (#190)', () {
+    /// A plain member's view of the team: Coach isn't an admin.
+    FakeMemberRepository asMember() => FakeMemberRepository([
+      testMembership('a', 'coach', name: 'Coach Lee'),
+      testMembership('a', 'sam', name: 'Sam Rivera'),
+    ]);
+
+    /// Sam's reply to message 1.
+    Message replyTo1(int i, {bool hidden = false}) => msg(i).copyWith(
+      replyToId: 'm1',
+      replyPreview: ReplyPreview(
+        authorName: 'Sam Rivera',
+        text: 'Message 1',
+        hidden: hidden,
+      ),
+    );
+
+    testWidgets("members don't see one, nor what a reply quoted from it", (
+      tester,
+    ) async {
+      final repo = FakeMessageRepository([
+        replyTo1(3, hidden: true),
+        msg(2),
+        msg(1).copyWith(hidden: true),
+      ]);
+      await openChat(
+        tester,
+        repo,
+        readAt: msg(3).createdAt,
+        members: asMember(),
+      );
+      expect(find.text('Message 2'), findsOneWidget);
+      expect(find.text('Message 3'), findsOneWidget);
+      expect(find.text('Message 1'), findsNothing);
+      expect(find.textContaining('Hidden'), findsNothing);
+      expect(find.text('Original message was hidden'), findsOneWidget);
+      // No Hide in a member's menu.
+      await tester.longPress(find.text('Message 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy text'), findsOneWidget);
+      expect(find.text('Hide from members'), findsNothing);
+    });
+
+    testWidgets('admins hide one, see it as a line with Show, and unhide it', (
+      tester,
+    ) async {
+      final repo = FakeMessageRepository([replyTo1(3), msg(2), msg(1)]);
+      await openChat(tester, repo, readAt: msg(3).createdAt);
+      // The quote in message 3 comes first, then message 1.
+      await tester.longPress(find.text('Message 1').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide from members'));
+      await tester.pumpAndSettle();
+      expect(repo.hides, ['m1 hidden']);
+      expect(
+        find.text('Hidden from members. Admins still see it.'),
+        findsOneWidget,
+      );
+      // A slim line where it was; the reply still quotes it for admins.
+      expect(find.text('Hidden message from Sam Rivera'), findsOneWidget);
+      expect(find.text('Message 1'), findsOneWidget);
+      expect(find.text('Original message was hidden'), findsNothing);
+
+      // Show opens it whole, marked hidden, with no Pin until it's shown.
+      await tester.tap(find.widgetWithText(TextButton, 'Show'));
+      await tester.pumpAndSettle();
+      expect(find.text('Message 1'), findsNWidgets(2));
+      expect(
+        find.textContaining(RegExp(r'(^| · )Hidden$'), findRichText: true),
+        findsOneWidget,
+      );
+      await tester.longPress(find.text('Message 1').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Pin'), findsNothing);
+      await tester.tap(find.text('Unhide'));
+      await tester.pumpAndSettle();
+      expect(repo.hides, ['m1 hidden', 'm1 shown']);
+      expect(find.text('Everyone sees it again'), findsOneWidget);
+      expect(find.text('Hidden message from Sam Rivera'), findsNothing);
+    });
+
+    testWidgets("a hidden reminder's line names the event; its menu has "
+        'Unhide; a failure says so', (tester) async {
+      final card = msg(1, type: MessageType.event).copyWith(
+        eventId: 'e1',
+        reminder: true,
+        hidden: true,
+        text: 'Practice · Sat, Jun 6 at 6:00 PM · Riverside Park',
+      );
+      final repo = FakeMessageRepository([msg(2), card])
+        ..failHides = const Offline();
+      await openChat(tester, repo, readAt: msg(2).createdAt);
+      expect(
+        find.text(
+          'Hidden reminder: Practice · Sat, Jun 6 at 6:00 PM · Riverside Park',
+        ),
+        findsOneWidget,
+      );
+      await tester.longPress(find.textContaining('Hidden reminder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unhide'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't change that message. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("members' unread counts leave hidden messages out", (
+      tester,
+    ) async {
+      final repo = FakeMessageRepository([
+        msg(4).copyWith(hidden: true),
+        msg(3),
+        msg(2).copyWith(hidden: true),
+        msg(1),
+      ]);
+      await openChat(
+        tester,
+        repo,
+        members: FakeMemberRepository([
+          testMembership('a', 'coach').copyWith(lastReadAt: msg(1).createdAt),
+          testMembership('a', 'sam', name: 'Sam Rivera'),
+        ]),
+        group: testGroup(
+          'a',
+          'Thunder',
+          lastMessageAt: msg(4).createdAt,
+        ).copyWith(lastHiddenAt: msg(4).createdAt),
+      );
+      // Only message 3 counts.
+      expect(
+        find.descendant(of: find.byType(Badge), matching: find.text('1')),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('a live chat that fails says so with Try again, instead of '
       'loading for good', (tester) async {
     final repo = FakeMessageRepository(chat(3))

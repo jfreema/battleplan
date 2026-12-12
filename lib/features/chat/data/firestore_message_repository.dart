@@ -179,6 +179,7 @@ class FirestoreMessageRepository implements MessageRepository {
           text: p['text'] as String? ?? '',
           type: MessageType.tryParse(p['type'] as String?) ?? MessageType.text,
           deleted: p['deleted'] == true,
+          hidden: p['hidden'] == true,
         ),
         _ => null,
       },
@@ -211,6 +212,7 @@ class FirestoreMessageRepository implements MessageRepository {
       },
       deletedAt: deleted is Timestamp ? deleted.toDate() : null,
       deletedReason: x['deletedReason'] as String?,
+      hidden: x['hidden'] == true,
       editedAt: (x['editedAt'] as Timestamp?)?.toDate(),
       importedFrom: switch (x['imported']) {
         {'source': final String source} => source,
@@ -286,6 +288,25 @@ class FirestoreMessageRepository implements MessageRepository {
       await _functions.httpsCallable('pinMessage').call<Object?>({
         'messageId': messageId,
         'pinned': pinned,
+      });
+    } on FirebaseFunctionsException catch (e) {
+      final message = serverMessage(e.message);
+      throw switch ((e.code, message)) {
+        ('failed-precondition', final m?) => InvalidInput(m),
+        ('permission-denied', _) => PermissionDenied(message),
+        ('not-found', _) => NotFound(message),
+        ('unavailable' || 'deadline-exceeded', _) => Offline(message),
+        _ => UnknownFailure('${e.code}: $message'),
+      };
+    }
+  }
+
+  @override
+  Future<void> setHidden(String messageId, {required bool hidden}) async {
+    try {
+      await _functions.httpsCallable('hideMessage').call<Object?>({
+        'messageId': messageId,
+        'hidden': hidden,
       });
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);
@@ -548,6 +569,7 @@ class FirestoreMessageRepository implements MessageRepository {
     DateTime since, {
     int cap = 100,
     Set<String> skipAuthors = const {},
+    bool skipHidden = false,
   }) async {
     final after = _db
         .collection(Collections.messages)
@@ -556,22 +578,32 @@ class FirestoreMessageRepository implements MessageRepository {
     // People's messages only: system lines like "Sam joined" don't count.
     final counted = after.where('type', whereIn: countedTypes);
     var count = (await counted.limit(cap).count().get()).count ?? 0;
+    if (count == 0) return 0;
+    var skipped = 0;
     // Nor do messages from people I blocked (CHAT-12), which are collapsed.
     // Rarely anyone, so usually no second read. `in` takes up to 30.
     final skip = skipAuthors.take(30).toList();
-    if (count > 0 && skip.isNotEmpty) {
+    if (skip.isNotEmpty) {
       // All of theirs, not just those among the first [cap]: a count
       // aggregation costs one read per 1,000 messages.
-      final blocked =
+      skipped +=
           (await after.where('authorId', whereIn: skip).count().get()).count ??
           0;
-      if (blocked > 0 && count >= cap) {
-        // The first count stopped at the cap, so it holds an unknown share
-        // of the blocked messages. Count again with room for all of them.
-        count = (await counted.limit(cap + blocked).count().get()).count ?? 0;
-      }
-      count -= blocked;
     }
+    // Nor do hidden ones, for a member, who doesn't see them (#190): the
+    // groupId + hidden + createdAt index. A hidden message from someone I
+    // blocked is left out twice; the clamp keeps that at zero.
+    if (skipHidden) {
+      skipped +=
+          (await after.where('hidden', isEqualTo: true).count().get()).count ??
+          0;
+    }
+    if (skipped > 0 && count >= cap) {
+      // The first count stopped at the cap, so it holds an unknown share
+      // of the skipped messages. Count again with room for all of them.
+      count = (await counted.limit(cap + skipped).count().get()).count ?? 0;
+    }
+    count -= skipped;
     return count.clamp(0, cap);
   }
 

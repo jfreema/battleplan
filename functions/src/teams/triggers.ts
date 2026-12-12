@@ -3,7 +3,7 @@ import { onObjectDeleted, onObjectFinalized } from 'firebase-functions/v2/storag
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentUpdatedWithAuthContext } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
-import { postRenamedLine, renamedLine } from '../chat/service.js';
+import { applyPastReminderSetting, hidesPastReminders, postRenamedLine, renamedLine } from '../chat/service.js';
 import { addStorageBytes, enforceUploadLimit, groupIdFromPath, updateStorageAlert } from './storage.js';
 import { runDailyCleanup } from './cleanup.js';
 import { pruneAvatars } from '../accounts/service.js';
@@ -75,14 +75,20 @@ export const dailyCleanup = onSchedule(
 );
 
 /**
- * groups updated → the "renamed" line in the team's chat (CHAT-10). Team
- * admins rename a team by writing its doc directly; the writer's team name
- * names who did it. Exits early when the name didn't change, which is
- * every other update (the last-message preview, storage totals).
+ * groups updated → the "renamed" line in the team's chat (CHAT-10), and
+ * the team's reminder cards when Hide past event reminders is turned on or
+ * off (#190). Team admins rename a team, or turn the switch, by writing
+ * its doc directly; the writer's team name names who did it. Exits early
+ * when neither changed, which is every other update (the last-message
+ * preview, storage totals).
  */
 export const onGroupUpdated = onDocumentUpdatedWithAuthContext('groups/{groupId}', async (event) => {
-  // A restore (#162) puts the name back as it was, saying nothing.
+  // A restore (#162) puts the name back as it was, saying nothing, and the
+  // messages come back from the backup as they were.
   if (restoreWrite(event.data?.before.data(), event.data?.after.data())) return;
+  const hideBefore = hidesPastReminders(event.data?.before.data());
+  const hideAfter = hidesPastReminders(event.data?.after.data());
+  if (hideBefore !== hideAfter) await applyPastReminderSetting(event.params.groupId, hideAfter);
   const before = event.data?.before.get('name');
   const after = event.data?.after.get('name');
   if (renamedLine(before, after, null) === null) return;

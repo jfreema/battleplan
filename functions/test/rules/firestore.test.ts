@@ -393,6 +393,58 @@ describe('mentions, announcements, and pins (CHAT-14, CHAT-15)', () => {
   });
 });
 
+describe('hidden messages (#190)', () => {
+  const dropped = firebase.firestore.FieldValue.delete();
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('messages/h1').set({
+        groupId: 'teamA', authorId: 'bob', type: 'event', eventId: 'e1', reminder: true, text: 'Practice',
+        reactions: {}, hidden: true, hiddenAt: ts('2026-05-01T00:00:00Z'),
+      }),
+    );
+  });
+
+  it("leaves hiding, showing, and a reminder card's time to hide to Functions: not even admins write them", async () => {
+    for (const fields of [
+      { hidden: true },
+      { hiddenAt: now() },
+      { hiddenBy: 'alice' },
+      { hideAt: null },
+      { hideAt: ts('2030-01-01T00:00:00Z') },
+    ]) {
+      await assertFails(as('alice').doc('messages/m1').update(fields));
+      // Nor with an edit of its author's own text.
+      await assertFails(as('alice').doc('messages/m1').update({ text: 'x', editedAt: now(), ...fields }));
+    }
+    for (const fields of [{ hidden: dropped }, { hiddenAt: dropped }, { hideAt: ts('2030-01-01T00:00:00Z') }]) {
+      await assertFails(as('alice').doc('messages/h1').update(fields));
+      await assertFails(as('bob').doc('messages/h1').update(fields));
+    }
+  });
+
+  it('never takes a message sent hidden, or timed to hide', async () => {
+    const send = (extra: object) => {
+      const db = as('bob');
+      const batch = db.batch();
+      batch.set(db.doc('messages/new1'), {
+        groupId: 'teamA', authorId: 'bob', authorName: 'Bob', authorPhotoPath: null,
+        type: 'text', text: 'Hi', createdAt: now(), ...extra,
+      });
+      batch.update(db.doc('groupMembers/teamA_bob'), { lastPostedAt: now(), lastPostedMessageId: 'new1' });
+      return batch.commit();
+    };
+    await assertFails(send({ hidden: true }));
+    await assertFails(send({ hideAt: null }));
+    await assertSucceeds(send({}));
+  });
+
+  it('still reads a hidden message, and still takes its reactions: the app leaves it out for members', async () => {
+    await assertSucceeds(as('bob').doc('messages/h1').get());
+    await assertSucceeds(as('alice').doc('messages/h1').get());
+    await assertSucceeds(as('alice').doc('messages/h1').update({ 'reactions.alice': 'like' }));
+  });
+});
+
 describe('posted plays (BOARD-5)', () => {
   /** Posts a play's picture as bob, a while after his last message, with [extra]. */
   const post = async (id: string, extra: object) => {
@@ -802,6 +854,45 @@ describe("where new members' team notifications start (TEAM-5, NOTIF-3)", () => 
       ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
     );
     await assertFails(set('alice', 'teamA', 'none'));
+  });
+});
+
+describe('Hide past event reminders turned on or off (#190)', () => {
+  const set = (uid: string, g: string, on: unknown) =>
+    as(uid).doc(`groups/${g}`).update({ hidePastReminders: on, updatedAt: now() });
+
+  it("lets every team's admins turn it off and on", async () => {
+    await assertSucceeds(set('alice', 'teamA', false));
+    await assertSucceeds(set('alice', 'teamA', true));
+    await assertSucceeds(set('carol', 'teamB', false));
+    await assertSucceeds(as('alice').doc('groups/teamA').update({ description: 'Spring', updatedAt: now() }));
+  });
+
+  it('refuses members, other teams, values that are not true or false, and taking it away', async () => {
+    await assertFails(set('bob', 'teamA', false));
+    await assertFails(set('dan', 'teamB', false));
+    await assertFails(set('alice', 'teamB', false));
+    for (const bad of ['false', 0, null, [false], { on: false }]) await assertFails(set('alice', 'teamA', bad));
+    await assertSucceeds(set('alice', 'teamA', false));
+    await assertFails(
+      as('alice').doc('groups/teamA').update({ hidePastReminders: firebase.firestore.FieldValue.delete(), updatedAt: now() }),
+    );
+    // Not in settings, which older builds write whole.
+    await assertFails(as('alice').doc('groups/teamA').update({ 'settings.hidePastReminders': false, updatedAt: now() }));
+    // lastHiddenAt is Functions'.
+    await assertFails(as('alice').doc('groups/teamA').update({ lastHiddenAt: now(), updatedAt: now() }));
+  });
+
+  it('leaves a super admin who is not an admin to adminUpdateGroup', async () => {
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    await assertFails(root.doc('groups/teamA').update({ hidePastReminders: false, updatedAt: now() }));
+  });
+
+  it('is read-only on an archived team', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
+    );
+    await assertFails(set('alice', 'teamA', false));
   });
 });
 
