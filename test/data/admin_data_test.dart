@@ -5,6 +5,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/data/functions_admin_repository.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
@@ -833,5 +834,132 @@ void main() {
         });
       },
     );
+  });
+
+  group('the minimum app versions (ADMIN-13, #193)', () {
+    test("reads each platform's minimum and what it may be set to", () async {
+      functions.handlers['admin.getMinVersions'] = (_) => <Object?, Object?>{
+        'status': 'ok',
+        'versions': <Object?, Object?>{
+          'ios': '1.5.11',
+          'android': '1.5.9',
+          'web': '0.0.0',
+        },
+        'choices': <Object?, Object?>{
+          'ios': [
+            <Object?, Object?>{'version': '1.5.11', 'people': 7},
+            <Object?, Object?>{'version': '1.5.8', 'people': 3.0},
+            <Object?, Object?>{'version': '0.0.0', 'people': 0},
+            // Not a choice: left out.
+            <Object?, Object?>{'people': 4},
+            'nonsense',
+          ],
+          'android': [
+            <Object?, Object?>{'version': '1.5.9'},
+          ],
+          // A platform this app doesn't know is left out.
+          'mac': [
+            <Object?, Object?>{'version': '1.0.0', 'people': 1},
+          ],
+        },
+        'days': 30,
+      };
+      final settings = await repo.minVersions();
+      expect(functions.lastData('admin.getMinVersions'), <String, Object?>{});
+      expect(settings.status, MinVersionsStatus.ok);
+      expect(settings.versions, {
+        DevicePlatform.ios: '1.5.11',
+        DevicePlatform.android: '1.5.9',
+        DevicePlatform.web: '0.0.0',
+      });
+      expect(settings.choices, {
+        DevicePlatform.ios: const [
+          MinVersionChoice(version: '1.5.11', people: 7),
+          MinVersionChoice(version: '1.5.8', people: 3),
+          MinVersionChoice(version: '0.0.0'),
+        ],
+        DevicePlatform.android: const [MinVersionChoice(version: '1.5.9')],
+        DevicePlatform.web: const <MinVersionChoice>[],
+      });
+      expect(settings.days, 30);
+      expect(settings.olderPeople(DevicePlatform.ios, '1.5.11'), 3);
+    });
+
+    test("reads why they can't be changed here", () async {
+      functions.handlers['admin.getMinVersions'] = (_) => <Object?, Object?>{
+        'status': 'not-set-up',
+        'versions': null,
+        'choices': null,
+        'days': 30,
+      };
+      final notSetUp = await repo.minVersions();
+      expect(notSetUp.status, MinVersionsStatus.notSetUp);
+      expect(notSetUp.versions, isEmpty);
+      expect(notSetUp.versionOf(DevicePlatform.ios), noMinimumVersion);
+      functions.handlers['admin.getMinVersions'] = (_) => <Object?, Object?>{
+        'status': 'unavailable',
+      };
+      expect((await repo.minVersions()).status, MinVersionsStatus.unavailable);
+      // A status from a newer server reads as unavailable, with nothing
+      // to save, and an answer with nothing in it does too.
+      functions.handlers['admin.getMinVersions'] = (_) => <Object?, Object?>{
+        'status': 'paused',
+        'versions': <Object?, Object?>{'ios': '1.5.9'},
+      };
+      expect((await repo.minVersions()).status, MinVersionsStatus.unavailable);
+      expect(
+        minVersionsFromCallable(const {}).status,
+        MinVersionsStatus.unavailable,
+      );
+      expect(minVersionsFromCallable(const {'status': 'ok'}).days, 30);
+    });
+
+    test('sends all three platforms and reads them back as saved', () async {
+      functions.handlers['admin.setMinVersions'] = (data) => <Object?, Object?>{
+        'status': 'ok',
+        'versions': data,
+        'choices': <Object?, Object?>{},
+        'days': 30,
+      };
+      final saved = await repo.setMinVersions({
+        DevicePlatform.ios: '1.5.11',
+        DevicePlatform.android: '1.5.9',
+      });
+      // A platform left out is sent as no minimum, so the server always
+      // gets all three.
+      expect(functions.lastData('admin.setMinVersions'), {
+        'ios': '1.5.11',
+        'android': '1.5.9',
+        'web': '0.0.0',
+      });
+      expect(saved.status, MinVersionsStatus.ok);
+      expect(saved.versionOf(DevicePlatform.ios), '1.5.11');
+      expect(saved.versionOf(DevicePlatform.web), '0.0.0');
+    });
+
+    test('a refused save is a failure that says why', () async {
+      for (final reason in [
+        'min-versions-changed',
+        'min-versions-not-set-up',
+        'min-versions-unavailable',
+      ]) {
+        functions.fail('admin.setMinVersions', 'failed-precondition', reason);
+        await expectLater(
+          repo.setMinVersions(const {}),
+          throwsA(
+            isA<ActionRefused>().having((f) => f.reason, 'reason', reason),
+          ),
+        );
+      }
+      functions.fail(
+        'admin.setMinVersions',
+        'invalid-argument',
+        'unknown-version',
+      );
+      await expectLater(
+        repo.setMinVersions(const {}),
+        throwsA(isA<InvalidInput>()),
+      );
+    });
   });
 }

@@ -13,6 +13,7 @@ import {
   teamSchemeValues,
 } from '../shared/constants.js';
 import { teamColor } from '../shared/team_color.js';
+import { VERSION_PATTERN } from './min_versions.js';
 import { timeZoneId } from '../shared/time_zone.js';
 import { teamStatusValues } from '../teams/status.js';
 
@@ -384,6 +385,17 @@ export function configFields(input: AppConfigInput): Record<string, unknown> {
     },
   };
 }
+
+/** One platform's minimum, `0.0.0` for none. */
+const MinVersion = z.string().regex(VERSION_PATTERN);
+
+/**
+ * ADMIN-13 (#193): the oldest version of each app that may still open.
+ * All three at once, as the page saves them together. Each is checked
+ * again against what that platform's drop-down offers before anything is
+ * published (min_versions_service.ts).
+ */
+export const SetMinVersionsInput = z.object({ ios: MinVersion, android: MinVersion, web: MinVersion });
 
 // ---- Shapes the app reads ----------------------------------------------------
 

@@ -24,6 +24,7 @@ import { deleteDocumentOf } from '../documents/service.js';
 import { resendApiKey } from '../email/service.js';
 import { alertTeamDeleted } from './alerts.js';
 import { SaveDueTagsInput, saveDueTags } from './due_tags.js';
+import { minVersionsView, setMinVersions } from './min_versions_service.js';
 import {
   ResetCampThemeInput,
   SaveCampCustomColorsInput,
@@ -64,6 +65,7 @@ import {
   resolutionFor,
   ResolveReportInput,
   SetDisabledInput,
+  SetMinVersionsInput,
   SetSuperAdminInput,
   SetSuspendedInput,
   plain,
@@ -636,6 +638,27 @@ async function adminSaveDueTags(actor: string, data: unknown) {
   return { ok: true };
 }
 
+/** ADMIN-13 (#193): each platform's minimum app version, and what it may be set to. */
+async function adminGetMinVersions() {
+  return minVersionsView();
+}
+
+/**
+ * ADMIN-13 (#193): publishes the minimum app versions to Remote Config.
+ * A minimum set too high shuts everyone on that platform out of the app,
+ * so the caller's claim is checked in Auth, not only in a token that may
+ * be an hour old.
+ */
+async function adminSetMinVersions(actor: string, data: unknown) {
+  const input = parse(SetMinVersionsInput, data);
+  await requireCurrentSuperAdmin(actor);
+  const { before, after, changed, view } = await setMinVersions(input);
+  if (changed) {
+    await audit({ actorId: actor, action: 'setMinVersions', targetType: 'config', targetId: 'minVersions', before, after });
+  }
+  return view;
+}
+
 // ---- The one callable (#54) ----------------------------------------------------
 
 /**
@@ -671,6 +694,8 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   resetCampTheme: adminResetCampTheme,
   saveCampCustomColors: adminSaveCampCustomColors,
   saveDueTags: adminSaveDueTags,
+  getMinVersions: adminGetMinVersions,
+  setMinVersions: adminSetMinVersions,
 };
 
 /**

@@ -6,8 +6,10 @@
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
+import type { RemoteConfigTemplate } from 'firebase-admin/remote-config';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { admin, ADMIN_OPS } from '../../src/admin/handlers.js';
+import { setPhoneAppsForTests } from '../../src/admin/min_versions_service.js';
 import { adminOp, inviteOp } from '../ops.js';
 import type { Email } from '../../src/email/service.js';
 import { auth, db, storage } from '../../src/shared/admin.js';
@@ -29,6 +31,22 @@ vi.mock('../../src/email/service.js', async (importOriginal) => ({
   },
 }));
 
+// Remote Config stand-in (#193), which has no emulator: one template, a
+// new ETag with every publish, and a publish refused when its ETag isn't
+// the template's, as Remote Config refuses one.
+const rc = vi.hoisted(() => ({
+  template: { conditions: [], parameters: {}, parameterGroups: {} } as Record<string, unknown>,
+  etag: 1,
+  reads: 0,
+  published: [] as Record<string, unknown>[],
+  /** Thrown by the next reads or publishes, first in first out. */
+  failRead: [] as object[],
+  failPublish: [] as object[],
+  /** Run once before the next publish, as someone else changing the template meanwhile. */
+  beforePublish: null as (() => void) | null,
+}));
+const rcError = (code: string, message = code) => Object.assign(new Error(message), { code: `remote-config/${code}` });
+
 // FCM stand-in: accepts every token.
 vi.mock('../../src/shared/admin.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/shared/admin.js')>()),
@@ -38,6 +56,29 @@ vi.mock('../../src/shared/admin.js', async (importOriginal) => ({
       successCount: messages.length,
       failureCount: 0,
     }),
+  }),
+  remoteConfig: () => ({
+    getTemplate: async () => {
+      rc.reads += 1;
+      const fail = rc.failRead.shift();
+      if (fail) throw fail;
+      // As the Admin SDK hands it over: the ETag behind a getter.
+      const etag = `etag-${rc.etag}`;
+      return Object.defineProperty(structuredClone(rc.template), 'etag', { get: () => etag, enumerable: false });
+    },
+    publishTemplate: async (template: Record<string, unknown>) => {
+      rc.beforePublish?.();
+      rc.beforePublish = null;
+      const fail = rc.failPublish.shift();
+      if (fail) throw fail;
+      if (template.etag !== `etag-${rc.etag}`) throw rcError('failed-precondition', '[VERSION_MISMATCH]: Expected version 2, found 1');
+      const sent = structuredClone(template);
+      delete sent.etag;
+      rc.template = sent;
+      rc.etag += 1;
+      rc.published.push(structuredClone(sent));
+      return template;
+    },
   }),
 }));
 
@@ -146,6 +187,9 @@ beforeEach(async () => {
   await clear(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${project()}/accounts`);
   await storage().bucket().deleteFiles({ prefix: 'groups/' });
   mail.sent.length = 0;
+  Object.assign(rc, { template: { conditions: [], parameters: {}, parameterGroups: {} }, etag: 1, reads: 0, beforePublish: null });
+  rc.published.length = rc.failRead.length = rc.failPublish.length = 0;
+  setPhoneAppsForTests(null);
   await person('root', 'Root Admin', { superAdmin: true });
   await person('pat', 'Pat Owner');
   await person('sam', 'Sam Rivera', { createdDaysAgo: 2 });
@@ -188,6 +232,8 @@ describe('only super admins (ADMIN-8)', () => {
     ['saveCampCustomColors', { scheme: 'dark', colors: ['#F45B5B', null, null, null, null, null, null, null, null, null, null, null] }],
     ['setGroupQuota', { groupId: 'thunder', quotaMb: 2048 }],
     ['saveDueTags', { soonDays: 7, pastDueDays: 10 }],
+    ['getMinVersions', {}],
+    ['setMinVersions', { ios: '0.0.0', android: '0.0.0', web: '0.0.0' }],
   ];
 
   it('lists every op', () => {
@@ -219,6 +265,8 @@ describe('only super admins (ADMIN-8)', () => {
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeNull();
     expect((await auth().getUser('sam')).disabled).toBe(false);
     expect(mail.sent).toEqual([]);
+    expect(rc.reads).toBe(0);
+    expect(rc.published).toEqual([]);
   });
 });
 
@@ -1610,6 +1658,226 @@ describe('the dues tags for everyone (#176)', () => {
     await asRoot(adminOp('saveDueTags'), { labels: twenty, ...shipped });
     await asRoot(adminOp('saveDueTags'), { labels: { en: { pastDue: 'x'.repeat(20) } }, ...shipped });
     expect(await dueTags()).toEqual({ labels: { en: { pastDue: 'x'.repeat(20) } }, ...shipped });
+  });
+});
+
+describe('the minimum app versions (ADMIN-13, #193)', () => {
+  const APPS = { ios: '1:1:ios:aaa', android: '1:1:android:bbb' };
+  const KEY = 'min_supported_version';
+  type View = {
+    status: string;
+    versions: Record<string, string> | null;
+    choices: Record<string, { version: string; people: number }[]> | null;
+    days: number;
+  };
+  const get = () => asRoot<View>(adminOp('getMinVersions'));
+  const set = (versions: object) => asRoot<View>(adminOp('setMinVersions'), versions);
+  /** Prod's template before the panel ever saved: one value for everyone, made in the console. */
+  const single = (value = '1.5.9') => ({
+    conditions: [],
+    parameters: { [KEY]: { defaultValue: { value }, description: 'Oldest app version allowed.', valueType: 'STRING' } },
+    parameterGroups: {},
+    version: { versionNumber: '1', updateOrigin: 'CONSOLE' },
+  });
+  const parameter = () => (rc.template as unknown as RemoteConfigTemplate).parameters[KEY];
+
+  beforeEach(async () => {
+    setPhoneAppsForTests(APPS);
+    rc.template = single();
+    await opened('pat', 'ios 1.5.11 705 0', 'web 1.5.11 706 3', 'ios 1.5.8 688 10');
+    await opened('sam', 'ios 1.5.11 708 1', 'android 1.5.10 698 2');
+    await opened('lee', 'android 1.5.12 711 2');
+    // Opened only before the 30 days.
+    await opened('root', 'web 1.5.2 650 31', 'android 1.6.0 800 45');
+  });
+
+  it("reads each platform's minimum and what it may be set to, with the people on each version", async () => {
+    expect(await get()).toEqual({
+      status: 'ok',
+      versions: { ios: '1.5.9', android: '1.5.9', web: '1.5.9' },
+      choices: {
+        // pat's and sam's 1.5.11 are two builds of it.
+        ios: [
+          { version: '1.5.11', people: 2 },
+          { version: '1.5.9', people: 0 },
+          { version: '1.5.8', people: 1 },
+          { version: '0.0.0', people: 0 },
+        ],
+        android: [
+          { version: '1.5.12', people: 1 },
+          { version: '1.5.10', people: 1 },
+          { version: '1.5.9', people: 0 },
+          { version: '0.0.0', people: 0 },
+        ],
+        web: [
+          { version: '1.5.11', people: 1 },
+          { version: '1.5.9', people: 0 },
+          { version: '0.0.0', people: 0 },
+        ],
+      },
+      days: 30,
+    });
+    expect(rc.published).toEqual([]);
+    expect(await audits('setMinVersions')).toEqual([]);
+  });
+
+  it("publishes a minimum for each platform: the phones' under a condition on their app, the web's as the default, and audits it", async () => {
+    const view = await set({ ios: '1.5.11', android: '1.5.10', web: '1.5.9' });
+    expect(view.status).toBe('ok');
+    expect(view.versions).toEqual({ ios: '1.5.11', android: '1.5.10', web: '1.5.9' });
+    expect(rc.published).toEqual([
+      {
+        conditions: [
+          { name: 'iPhone and iPad', expression: "app.id == '1:1:ios:aaa'", tagColor: 'BLUE' },
+          { name: 'Android', expression: "app.id == '1:1:android:bbb'", tagColor: 'GREEN' },
+        ],
+        parameters: {
+          [KEY]: {
+            defaultValue: { value: '1.5.9' },
+            conditionalValues: { 'iPhone and iPad': { value: '1.5.11' }, Android: { value: '1.5.10' } },
+            description: 'Oldest app version allowed.',
+            valueType: 'STRING',
+          },
+        },
+        parameterGroups: {},
+        version: { description: 'Minimum app versions, set in the Super Admin Panel' },
+      },
+    ]);
+    expect(await audits('setMinVersions')).toMatchObject([
+      {
+        actorId: 'root',
+        targetType: 'config',
+        targetId: 'minVersions',
+        before: { ios: '1.5.9', android: '1.5.9', web: '1.5.9' },
+        after: { ios: '1.5.11', android: '1.5.10', web: '1.5.9' },
+      },
+    ]);
+    // And it reads back as it was saved.
+    expect((await get()).versions).toEqual({ ios: '1.5.11', android: '1.5.10', web: '1.5.9' });
+  });
+
+  it('changes one platform and leaves the others, a second save using the conditions the first made', async () => {
+    await set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' });
+    await set({ ios: '1.5.11', android: '1.5.9', web: '1.5.11' });
+    expect(rc.published).toHaveLength(2);
+    expect((rc.template.conditions as unknown[]).length).toBe(2);
+    expect(parameter()).toMatchObject({
+      defaultValue: { value: '1.5.11' },
+      conditionalValues: { 'iPhone and iPad': { value: '1.5.11' }, Android: { value: '1.5.9' } },
+    });
+    // No minimum is a choice too, and so is going back down.
+    await set({ ios: '0.0.0', android: '1.5.9', web: '1.5.11' });
+    expect((await get()).versions).toEqual({ ios: '0.0.0', android: '1.5.9', web: '1.5.11' });
+    expect((await audits('setMinVersions')).map((e) => e.after.ios)).toEqual(['1.5.11', '1.5.11', '0.0.0']);
+  });
+
+  it("publishes and audits nothing when it's saved as it stands", async () => {
+    const view = await set({ ios: '1.5.9', android: '1.5.9', web: '1.5.9' });
+    expect(view.versions).toEqual({ ios: '1.5.9', android: '1.5.9', web: '1.5.9' });
+    expect(rc.published).toEqual([]);
+    expect(await audits('setMinVersions')).toEqual([]);
+  });
+
+  it("refuses a version the platform's drop-down doesn't offer", async () => {
+    for (const bad of [
+      // Nobody has opened it: an app the store may not have yet.
+      { ios: '1.5.12', android: '1.5.9', web: '1.5.9' },
+      // Only before the 30 days.
+      { ios: '1.5.9', android: '1.6.0', web: '1.5.9' },
+      // Another platform's.
+      { ios: '1.5.9', android: '1.5.9', web: '1.5.10' },
+      // Not a version, or one missing.
+      { ios: 'newest', android: '1.5.9', web: '1.5.9' },
+      { ios: '1.5.9', android: '1.5.9' },
+      { ios: '1.5.11 ', android: '1.5.9', web: '1.5.9' },
+    ]) {
+      await expect(set(bad), JSON.stringify(bad)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    await expect(set({ ios: '1.5.12', android: '1.5.9', web: '1.5.9' })).rejects.toMatchObject({ message: 'unknown-version' });
+    expect(rc.published).toEqual([]);
+    expect(await audits('setMinVersions')).toEqual([]);
+  });
+
+  it('leaves the rest of the template as it was', async () => {
+    const other = { defaultValue: { value: 'on' }, conditionalValues: { Beta: { value: 'off' } } };
+    rc.template = {
+      ...single(),
+      conditions: [{ name: 'Beta', expression: 'percent <= 10', tagColor: 'PINK' }],
+      parameters: { ...single().parameters, new_thing: other },
+      parameterGroups: { Others: { parameters: { another: { defaultValue: { value: '1' } } } } },
+    };
+    await set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' });
+    const saved = rc.template as unknown as RemoteConfigTemplate;
+    expect(saved.conditions.map((c) => c.name)).toEqual(['Beta', 'iPhone and iPad', 'Android']);
+    expect(saved.parameters.new_thing).toEqual(other);
+    expect(saved.parameterGroups).toEqual({ Others: { parameters: { another: { defaultValue: { value: '1' } } } } });
+  });
+
+  it("publishes nothing when someone changed the template between its read and its publish, so their change isn't written over", async () => {
+    // The console moves every minimum meanwhile.
+    rc.beforePublish = () => {
+      rc.template = single('1.5.11');
+      rc.etag += 1;
+    };
+    await expect(set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'min-versions-changed',
+    });
+    expect(rc.published).toEqual([]);
+    expect(parameter().defaultValue).toEqual({ value: '1.5.11' });
+    // The other ways Remote Config says so.
+    for (const stale of [rcError('aborted'), rcError('invalid-argument', '[VERSION_MISMATCH]: Expected version 3')]) {
+      rc.failPublish.push(stale);
+      await expect(set({ ios: '0.0.0', android: '1.5.11', web: '1.5.11' })).rejects.toMatchObject({ message: 'min-versions-changed' });
+    }
+    expect(await audits('setMinVersions')).toEqual([]);
+  });
+
+  it('publishes and audits nothing when Remote Config refuses the template for anything else', async () => {
+    rc.failPublish.push(rcError('invalid-argument', 'No such app id'));
+    await expect(set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' })).rejects.toMatchObject({
+      code: 'internal',
+      message: 'min-versions-not-saved',
+    });
+    expect(rc.published).toEqual([]);
+    expect(await audits('setMinVersions')).toEqual([]);
+  });
+
+  it("says it isn't set up when the functions' account may not use Remote Config", async () => {
+    rc.failRead.push(rcError('permission-denied'));
+    expect(await get()).toEqual({ status: 'not-set-up', versions: null, choices: null, days: 30 });
+    rc.failRead.push(rcError('permission-denied'));
+    await expect(set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'min-versions-not-set-up',
+    });
+    // May read, but not publish.
+    rc.failPublish.push(rcError('permission-denied'));
+    await expect(set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'min-versions-not-set-up',
+    });
+    expect(rc.published).toEqual([]);
+    // Any other failure to read is an error, not a state of the page.
+    rc.failRead.push(rcError('internal-error'));
+    await expect(get()).rejects.toMatchObject({ code: 'remote-config/internal-error' });
+  });
+
+  it("is unavailable in a project with no phone apps to tell apart, which is the emulators, and doesn't ask Remote Config", async () => {
+    setPhoneAppsForTests(null);
+    expect(await get()).toEqual({ status: 'unavailable', versions: null, choices: null, days: 30 });
+    await expect(set({ ios: '0.0.0', android: '0.0.0', web: '0.0.0' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'min-versions-unavailable',
+    });
+    expect(rc.reads).toBe(0);
+  });
+
+  it('refuses a super admin whose claim was taken away, though their token still has it', async () => {
+    await auth().setCustomUserClaims('root', {});
+    await expect(set({ ios: '1.5.11', android: '1.5.9', web: '1.5.9' })).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(rc.reads).toBe(0);
+    expect(rc.published).toEqual([]);
   });
 });
 

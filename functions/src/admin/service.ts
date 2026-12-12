@@ -230,7 +230,7 @@ export function countVersions(appsOfEach: unknown[], since: Date): VersionInUse[
 }
 
 /** The versions in use (#169): one read for each person who opened the app in the last VERSIONS_DAYS days. */
-async function versionsInUse(now: number): Promise<VersionInUse[]> {
+export async function versionsInUse(now: number): Promise<VersionInUse[]> {
   const since = new Date(now - VERSIONS_DAYS * DAY_MS);
   const snap = await db()
     .collection(Collections.users)

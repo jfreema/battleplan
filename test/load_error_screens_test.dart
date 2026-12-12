@@ -399,6 +399,7 @@ void main() {
       ('/admin/users', 'Users'),
       ('/admin/reports', 'Reports'),
       ('/admin/audit', 'Audit log'),
+      ('/admin/settings/versions', 'the minimum app versions'),
     ]) {
       testWidgets(name, (tester) async {
         final admin = FakeAdminRepository();

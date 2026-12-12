@@ -286,14 +286,17 @@ void main() {
       await needs(['functions/test/unit/fixtures/series_vectors.json']),
       only({'app', 'functions'}),
     );
-    // The server's palette.test.ts reads the app's chat colors, and
+    // The server's palette.test.ts reads the app's chat colors,
     // rules_lists.test.ts its chat backgrounds, play board variants and
-    // document types (#46).
+    // document types (#46), and min_versions.test.ts each project's
+    // Firebase App IDs (#193).
     for (final path in [
       'lib/features/groups/domain/chat_colors.dart',
       'lib/features/groups/domain/group.dart',
       'lib/features/plays/domain/play.dart',
       'lib/features/documents/domain/document.dart',
+      'lib/app/firebase_options_prod.dart',
+      'lib/app/firebase_options_dev.dart',
     ]) {
       expect(
         await needs([path]),

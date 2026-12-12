@@ -5,6 +5,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
+import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -531,6 +532,53 @@ class FunctionsAdminRepository implements AdminRepository {
     'scheme': scheme.value,
     'colors': campCustomColorsToConfig(colors),
   });
+
+  @override
+  Future<MinVersionSettings> minVersions() async =>
+      minVersionsFromCallable(await _call('getMinVersions'));
+
+  @override
+  Future<MinVersionSettings> setMinVersions(
+    Map<DevicePlatform, String> versions,
+  ) async => minVersionsFromCallable(
+    await _call('setMinVersions', {
+      for (final platform in minVersionPlatforms)
+        platform.value: versions[platform] ?? noMinimumVersion,
+    }),
+  );
+}
+
+/// The minimum app versions as the `getMinVersions` and `setMinVersions`
+/// ops answer (ADMIN-13): a status, each platform's minimum, and what
+/// each may be set to. A status this app doesn't know reads as
+/// unavailable, so the page says so and offers nothing to save.
+MinVersionSettings minVersionsFromCallable(Map<String, dynamic> r) {
+  final versions = _map(r['versions']);
+  final choices = _map(r['choices']);
+  return MinVersionSettings(
+    status: switch (r['status']) {
+      'ok' => MinVersionsStatus.ok,
+      'not-set-up' => MinVersionsStatus.notSetUp,
+      _ => MinVersionsStatus.unavailable,
+    },
+    versions: {
+      for (final platform in minVersionPlatforms)
+        if (versions[platform.value] case final String version)
+          platform: version,
+    },
+    choices: {
+      for (final platform in minVersionPlatforms)
+        platform: [
+          for (final choice in _list(choices[platform.value]))
+            if (_map(choice)['version'] case final String version)
+              MinVersionChoice(
+                version: version,
+                people: _int(_map(choice)['people']),
+              ),
+        ],
+    },
+    days: r['days'] is num ? _int(r['days']) : 30,
+  );
 }
 
 /// A palette color as the team docs store it, `#RRGGBB`, or null.

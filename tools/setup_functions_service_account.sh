@@ -23,6 +23,8 @@
 #                                                  GEOCODING_API_KEY and BACKUPS
 #   Google's count of the day's place searches,
 #     for the Dashboard (#166)                   roles/monitoring.viewer
+#   Remote Config, to read and publish the
+#     minimum app versions (#193)                roles/cloudconfig.admin
 #   Firestore and Storage triggers (Eventarc)    roles/eventarc.eventReceiver
 #   The triggers and the schedules calling its
 #     functions, as this account                 roles/run.invoker
@@ -56,7 +58,7 @@ fi
 
 for role in roles/datastore.user roles/firebaseauth.admin roles/firebasecloudmessaging.admin \
   roles/eventarc.eventReceiver roles/run.invoker roles/logging.logWriter roles/monitoring.metricWriter \
-  roles/monitoring.viewer; do
+  roles/monitoring.viewer roles/cloudconfig.admin; do
   gcloud projects add-iam-policy-binding "$PROJECT" \
     --member="serviceAccount:$SA" --role="$role" --condition=None >/dev/null
   echo "Granted $role"

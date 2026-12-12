@@ -745,6 +745,55 @@ final class AdminTotalsProvider
 
 String _$adminTotalsHash() => r'11a30a9ac06b67df0b4404ef2f951f5332e452b1';
 
+/// ADMIN-13: the oldest version of each app that may still open, read
+/// when its page opens.
+
+@ProviderFor(adminMinVersions)
+final adminMinVersionsProvider = AdminMinVersionsProvider._();
+
+/// ADMIN-13: the oldest version of each app that may still open, read
+/// when its page opens.
+
+final class AdminMinVersionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<MinVersionSettings>,
+          MinVersionSettings,
+          FutureOr<MinVersionSettings>
+        >
+    with
+        $FutureModifier<MinVersionSettings>,
+        $FutureProvider<MinVersionSettings> {
+  /// ADMIN-13: the oldest version of each app that may still open, read
+  /// when its page opens.
+  AdminMinVersionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminMinVersionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminMinVersionsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<MinVersionSettings> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<MinVersionSettings> create(Ref ref) {
+    return adminMinVersions(ref);
+  }
+}
+
+String _$adminMinVersionsHash() => r'4f87b24499a15de8d7ce509e6da337a1580776d1';
+
 /// ADMIN-3: one team's people, players, invites, and counts.
 
 @ProviderFor(adminTeam)

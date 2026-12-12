@@ -2,6 +2,7 @@ import 'package:battleplan/core/camp_theme.dart';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -166,4 +167,18 @@ abstract interface class AdminRepository {
   /// place of what was saved, in `config/app.dueTags`; as the app ships
   /// takes them away. Refused when a value is out of range.
   Future<void> saveDueTags(DueTagSettings tags);
+
+  /// The oldest version of each app that may still open, and what each
+  /// may be set to (ADMIN-13, #193). They're kept in Firebase Remote
+  /// Config, which every app checks when it opens.
+  Future<MinVersionSettings> minVersions();
+
+  /// Publishes [versions] as the minimums (ADMIN-13) and returns them as
+  /// they stand. Refused with `min-versions-changed` when someone changed
+  /// them meanwhile, with `min-versions-not-set-up` when the server may
+  /// not use Remote Config, and as invalid for a version its platform's
+  /// list doesn't offer.
+  Future<MinVersionSettings> setMinVersions(
+    Map<DevicePlatform, String> versions,
+  );
 }

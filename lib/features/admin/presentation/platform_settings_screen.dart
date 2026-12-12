@@ -17,6 +17,7 @@ import 'package:battleplan/features/admin/presentation/announcement_banner.dart'
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ADMIN-7 at `/admin/settings`: whether anyone can create teams and how
@@ -449,6 +450,24 @@ class _PlatformSettingsScreenState
                     onPressed: _saving ? null : () => unawaited(_save()),
                     child: Text(l10n.save),
                   ),
+                ),
+                const SizedBox(height: Space.lg),
+                // The oldest app version that may open (ADMIN-13, #193).
+                // It's kept in Remote Config, not in these settings, so it
+                // has a page and a Save of its own, under this page's.
+                AdminSectionCard(
+                  title: l10n.adminMinVersions,
+                  children: [
+                    ListTile(
+                      key: const Key('minVersions'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.adminMinVersionsLink),
+                      subtitle: Text(l10n.adminMinVersionsLinkHelp),
+                      trailing: const Icon(AppIcons.chevronRight),
+                      onTap: () =>
+                          unawaited(context.push('/admin/settings/versions')),
+                    ),
+                  ],
                 ),
               ],
             ),

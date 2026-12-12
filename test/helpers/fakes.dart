@@ -16,6 +16,7 @@ import 'package:battleplan/core/services/photo_saver.dart';
 import 'package:battleplan/core/services/sharer.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
+import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/auth/domain/auth_repository.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
@@ -4311,6 +4312,27 @@ class FakeAdminRepository implements AdminRepository {
     config = _config.copyWith(
       campThemes: {..._config.campThemes}..remove(scheme),
     );
+  }
+
+  /// The minimum app versions and what each may be set to (ADMIN-13).
+  MinVersionSettings minVersionsValue = const MinVersionSettings();
+
+  /// Every save of the minimum versions, in order.
+  final List<Map<DevicePlatform, String>> savedMinVersions = [];
+
+  @override
+  Future<MinVersionSettings> minVersions() async {
+    _read();
+    return minVersionsValue;
+  }
+
+  @override
+  Future<MinVersionSettings> setMinVersions(
+    Map<DevicePlatform, String> versions,
+  ) async {
+    await _act('setMinVersions');
+    savedMinVersions.add(versions);
+    return minVersionsValue = minVersionsValue.copyWith(versions: versions);
   }
 
   /// The dues tags saved, in order (#176).

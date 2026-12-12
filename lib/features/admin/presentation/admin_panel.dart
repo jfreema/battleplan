@@ -8,6 +8,7 @@ export 'audit_screen.dart' show AdminAuditScreen;
 export 'backups_screen.dart' show AdminBackupsScreen, AdminTeamBackupsScreen;
 export 'dashboard_screen.dart' show AdminDashboardScreen;
 export 'due_tags_screen.dart' show AdminDueTagsScreen;
+export 'min_versions_screen.dart' show AdminMinVersionsScreen;
 export 'platform_settings_screen.dart' show PlatformSettingsScreen;
 export 'team_detail_screen.dart' show AdminTeamScreen;
 export 'teams_screen.dart' show AdminTeamsScreen;

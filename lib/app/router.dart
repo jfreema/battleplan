@@ -700,6 +700,15 @@ GoRouter router(Ref ref) {
             path: 'settings',
             builder: (_, _) =>
                 _AdminPanel(() => admin_panel.PlatformSettingsScreen()),
+            routes: [
+              // The oldest version of each app that may still open
+              // (ADMIN-13, #193), from Platform settings.
+              GoRoute(
+                path: 'versions',
+                builder: (_, _) =>
+                    _AdminPanel(() => admin_panel.AdminMinVersionsScreen()),
+              ),
+            ],
           ),
           // The dues tags' words, colors and days, for everyone (#176).
           GoRoute(

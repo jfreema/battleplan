@@ -240,6 +240,10 @@ String adminFailureText(AppLocalizations l10n, Object failure) =>
         'bad-name' => l10n.adminRestoreBadName,
         'restore-incomplete' => l10n.adminRestoreIncomplete,
         'bad-backup' => l10n.adminBackupUnreadable,
+        // The minimum app versions (ADMIN-13, #193).
+        'min-versions-not-set-up' => l10n.adminMinVersionsNotSetUpError,
+        'min-versions-unavailable' => l10n.adminMinVersionsUnavailable,
+        'min-versions-changed' => l10n.adminMinVersionsChanged,
         _ => l10n.errorAdminAction,
       },
       _ => l10n.errorAdminAction,

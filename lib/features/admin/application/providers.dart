@@ -7,6 +7,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
+import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -131,6 +132,12 @@ Future<void> adminGroupOpened(Ref ref, GroupId groupId) =>
 @riverpod
 Future<AdminTotals> adminTotals(Ref ref) =>
     ref.watch(adminRepositoryProvider).totals();
+
+/// ADMIN-13: the oldest version of each app that may still open, read
+/// when its page opens.
+@riverpod
+Future<MinVersionSettings> adminMinVersions(Ref ref) =>
+    ref.watch(adminRepositoryProvider).minVersions();
 
 /// ADMIN-3: one team's people, players, invites, and counts.
 @riverpod
