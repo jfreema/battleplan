@@ -394,7 +394,11 @@ final class CampPalette {
     orange: Color(0xFFF5943A),
     purple: Color(0xFFA98BEB),
     unansweredTag: Color(0xFFE6F1FC),
-    answerRow: Color(0xFFFBEFB4),
+    // A pale blue, between the white card and the page (#194, owner
+    // 2026-12-12: "I really don't like the tan bubbles on the light blue
+    // theme. Can you make those either an off white or an other shade of
+    // blue?"); Light's cream, #FBEFB4, before.
+    answerRow: Color(0xFFD6E7FA),
     toolsRow: Color(0xFFA9CBEE),
     disabledIcon: Color(0xFF6F86AB),
     camoGround: Color(0xFF2F5596),
