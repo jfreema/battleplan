@@ -544,7 +544,7 @@ section { padding: 64px 0; }
 }
 .lp-look:disabled { cursor: default; }
 .lp-look img {
-  display: block; width: 100%; height: auto; aspect-ratio: 360 / 460;
+  display: block; width: 100%; height: auto; aspect-ratio: 360 / 426;
   border: 3px solid var(--ink); border-radius: 12px;
   box-shadow: 4px 4px 0 var(--drop);
 }
@@ -576,6 +576,7 @@ section { padding: 64px 0; }
 .lp-dog::after { content: ""; position: absolute; left: 19px; top: 4px; width: 17px; height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.72); }
 .lp-step h2, .lp-faq h2 { font-size: clamp(2.25rem, 10.2vw, 3.9rem); line-height: 1.06; margin-bottom: 0.32em; transform: rotate(-1.5deg); transform-origin: 0 100%; }
 .lp-copy > p:not([class]) { margin: 0; max-width: 30em; color: var(--text); font-size: clamp(1.08rem, 2.4vw, 1.2rem); text-wrap: pretty; }
+.lp-copy > p:not([class]) + p:not([class]) { margin-top: 0.7em; }
 .lp-copy > .lp-note { display: flex; gap: 8px; margin: 16px 0 0; color: var(--trim-text); font: 700 0.98rem/1.35 var(--body); }
 .lp-copy > .lp-note::before { content: "\2605"; }
 .lp-more { margin: 10px 0 0; font: 900 1.02rem/1.35 var(--body); }
@@ -595,17 +596,17 @@ section { padding: 64px 0; }
 .lp-scene .phone img { border-radius: 11.07% / 5.12%; }
 .lp-clip { position: absolute; margin: 0; border: 3px solid var(--ink); background: #000; box-shadow: 6px 6px 0 var(--drop); }
 .lp-clip img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); object-fit: cover; object-position: 50% var(--oy); }
-.lp-clip figcaption { position: absolute; z-index: 2; left: -10px; top: -16px; margin: 0; }
+.lp-clip figcaption { position: absolute; z-index: 2; left: -10px; top: -22px; margin: 0; }
 .lp-clip figcaption .eyebrow { margin: 0; font-size: 0.74rem; }
 
-/* 1. Team chat: the chat on a phone, and the poll across it. */
+/* 1. Team chat: the chat on a phone, and the team's documents across it. */
 .lp-scene-chat { aspect-ratio: 100 / 118; max-width: 480px; }
 .lp-scene-chat .phone { --pw: 60%; left: 0; top: 0; }
-.lp-clip-poll { --ar: 600 / 515; --oy: 47.6%; right: 0; top: 24%; width: 62%; z-index: 2; transform: rotate(3deg); }
+.lp-clip-docs { --ar: 600 / 546; --oy: 22.3%; right: 0; top: 30%; width: 62%; z-index: 2; transform: rotate(3deg); }
 
 /* 2. Schedule: the RSVP buttons as the app draws them (candy: the picked
-   one green and sunk onto its lip), then the event, a row for every player,
-   and Your schedule. */
+   one green and sunk onto its lip), then the event, the reminder for people
+   who haven't answered, and Your schedule. */
 .lp-rsvp { margin: 24px 0 0; padding: 16px; max-width: 470px; background: var(--card); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop); }
 .lp-rsvp-q { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 12px; font: 400 1.15rem/1.15 var(--display); letter-spacing: 0.01em; }
 .lp-rsvp-q span { font: 400 0.9rem/1.15 var(--body); letter-spacing: 0; color: var(--card-muted); }
@@ -626,10 +627,26 @@ section { padding: 64px 0; }
 .lp-aside { margin: 20px 0 0; color: var(--text); font-size: 1.08rem; }
 .lp-scene-sched { aspect-ratio: 100 / 112; max-width: 520px; }
 .lp-scene-sched .phone { --pw: 50%; left: 0; top: 0; }
-.lp-clip-rows { --ar: 600 / 433; --oy: 68.8%; right: 0; top: 7%; width: 60%; z-index: 2; transform: rotate(2deg); }
-.lp-clip-yours { --ar: 600 / 510; --oy: 84.8%; right: 3%; top: 50%; width: 54%; z-index: 3; transform: rotate(-2.5deg); }
+.lp-clip-remind { --ar: 600 / 595; --oy: 49.1%; right: 0; top: 4%; width: 54%; z-index: 2; transform: rotate(2deg); }
+.lp-clip-yours { --ar: 600 / 555; --oy: 84.8%; right: 3%; top: 52%; width: 54%; z-index: 3; transform: rotate(-2.5deg); }
 
-/* 3. The whiteboard, on an Army green camouflage band. */
+/* 3. Players and guardians: picking your player on a phone, then the team
+   admin's approval and a row for every player beside it. Here and in Polls
+   and Accounting the details sit beside the phone, not across it, so its
+   right edge (the picked box, the votes, the amounts) stays in view. */
+.lp-scene-players { aspect-ratio: 100 / 100; max-width: 520px; }
+.lp-scene-players .phone { --pw: 42%; left: 0; top: 4%; }
+.lp-clip-approve { --ar: 600 / 237; --oy: 46.9%; right: 0; top: 8%; width: 58%; z-index: 2; transform: rotate(2deg); }
+.lp-clip-rows { --ar: 600 / 450; --oy: 57.8%; right: 0; top: 50%; width: 58%; z-index: 3; transform: rotate(-2.5deg); }
+
+/* 4. Polls: a regular poll in the chat on a phone, then a ranked choice
+   poll's points and the sheet where you drag your ranking. */
+.lp-scene-polls { aspect-ratio: 100 / 126; max-width: 520px; }
+.lp-scene-polls .phone { --pw: 42%; left: 0; top: 12%; }
+.lp-clip-ranked { --ar: 600 / 640; --oy: 54.7%; right: 0; top: 1%; width: 58%; z-index: 2; transform: rotate(2deg); }
+.lp-clip-rank { --ar: 600 / 630; --oy: 49.4%; right: 0; top: 51%; width: 58%; z-index: 3; transform: rotate(-2deg); }
+
+/* 5. The whiteboard, on an Army green camouflage band. */
 .home section.lp-board {
   position: relative; isolation: isolate; --halftone: rgba(244, 234, 208, 0.2); --drop: #1a1a18;
   background: url("/images/camo-army.svg") center / cover, #3f4722;
@@ -643,12 +660,14 @@ section { padding: 64px 0; }
 .lp-clip-field { --ar: 600 / 617; --oy: 44.35%; left: 0; top: 0; width: 86%; }
 .lp-clip-controls { --ar: 600 / 165; --oy: 91.35%; right: 0; bottom: 2%; width: 74%; z-index: 2; transform: rotate(-2deg); }
 
-/* 4. Dues: the admin's totals, and what a guardian owes across them. */
-.lp-scene-dues { aspect-ratio: 100 / 100; max-width: 500px; }
-.lp-clip-admin { --ar: 600 / 700; --oy: 42.6%; left: 0; top: 0; width: 60%; transform: rotate(-2deg); }
-.lp-clip-mine { --ar: 600 / 560; --oy: 35.5%; right: 0; top: 30%; width: 60%; z-index: 2; transform: rotate(2.5deg); }
+/* 6. Accounting: the ledger on a phone, the admin's dues totals, and what
+   a guardian owes. */
+.lp-scene-dues { aspect-ratio: 100 / 124; max-width: 520px; }
+.lp-scene-dues .phone { --pw: 42%; left: 0; top: 10%; }
+.lp-clip-admin { --ar: 600 / 674; --oy: 45.8%; right: 0; top: 1%; width: 58%; z-index: 2; transform: rotate(2deg); }
+.lp-clip-mine { --ar: 600 / 560; --oy: 38.6%; right: 0; top: 56%; width: 58%; z-index: 3; transform: rotate(-2.5deg); }
 
-/* 5. Switching: the five apps as push buttons (licorice, on the panel), a
+/* 7. Switching: the five apps as push buttons (licorice, on the panel), a
    ball chain into BattlePlan. */
 .lp-links { list-style: none; padding: 0; margin: 18px 0 0; }
 .lp-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration-thickness: 3px; }
