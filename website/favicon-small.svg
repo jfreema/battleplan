@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 <!-- BattlePlan's browser-tab icon, drawn for 16 px. Made by tools/make_brand.py. -->
-<defs><linearGradient id="bp-small-blend0" gradientUnits="userSpaceOnUse" x1="0" y1="-30" x2="0" y2="30"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#E9573F"/></linearGradient><linearGradient id="bp-small-blend1" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="786"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#F2644C"/></linearGradient></defs>
-<g transform="translate(-27 18) translate(539 494) scale(1.1116) translate(-539 -494)">
+<defs><linearGradient id="bp-small-blend0" gradientUnits="userSpaceOnUse" x1="0" y1="-30" x2="0" y2="30"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#E9573F"/></linearGradient><linearGradient id="bp-small-blend1" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="786"><stop offset="0" stop-color="#FF9480"/><stop offset="1" stop-color="#F2644C"/></linearGradient><linearGradient id="bp-small-blend2" gradientUnits="userSpaceOnUse" x1="0" y1="612" x2="0" y2="852"><stop offset="0" stop-color="#FFE266"/><stop offset="1" stop-color="#F5BE14"/></linearGradient></defs>
+<g transform="translate(-23 17) translate(535 495) scale(1.1214) translate(-535 -495)">
 <g transform="translate(640 310) rotate(-24 0 0)">
 <rect x="0" y="-30" width="268" height="60" rx="7" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="0" y="-30" width="268" height="60" rx="7" fill="url(#bp-small-blend0)"/>
@@ -10,14 +10,10 @@
 </g>
 <path d="M300 190L620 190Q649.8 190 677.4 201.4Q705 212.8 726.1 233.9Q747.2 255 758.6 282.6Q770 310.2 770 340L770 446Q770 475.8 758.6 503.4Q747.2 531 726.1 552.1Q705 573.2 677.4 584.6Q649.8 596 620 596L400 596L122 786L230 596L300 596Q270.2 596 242.6 584.6Q215 573.2 193.9 552.1Q172.8 531 161.4 503.4Q150 475.8 150 446L150 340Q150 310.2 161.4 282.6Q172.8 255 193.9 233.9Q215 212.8 242.6 201.4Q270.2 190 300 190Z" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M300 190L620 190Q649.8 190 677.4 201.4Q705 212.8 726.1 233.9Q747.2 255 758.6 282.6Q770 310.2 770 340L770 446Q770 475.8 758.6 503.4Q747.2 531 726.1 552.1Q705 573.2 677.4 584.6Q649.8 596 620 596L400 596L122 786L230 596L300 596Q270.2 596 242.6 584.6Q215 573.2 193.9 552.1Q172.8 531 161.4 503.4Q150 475.8 150 446L150 340Q150 310.2 161.4 282.6Q172.8 255 193.9 233.9Q215 212.8 242.6 201.4Q270.2 190 300 190Z" fill="url(#bp-small-blend1)"/>
-<circle cx="304" cy="390" r="58" fill="#FFFFFF"/>
-<circle cx="460" cy="390" r="58" fill="#FFFFFF"/>
-<circle cx="616" cy="390" r="58" fill="#FFFFFF"/>
-<rect x="228" y="614" width="728" height="236" rx="118" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="228" y="614" width="728" height="236" rx="118" fill="#4A5327"/>
-<circle cx="346" cy="732" r="66" fill="#FF9A3C" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="510" cy="732" r="66" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="674" cy="732" r="66" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="838" cy="732" r="66" fill="#FFF8EA" stroke="#0B0B0A" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="280" y="612" width="644" height="240" rx="120" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="80" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="280" y="612" width="644" height="240" rx="120" fill="url(#bp-small-blend2)"/>
+<circle cx="400" cy="732" r="46" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="28" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="602" cy="732" r="46" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="28" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="804" cy="732" r="46" fill="#FFFFFF" stroke="#0B0B0A" stroke-width="28" stroke-linejoin="round" stroke-linecap="round"/>
 </g>
 </svg>

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Regenerates every icon and splash screen from the brand mark (SPEC §7.1:
-# Bubble Tank, a team chat as a tank: a coral chat bubble typing its three
-# dots on a track whose wheels are a basketball, a soccer ball, a volleyball
-# and a baseball, its straight gun out to the right, in a thick ink edge on a
-# hard shadow, on Candy Pop's royal blue tile under a dot grid).
+# Bubble Tank, a team chat as a tank: a plain coral chat bubble on a yellow
+# pill of a track with three white dots on it, its straight gun out to the
+# right, in a thick ink edge on a hard shadow, on Candy Pop's royal blue tile
+# under a dot grid).
 #
 # The SVGs below, and lib/core/widgets/brand_mark.dart and the loading
 # screen's mark in web/index.html, are written by tools/make_brand.py

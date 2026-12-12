@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """Draws the BattlePlan mark, Bubble Tank (SPEC §7.1), in every form it ships.
 
-Bubble Tank is a team chat as a tank: a coral chat bubble, typing its three
-dots, as the tank's body, its tail out behind, riding a track whose four
-wheels are an orange basketball, a soccer ball, a volleyball and a baseball,
-its straight, square-ended gun out of the bubble's shoulder, pointing up and
-to the right, every part in a thick ink edge on a hard ink shadow, on Candy
-Pop's royal blue tile under a dot grid (the owner's pick, 2026-12-07, option
-44 of the third round of icon options: "make 44 the new icon on the site,
-favorites, ios app store, and google play store app icons."; of the round's
-first bubble tanks he had asked "can you make the cannon barrel straighter and
-less bubbly? can you add variants that have 4 "wheels" instead of 3?"). No
-letters: the bubble says chat, the tank says battle, and the four balls say
-every sport. It follows BP Tank (option 26 of the second round, #172), the
-same track and balls under a coral B and P, and All Sports (#119, #121).
+Bubble Tank is a team chat as a tank: a plain coral chat bubble as the tank's
+body, its tail out behind, riding a yellow pill of a track with three white
+dots on it where the wheels would be, its straight, square-ended gun out of
+the bubble's shoulder, pointing up and to the right, every part in a thick ink
+edge on a hard ink shadow, on Candy Pop's royal blue tile under a dot grid (the
+owner's pick, 2026-12-12, option 49 of the third round of icon options: "make
+#49 the updated icon. this will go into 1.5.12"; he had asked for it as "give
+me #43 but remove the balls from the bottom bubble and put the 3 white dots
+there instead. make the chat bubble on the top have no dots or balls. make the
+bottom bubble that is where the tank wheels would be make it a yellow pill.",
+then "make the white dots smaller on #49"). No letters: the bubble says chat,
+the tank says battle. It follows option 44 (#174, 2026-12-07), the same bubble
+and gun typing its dots on a black track whose wheels were four sports' balls,
+and before that BP Tank (#172) and All Sports (#119, #121).
 
 Run from anywhere; it writes, all on the 1024 grid:
 
@@ -38,9 +39,8 @@ Run from anywhere; it writes, all on the 1024 grid:
   website/favicon.svg          the tank on the rounded tile: the web app's
                                and the website's 32 px favicon PNGs
   website/favicon-small.svg    the browser-tab icon, simplified for 16 px:
-  web/favicon-small.svg        the bubble and its dots, the gun, the track and
-                               the balls as plain discs, with heavy edges and
-                               no shadow or tile
+  web/favicon-small.svg        the bubble, the gun, the track and its dots,
+                               with heavy edges and no shadow or tile
   web/index.html               the web app's loading mark, inline: the logo
                                and the name under it
   lib/core/widgets/brand_mark.dart  BrandMark and BrandWordmark, the logo and
@@ -53,11 +53,12 @@ background where not possible"): Apple refuses an app icon with any
 transparency, and Android draws every icon on a background layer, so the iOS
 and Android icons, the web app's icons and the PNG favicons are on the royal
 blue tile; the website's logo, its landing page, the sign-in, splash and
-loading screens are not. On the tile the track is black. Off it, the track is
-Army green (OFF_TILE): the logo is mostly seen on black pages (the website's
-header, the splash and loading screens, the sign-in screen in Black), where a
-black track in a black edge would not be seen at all, and the owner didn't
-want a thin light outline round the mark to show it.
+loading screens are not. The yellow track shows on any page, black ones
+included (the website's header, the splash and loading screens, the sign-in
+screen in Black), so the tank is the same on the tile and off it: OFF_TILE,
+which turned the black track Army green off the tile for options 44 and
+before, is empty now, and there's no thin light outline round the mark, which
+the owner didn't want.
 
 tools/brand_icons.sh then renders the SVGs and makes every icon and splash
 size from them. Only the standard library is needed: the tank is plain shapes,
@@ -71,7 +72,7 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# ---- colors: the app's ink, coral and cream on Candy Pop's royal blue, and the four balls' own ----
+# ---- colors: the app's ink, coral, candy lemon and cream on Candy Pop's royal blue ----
 INK = '#0B0B0A'          # every edge, and the hard shadow under the tank
 WHITE = '#FFFFFF'        # the themed icon's one color, and the name's letters
 ROYAL = '#1748D4'        # the tile: Candy Pop's royal blue (#172; Army green #4A5327 for All Sports)
@@ -81,17 +82,11 @@ GLOW_R = 0.66
 DOT = '#0B1640'          # the tile's dot grid, Candy Pop's navy, at DOT_ALPHA
 DOT_ALPHA = 0.25
 BUBBLE = ('#FF9480', '#F2644C')            # the chat bubble, from its top to its tail's tip: the app's coral (#FF7F66) between them
-TYPING = ('#FFFFFF', '#EFE3C4')            # the three typing dots, each from top to foot: white into Army green's cream
+TYPING = ('#FFFFFF', '#EFE3C4')            # the three dots on the track, each from top to foot: white into Army green's cream
 BARREL = ('#FF9480', '#E9573F')            # the gun's barrel, across it
 MUZZLE = '#F2644C'
-TRACK = '#161612'                          # on the tile: the track
-OFF_TILE = dict(track='#4A5327')           # off the tile: the track in Army green
-# Each ball: its face, its shade, its markings. The basketball is a basketball's own orange (the
-# owner's ask for BP Tank: "make the basketball orange"; All Sports had it yellow).
-BASKETBALL = ('#FF9A3C', '#D9661A', '#2A1606')
-SOCCER = ('#FFFFFF', '#D9DCE0', '#17181B')
-BASEBALL = ('#FFF8EA', '#E6DAC0', '#D92B2B')
-VOLLEYBALL = ('#FFFFFF', '#D6DCEA', '#1748D4')   # white panels, royal blue seams
+TRACK = ('#FFE266', '#F5BE14')             # the track, from top to foot: candy lemon, as in option 49
+OFF_TILE = dict()                          # off the tile: nothing changes, since the yellow track shows on any page
 NAVY = '#0B1640'         # the name's hard drop, and its edge on a light page
 
 # ---- the name: Lilita One's letters for "BattlePlan" (SIL Open Font License 1.1, Juan Montoreano), ----
@@ -177,31 +172,30 @@ def edged(shape, fill, edge, ink=INK):
     return [draw(shape, ink, ink, 2 * edge), draw(shape, fill)]
 
 
-# ---- the tank, in the art's own grid: option 44 as the owner picked it, before ART_PLACE fits it to the tile ----
+# ---- the tank, in the art's own grid: option 49 as the owner picked it, before ART_PLACE fits it to the tile ----
 BUBBLE_BOX = (150, 190, 770, 596)         # the chat bubble's box
 BUBBLE_R = 150                            # its corners
 BUBBLE_TAIL = (230, 400, 122, 786)        # its tail, out behind: from 230 to 400 along the bubble's foot, down to (122, 786)
-DOTS = ((304, 390), (460, 390), (616, 390))   # the three typing dots
-DOT_R = 50
-DOT_EDGE = 14                             # their ink edge, thinner than the tank's
-TRACK_BOX = ('rrect', 228, 614, 728, 236, 118)   # the track: a long pill, in front of the tail
+TRACK_BOX = ('rrect', 280, 612, 644, 240, 120)   # the track: a yellow pill, in front of the tail
+# The three white dots on the track, where the wheels would be ("make the white dots smaller on #49": 46, not 64).
+DOTS = ((400, 732), (602, 732), (804, 732))
+DOT_R = 46
+DOT_EDGE = 12                             # their ink edge, thinner than the tank's
 GUN_AT = [('t', 640, 310), ('r', -24, 0, 0)]     # the gun's own frame: out of the bubble's shoulder, 24 degrees up
 # Straight and square-ended (the owner, of the first bubble tanks' round-ended gun: "can you make the
 # cannon barrel straighter and less bubbly?"): a flat-sided barrel and a square muzzle block.
 BARREL_BOX = ('rrect', 0, -30, 268, 60, 7)
 MUZZLE_BOX = ('rrect', 246, -49, 72, 98, 9)
-WHEELS = ((346, 732), (510, 732), (674, 732), (838, 732))   # where the four balls sit in the track
-WHEEL_R = 66
 EDGE = 22                                 # the ink edge round every part
 SHADOW = (24, 24)                         # the hard shadow, down and to the right
 # The art is drawn at the tile's own scale, a little right of the middle (the gun reaches further than
-# the tail): this point of the art's grid goes to the tile's middle, where option 44 had it.
-ART_PLACE = (1.0, (520.0, 512.0))
+# the tail): this point of the art's grid goes to the tile's middle, where option 49 had it.
+ART_PLACE = (1.0, (512.0, 512.0))
 
 # What the art covers on the tile, shadow and all (measured from a render), and the smallest circle
 # round it: the icons that are cropped to a circle place the art by these.
-ART_BOX = (92, 116, 994, 896)
-ART_CIRCLE = (546.0, 507.5, 536.0)
+ART_BOX = (100, 116, 994, 898)
+ART_CIRCLE = (540.0, 489.0, 535.0)
 
 
 def _bubble():
@@ -212,118 +206,20 @@ def _dots():
     return [('circle', x, y, DOT_R) for x, y in DOTS]
 
 
-def _polar(x, y, r, degrees):
-    a = math.radians(degrees)
-    return (x + r * math.cos(a), y + r * math.sin(a))
-
-
-def _line(*pts):
-    return 'M' + 'L'.join('%s %s' % (_num(px), _num(py)) for px, py in pts)
-
-
-def ball(x, y, r, colors, turn, marks, edge=12):
-    """A ball as a wheel: an ink disc, then, clipped to the ball, its shade, its face a little up and
-    to the left of that (so the shade is a crescent at the lower right), and its markings, turned."""
-    face, shade, _ = colors
-    return ([draw(('circle', x, y, r), INK, INK, edge), ('push', []), ('clip', ('rrect', x - r, y - r, 2 * r, 2 * r, r)),
-             draw(('circle', x, y, r), shade), draw(('circle', round(x - r * .09, 1), round(y - r * .10, 1), r), face),
-             ('push', [('r', turn, x, y)])] + marks + [('pop',), ('pop',)])
-
-
-def basketball(x, y, r, turn):
-    """A basketball: the two lines across it and the two curved ones either side."""
-    col = BASKETBALL[2]
-    lines = (_line((x, y - r), (x, y + r)) + _line((x - r, y), (x + r, y))
-             + 'M%s %sQ%s %s %s %s' % tuple(_num(v) for v in (x - .66 * r, y - .8 * r, x - .2 * r, y, x - .66 * r, y + .8 * r))
-             + 'M%s %sQ%s %s %s %s' % tuple(_num(v) for v in (x + .66 * r, y - .8 * r, x + .2 * r, y, x + .66 * r, y + .8 * r)))
-    return ball(x, y, r, BASKETBALL, turn, [draw(('path', lines), None, col, 7)])
-
-
-def soccer_ball(x, y, r, turn):
-    """A soccer ball: a dark pentagon in the middle, a seam out from each of its corners to a dark
-    patch at the edge, and a seam from each patch to the next."""
-    col = SOCCER[2]
-    patches = _line(*[_polar(x, y, .37 * r, -90 + 72 * i) for i in range(5)]) + 'Z'
-    seams = ''
-    for i in range(5):
-        a = -90 + 72 * i
-        patches += _line(_polar(x, y, .74 * r, a), _polar(x, y, .88 * r, a + 20), _polar(x, y, 1.25 * r, a + 22),
-                         _polar(x, y, 1.25 * r, a - 22), _polar(x, y, .88 * r, a - 20)) + 'Z'
-        seams += _line(_polar(x, y, .37 * r, a), _polar(x, y, .74 * r, a))
-        seams += _line(_polar(x, y, .88 * r, a + 20), _polar(x, y, .88 * r, a + 52))
-    return ball(x, y, r, SOCCER, turn, [draw(('path', patches), col), draw(('path', seams), None, col, 6)])
-
-
-def _seam(cx, cy, r, side, bulge=.48, ang=38, reach=.82, count=7, lean=38):
-    """One seam of a baseball seen face on: an arc near the right (side 1) or left (side -1) edge,
-    bowed toward the middle, and the V stitches across it. Returns (the arc, the stitches) as paths."""
-    a = math.radians(ang)
-    ex, ey, mx = r * math.cos(a), r * math.sin(a), r * bulge
-    c = (r * r - mx * mx) / (2 * (ex - mx))          # the seam's own circle: centre (c, 0), radius rs
-    rs = c - mx
-    a0 = math.atan2(ey, c - ex)
-    tick, gap = r * .17, r * .03
-
-    def pt(t):
-        th = math.pi + t * a0
-        return c + rs * math.cos(th), rs * math.sin(th), th
-    arc = _line(*[(cx + side * pt(-1 + 2 * i / 40)[0], cy + pt(-1 + 2 * i / 40)[1]) for i in range(41)])
-    stitches = ''
-    for i in range(count):
-        x, y, th = pt(-reach + 2 * reach * i / (count - 1))
-        tx, ty, nx, ny = -math.sin(th), math.cos(th), math.cos(th), math.sin(th)
-        for s in (1, -1):
-            lean_r = math.radians(lean)
-            x1, y1 = x + nx * gap * s, y + ny * gap * s
-            x2 = x1 + (nx * s * math.cos(lean_r) - tx * math.sin(lean_r)) * tick
-            y2 = y1 + (ny * s * math.cos(lean_r) - ty * math.sin(lean_r)) * tick
-            stitches += _line((cx + side * x1, cy + y1), (cx + side * x2, cy + y2))
-    return arc, stitches
-
-
-def baseball(x, y, r, turn):
-    """A baseball: its two seams, each with its red stitches."""
-    col = BASEBALL[2]
-    (arc1, stitches1), (arc2, stitches2) = _seam(x, y, r, 1), _seam(x, y, r, -1)
-    return ball(x, y, r, BASEBALL, turn, [draw(('path', arc1 + arc2), None, col, 7), draw(('path', stitches1 + stitches2), None, col, 9)])
-
-
-def volleyball(x, y, r, turn):
-    """A volleyball: three seams curling out from the middle, each with a shorter one beside it."""
-    col, d = VOLLEYBALL[2], ''
-    for i in range(3):
-        a = math.radians(turn + 120 * i)
-        ca, sa = math.cos(a), math.sin(a)
-        p = lambda u, v: (x + (u * ca - v * sa) * r, y + (u * sa + v * ca) * r)
-        for (u0, v0), (u1, v1), (u2, v2) in (((0, 0), (.55, .35), (1.05, .1)), ((.3, .55), (.75, .55), (.85, .75))):
-            d += 'M%s %sQ%s %s %s %s' % tuple(_num(c) for c in p(u0, v0) + p(u1, v1) + p(u2, v2))
-    return ball(x, y, r, VOLLEYBALL, turn, [draw(('path', d), None, col, 8)])
-
-
-def wheels(plain=False):
-    """The tank's four wheels, one for each of four sports: a basketball, a soccer ball, a volleyball
-    and a baseball. `plain` draws them for 16 px: just each ball's face in a heavy ink edge."""
-    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = WHEELS
-    if plain:
-        return [op for (x, y), colors in zip(WHEELS, (BASKETBALL, SOCCER, VOLLEYBALL, BASEBALL))
-                for op in [draw(('circle', x, y, WHEEL_R), colors[0], INK, 22)]]
-    return (basketball(x1, y1, WHEEL_R, -24) + soccer_ball(x2, y2, WHEEL_R, 14)
-            + volleyball(x3, y3, WHEEL_R, 10) + baseball(x4, y4, WHEEL_R, 64))
-
-
 def tank(edge=EDGE, plain=False, track=TRACK):
-    """The tank itself: the gun behind, the bubble and its dots, the track over the bubble's foot and
-    its tail, and the wheels. `plain` leaves out what a 16 px drawing can't show: the dots' edges and
-    the balls' markings."""
+    """The tank itself: the gun behind, the plain bubble, the track over the bubble's foot and its
+    tail, and the three white dots on the track. `plain` draws the dots for 16 px: white discs in a
+    heavy ink edge, so they still show on the yellow."""
     ops = [('push', GUN_AT)]
     ops += edged(BARREL_BOX, ('blend', 0, -30, 0, 30) + BARREL, edge)
     ops += edged(MUZZLE_BOX, MUZZLE, edge) + [('pop',)]
     ops += edged(_bubble(), ('blend', 0, BUBBLE_BOX[1], 0, BUBBLE_TAIL[3]) + BUBBLE, edge)
+    y0, h = TRACK_BOX[2], TRACK_BOX[4]
+    ops += edged(TRACK_BOX, ('blend', 0, y0, 0, y0 + h) + track if isinstance(track, tuple) else track, edge)
     for dot in _dots():
         face = ('blend', 0, dot[2] - DOT_R, 0, dot[2] + DOT_R) + TYPING
-        ops += [draw(('circle', dot[1], dot[2], DOT_R + 8), TYPING[0])] if plain else edged(dot, face, DOT_EDGE)
-    ops += edged(TRACK_BOX, track, edge)
-    return ops + wheels(plain)
+        ops += [draw(dot, TYPING[0], INK, 28)] if plain else edged(dot, face, DOT_EDGE)
+    return ops
 
 
 def under(color, reach, shift=(0, 0)):
@@ -368,35 +264,32 @@ def background():
 
 
 def logo():
-    """The logo: the art on no tile, its track in Army green, as wide as the square it's drawn in
-    and in its middle."""
+    """The logo: the art on no tile, as wide as the square it's drawn in and in its middle."""
     x0, y0, x1, y1 = ART_BOX
     return placed(art(**OFF_TILE), round(1016 / (x1 - x0), 4), ((x0 + x1) / 2, (y0 + y1) / 2))
 
 
 def favicon_small():
-    """For 16 px: the bubble and its dots, the gun, the track and the four balls as plain discs, with
-    heavy edges and no shadow or markings, filling the square."""
+    """For 16 px: the bubble, the gun, the track and its dots, with heavy edges and no shadow,
+    filling the square."""
     k, centre = SMALL_PLACE
     return placed(tank(edge=40, plain=True, **OFF_TILE), k, centre)
 
 
 def monochrome():
     """Android's themed icon: one color. Every face of the tank is kept and every ink edge is cut
-    away, so the gun, the bubble and the track read as parts of their own, with the typing dots as
-    holes in the bubble and each ball a disc in a hole cut out of the track."""
+    away, so the gun, the bubble and the track read as parts of their own, with the three dots as
+    holes in the track."""
     cut = '#000000'   # drawn into a mask: black is cut away, white is kept
     m = [('push', GUN_AT), draw(BARREL_BOX, WHITE), draw(MUZZLE_BOX, cut, cut, 2 * EDGE), draw(MUZZLE_BOX, WHITE), ('pop',)]
-    m += [draw(_bubble(), cut, cut, 2 * EDGE), draw(_bubble(), WHITE)] + [draw(dot, cut) for dot in _dots()]
-    m += [draw(TRACK_BOX, cut, cut, 2 * EDGE), draw(TRACK_BOX, WHITE)]
-    for x, y in WHEELS:
-        m += [draw(('circle', x, y, WHEEL_R - 2), cut), draw(('circle', x, y, WHEEL_R - 22), WHITE)]
+    m += [draw(_bubble(), cut, cut, 2 * EDGE), draw(_bubble(), WHITE)]
+    m += [draw(TRACK_BOX, cut, cut, 2 * EDGE), draw(TRACK_BOX, WHITE)] + [draw(dot, cut) for dot in _dots()]
     k, centre = ART_PLACE
     return in_circle(placed(m, k, centre), FOREGROUND_R)
 
 
 # The 16 px drawing in the art's own grid, scaled about this point to fill the square (measured).
-SMALL_PLACE = (1.1116, (539.0, 494.0))
+SMALL_PLACE = (1.1214, (535.0, 495.0))
 
 
 # The circles the cropped icons keep, as radii on the 1024 square, each with a little room to spare:
@@ -571,12 +464,10 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 /// The BattlePlan mark (SPEC §7.1), Bubble Tank: a team chat as a tank, a
-/// coral chat bubble typing its three dots on a track whose four wheels are a
-/// basketball, a soccer ball, a volleyball and a baseball, its straight gun up
-/// and to the right, every part in a thick ink edge on a hard ink shadow, on
-/// no tile: the page shows around it, so the track is Army green here (it's
-/// black on the app icon's royal blue tile), to be seen on a black page. The
-/// same art as
+/// plain coral chat bubble on a yellow pill of a track with three white dots
+/// on it, its straight gun up and to the right, every part in a thick ink edge
+/// on a hard ink shadow, on no tile: the page shows around it, and the yellow
+/// track shows on a black page as well as a light one. The same art as
 /// `website/logo.svg`, painted from its shapes so it's sharp at any size and needs
 /// no image to load.
 /// Decorative: screen readers skip it, as the app's name is always written

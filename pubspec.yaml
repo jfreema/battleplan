@@ -142,7 +142,7 @@ flutter:
         - asset: assets/fonts/battleplan_sans/BattleplanSans-Black.ttf
 
 # App icons and splash screens from Bubble Tank, a chat bubble as a tank on
-# four sports' balls, on royal blue (SPEC §7.1). Regenerate with
+# a yellow track, on royal blue (SPEC §7.1). Regenerate with
 # tools/brand_icons.sh.
 flutter_launcher_icons:
   image_path: assets/brand/icon.png
@@ -166,7 +166,7 @@ flutter_launcher_icons:
 
 # The splash screens: Bubble Tank on no tile (mark.svg), on the dark page of
 # the default color scheme (SET-2), so the app's first frame follows without
-# a change of color; the tank's track is Army green there, to be seen.
+# a change of color; the tank's yellow track shows on it.
 flutter_native_splash:
   color: "#0E0E0D"
   image: assets/brand/mark.png

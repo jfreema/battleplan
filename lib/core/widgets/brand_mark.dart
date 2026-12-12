@@ -7,12 +7,10 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 /// The BattlePlan mark (SPEC §7.1), Bubble Tank: a team chat as a tank, a
-/// coral chat bubble typing its three dots on a track whose four wheels are a
-/// basketball, a soccer ball, a volleyball and a baseball, its straight gun up
-/// and to the right, every part in a thick ink edge on a hard ink shadow, on
-/// no tile: the page shows around it, so the track is Army green here (it's
-/// black on the app icon's royal blue tile), to be seen on a black page. The
-/// same art as
+/// plain coral chat bubble on a yellow pill of a track with three white dots
+/// on it, its straight gun up and to the right, every part in a thick ink edge
+/// on a hard ink shadow, on no tile: the page shows around it, and the yellow
+/// track shows on a black page as well as a light one. The same art as
 /// `website/logo.svg`, painted from its shapes so it's sharp at any size and needs
 /// no image to load.
 /// Decorative: screen readers skip it, as the app's name is always written
@@ -37,51 +35,27 @@ class _MarkPainter extends CustomPainter {
     'M300 190L620 190Q649.8 190 677.4 201.4Q705 212.8 726.1 233.9Q747.2 255 758.6 282.6Q770 310.2 770 340L770 446Q770 475.8 758.6 503.4Q747.2 531 726.1 552.1Q705 573.2 677.4 584.6Q649.8 596 620 596L400 596L122 786L230 596L300 596Q270.2 596 242.6 584.6Q215 573.2 193.9 552.1Q172.8 531 161.4 503.4Q150 475.8 150 446L150 340Q150 310.2 161.4 282.6Q172.8 255 193.9 233.9Q215 212.8 242.6 201.4Q270.2 190 300 190Z',
   );
 
-  static final Path _p1 = _svgPath(
-    'M346 666L346 798M280 732L412 732M302.4 679.2Q332.8 732 302.4 784.8M389.6 679.2Q359.2 732 389.6 784.8',
-  );
-
-  static final Path _p2 = _svgPath(
-    'M510 707.6L533.2 724.5L524.4 751.8L495.6 751.8L486.8 724.5ZM510 683.2L529.9 677.4L540.9 655.5L479.1 655.5L490.1 677.4ZM556.4 716.9L568 734L592.3 737.8L573.2 679L555.8 696.2ZM538.7 771.5L526 787.8L530 812L580 775.7L558.2 764.5ZM481.3 771.5L461.8 764.5L440 775.7L490 812L494 787.8ZM463.6 716.9L464.2 696.2L446.8 679L427.7 737.8L452 734Z',
-  );
-
-  static final Path _p3 = _svgPath(
-    'M510 707.6L510 683.2M529.9 677.4L555.8 696.2M533.2 724.5L556.4 716.9M568 734L558.2 764.5M524.4 751.8L538.7 771.5M526 787.8L494 787.8M495.6 751.8L481.3 771.5M461.8 764.5L452 734M486.8 724.5L463.6 716.9M464.2 696.2L490.1 677.4',
-  );
-
-  static final Path _p4 = _svgPath(
-    'M674 732Q705.7 761.1 741.1 750.5M687.2 771.2Q716.4 776.3 720.7 790.5M674 732Q633 745 624.4 780.8M633.5 723.8Q614.4 746.6 600 743.2M674 732Q683.3 690 656.5 664.6M701.3 701Q691.2 673.1 701.3 662.4',
-  );
-
-  static final Path _p5 = _svgPath(
-    'M890 772.6L888.2 771.2L886.4 769.6L884.7 768L883 766.3L881.5 764.5L880 762.7L878.6 760.8L877.3 758.8L876.1 756.8L875 754.7L874 752.6L873.1 750.4L872.3 748.2L871.6 746L871 743.7L870.6 741.4L870.2 739L869.9 736.7L869.7 734.4L869.7 732L869.7 729.6L869.9 727.3L870.2 725L870.6 722.6L871 720.3L871.6 718L872.3 715.8L873.1 713.6L874 711.4L875 709.3L876.1 707.2L877.3 705.2L878.6 703.2L880 701.3L881.5 699.5L883 697.7L884.7 696L886.4 694.4L888.2 692.8L890 691.4M786 772.6L787.8 771.2L789.6 769.6L791.3 768L793 766.3L794.5 764.5L796 762.7L797.4 760.8L798.7 758.8L799.9 756.8L801 754.7L802 752.6L802.9 750.4L803.7 748.2L804.4 746L805 743.7L805.4 741.4L805.8 739L806.1 736.7L806.3 734.4L806.3 732L806.3 729.6L806.1 727.3L805.8 725L805.4 722.6L805 720.3L804.4 718L803.7 715.8L802.9 713.6L802 711.4L801 709.3L799.9 707.2L798.7 705.2L797.4 703.2L796 701.3L794.5 699.5L793 697.7L791.3 696L789.6 694.4L787.8 692.8L786 691.4',
-  );
-
-  static final Path _p6 = _svgPath(
-    'M882.2 768.4L880.6 779.5M885.1 765.6L896.3 764.5M874.3 757.6L870 768M877.8 755.7L888.9 757.4M869.4 745.2L862.6 754.1M873.2 744.2L883.5 748.7M867.7 732L858.9 738.9M871.7 732L880.5 738.9M869.4 718.8L859.1 723.2M873.2 719.8L880 728.7M874.3 706.4L863.3 708.1M877.8 708.3L882.2 718.6M882.2 695.6L871.1 694.5M885.1 698.4L886.8 709.5M793.8 768.4L795.4 779.5M790.9 765.6L779.7 764.5M801.7 757.6L806 768M798.2 755.7L787.1 757.4M806.6 745.2L813.4 754.1M802.8 744.2L792.5 748.7M808.3 732L817.1 738.9M804.3 732L795.5 738.9M806.6 718.8L816.9 723.2M802.8 719.8L796 728.7M801.7 706.4L812.7 708.1M798.2 708.3L793.8 718.6M793.8 695.6L804.9 694.5M790.9 698.4L789.2 709.5',
-  );
-
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..scale(size.width / _tile, size.height / _tile)
       ..save()
-      ..translate(-31, 6)
-      ..scaleAbout(1.1264, 543, 506)
+      ..translate(-35, 5)
+      ..scaleAbout(1.1365, 547, 507)
       ..save()
-      ..translate(-8, 0)
-      ..scaleAbout(1, 520, 512)
+      ..translate(0, 0)
+      ..scaleAbout(1, 512, 512)
       ..save()
       ..translate(24, 24)
       ..drawPath(_p0, _fill(const Color(0xFF0B0B0A)))
       ..drawPath(_p0, _stroke(const Color(0xFF0B0B0A), 44))
       ..drawRRect(
-        _rrect(228, 614, 728, 236, 118),
+        _rrect(280, 612, 644, 240, 120),
         _fill(const Color(0xFF0B0B0A)),
       )
       ..drawRRect(
-        _rrect(228, 614, 728, 236, 118),
+        _rrect(280, 612, 644, 240, 120),
         _stroke(const Color(0xFF0B0B0A), 44),
       )
       ..save()
@@ -134,144 +108,71 @@ class _MarkPainter extends CustomPainter {
           const Color(0xFFF2644C),
         ),
       )
-      ..drawCircle(const Offset(304, 390), 50, _fill(const Color(0xFF0B0B0A)))
-      ..drawCircle(
-        const Offset(304, 390),
-        50,
-        _stroke(const Color(0xFF0B0B0A), 28),
-      )
-      ..drawCircle(
-        const Offset(304, 390),
-        50,
-        _blend(
-          const Offset(0, 340),
-          const Offset(0, 440),
-          const Color(0xFFFFFFFF),
-          const Color(0xFFEFE3C4),
-        ),
-      )
-      ..drawCircle(const Offset(460, 390), 50, _fill(const Color(0xFF0B0B0A)))
-      ..drawCircle(
-        const Offset(460, 390),
-        50,
-        _stroke(const Color(0xFF0B0B0A), 28),
-      )
-      ..drawCircle(
-        const Offset(460, 390),
-        50,
-        _blend(
-          const Offset(0, 340),
-          const Offset(0, 440),
-          const Color(0xFFFFFFFF),
-          const Color(0xFFEFE3C4),
-        ),
-      )
-      ..drawCircle(const Offset(616, 390), 50, _fill(const Color(0xFF0B0B0A)))
-      ..drawCircle(
-        const Offset(616, 390),
-        50,
-        _stroke(const Color(0xFF0B0B0A), 28),
-      )
-      ..drawCircle(
-        const Offset(616, 390),
-        50,
-        _blend(
-          const Offset(0, 340),
-          const Offset(0, 440),
-          const Color(0xFFFFFFFF),
-          const Color(0xFFEFE3C4),
-        ),
-      )
       ..drawRRect(
-        _rrect(228, 614, 728, 236, 118),
+        _rrect(280, 612, 644, 240, 120),
         _fill(const Color(0xFF0B0B0A)),
       )
       ..drawRRect(
-        _rrect(228, 614, 728, 236, 118),
+        _rrect(280, 612, 644, 240, 120),
         _stroke(const Color(0xFF0B0B0A), 44),
       )
       ..drawRRect(
-        _rrect(228, 614, 728, 236, 118),
-        _fill(const Color(0xFF4A5327)),
+        _rrect(280, 612, 644, 240, 120),
+        _blend(
+          const Offset(0, 612),
+          const Offset(0, 852),
+          const Color(0xFFFFE266),
+          const Color(0xFFF5BE14),
+        ),
       )
-      ..drawCircle(const Offset(346, 732), 66, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(400, 732), 46, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(346, 732),
-        66,
-        _stroke(const Color(0xFF0B0B0A), 12),
+        const Offset(400, 732),
+        46,
+        _stroke(const Color(0xFF0B0B0A), 24),
       )
-      ..save()
-      ..clipRRect(_rrect(280, 666, 132, 132, 66))
-      ..drawCircle(const Offset(346, 732), 66, _fill(const Color(0xFFD9661A)))
       ..drawCircle(
-        const Offset(340.1, 725.4),
-        66,
-        _fill(const Color(0xFFFF9A3C)),
+        const Offset(400, 732),
+        46,
+        _blend(
+          const Offset(0, 686),
+          const Offset(0, 778),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFEFE3C4),
+        ),
       )
-      ..save()
-      ..rotateAbout(-24, 346, 732)
-      ..drawPath(_p1, _stroke(const Color(0xFF2A1606), 7))
-      ..restore()
-      ..restore()
-      ..drawCircle(const Offset(510, 732), 66, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(602, 732), 46, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(510, 732),
-        66,
-        _stroke(const Color(0xFF0B0B0A), 12),
+        const Offset(602, 732),
+        46,
+        _stroke(const Color(0xFF0B0B0A), 24),
       )
-      ..save()
-      ..clipRRect(_rrect(444, 666, 132, 132, 66))
-      ..drawCircle(const Offset(510, 732), 66, _fill(const Color(0xFFD9DCE0)))
       ..drawCircle(
-        const Offset(504.1, 725.4),
-        66,
-        _fill(const Color(0xFFFFFFFF)),
+        const Offset(602, 732),
+        46,
+        _blend(
+          const Offset(0, 686),
+          const Offset(0, 778),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFEFE3C4),
+        ),
       )
-      ..save()
-      ..rotateAbout(14, 510, 732)
-      ..drawPath(_p2, _fill(const Color(0xFF17181B)))
-      ..drawPath(_p3, _stroke(const Color(0xFF17181B), 6))
-      ..restore()
-      ..restore()
-      ..drawCircle(const Offset(674, 732), 66, _fill(const Color(0xFF0B0B0A)))
+      ..drawCircle(const Offset(804, 732), 46, _fill(const Color(0xFF0B0B0A)))
       ..drawCircle(
-        const Offset(674, 732),
-        66,
-        _stroke(const Color(0xFF0B0B0A), 12),
+        const Offset(804, 732),
+        46,
+        _stroke(const Color(0xFF0B0B0A), 24),
       )
-      ..save()
-      ..clipRRect(_rrect(608, 666, 132, 132, 66))
-      ..drawCircle(const Offset(674, 732), 66, _fill(const Color(0xFFD6DCEA)))
       ..drawCircle(
-        const Offset(668.1, 725.4),
-        66,
-        _fill(const Color(0xFFFFFFFF)),
+        const Offset(804, 732),
+        46,
+        _blend(
+          const Offset(0, 686),
+          const Offset(0, 778),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFEFE3C4),
+        ),
       )
-      ..save()
-      ..rotateAbout(10, 674, 732)
-      ..drawPath(_p4, _stroke(const Color(0xFF1748D4), 8))
-      ..restore()
-      ..restore()
-      ..drawCircle(const Offset(838, 732), 66, _fill(const Color(0xFF0B0B0A)))
-      ..drawCircle(
-        const Offset(838, 732),
-        66,
-        _stroke(const Color(0xFF0B0B0A), 12),
-      )
-      ..save()
-      ..clipRRect(_rrect(772, 666, 132, 132, 66))
-      ..drawCircle(const Offset(838, 732), 66, _fill(const Color(0xFFE6DAC0)))
-      ..drawCircle(
-        const Offset(832.1, 725.4),
-        66,
-        _fill(const Color(0xFFFFF8EA)),
-      )
-      ..save()
-      ..rotateAbout(64, 838, 732)
-      ..drawPath(_p5, _stroke(const Color(0xFFD92B2B), 7))
-      ..drawPath(_p6, _stroke(const Color(0xFFD92B2B), 9))
-      ..restore()
-      ..restore()
       ..restore()
       ..restore()
       ..restore();
