@@ -21,9 +21,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// ADMIN-7 at `/admin/settings`: whether anyone can create teams and how
 /// many a day, the default storage quota and largest upload, the support
-/// email, the color scheme new people see (#142), and the announcement
-/// banner (text, severity, end). Checked here
-/// before saving, and again by the server.
+/// email, the color scheme new people see (#142) and the one the website
+/// is in (#192), and the announcement banner (text, severity, end). Checked
+/// here before saving, and again by the server.
 class PlatformSettingsScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -50,6 +50,10 @@ class _PlatformSettingsScreenState
   /// app's own.
   TeamScheme? _defaultScheme;
 
+  /// The scheme the website is in for a visitor who hasn't picked one
+  /// there (#192); null is the pages' own.
+  TeamScheme? _websiteScheme;
+
   /// Filled from the saved settings once they arrive.
   bool _loaded = false;
   bool _saving = false;
@@ -73,6 +77,7 @@ class _PlatformSettingsScreenState
     // As the Boot Camp Mix scheme it's drawn in; one the app doesn't
     // offer anymore shows as that.
     _defaultScheme = c.defaultScheme?.look;
+    _websiteScheme = c.websiteScheme?.look;
     _perDay.text = '${c.maxGroupsCreatedPerUserPerDay}';
     _quota.text = '${c.defaultStorageQuotaMb}';
     _upload.text = '${c.maxUploadMb}';
@@ -99,6 +104,7 @@ class _PlatformSettingsScreenState
     supportEmail: _support.text.trim(),
     emailAdminAlerts: _emailAlerts,
     defaultScheme: _defaultScheme,
+    websiteScheme: _websiteScheme,
     announcementBanner: _bannerOn
         ? Announcement(
             text: _bannerText.text.trim(),
@@ -261,6 +267,7 @@ class _PlatformSettingsScreenState
                   title: l10n.adminLook,
                   children: [
                     DropdownButtonFormField<TeamScheme?>(
+                      key: const Key('defaultScheme'),
                       initialValue: _defaultScheme,
                       isExpanded: true,
                       decoration: InputDecoration(
@@ -283,6 +290,36 @@ class _PlatformSettingsScreenState
                           ),
                       ],
                       onChanged: (v) => setState(() => _defaultScheme = v),
+                    ),
+                    const SizedBox(height: Space.md),
+                    // The website's, for a visitor who hasn't tapped one of
+                    // the twelve on its landing page (#192). The pages are
+                    // static, so they ask the server and follow in a few
+                    // minutes (website/scheme.js).
+                    DropdownButtonFormField<TeamScheme?>(
+                      key: const Key('websiteScheme'),
+                      initialValue: _websiteScheme,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.adminWebsiteScheme,
+                        helperText: l10n.adminWebsiteSchemeHelp,
+                        helperMaxLines: 5,
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          child: Text(
+                            l10n.adminWebsiteSchemeOwn(
+                              websiteOwnScheme.label(l10n),
+                            ),
+                          ),
+                        ),
+                        for (final scheme in bootCampSchemes)
+                          DropdownMenuItem(
+                            value: scheme,
+                            child: Text(scheme.label(l10n)),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _websiteScheme = v),
                     ),
                   ],
                 ),

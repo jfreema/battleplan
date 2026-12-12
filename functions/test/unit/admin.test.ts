@@ -288,6 +288,21 @@ describe('platform settings (ADMIN-7)', () => {
     expect(configFields(UpdateConfigInput.parse(config()))).not.toHaveProperty('defaultScheme');
   });
 
+  it("saves the website's scheme (#192) only when the form sends it, and only one the website has", () => {
+    expect(ok(UpdateConfigInput, config({ websiteScheme: 'navy' }))).toBe(true);
+    expect(ok(UpdateConfigInput, config({ websiteScheme: 'sky' }))).toBe(true);
+    expect(ok(UpdateConfigInput, config({ websiteScheme: null }))).toBe(true);
+    // Schemes the app keeps for old picks, which the website never had.
+    for (const gone of ['skyblue', 'tealwave', 'tropicblue', 'scoreboard', 'custom1', 'plaid', 7]) {
+      expect(ok(UpdateConfigInput, config({ websiteScheme: gone }))).toBe(false);
+    }
+    expect(configFields(UpdateConfigInput.parse(config({ websiteScheme: 'navy' })))).toMatchObject({ websiteScheme: 'navy' });
+    // Null is the pages' own again.
+    expect(configFields(UpdateConfigInput.parse(config({ websiteScheme: null }))).websiteScheme).toBeNull();
+    // An admin panel from before it leaves it as it was.
+    expect(configFields(UpdateConfigInput.parse(config()))).not.toHaveProperty('websiteScheme');
+  });
+
   it('stores the banner end as a Timestamp', () => {
     const fields = configFields(UpdateConfigInput.parse(config()));
     const banner = fields.announcementBanner as { expiresAt: Timestamp };

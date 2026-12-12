@@ -301,9 +301,14 @@ void main() {
         reason: path,
       );
     }
-    // The server's push_sw.test.ts reads the web app's push worker, and
-    // font_retry.test.ts its font retry (#187).
-    for (final path in ['web/firebase-messaging-sw.js', 'web/font_retry.js']) {
+    // The server's push_sw.test.ts reads the web app's push worker,
+    // font_retry.test.ts its font retry (#187), and website_scheme.test.ts
+    // the website's color scheme script (#192).
+    for (final path in [
+      'web/firebase-messaging-sw.js',
+      'web/font_retry.js',
+      'website/scheme.js',
+    ]) {
       expect(
         await needs([path]),
         only({'functions', 'web', 'deploy'}),

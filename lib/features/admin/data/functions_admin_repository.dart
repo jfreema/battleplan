@@ -488,6 +488,8 @@ class FunctionsAdminRepository implements AdminRepository {
       'emailsPerDay': ?config.emailsPerDay,
       // Null puts the app's own back (#142).
       'defaultScheme': config.defaultScheme?.value,
+      // Null puts the website's own back (#192).
+      'websiteScheme': config.websiteScheme?.value,
       'announcementBanner': banner == null
           ? null
           : {
@@ -556,6 +558,7 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
         d['emailAdminAlerts'] as bool? ?? defaults.emailAdminAlerts,
     emailsPerDay: (d['emailsPerDay'] as num?)?.toInt(),
     defaultScheme: TeamScheme.tryParse(d['defaultScheme'] as String?),
+    websiteScheme: TeamScheme.tryParse(d['websiteScheme'] as String?),
     announcementBanner: banner is Map && expires != null
         ? Announcement(
             text: _str(banner['text']),

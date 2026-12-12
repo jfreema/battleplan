@@ -8,8 +8,18 @@
    selected by default. it should clear for a user on the website after a
    while and not persist for more than a day if possible."). Every page's
    <html> says data-scheme="army", so that holds with scripts off too, and
-   this script takes the default from there: to change it, change the
-   pages.
+   this script takes the default from there.
+
+   A super admin can set another default in the app's Platform settings
+   (#192, owner's request 2026-12-12: "Add a feature in the super admin
+   section, at least for the web app, to be able to change which theme is
+   the default theme on the landing page."). The pages are static, so this
+   script asks the site's own server for it (/site/scheme, which answers
+   { "scheme": "navy" }, or null for the pages' own) on every page, keeps
+   the answer in this browser, and uses it from the first frame on the
+   next page. Until a browser has heard, on its first page here, the page
+   opens in the pages' own default and changes when the answer comes. A
+   visitor's own pick still wins.
 
    Loaded in every page's <head>, before the page draws, so a scheme picked
    earlier is in place on the first frame: it sets data-scheme on <html>,
@@ -22,17 +32,36 @@
    stored pick away. The pick is kept in this browser only (localStorage),
    never sent anywhere, with the time it was made, and for a day at most:
    after that it is taken away and the site is the default again. Without
-   this script, or with storage blocked, the site is the default. The
-   screenshots don't change: they show the app as it is. */
+   this script, the site is the pages' default. Asking the server sends
+   nothing about the visitor: no pick, no cookie. The screenshots don't
+   change: they show the app as it is. */
 (function () {
   var KEY = "battleplan-scheme";
+  // The default the server last gave this browser (#192).
+  var HEARD_KEY = "battleplan-scheme-default";
+  // Where the server says it: the site's own origin, by a Hosting rewrite.
+  var DEFAULT_URL = "/site/scheme";
   // How long a pick lasts: a day.
   var KEEP_MS = 24 * 60 * 60 * 1000;
   var SCHEMES = ["dark", "army", "light", "skyblue", "candypop", "graphite", "navy", "darkarmy", "wildcat", "purplegold", "deserttan", "sugarrush"];
   var root = document.documentElement;
-  // The site's default: what the page's own markup says, or Black (dark)
-  // if it says nothing (or names a scheme that's gone).
-  var DEFAULT = SCHEMES.indexOf(root.getAttribute("data-scheme")) < 0 ? "dark" : root.getAttribute("data-scheme");
+  // The pages' own default: what the markup says, or Black (dark) if it
+  // says nothing (or names a scheme that's gone).
+  var PAGE_DEFAULT = SCHEMES.indexOf(root.getAttribute("data-scheme")) < 0 ? "dark" : root.getAttribute("data-scheme");
+
+  // The default the server gave this browser on an earlier page, if any.
+  function heard() {
+    try {
+      var value = localStorage.getItem(HEARD_KEY);
+      if (SCHEMES.indexOf(value) >= 0) return value;
+      if (value !== null) localStorage.removeItem(HEARD_KEY);
+    } catch (e) { /* Storage blocked: the pages' own. */ }
+    return null;
+  }
+
+  // The site's default: the one a super admin set, as last heard, or the
+  // pages' own.
+  var DEFAULT = heard() || PAGE_DEFAULT;
 
   // The pick, if one was made in the last day. It's stored as
   // "<scheme>|<when it was picked, in milliseconds>"; anything else (a pick
@@ -82,19 +111,52 @@
   // page has its buttons.
   var mark = function () {};
 
+  // Asks the server for the default (#192) and keeps the answer for the
+  // next page. When it isn't the default the page opened with, the page
+  // changes to it, unless the visitor has a pick of their own. With no
+  // answer (offline, a server error) the default stays as it is.
+  function ask() {
+    if (typeof fetch !== "function") return;
+    fetch(DEFAULT_URL, { credentials: "omit" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("no answer");
+        return response.json();
+      })
+      .then(function (answer) {
+        // A scheme this script doesn't have reads as none.
+        var value = answer && SCHEMES.indexOf(answer.scheme) >= 0 ? answer.scheme : null;
+        try {
+          if (value === null) localStorage.removeItem(HEARD_KEY);
+          else localStorage.setItem(HEARD_KEY, value);
+        } catch (e) { /* Storage blocked: asked again on the next page. */ }
+        var next = value || PAGE_DEFAULT;
+        if (next === DEFAULT) return;
+        DEFAULT = next;
+        if (stored() !== null) return;
+        apply(DEFAULT);
+        syncMeta();
+        mark();
+      })
+      .catch(function () { /* The default it has. */ });
+  }
+
   apply(stored());
+  ask();
 
   // Again once the stylesheet is in: at DOMContentLoaded it may still be
   // loading.
   window.addEventListener("load", syncMeta);
 
   // A page the browser kept and shows again (Back, Forward) looks at the
-  // pick again: it may have run out, or changed on another page.
+  // pick again: it may have run out, or changed on another page. The
+  // default may have changed too.
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
+    DEFAULT = heard() || PAGE_DEFAULT;
     apply(stored());
     syncMeta();
     mark();
+    ask();
   });
 
   document.addEventListener("DOMContentLoaded", function () {

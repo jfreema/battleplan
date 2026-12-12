@@ -678,19 +678,44 @@ void main() {
       isNull,
     );
 
-    await repo.updateConfig(config.copyWith(supportEmail: ' s@example.com '));
+    // The schemes for new people (#142) and for the website (#192), each
+    // null until set; one the app doesn't know reads as none.
+    expect(config.defaultScheme, isNull);
+    expect(config.websiteScheme, isNull);
+    final schemes = appConfigFromFirestore(const {
+      'defaultScheme': 'light',
+      'websiteScheme': 'navy',
+    });
+    expect(schemes.defaultScheme, TeamScheme.light);
+    expect(schemes.websiteScheme, TeamScheme.navy);
+    expect(
+      appConfigFromFirestore(const {'websiteScheme': 'plaid'}).websiteScheme,
+      isNull,
+    );
+
+    await repo.updateConfig(
+      config.copyWith(
+        supportEmail: ' s@example.com ',
+        websiteScheme: TeamScheme.sky,
+      ),
+    );
     final sent = functions.lastData('admin.updateConfig')! as Map;
     expect(sent['supportEmail'], 's@example.com');
+    // By the app's stored value; the server gives the website its own name
+    // for it.
+    expect(sent['websiteScheme'], 'sky');
+    expect(sent['defaultScheme'], isNull);
     expect(sent['emailAdminAlerts'], isFalse);
     expect(
       (sent['announcementBanner'] as Map)['expiresAt'],
       '2026-11-01T00:00:00.000Z',
     );
     await repo.updateConfig(const AppConfig());
-    expect(
-      (functions.lastData('admin.updateConfig')! as Map)['announcementBanner'],
-      isNull,
-    );
+    final plain = functions.lastData('admin.updateConfig')! as Map;
+    expect(plain['announcementBanner'], isNull);
+    // Sent as null, which puts the website's own back.
+    expect(plain.containsKey('websiteScheme'), isTrue);
+    expect(plain['websiteScheme'], isNull);
     // How many teams moved to the storage limit (STORE-1).
     functions.handlers['admin.updateConfig'] = (_) => {
       'ok': true,

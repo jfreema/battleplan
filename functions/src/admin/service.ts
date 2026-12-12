@@ -957,6 +957,7 @@ const CONFIG_KEYS = [
   'emailAdminAlerts',
   'emailsPerDay',
   'defaultScheme',
+  'websiteScheme',
   'announcementBanner',
 ] as const;
 

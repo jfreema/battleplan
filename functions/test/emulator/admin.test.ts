@@ -13,6 +13,9 @@ import type { Email } from '../../src/email/service.js';
 import { auth, db, storage } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
 import { addPlayers, inviteGuardian } from '../../src/players/handlers.js';
+import { siteScheme } from '../../src/site/handlers.js';
+import { websiteScheme } from '../../src/site/service.js';
+import { setCacheTtlForTests } from '../../src/shared/ttl_cache.js';
 import { archiveGroup, createGroup } from '../../src/teams/handlers.js';
 import { teamStatus } from '../../src/teams/status.js';
 
@@ -1179,6 +1182,79 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
       ]),
     );
     await expect(asRoot(adminOp('updateConfig'), settings({ defaultScheme: 'plaid' }))).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it("saves the website's color scheme, audits it, and the website's endpoint says it (#192)", async () => {
+    const answer = async (method = 'GET') => {
+      const out = { status: 0, headers: {} as Record<string, string>, body: '' };
+      const res = {
+        status(code: number) {
+          out.status = code;
+          return res;
+        },
+        set(name: string, value: string) {
+          out.headers[name.toLowerCase()] = value;
+          return res;
+        },
+        type(value: string) {
+          out.headers['content-type'] = value;
+          return res;
+        },
+        send(body: string) {
+          out.body = body;
+          return res;
+        },
+      };
+      await (siteScheme as unknown as (req: object, res: object) => Promise<void>)({ method, path: '/site/scheme' }, res);
+      return out;
+    };
+    // Nothing set: the pages' own.
+    const unset = await answer();
+    expect(unset.status).toBe(200);
+    expect(JSON.parse(unset.body)).toEqual({ scheme: null });
+    expect(unset.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(unset.headers['cache-control']).toBe('public, max-age=120, s-maxage=120');
+    expect(unset.headers['x-robots-tag']).toBe('noindex');
+
+    await asRoot(adminOp('updateConfig'), settings({ websiteScheme: 'navy' }));
+    expect((await config()).websiteScheme).toBe('navy');
+    expect(JSON.parse((await answer()).body)).toEqual({ scheme: 'navy' });
+    // A save without it, as an admin panel from before sends, leaves it.
+    await asRoot(adminOp('updateConfig'), settings({ supportEmail: 'help@getbattleplan.app' }));
+    expect((await config()).websiteScheme).toBe('navy');
+    // Sky Blue by the website's name for it.
+    await asRoot(adminOp('updateConfig'), settings({ websiteScheme: 'sky' }));
+    expect(JSON.parse((await answer()).body)).toEqual({ scheme: 'skyblue' });
+    expect((await answer('HEAD')).body).toBe('');
+    // It's apart from the app's own default.
+    await asRoot(adminOp('updateConfig'), settings({ websiteScheme: null, defaultScheme: 'light' }));
+    expect((await config()).websiteScheme).toBeNull();
+    expect(JSON.parse((await answer()).body)).toEqual({ scheme: null });
+    const entries = await audits('updateConfig');
+    expect(entries.map((e) => [e.before.websiteScheme, e.after.websiteScheme])).toEqual(
+      expect.arrayContaining([
+        [null, 'navy'],
+        ['navy', 'sky'],
+        ['sky', null],
+      ]),
+    );
+    await expect(asRoot(adminOp('updateConfig'), settings({ websiteScheme: 'tealwave' }))).rejects.toMatchObject({ code: 'invalid-argument' });
+    const post = await answer('POST');
+    expect(post.status).toBe(405);
+    expect(post.headers.allow).toBe('GET, HEAD');
+  });
+
+  it("keeps what it read for a minute, so the website's every page doesn't read the settings (#192)", async () => {
+    setCacheTtlForTests(60_000);
+    try {
+      await db().collection(Collections.config).doc('app').set({ websiteScheme: 'navy' });
+      expect(await websiteScheme(1_000_000)).toBe('navy');
+      await db().collection(Collections.config).doc('app').set({ websiteScheme: 'light' });
+      expect(await websiteScheme(1_000_000 + 59_000)).toBe('navy');
+      expect(await websiteScheme(1_000_000 + 60_000)).toBe('light');
+    } finally {
+      setCacheTtlForTests(0);
+    }
   });
 
   it("makes one kind of team: kind 'team', no teamType, even if an old app sends one (TEAM-1)", async () => {

@@ -98,6 +98,13 @@
         }
       },
       {
+        "source": "/site/scheme",
+        "function": {
+          "functionId": "siteScheme",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/app/**",
         "destination": "/app/index.html"
       }

@@ -60,7 +60,11 @@ needs_of() {
     # screenshots, editor settings, and the website's editing notes, which
     # tools/build_hosting.sh leaves out of the site.
     docs/* | store/* | .vscode/* | .claude/* | website/README.md) ;;
-    # The website and the .well-known files: only the Hosting build.
+    # The website's color scheme script, which the server's website_scheme
+    # test runs against the default a super admin sets (#192).
+    website/scheme.js) echo functions web ;;
+    # The rest of the website and the .well-known files: only the Hosting
+    # build.
     website/* | hosting/*) echo web ;;
     # The server's constants are written by tools/gen_constants.dart, which
     # the App job checks, and the recurrence vectors are read by the app's

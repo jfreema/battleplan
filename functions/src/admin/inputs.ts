@@ -313,6 +313,27 @@ export function resolutionFor(
 
 export const bannerSeverityValues = ['info', 'warning', 'critical'] as const;
 
+/**
+ * The schemes the website can be shown in (#192): the app's twelve, by
+ * their stored values, which are the twelve `website/scheme.js` knows
+ * (`tools/make_web_schemes.py`), where Sky Blue is `skyblue`
+ * (functions/src/site/service.ts).
+ */
+export const websiteSchemeValues = [
+  'army',
+  'dark',
+  'light',
+  'sky',
+  'candypop',
+  'wildcat',
+  'purplegold',
+  'graphite',
+  'navy',
+  'darkarmy',
+  'deserttan',
+  'sugarrush',
+] as const;
+
 export const UpdateConfigInput = z.object({
   allowUserGroupCreation: z.boolean(),
   // Nobody can be on more than groupsPerUserMax teams, so a higher daily
@@ -332,6 +353,10 @@ export const UpdateConfigInput = z.object({
   // app's own (Black). Optional, so an admin panel from before it still
   // saves (and leaves it as it was).
   defaultScheme: z.enum(teamSchemeValues).nullable().optional(),
+  // #192: the color scheme the website is in for a visitor who hasn't
+  // picked one; null is the pages' own (Army green). Optional, so an admin
+  // panel from before it still saves (and leaves it as it was).
+  websiteScheme: z.enum(websiteSchemeValues).nullable().optional(),
   announcementBanner: z
     .object({
       text: z.string().trim().min(1).max(BANNER_TEXT_MAX),
@@ -345,12 +370,13 @@ export type AppConfigInput = z.infer<typeof UpdateConfigInput>;
 
 /** config/app's fields for [input] (ARCH §6.2), with the banner's end as a Timestamp. */
 export function configFields(input: AppConfigInput): Record<string, unknown> {
-  const { emailAdminAlerts, emailsPerDay, defaultScheme, ...rest } = input;
+  const { emailAdminAlerts, emailsPerDay, defaultScheme, websiteScheme, ...rest } = input;
   return {
     ...rest,
     ...(emailAdminAlerts === undefined ? {} : { emailAdminAlerts }),
     ...(emailsPerDay === undefined ? {} : { emailsPerDay }),
     ...(defaultScheme === undefined ? {} : { defaultScheme }),
+    ...(websiteScheme === undefined ? {} : { websiteScheme }),
     announcementBanner: input.announcementBanner && {
       text: input.announcementBanner.text,
       severity: input.announcementBanner.severity,

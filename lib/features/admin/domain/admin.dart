@@ -454,6 +454,11 @@ abstract class AppConfig with _$AppConfig {
     /// app's own (Black, `defaultTeamScheme`). A person's own pick always
     /// wins.
     TeamScheme? defaultScheme,
+
+    /// The color scheme the website is in for a visitor who hasn't picked
+    /// one there (#192, `config/app.websiteScheme`). Null is the pages' own
+    /// ([websiteOwnScheme]). A visitor's pick wins, for the day it lasts.
+    TeamScheme? websiteScheme,
     Announcement? announcementBanner,
 
     /// The first theme editor's colors (#82): changes to the schemes before
@@ -493,6 +498,12 @@ abstract class AppConfig with _$AppConfig {
     return email.isEmpty ? defaultSupportEmail : email;
   }
 }
+
+/// The scheme the website's pages are written in for a visitor who hasn't
+/// picked one (#118): what they show until Platform settings name another
+/// (#192, [AppConfig.websiteScheme]), with scripts off, and on a browser's
+/// first page.
+const TeamScheme websiteOwnScheme = TeamScheme.army;
 
 /// The daily email budget until Platform settings set one (#47): 90 in prod
 /// and 10 in dev, which share the email plan's 100.

@@ -20,6 +20,7 @@ import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/l10n/gen/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1474,7 +1475,7 @@ void main() {
         config: const AppConfig(supportEmail: 'help@getbattleplan.app'),
       );
       await open(tester, '/admin/settings', admin: admin, size: tall);
-      final scheme = find.byType(DropdownButtonFormField<TeamScheme?>);
+      final scheme = find.byKey(const Key('defaultScheme'));
       await tester.ensureVisible(scheme);
       // None set: the app's own, named.
       expect(
@@ -1522,6 +1523,82 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(admin.savedConfigs.single.defaultScheme, TeamScheme.navy);
+      // The website's is another setting, and stays its own.
+      expect(admin.savedConfigs.single.websiteScheme, isNull);
+    });
+
+    testWidgets("sets the color scheme the website is in, or the website's "
+        'own (#192)', (tester) async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(supportEmail: 'help@getbattleplan.app'),
+      );
+      await open(tester, '/admin/settings', admin: admin, size: tall);
+      final scheme = find.byKey(const Key('websiteScheme'));
+      await tester.ensureVisible(scheme);
+      // None set: the website's own, named.
+      expect(
+        find.descendant(
+          of: scheme,
+          matching: find.text("The website's own (Army green)"),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Website color scheme'), findsOneWidget);
+      expect(
+        find.textContaining('until a visitor taps a color scheme there'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('within about five minutes'), findsOneWidget);
+      await tester.tap(scheme);
+      await tester.pumpAndSettle();
+      // The app's twelve, and the website's own.
+      final l10n = AppLocalizationsEn();
+      for (final scheme in bootCampSchemes) {
+        expect(find.text(scheme.label(l10n)), findsWidgets);
+      }
+      await tester.tap(find.text('Navy Steel').last);
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(admin.savedConfigs.single.websiteScheme, TeamScheme.navy);
+      // The scheme new people see in the app is left alone.
+      expect(admin.savedConfigs.single.defaultScheme, isNull);
+      // And back to the website's own.
+      await tester.ensureVisible(scheme);
+      await tester.tap(scheme);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("The website's own (Army green)").last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(admin.savedConfigs.last.websiteScheme, isNull);
+    });
+
+    testWidgets("a save keeps the website's scheme set before, shown as the "
+        "scheme it's drawn in (#192)", (tester) async {
+      final admin = FakeAdminRepository(
+        config: const AppConfig(
+          supportEmail: 'help@getbattleplan.app',
+          websiteScheme: TeamScheme.sugarrush,
+          defaultScheme: TeamScheme.light,
+        ),
+      );
+      await open(tester, '/admin/settings', admin: admin, size: tall);
+      final scheme = find.byKey(const Key('websiteScheme'));
+      await tester.ensureVisible(scheme);
+      expect(
+        find.descendant(of: scheme, matching: find.text('Sugar Rush')),
+        findsOneWidget,
+      );
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(admin.savedConfigs.single.websiteScheme, TeamScheme.sugarrush);
+      expect(admin.savedConfigs.single.defaultScheme, TeamScheme.light);
     });
 
     testWidgets('saving says how many teams moved to the storage limit '
