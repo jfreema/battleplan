@@ -47,6 +47,13 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.12** (ROADMAP task 594; the owner, 2026-12-12: "can you release to ios and android when that is finished and get 10.5.12 out to the ios and google play app stores?", meaning 1.5.12. What people see since 1.5.11 (708, `72d64879`): the new app icon, option 49 (592, #189), and past event reminders hiding themselves, with admins hiding and unhiding messages (593, #190). The second line stays general, since only admins can hide a message. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
+
+```
+• A new app icon: a chat bubble as a tank on a yellow track
+• Chat tidy-up tools
+```
+
 **What's New in 1.5.11** (ROADMAP task 588; the owner, 2026-12-11, of dev's build 702: "it does still show as version 1.5.10 and not 1.5.11", then "id like to bump it up to 1.5.11". What people see since 1.5.10 (698, `0b072df9`): a website on events, with the reminders and a team's assignments at the bottom of the event's page (586, #185), the Scrimmage event type (584, #183), a long event title stepping down in size (585, #184), Dues and the Ledger turned on or off in Admin settings (583, TEAM-17), the Update button on the screen an app too old to run shows (587, #186), and no address on the schedule's cards, so no "Google Maps" line (590, 591, #188). Add anything else that lands before it's built. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
 
 ```

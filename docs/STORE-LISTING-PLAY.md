@@ -167,6 +167,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.12** (ROADMAP tasks 592 to 594; 80 characters. It follows `708 (1.5.11)` (`72d64879`). The Main store listing's icon and feature graphic (`store/google-play/icon-512.png`, `feature-graphic.png`) go up with it. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+
+```
+• A new app icon: a chat bubble as a tank on a yellow track
+• Chat tidy-up tools
+```
+
 **1.5.11** (ROADMAP tasks 583 to 588, 590 and 591; 465 characters. It follows `698 (1.5.10)` (`0b072df9`). Add anything else that lands before it's built, and count again. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```
