@@ -640,7 +640,21 @@ section { padding: 64px 0; }
 .lp-clip-rows { --ar: 600 / 450; --oy: 57.8%; right: 0; top: 50%; width: 58%; z-index: 3; transform: rotate(-2.5deg); }
 
 /* 4. Polls: a regular poll in the chat on a phone, then a ranked choice
-   poll's points and the sheet where you drag your ranking. */
+   poll's points and the sheet where you drag your ranking. In the copy, a
+   card of what each place is worth (#195): a panel like the RSVP row's,
+   and on it a tag for each place, in the trim like the step's own tags,
+   over its points. */
+.lp-points { margin: 24px 0 0; padding: 16px; max-width: 470px; background: var(--card); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop); }
+.lp-points-q { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; margin: 0 0 14px; color: var(--card-text); font: 400 1.15rem/1.15 var(--display); letter-spacing: 0.01em; }
+.lp-points-q span { font: 400 0.9rem/1.15 var(--body); letter-spacing: 0; color: var(--card-muted); white-space: nowrap; }
+.lp-points-row { list-style: none; margin: 0; padding: 0 0 2px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lp-points-row li { display: grid; justify-items: center; gap: 9px; color: var(--card-text); font: 900 clamp(0.82rem, 3.4vw, 0.95rem)/1.15 var(--body); text-align: center; white-space: nowrap; }
+.lp-points-row b {
+  display: inline-grid; place-items: center; min-width: 46px; height: 30px; padding: 0 8px; border-radius: 9px;
+  background: var(--trim); color: var(--ink); border: 2.5px solid var(--ink);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 -2.5px var(--trim-lip), 0 5px 0 0 var(--ink);
+  font: 900 0.86rem/1 var(--stencil); letter-spacing: 0.06em; text-transform: uppercase;
+}
 .lp-scene-polls { aspect-ratio: 100 / 126; max-width: 520px; }
 .lp-scene-polls .phone { --pw: 42%; left: 0; top: 12%; }
 .lp-clip-ranked { --ar: 600 / 640; --oy: 54.7%; right: 0; top: 1%; width: 58%; z-index: 2; transform: rotate(2deg); }
