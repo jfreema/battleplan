@@ -167,6 +167,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.13** (ROADMAP tasks 598, 600 and 601; 166 characters. It follows `711 (1.5.12)` (`06dfa605`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+
+```
+• Event cards in chat are shorter, and a canceled event says CANCELED across its card
+• Sky Blue: the Going, Maybe, and Can't go buttons sit on pale blue now, not tan
+```
+
 **1.5.12** (ROADMAP tasks 592 to 594; 80 characters. It follows `708 (1.5.11)` (`72d64879`). The Main store listing's icon and feature graphic (`store/google-play/icon-512.png`, `feature-graphic.png`) go up with it. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```

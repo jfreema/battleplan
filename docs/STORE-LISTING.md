@@ -47,6 +47,13 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.13** (ROADMAP task 601; the owner, 2026-12-13: "1.5.12 was approved. I've run workflows for 1.5.13 Please get 1.5.13 published to ios and google app stores." What people see since 1.5.12 (711, `06dfa605`): the chat's event cards are shorter, with CANCELED across a canceled one (600, #196), and Sky Blue's answer row, the strip that holds Going, Maybe and Can't go, is a pale blue where it was tan (598, #194). Not in the notes: the Super Admin Panel's website color scheme and minimum app version settings (596 and 597, #192 and #193), which only super admins see, and the landing page's changes (595 and 599, #191 and #195), which are the website's. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
+
+```
+• Event cards in chat are shorter, and a canceled event says CANCELED across its card
+• Sky Blue: the Going, Maybe, and Can't go buttons sit on pale blue now, not tan
+```
+
 **What's New in 1.5.12** (ROADMAP task 594; the owner, 2026-12-12: "can you release to ios and android when that is finished and get 10.5.12 out to the ios and google play app stores?", meaning 1.5.12. What people see since 1.5.11 (708, `72d64879`): the new app icon, option 49 (592, #189), and past event reminders hiding themselves, with admins hiding and unhiding messages (593, #190). The second line stays general, since only admins can hide a message. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
 
 ```
