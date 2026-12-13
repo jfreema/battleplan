@@ -1840,7 +1840,8 @@ void main() {
   });
 
   group('chat event cards (SPEC §5.4, §7.5)', () {
-    testWidgets('answer from the card, which shows the counts', (tester) async {
+    testWidgets('answer from the card, which has no count of who is going '
+        '(#196)', (tester) async {
       final events = FakeEventRepository([
         event('e1', days: 2).copyWith(
           rsvpCounts: const RsvpCounts(going: 12, maybe: 3, notGoing: 2),
@@ -1869,9 +1870,12 @@ void main() {
         ]),
         rsvpRepo: rsvps,
       );
+      // The card is kept short in the chat (#196; the owner, 2026-12-12:
+      // "remove the line for who is going when it is posted to chat as
+      // well."): the count is on the schedule's cards and the event's page.
       expect(
-        find.textContaining(RegExp(r'^12/\d+ going'), findRichText: true),
-        findsOneWidget,
+        find.textContaining(RegExp(r'12/\d+ going'), findRichText: true),
+        findsNothing,
       );
       // The card's own Going: Next up at the top of the chat has one too
       // (#43).

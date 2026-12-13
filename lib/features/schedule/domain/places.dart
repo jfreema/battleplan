@@ -114,11 +114,12 @@ class FoundPlace {
 }
 
 /// The address Google has for a pinned place right now (#165): the whole
-/// of it, "10200 E Brookside Dr, Baton Rouge, LA 70818", and the short
-/// one for a card, "10200 E Brookside Dr, Baton Rouge". It's asked for
-/// each time the app is opened, shown with Google's name beside it, and
-/// never saved: Google's terms let an app keep a place's ID, not its
-/// address (D94, D99).
+/// of it, "10200 E Brookside Dr, Baton Rouge, LA 70818", which the event's
+/// page and the form show, and the short one the server sends with it,
+/// "10200 E Brookside Dr, Baton Rouge", which the cards showed until they
+/// lost their addresses (#188, #196). It's asked for each time the app is
+/// opened, shown with Google's name beside it, and never saved: Google's
+/// terms let an app keep a place's ID, not its address (D94, D99).
 @immutable
 class PlaceAddress {
   const new({required this.full, this.short = ''});

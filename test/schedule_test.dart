@@ -4247,13 +4247,13 @@ void main() {
         matching: find.text('Rained out, makeup TBD'),
       );
       expect(inCard, findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(EventCard),
-          matching: find.text('Canceled'),
-        ),
-        findsOneWidget,
+      // CANCELED across the card, over the reason (#196).
+      final band = find.descendant(
+        of: find.byType(EventCard),
+        matching: find.text('CANCELED'),
       );
+      expect(band, findsOneWidget);
+      expect(tester.getRect(band).bottom, lessThan(tester.getRect(inCard).top));
       expect(
         find.text('9 practices canceled, starting with this one.'),
         findsOneWidget,
@@ -4287,7 +4287,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(EventCard),
-          matching: find.text('Canceled'),
+          matching: find.text('CANCELED'),
         ),
         findsOneWidget,
       );
@@ -4645,15 +4645,14 @@ void main() {
         messages: FakeMessageRepository([card('e1').copyWith(reminder: true)]),
       );
       expect(find.text('Reminder'), findsOneWidget);
-      // The attendance line as the schedule's, and the team's count
-      // under it.
-      expect(find.text('1/3 going', findRichText: true), findsOneWidget);
+      // How many on the team are still to answer, which is what it's
+      // for; how many are going isn't on a card in the chat (#196).
       expect(find.text("2 haven't answered"), findsOneWidget);
+      expect(find.textContaining('/3 going', findRichText: true), findsNothing);
     });
 
-    testWidgets('answers Going right on the card, with live counts', (
-      tester,
-    ) async {
+    testWidgets('answers Going right on the card, which has no count of '
+        "who's going (#196)", (tester) async {
       final rsvps = await openSchedule(
         tester,
         basicGroup: true,
@@ -4666,12 +4665,16 @@ void main() {
           find.descendant(of: find.byType(EventCard), matching: f);
       expect(onCard(find.byType(SegmentedButton<RsvpStatus>)), findsOneWidget);
       expect(onCard(find.text('Are you going?')), findsOneWidget);
-      expect(onCard(find.text('0/20 going')), findsOneWidget);
+      // The count is on the schedule's cards and the event's page (the
+      // owner, 2026-12-12: "remove the line for who is going when it is
+      // posted to chat as well.").
+      final count = find.textContaining('/20 going', findRichText: true);
+      expect(count, findsNothing);
       await tester.tap(onCard(find.text('Going')));
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.status, RsvpStatus.going);
       expect(rsvps.rsvps.single.participantId, 'coach');
-      expect(find.text('1/20 going', findRichText: true), findsOneWidget);
+      expect(count, findsNothing);
       // Still in the chat: answering doesn't open the event.
       expect(find.text('Directions'), findsNothing);
       // Going again clears it, as on the schedule (#44).
@@ -4726,8 +4729,9 @@ void main() {
       await tester.tap(find.text('Going').last);
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.participantId, 'p2');
-      // The count; the dot by Emma's name says she's still to answer (#85).
-      expect(find.text('1/2 going'), findsOneWidget);
+      // The question, with no count beside it (#196); the dot by Emma's
+      // name says she's still to answer (#85).
+      expect(find.textContaining('/2 going', findRichText: true), findsNothing);
       expect(find.text('Are your players going?'), findsOneWidget);
     });
 
@@ -4785,7 +4789,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.participantId, 'p1');
       expect(rsvps.rsvps.single.status, RsvpStatus.notGoing);
-      expect(find.text('0/2 going'), findsOneWidget);
       // Then Liam's Going, for Liam alone; Emma's stays.
       await tester.tap(
         find.descendant(of: row('p2'), matching: find.text('Going')),
@@ -4800,7 +4803,8 @@ void main() {
         rsvps.rsvps.firstWhere((r) => r.participantId == 'p2').status,
         RsvpStatus.going,
       );
-      expect(find.text('1/2 going', findRichText: true), findsOneWidget);
+      // No count of who's going on the card (#196).
+      expect(find.textContaining('/2 going', findRichText: true), findsNothing);
     });
 
     testWidgets('canceled and RSVP-off cards take no answers', (tester) async {

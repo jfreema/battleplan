@@ -979,40 +979,6 @@ void main() {
       );
     });
 
-    test("a card's second line of where: the note, then the address, and "
-        'the address only under a name (#164)', () {
-      expect(placeMore(null), isNull);
-      expect(
-        placeMore(
-          const EventLocation(
-            name: 'Riverside Park',
-            address: '100 River Rd',
-            note: 'Field 2',
-          ),
-        ),
-        'Field 2 · 100 River Rd',
-      );
-      expect(
-        placeMore(
-          const EventLocation(name: 'Riverside Park', address: '100 River Rd'),
-        ),
-        '100 River Rd',
-      );
-      expect(
-        placeMore(const EventLocation(name: 'Riverside Park', note: 'Field 2')),
-        'Field 2',
-      );
-      // With no name the address is the first line already.
-      expect(
-        placeMore(const EventLocation(address: '100 River Rd', note: 'Gym')),
-        'Gym',
-      );
-      expect(placeMore(const EventLocation(address: '100 River Rd')), isNull);
-      // A pin alone has nothing of the coach's to add.
-      expect(placeMore(const EventLocation(placeId: 'ChIJpin')), isNull);
-      expect(placeMore(const EventLocation(name: 'Riverside Park')), isNull);
-    });
-
     test('how far a found place is, in miles or kilometers by where the '
         'device is set (#164)', () {
       for (final code in [null, '', 'US', 'us', 'GB', 'LR', 'MM']) {

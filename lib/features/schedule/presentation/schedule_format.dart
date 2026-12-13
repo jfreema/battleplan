@@ -230,21 +230,6 @@ String? placeLabel(AppLocalizations l10n, EventLocation? location) {
   return location.placeId != null ? l10n.placePinned : null;
 }
 
-/// The rest of where an event is, for the chat's event card's second line
-/// (#164; the schedule's cards show the note alone since #188): the
-/// location note and the address, "Field 2 · 100 River Rd",
-/// whichever it has. The address is left out when the place has no name,
-/// since [placeLabel] already is the address then. Null with neither.
-String? placeMore(EventLocation? location) {
-  if (location == null) return null;
-  final more = [
-    if (location.note.isNotEmpty) location.note,
-    if (location.name.isNotEmpty && location.address.isNotEmpty)
-      location.address,
-  ];
-  return more.isEmpty ? null : more.join(' · ');
-}
-
 /// Whether distances are in miles where the device is set to
 /// [countryCode]: the US, the UK, Liberia and Myanmar, and anywhere that
 /// doesn't say. Kilometers everywhere else, Canada included.

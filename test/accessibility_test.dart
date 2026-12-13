@@ -100,6 +100,13 @@ void main() {
     },
     // The emoji panel in the keyboard's place (CHAT-2, #170).
     'emoji panel': pumpChatEmoji,
+    // A canceled event's card in the chat, CANCELED across it in the
+    // warning red (#196).
+    'chat, canceled event':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpChatCanceled(tester, scheme: scheme);
+          expect(find.text('CANCELED'), findsOneWidget, reason: 'the band');
+        },
     // The Cancel event question (SCHED-7, #171).
     'cancel event': pumpEventCancel,
     // Search in the chat (CHAT-20), with a result.
@@ -425,18 +432,19 @@ void main() {
       expect(find.text('Google Maps'), findsOneWidget, reason: 'the credit');
     },
     // A pinned place's address from Google (#165), with Google's name
-    // beside it: on the schedule's cards and the chat's, on the event's
-    // page, and in the form's Address box after a pick.
+    // beside it: on the event's page, and in the form's Address box after
+    // a pick. The cards of a pinned place have neither, the chat's since
+    // #196 and the schedule's since #188.
     'schedule, Google address':
         (WidgetTester tester, {required TeamScheme scheme}) async {
           await _pumpPinned(tester, scheme: scheme);
           // The chat's card first.
-          expect(find.text('Google Maps'), findsWidgets, reason: 'chat');
+          expect(find.text('Google Maps'), findsNothing, reason: 'chat');
           await tester.tap(find.text('Schedule'));
           await tester.pumpAndSettle();
           await clearOfAddButton(tester);
-          // The schedule's cards have no address since #188: the event's
-          // page has it, with the credit ('event, Google address').
+          // The event's page has the address, with the credit ('event,
+          // Google address').
           expect(find.text('Google Maps'), findsNothing, reason: 'cards');
         },
     'event, Google address':

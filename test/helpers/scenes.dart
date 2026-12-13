@@ -984,6 +984,39 @@ Future<void> pumpFromTeamTab(
 Future<void> pumpChat(WidgetTester tester, {required TeamScheme scheme}) =>
     pumpTeam(tester, scheme: scheme);
 
+/// The chat after the coach calls off Tuesday's practice with Post to
+/// chat (SCHED-7, #171): the card the cancel posts, with CANCELED across
+/// it and why under it (#196), under the game's card, which is still on.
+Future<void> pumpChatCanceled(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) => pumpTeam(
+  tester,
+  scheme: scheme,
+  events: [
+    for (final e in sceneEvents)
+      if (e.id.value == 'e2')
+        e.copyWith(
+          canceledAt: DateTime.utc(2030, 10, 14),
+          cancelNote: 'Rain out',
+        )
+      else
+        e,
+  ],
+  messages: FakeMessageRepository([
+    _msg(
+      'm8',
+      'coach',
+      'Coach Lee',
+      _chatAt(8, 9, 45),
+      type: MessageType.event,
+      text: 'Practice',
+      eventId: 'e2',
+    ),
+    ...sceneMessages,
+  ]),
+);
+
 /// The chat with the emoji panel open in the keyboard's place (CHAT-2,
 /// #170): two recent ones, Team favorites, then the groups.
 Future<void> pumpChatEmoji(
@@ -1122,8 +1155,9 @@ const wideSize = Size(1280, 800);
 /// admin's, a due, Who owes what, and a member's and a guardian's own), Your
 /// icon, the chat and schedule of a parent who hasn't picked their player
 /// yet, the wide rail layout, the theme editor, the dues tags (#176), ranked
-/// choice polls and their ranking sheet (#178), and the coach's whiteboard
-/// on a baseball and a volleyball team.
+/// choice polls and their ranking sheet (#178), a canceled event's card in
+/// the chat (#196), and the coach's whiteboard on a baseball and a
+/// volleyball team.
 final Map<
   String,
   Future<void> Function(WidgetTester, {required TeamScheme scheme})
@@ -1199,6 +1233,8 @@ goldenScreens = {
       pumpTeam(tester, scheme: scheme, size: wideSize),
   // The emoji panel in the keyboard's place (CHAT-2, #170).
   'chat_emoji': pumpChatEmoji,
+  // A canceled event's card in the chat (#196).
+  'chat_canceled': pumpChatCanceled,
   // Ranked choice polls (#178): an open one's points, high to low, with my
   // places, and my closed one's winner; then the sheet to change my order.
   'poll_ranked': pumpRankedPolls,

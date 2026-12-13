@@ -19,6 +19,8 @@ import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/polls/presentation/poll_card.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
+import 'package:battleplan/features/schedule/presentation/event_card.dart';
+import 'package:battleplan/features/schedule/presentation/event_row.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -423,10 +425,8 @@ void main() {
   });
 
   group('event cards', () {
-    testWidgets("the chat's card shows a pinned place's address from "
-        "Google on a line of its own, with Google's name after it (#165)", (
-      tester,
-    ) async {
+    testWidgets("the chat's card has no address, the coach's or Google's, "
+        'and asks Google for none (#196)', (tester) async {
       final search = FakePlaceSearchRepository()
         ..addresses['ChIJcentralhs'] = const PlaceAddress(
           full: '10200 E Brookside Dr, Baton Rouge, LA 70818',
@@ -438,6 +438,7 @@ void main() {
         placeSearch: search,
         events: [
           for (final e in sceneEvents)
+            // Pinned, with no address typed: Google has one (#165).
             if (e.id.value == 'e2')
               e.copyWith(
                 location: const EventLocation(
@@ -451,33 +452,99 @@ void main() {
         ],
         messages: FakeMessageRepository([
           msg('e', 1, type: MessageType.event, text: 'Practice', eventId: 'e2'),
+          // The game, with the coach's own address (100 River Rd).
+          msg('g', 2, type: MessageType.event, text: 'Game', eventId: 'e1'),
         ]),
       );
       await tester.pumpAndSettle();
-      // The coach's note on its line, then Google's address on its own.
-      expect(find.text('Field 2'), findsOneWidget);
+      final cards = find.byType(EventCard);
+      expect(cards, findsNWidgets(2));
+      Finder onCard(Finder what) => find.descendant(of: cards, matching: what);
+      // The place and the coach's note on its line, as on the schedule's
+      // cards (#188), and nothing more of where: the event's page has the
+      // address (the owner, 2026-12-12: "i want the events posted to chat
+      // to be lean and compact.").
       expect(
-        find.textContaining(
-          '10200 E Brookside Dr, Baton Rouge',
-          findRichText: true,
-        ),
+        onCard(find.textContaining('Central High', findRichText: true)),
         findsOneWidget,
       );
-      // Google's name as its rules ask: plain Roboto, 12 to 16 points,
-      // never wrapped.
-      final credit = tester.widget<Text>(find.text('Google Maps'));
-      expect(credit.style?.fontFamily, 'Roboto');
-      expect(credit.style?.fontWeight, FontWeight.w400);
-      expect(credit.style?.fontSize, inInclusiveRange(12, 16));
-      expect(credit.softWrap, isFalse);
-      expect(credit.maxLines, 1);
-      expect(search.lookedUp, ['ChIJcentralhs']);
+      expect(onCard(find.text('Field 2')), findsNWidgets(2));
+      expect(
+        onCard(find.textContaining('Brookside', findRichText: true)),
+        findsNothing,
+      );
+      expect(
+        onCard(find.textContaining('100 River Rd', findRichText: true)),
+        findsNothing,
+      );
+      expect(find.text('Google Maps'), findsNothing);
+      expect(search.lookedUp, isEmpty);
     });
 
-    testWidgets("the chat's card asks the question, with the count beside "
-        "it, under the name in the plain face's Black (#85, #104)", (
-      tester,
-    ) async {
+    testWidgets("a canceled event's card says CANCELED across it, in the "
+        'warning red, with why under it and no badge (#196)', (tester) async {
+      await pumpTeam(
+        tester,
+        scheme: TeamScheme.navy,
+        events: [
+          for (final e in sceneEvents)
+            if (e.id.value == 'e2')
+              e.copyWith(canceledAt: DateTime.now(), cancelNote: 'Rain out')
+            else
+              e,
+        ],
+        messages: FakeMessageRepository([
+          msg('e', 1, type: MessageType.event, text: 'Practice', eventId: 'e2'),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      final c = GumdropColors.forScheme(TeamScheme.navy);
+      final card = find.byType(EventCard);
+      // The word in big stencil letters, read out as a word.
+      final word = find.descendant(of: card, matching: find.text('CANCELED'));
+      expect(word, findsOneWidget);
+      final text = tester.widget<Text>(word);
+      expect(text.semanticsLabel, 'Canceled');
+      expect(text.style?.fontFamily, 'Battleplan Stencil');
+      expect(text.style?.fontSize, greaterThanOrEqualTo(20));
+      expect(text.style?.color, c.inkOn(c.cherry));
+      expect(
+        ColorMath.contrast(c.inkOn(c.cherry), c.cherry.face),
+        greaterThanOrEqualTo(4.5),
+      );
+      // On a band from one edge of the card to the other, right under
+      // the header and over the reason.
+      final band = find.ancestor(
+        of: word,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              (w.decoration as BoxDecoration).color == c.cherry.face,
+        ),
+      );
+      expect(band, findsOneWidget);
+      final bandBox = tester.getRect(band);
+      final cardBox = tester.getRect(card);
+      // The card's outline is inside its box.
+      expect(bandBox.width, greaterThan(cardBox.width - 12));
+      expect(
+        bandBox.top,
+        greaterThan(tester.getRect(find.text('PRACTICE').first).bottom),
+      );
+      final why = find.descendant(of: card, matching: find.text('Rain out'));
+      expect(tester.getRect(why).top, greaterThanOrEqualTo(bandBox.bottom));
+      // The schedule's small badge isn't on it, and nothing asks for an
+      // answer or counts them.
+      expect(find.byType(CanceledBadge), findsNothing);
+      expect(
+        find.descendant(of: card, matching: find.textContaining('going')),
+        findsNothing,
+      );
+    });
+
+    testWidgets("the chat's card asks the question, with no count of who's "
+        "going, under the name in the plain face's Black (#85, #104, "
+        '#196)', (tester) async {
       await pumpTeam(
         tester,
         scheme: TeamScheme.army,
@@ -488,9 +555,12 @@ void main() {
       await tester.pumpAndSettle();
       // Noah, the coach's player, hasn't answered the practice.
       expect(find.text('Is Noah going?'), findsWidgets);
-      expect(find.text('3/4 going'), findsOneWidget);
-      // Where to go, under the time and the place (#164).
-      expect(find.text('100 River Rd'), findsOneWidget);
+      // How many are going is on the schedule's cards and the event's
+      // page, not here (#196; the owner, 2026-12-12: "remove the line for
+      // who is going when it is posted to chat as well.").
+      expect(find.textContaining('/4 going'), findsNothing);
+      // Nor the address (#196).
+      expect(find.text('100 River Rd'), findsNothing);
       // Its header: the kind on a tag, the title outlined.
       expect(find.text('PRACTICE'), findsWidgets);
       expect(find.byType(OutlinedText), findsWidgets);

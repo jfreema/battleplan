@@ -19,7 +19,6 @@ import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/presentation/event_details_screen.dart';
 import 'package:battleplan/features/schedule/presentation/event_row.dart';
-import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_screen.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
@@ -33,12 +32,13 @@ import 'package:material_ui/material_ui.dart';
 /// deleted one says so. A series' card whose event is gone shows the
 /// series' next event, or, with none left, the series as posted. While it
 /// takes answers, it has Going / Maybe / Not going buttons (one set per
-/// player for guardians) and the live counts, as in the chat mockup (SPEC
-/// §5.4). Tapping elsewhere opens the event (SCHED-4). A card posted again
-/// by hand says it's a reminder and how many players haven't answered
-/// (SCHED-8). A canceled event's card has what the person canceling it
-/// said under Canceled, and the card a cancel posts for the rest of a
-/// repeating event says how many it canceled (#171).
+/// player for guardians), as in the chat mockup (SPEC §5.4). It's kept
+/// short (#196): no address and no count of who's going, which the event's
+/// page has; tapping the card anywhere else opens it (SCHED-4). A card
+/// posted again by hand says it's a reminder and how many players haven't
+/// answered (SCHED-8). A canceled event's card has what the person
+/// canceling it said under Canceled, and the card a cancel posts for the
+/// rest of a repeating event says how many it canceled (#171).
 class EventCard extends ConsumerWidget {
   const new({
     required this.eventId,
@@ -256,39 +256,31 @@ class EventCard extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 header,
+                // Off: said across the card, right under its name (#196).
+                if (event.isCanceled) const _CanceledBand(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(11, 6, 11, 11),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (reminder || event.isCanceled)
+                      if (reminder)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
-                          child: Wrap(
-                            spacing: Space.sm,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (reminder)
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      AppIcons.notifications,
-                                      size: 16,
-                                      color: card.textPrimary,
-                                    ),
-                                    const SizedBox(width: Space.xs),
-                                    Text(
-                                      l10n.eventCardReminder,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(color: card.textPrimary),
-                                    ),
-                                  ],
-                                ),
-                              if (event.isCanceled) const CanceledBadge(),
+                              Icon(
+                                AppIcons.notifications,
+                                size: 16,
+                                color: card.textPrimary,
+                              ),
+                              const SizedBox(width: Space.xs),
+                              Text(
+                                l10n.eventCardReminder,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(color: card.textPrimary),
+                              ),
                             ],
                           ),
                         ),
@@ -321,17 +313,23 @@ class EventCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: muted,
                       ),
-                      // Where exactly, and the address (#164).
-                      if (placeMore(event.location) case final more?)
+                      // Where exactly, on a line of its own: "Field 2"
+                      // (#163). No address, the coach's or Google's with
+                      // its "Google Maps", as on the schedule's cards
+                      // (#188): the event's page has it, a tap away, and
+                      // the card stays short in the chat (#196; the owner,
+                      // 2026-12-12, of a canceled practice's card: "still
+                      // has the address and google maps taking up lines
+                      // and space when it shouldn't.", "i want the events
+                      // posted to chat to be lean and compact.").
+                      if (event.location?.note case final note?
+                          when note.isNotEmpty)
                         Text(
-                          more,
+                          note,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: muted,
                         ),
-                      // A pinned place with no address typed: Google's,
-                      // on its own line (#165).
-                      GoogleAddressLine(location: event.location, style: muted),
                       if (otherZoneLine(l10n, event, zone) case final z?)
                         Text(z, style: muted),
                       _CardRsvps(
@@ -352,11 +350,79 @@ class EventCard extends ConsumerWidget {
   }
 }
 
+/// "CANCELED" across a canceled event's card in the chat (#196; the owner,
+/// 2026-12-12: "let's make the fact that an event was canceled more
+/// prominent when it is posted to chat. I want it to be obvious that it
+/// was posted to the chat to let people know it was cancelled."): a band
+/// in the warning red from edge to edge under the header, over an ink rule
+/// like the header's, with a crossed-out calendar and the word in big
+/// stencil letters. It takes the place of the small badge the card had,
+/// which the schedule's cards keep ([CanceledBadge]). The letters grow
+/// with the person's text size, and shrink to fit rather than wrap.
+class _CanceledBand extends StatelessWidget {
+  const new();
+
+  /// The letters' size, and the calendar's beside them.
+  static const double size = 20;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    final word = AppLocalizations.of(context).eventCanceled;
+    final ink = c.inkOn(c.cherry);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.cherry.face,
+        border: Border(bottom: BorderSide(color: c.ink, width: 3)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(11, 5, 11, 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Sized with the letters, which an icon isn't by itself.
+              ExcludeSemantics(
+                child: Icon(
+                  AppIcons.cancelEvent,
+                  size: MediaQuery.textScalerOf(context).scale(size),
+                  weight: 700,
+                  color: ink,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                word.toUpperCase(),
+                // Read as the word, not letter by letter.
+                semanticsLabel: word,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontFamily: AppFonts.stencil,
+                  fontWeight: FontWeight.w900,
+                  fontSize: size,
+                  height: 24 / size,
+                  letterSpacing: size * 0.09,
+                  color: ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The card's question and answer buttons (CHAT-11, SPEC §5.4.6, §7.5,
-/// SCHED-5; Boot Camp Mix, #85): "IS NOAH GOING?" with "2/4 going" beside
-/// it, then one set of push buttons per person I answer for (PLAYER-6)
-/// while I can still answer: the same answers as the event's page, without
-/// the notes. Canceled and started events take no answers.
+/// SCHED-5; Boot Camp Mix, #85): "IS NOAH GOING?", then one set of push
+/// buttons per person I answer for (PLAYER-6) while I can still answer:
+/// the same answers as the event's page, without the notes. Canceled and
+/// started events take no answers, and are nothing here. How many are
+/// going ("2/4 going") isn't on the card (#196; the owner, 2026-12-12:
+/// "remove the line for who is going when it is posted to chat as well.",
+/// "to save space."): the schedule's cards and the event's page have it.
 class _CardRsvps extends ConsumerWidget {
   const new({
     required this.event,
@@ -392,21 +458,19 @@ class _CardRsvps extends ConsumerWidget {
               .watch(myRsvpsProvider(groupId, from: startOfDay(zone, now)))
               .value;
     final answers = mineAnswered?[event.id.value] ?? const <String, Rsvp>{};
-    // A basic group's members answer for themselves (TEAM-14): who hasn't
-    // answered is out of everyone, not the players.
-    final players = group.hasPlayers
-        ? ref.watch(playersProvider(groupId)).value?.length ?? 0
-        : 0;
     final allowMaybe = group.settings.allowMaybe;
-    final total = group.hasPlayers ? players : group.memberCount;
-    final count = eventCountsText(
-      l10n,
-      event,
-      isTeam: group.hasPlayers,
-      total: total,
-    );
-    final unanswered = group.hasPlayers
-        ? math.max(0, players - event.rsvpCounts.answered)
+    // How many haven't answered, which only a reminder's card says
+    // (SCHED-8), so only it counts the players. A basic group's members
+    // answer for themselves (TEAM-14): there it's out of everyone, not the
+    // players.
+    final unanswered = !reminder
+        ? 0
+        : group.hasPlayers
+        ? math.max(
+            0,
+            (ref.watch(playersProvider(groupId)).value?.length ?? 0) -
+                event.rsvpCounts.answered,
+          )
         : math.max(
             0,
             group.memberCount - (event.rsvpCounts + event.staffCounts).answered,
@@ -418,52 +482,28 @@ class _CardRsvps extends ConsumerWidget {
       height: 18 / 14,
       color: GumdropColors.of(context).textMuted,
     );
-    // The question in the bubbly letters ("Is Noah going?", #104) with the
-    // count beside it, then push buttons across the panel, a row for each
-    // player I answer for (PLAYER-11).
+    // The question in the bubbly letters ("Is Noah going?", #104), then
+    // push buttons across the panel, a row for each player I answer for
+    // (PLAYER-11).
     final card = GumdropColors.of(context);
-    final ask = mine.isEmpty ? null : rsvpHeading(l10n, mine);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (ask != null || count != null)
+        if (mine.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 5),
-            // The count wraps under the question where both don't fit.
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: Space.sm,
-              children: [
-                if (ask != null)
-                  Text(
-                    ask,
-                    style: TextStyle(
-                      fontFamily: AppFonts.bubbly,
-                      fontFamilyFallback: AppFonts.bubblyFallback,
-                      fontWeight: AppFonts.displayWeight,
-                      fontSize: 18,
-                      height: 22 / 18,
-                      letterSpacing: AppFonts.bubblySpacing(18),
-                      color: card.textPrimary,
-                    ),
-                  ),
-                if (count != null)
-                  Semantics(
-                    label: group.hasPlayers
-                        ? l10n.rsvpPlayersGoing(
-                            goingOf(event, isTeam: true),
-                            total,
-                          )
-                        : l10n.rsvpMembersGoing(
-                            goingOf(event, isTeam: false),
-                            total,
-                          ),
-                    excludeSemantics: true,
-                    child: Text(count, style: muted.copyWith(fontSize: 13.5)),
-                  ),
-              ],
+            child: Text(
+              rsvpHeading(l10n, mine),
+              style: TextStyle(
+                fontFamily: AppFonts.bubbly,
+                fontFamilyFallback: AppFonts.bubblyFallback,
+                fontWeight: AppFonts.displayWeight,
+                fontSize: 18,
+                height: 22 / 18,
+                letterSpacing: AppFonts.bubblySpacing(18),
+                color: card.textPrimary,
+              ),
             ),
           ),
         // A reminder also says how many on the team haven't answered
