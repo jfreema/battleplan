@@ -1094,8 +1094,8 @@ class PageHeading extends StatelessWidget {
 }
 
 /// A field with its caps label above it (design §3.13): the plain face's
-/// Black at 11, spaced out, muted, 4 px over the field. The label also
-/// names the field for screen readers.
+/// Black at 12 (#132; 11 before) on a 16 px line, spaced out, muted, 4 px
+/// over the field. The label also names the field for screen readers.
 class LabeledField extends StatelessWidget {
   const new({required this.label, required this.child, super.key});
 
@@ -1116,8 +1116,8 @@ class LabeledField extends StatelessWidget {
             semanticsLabel: label,
             style: GumdropStyle.caps(
               TextStyle(
-                fontSize: 11,
-                height: 16 / 11,
+                fontSize: TypeScale.label,
+                height: 16 / TypeScale.label,
                 color: c.onCard ? c.textMuted : c.textMutedOnPage,
               ),
             ),

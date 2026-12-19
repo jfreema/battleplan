@@ -684,10 +684,39 @@ class _Hero extends StatelessWidget {
   /// under it.
   static const double _burstClear = 3;
 
-  /// The countdown's starburst: how wide, and how far it's turned, in
-  /// degrees (its right end the lower one).
+  /// The countdown's starburst: how wide and tall at the usual text size,
+  /// and how far it's turned, in degrees (its right end the lower one).
   static const double _burstWidth = 104;
+  static const double _burstHeight = 47;
   static const double _burstTurn = 7;
+
+  /// The tag's lettering, and the least room between the tag and the
+  /// countdown.
+  static const double _tagSize = 13.5;
+  static const double _tagGap = 8;
+
+  /// How far in from the header's edge the tag starts.
+  static const double _tagInset = 3;
+
+  /// How far the countdown grows with the text size (#132,
+  /// [StickerScale]) in a header [width] wide: as far as the text size
+  /// asks, or less where it would crowd the tag beside it (a long one,
+  /// "SCRIMMAGE · AWAY", at larger text on a narrow phone), which keeps
+  /// its letters.
+  static double _burstScale(
+    BuildContext context,
+    double width,
+    String eyebrow,
+  ) => StickerScale.within(
+    StickerScale.of(context),
+    spare:
+        width -
+        _tagInset -
+        CampTag.widthOf(context, eyebrow, size: _tagSize) -
+        _tagGap -
+        _burstWidth,
+    grows: _burstWidth,
+  );
 
   /// The least room the tag takes at the left of the countdown's row
   /// (three letters and its padding), so where the countdown can't be.
@@ -806,6 +835,12 @@ class _Hero extends StatelessWidget {
         var drop = 0.0;
         if (countdown) {
           final scaler = MediaQuery.textScalerOf(context);
+          // The countdown as big as it's drawn (#132): a bigger one is
+          // wider, and its low end and its lip hang further under its
+          // row (about 14 px for each 1.0 it grows).
+          final grown = _burstScale(context, box.maxWidth, eyebrow);
+          final burstWidth = _burstWidth * grown;
+          final burstClear = _burstClear + 14 * (grown - 1);
           final painter = TextPainter(
             text: TextSpan(text: shown, style: titleAt(size)),
             textDirection: Directionality.of(context),
@@ -830,15 +865,13 @@ class _Hero extends StatelessWidget {
             // short title stays where it was.
             final end = box.maxWidth - width - edge + first.width;
             final middle =
-                (box.maxWidth - _burstWidth) / 2 +
-                _tagAtLeast +
-                _burstWidth / 2;
+                (box.maxWidth - burstWidth) / 2 + _tagAtLeast + burstWidth / 2;
             final spare =
                 math.max(0, middle - end) *
                 math.tan(_burstTurn * math.pi / 180);
             drop = math.max(
               0,
-              lift - inset + size * 0.06 + _burstClear - beside - spare,
+              lift - inset + size * 0.06 + burstClear - beside - spare,
             );
           }
         }
@@ -871,100 +904,136 @@ class _Hero extends StatelessWidget {
         );
       },
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 49),
-          child: Row(
-            children: [
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 3, top: 4),
-                  child: CampTag(eyebrow, size: 13.5),
-                ),
-              ),
-              const Spacer(),
-              if (event.isCanceled)
-                const CanceledBadge()
-              else if (ended)
-                const _EndedBadge()
-              else if (soon != null)
-                // The countdown, with two twinkles (#98).
-                Twinkled(
-                  spots: const [
-                    TwinkleSpot(size: 22, right: -13, top: -11),
-                    TwinkleSpot(size: 14, left: -12, top: 27, second: true),
-                  ],
-                  child: Starburst(
-                    width: _burstWidth,
-                    height: 47,
-                    turn: _burstTurn,
-                    child: Text(
-                      '${soon.toUpperCase()}!',
-                      semanticsLabel: soon,
-                      maxLines: 1,
-                      textScaler: TextScaler.noScaling,
-                      style: stencil.copyWith(
-                        fontSize: 14.5,
-                        height: 1,
-                        letterSpacing: 14.5 * 0.05,
-                      ),
+    // The header's width says how big the countdown may be (#132).
+    return LayoutBuilder(
+      builder: (context, header) {
+        final grown = _burstScale(context, header.maxWidth, eyebrow);
+        // The tag and the space after it share what the countdown leaves
+        // of the row, half each, which puts a short tag's countdown right
+        // of the row's middle. A tag whose letters need more than its half
+        // takes what they need (#132: at larger text "SCRIMMAGE" lost its
+        // last letters with room to spare, and a bigger countdown would
+        // take more), all but [_tagGap] at most, and its countdown sits
+        // at the row's end, where a tag cut at its half put it.
+        var tagShare = 1;
+        var spaceShare = 1;
+        if (soon != null && !event.isCanceled && !ended) {
+          final free = header.maxWidth - _burstWidth * grown;
+          // A pixel over, so a measure rounded down doesn't fade its last
+          // letter.
+          final needs =
+              _tagInset + CampTag.widthOf(context, eyebrow, size: _tagSize) + 1;
+          if (needs > free / 2 && free > _tagGap) {
+            final share = math.min(needs, free - _tagGap);
+            tagShare = (share * 100).ceil();
+            spaceShare = math.max(1, ((free - share) * 100).floor());
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 49),
+              child: Row(
+                children: [
+                  Flexible(
+                    flex: tagShare,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: _tagInset, top: 4),
+                      child: CampTag(eyebrow, size: _tagSize),
                     ),
                   ),
+                  Spacer(flex: spaceShare),
+                  if (event.isCanceled)
+                    const CanceledBadge()
+                  else if (ended)
+                    const _EndedBadge()
+                  else if (soon != null)
+                    // The countdown, with two twinkles (#98), as big as the
+                    // text size asks and the tag leaves room for (#132).
+                    Twinkled(
+                      spots: [
+                        const TwinkleSpot(size: 22, right: -13, top: -11),
+                        TwinkleSpot(
+                          size: 14,
+                          left: -12,
+                          top: 27 * grown,
+                          second: true,
+                        ),
+                      ],
+                      child: Starburst(
+                        width: _burstWidth * grown,
+                        height: _burstHeight * grown,
+                        turn: _burstTurn,
+                        child: Text(
+                          '${soon.toUpperCase()}!',
+                          semanticsLabel: soon,
+                          maxLines: 1,
+                          textScaler: TextScaler.linear(grown),
+                          style: stencil.copyWith(
+                            fontSize: 14.5,
+                            height: 1,
+                            letterSpacing: 14.5 * 0.05,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 2),
+            title,
+            const SizedBox(height: 7),
+            // When, in an ink-outlined box with corners of 11 (#98) on a hard
+            // shadow, turned a little.
+            Transform.rotate(
+              angle: -1.2 * 3.141592653589793 / 180,
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 3, 11, 4),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: c.ink, width: 3),
+                  // Sugar Rush's sits on a 5 px lip (#98).
+                  boxShadow: GumdropStyle.of(context).panelShadows(
+                    shadow: c.pageShadow,
+                    ink: c.ink,
+                    lip: 3,
+                    depth: 5,
+                  ),
                 ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 2),
-        title,
-        const SizedBox(height: 7),
-        // When, in an ink-outlined box with corners of 11 (#98) on a hard
-        // shadow, turned a little.
-        Transform.rotate(
-          angle: -1.2 * 3.141592653589793 / 180,
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 3, 11, 4),
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: c.ink, width: 3),
-              // Sugar Rush's sits on a 5 px lip (#98).
-              boxShadow: GumdropStyle.of(context).panelShadows(
-                shadow: c.pageShadow,
-                ink: c.ink,
-                lip: 3,
-                depth: 5,
+                child: Text(
+                  [
+                    if (!event.allDay)
+                      dayLabel(l10n, ZonedTime.wallClock(zone, event.startAt)),
+                    timeRange(l10n, event, zone, withDay: event.allDay),
+                  ].join(' · '),
+                  // A date, in the bubbly letters (#104).
+                  style: bubbly.copyWith(
+                    fontSize: 16,
+                    height: 24 / 16,
+                    letterSpacing: AppFonts.bubblySpacing(16),
+                    color: c.card.textPrimary,
+                  ),
+                ),
               ),
             ),
-            child: Text(
-              [
-                if (!event.allDay)
-                  dayLabel(l10n, ZonedTime.wallClock(zone, event.startAt)),
-                timeRange(l10n, event, zone, withDay: event.allDay),
-              ].join(' · '),
-              // A date, in the bubbly letters (#104).
-              style: bubbly.copyWith(
-                fontSize: 16,
-                height: 24 / 16,
-                letterSpacing: AppFonts.bubblySpacing(16),
-                color: c.card.textPrimary,
+            // Why it's off, as the person canceling it said (#171).
+            if (event.isCanceled && event.cancelNote.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 3, top: 12),
+                child: Text(
+                  event.cancelNote,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: c.textOnPage,
+                    fontWeight: AppFonts.bold,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
-        // Why it's off, as the person canceling it said (#171).
-        if (event.isCanceled && event.cancelNote.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(left: 3, top: 12),
-            child: Text(
-              event.cancelNote,
-              style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: c.textOnPage, fontWeight: AppFonts.bold),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -1291,18 +1360,17 @@ class _RsvpSection extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final s in [
-                RsvpStatus.going,
-                if (allowMaybe || (tally[RsvpStatus.maybe] ?? 0) > 0)
-                  RsvpStatus.maybe,
-                RsvpStatus.notGoing,
-                null,
-              ])
-                Expanded(
-                  child: _Count(
+          LayoutBuilder(
+            builder: (context, box) {
+              final counts = [
+                for (final s in [
+                  RsvpStatus.going,
+                  if (allowMaybe || (tally[RsvpStatus.maybe] ?? 0) > 0)
+                    RsvpStatus.maybe,
+                  RsvpStatus.notGoing,
+                  null,
+                ])
+                  _Count(
                     count: tally[s] ?? 0,
                     twinkle: s == RsvpStatus.going,
                     label: s == null ? l10n.rsvpNoReply : statusLabel(l10n, s),
@@ -1318,8 +1386,29 @@ class _RsvpSection extends ConsumerWidget {
                             : c.roles.palette.text,
                     },
                   ),
-                ),
-            ],
+              ];
+              // Each count's share of the row goes by how wide it is
+              // (#132): at 12.5 "CAN'T GO" and "NO REPLY" need more of
+              // it than "GOING", and in equal shares they ran together
+              // at larger text. Where the row can't hold every label on
+              // a line (a narrow phone at large text) the shares are
+              // equal, as they were, and the long labels wrap in them.
+              final widths = [
+                for (final count in counts) count.widthOf(context) + _Count.gap,
+              ];
+              final fits =
+                  widths.fold<double>(0, (a, b) => a + b) <= box.maxWidth;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, count) in counts.indexed)
+                    Expanded(
+                      flex: fits ? (widths[i] * 100).round() : 1,
+                      child: count,
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 8),
           Text(
@@ -1651,6 +1740,49 @@ class _Count extends StatelessWidget {
   /// Whether a twinkle marks it when it's more than none: Going's (#98).
   final bool twinkle;
 
+  /// The label's size: 12.5 (#132; 11 before). Spaced capitals are the
+  /// hardest small text to read, and these say who's coming.
+  static const double labelSize = 12.5;
+
+  /// The least room between one count and the next.
+  static const double gap = 10;
+
+  /// The number's lettering, and the ink stroke around it.
+  static const TextStyle _number = TextStyle(
+    fontSize: 40,
+    height: 1,
+    letterSpacing: 0,
+  );
+  static const double _stroke = 5;
+
+  /// The label's lettering: the plain face's capitals (#104), on the 16
+  /// px line it had at 11.
+  static TextStyle _label(Color? color) => GumdropStyle.caps(
+    TextStyle(fontSize: labelSize, height: 16 / labelSize, color: color),
+  );
+
+  /// How wide it is with its label on one line, at the text size at
+  /// [context]: the wider of its label and its number in its outline.
+  double widthOf(BuildContext context) {
+    double across(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    return math.max(
+      across(label.toUpperCase(), _label(null)),
+      across('$count', _number.copyWith(fontFamily: AppFonts.display)) +
+          _stroke,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
@@ -1667,19 +1799,16 @@ class _Count extends StatelessWidget {
             child: OutlinedText(
               '$count',
               fill: color,
-              stroke: 5,
+              stroke: _stroke,
               // A count in the bubbly letters (Team Shirt, #104).
-              style: const TextStyle(fontSize: 40, height: 1, letterSpacing: 0),
+              style: _number,
             ),
           ),
           const SizedBox(height: 3),
-          // A small label in the plain face's capitals (#104).
           Text(
             label.toUpperCase(),
             semanticsLabel: label,
-            style: GumdropStyle.caps(
-              TextStyle(fontSize: 11, height: 16 / 11, color: c.textOnPage),
-            ),
+            style: _label(c.textOnPage),
           ),
         ],
       ),

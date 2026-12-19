@@ -139,10 +139,14 @@ class _TapCardState extends State<TapCard> {
 /// in a point edged in ink, with the weekday in small ink stencil over the
 /// day in big outlined bubbly letters (Team Shirt, #104). It reads as the
 /// day.
+///
+/// Its lettering grows with the person's text size, and the pennant with
+/// it (#132, [StickerScale]): it was one size whatever the text size.
 class DatePennant extends StatelessWidget {
   const new({
     required this.day,
     required this.color,
+    this.scale,
     this.semanticLabel,
     super.key,
   });
@@ -153,16 +157,31 @@ class DatePennant extends StatelessWidget {
   final Color color;
   final String? semanticLabel;
 
-  /// The pennant's width, to its point.
+  /// How far its lettering has grown with the text size
+  /// ([StickerScale.of] when null). A card gives less where its words
+  /// need the room.
+  final double? scale;
+
+  /// The pennant's width, to its point, at the usual text size.
   static const double width = 75;
 
-  /// Where the panel's text starts, clear of the point.
-  static const double textStart = 82;
+  /// How much wider it is for each 1.0 its lettering grows: the widest
+  /// date's own width ("30" at 34), so a bigger date keeps the room it
+  /// had around it, and the point and the edge stay as they are.
+  static const double grows = 40;
+
+  /// Its width with its lettering at [scale].
+  static double widthAt(double scale) => width + grows * (scale - 1);
+
+  /// The room between its point and the panel's text.
+  static const double gap = 7;
 
   @override
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final grown = scale ?? StickerScale.of(context);
+    final scaler = TextScaler.linear(grown);
     return Semantics(
       label: semanticLabel ?? dayLabel(l10n, day),
       excludeSemantics: true,
@@ -173,7 +192,7 @@ class DatePennant extends StatelessWidget {
           stripes: c.roles.palette.touches.stripes,
         ),
         child: SizedBox(
-          width: width,
+          width: widthAt(grown),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(0, 4, 13, 4),
             child: Column(
@@ -182,7 +201,7 @@ class DatePennant extends StatelessWidget {
                 Text(
                   DateFormat.E(l10n.localeName).format(day),
                   maxLines: 1,
-                  textScaler: TextScaler.noScaling,
+                  textScaler: scaler,
                   style: TextStyle(
                     fontFamily: AppFonts.stencil,
                     fontWeight: FontWeight.w900,
@@ -196,8 +215,9 @@ class DatePennant extends StatelessWidget {
                 ),
                 OutlinedText(
                   '${day.day}',
-                  // The pennant doesn't grow with the text size.
-                  textScaler: TextScaler.noScaling,
+                  // As far as the pennant has grown, not the whole text
+                  // size.
+                  textScaler: scaler,
                   shadow: 2.5,
                   maxLines: 1,
                   // The date in the bubbly letters; the weekday over it
@@ -270,8 +290,16 @@ class _PennantPainter extends CustomPainter {
 /// green, "MAYBE" on orange, or "CAN'T GO" on salmon, in ink stencil in a
 /// 2.5 px ink outline, turned -5°. A candy drop (#98): corners of 10, on a
 /// lip of its own darker shade 5 px deep, with a shine at its top left.
+///
+/// Its lettering and check grow with the person's text size, and the
+/// stamp around them (#132, [StickerScale]).
 class AnswerStamp extends StatelessWidget {
-  const new({required this.status, this.twinkle = false, super.key});
+  const new({
+    required this.status,
+    this.twinkle = false,
+    this.scale,
+    super.key,
+  });
 
   final RsvpStatus status;
 
@@ -279,11 +307,35 @@ class AnswerStamp extends StatelessWidget {
   /// card's, so a list has one.
   final bool twinkle;
 
+  /// How far its lettering has grown with the text size
+  /// ([StickerScale.of] when null). A card gives less where its words
+  /// need the room.
+  final double? scale;
+
+  /// The room a panel's words leave it at the usual text size: the widest
+  /// stamp ("GOING!" with its check), its 9 px from the panel's edge, and
+  /// a gap.
+  static const double room = 96;
+
+  /// How much more room it takes for each 1.0 its lettering grows:
+  /// "GOING!" and its check at 15, which are what grow.
+  static const double grows = 57;
+
+  /// The room it takes with its lettering at [scale].
+  static double roomAt(double scale) => room + grows * (scale - 1);
+
+  /// How far down a panel it reaches with its lettering at [scale], set
+  /// 8 px from the panel's top: its line of lettering and what's around
+  /// it, its lip, and its low end (it's turned), with 3 px to spare: 47
+  /// px at the usual size, just past a card's second line.
+  static double reachAt(double scale) => 29 + 18.4 * scale;
+
   @override
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
     final l10n = AppLocalizations.of(context);
     final accent = statusAccent(context, status);
+    final grown = scale ?? StickerScale.of(context);
     final label = switch (status) {
       RsvpStatus.going => '${statusLabel(l10n, status)}!',
       _ => statusLabel(l10n, status),
@@ -299,13 +351,19 @@ class AnswerStamp extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (status == RsvpStatus.going) ...[
-            Icon(AppIcons.going, size: 15, weight: 700, color: c.inkOn(accent)),
+            Icon(
+              AppIcons.going,
+              // Sized with the letters.
+              size: 15 * grown,
+              weight: 700,
+              color: c.inkOn(accent),
+            ),
             const SizedBox(width: 3),
           ],
           Text(
             label,
             maxLines: 1,
-            textScaler: TextScaler.noScaling,
+            textScaler: TextScaler.linear(grown),
             style: TextStyle(
               fontFamily: AppFonts.stencil,
               fontWeight: FontWeight.w900,

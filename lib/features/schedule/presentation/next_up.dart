@@ -173,10 +173,13 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
     final line = Text.rich(
       TextSpan(
         children: [
-          // A small label in the plain face's capitals (Team Shirt, #104).
+          // A small label in the plain face's capitals (Team Shirt, #104),
+          // at 12 (#132; 11 before).
           TextSpan(
             text: '${l10n.nextUpLabel.toUpperCase()}  ',
-            style: GumdropStyle.caps(TextStyle(fontSize: 11, color: muted)),
+            style: GumdropStyle.caps(
+              TextStyle(fontSize: TypeScale.label, color: muted),
+            ),
           ),
           TextSpan(
             text: what,

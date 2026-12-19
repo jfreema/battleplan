@@ -2,6 +2,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/dues/dues.dart' show duesDay, formatDues;
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -235,8 +236,9 @@ class LedgerTotalsPanel extends StatelessWidget {
           style: TextStyle(
             fontFamily: AppFonts.body,
             fontWeight: AppFonts.bold,
-            fontSize: 11,
-            height: 15 / 11,
+            // 12 on the 15 px line it had (#132; 11 before).
+            fontSize: TypeScale.label,
+            height: 15 / TypeScale.label,
             letterSpacing: 0.6,
             color: c.textMutedOnPage,
           ),

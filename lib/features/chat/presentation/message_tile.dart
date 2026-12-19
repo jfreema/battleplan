@@ -744,12 +744,17 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               children: [
                 Icon(AppIcons.announcement, size: 18, color: foreground),
                 const SizedBox(width: Space.xs),
-                // A small label in the plain face's capitals (#104).
+                // A small label in the plain face's capitals (#104), at
+                // 12 on the line it had (#132; 11 before).
                 Text(
                   l10n.chatAnnouncementLabel.toUpperCase(),
                   semanticsLabel: l10n.chatAnnouncementLabel,
                   style: GumdropStyle.caps(
-                    TextStyle(fontSize: 11, height: 1.2, color: foreground),
+                    TextStyle(
+                      fontSize: TypeScale.label,
+                      height: 13.2 / TypeScale.label,
+                      color: foreground,
+                    ),
                   ),
                 ),
               ],

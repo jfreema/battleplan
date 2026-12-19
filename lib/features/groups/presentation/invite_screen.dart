@@ -248,9 +248,14 @@ class _InviteBody extends ConsumerWidget {
         l10n.inviteCodeLabel.toUpperCase(),
         semanticsLabel: l10n.inviteCodeLabel,
         textAlign: TextAlign.center,
-        // A small capital label (Team Shirt, #104).
+        // A small capital label (Team Shirt, #104), at 12 on the 16 px
+        // line it had (#132; 11 before).
         style: GumdropStyle.caps(
-          TextStyle(fontSize: 11, height: 16 / 11, color: c.textMutedOnPage),
+          TextStyle(
+            fontSize: TypeScale.label,
+            height: 16 / TypeScale.label,
+            color: c.textMutedOnPage,
+          ),
         ),
       ),
       const SizedBox(height: 4),

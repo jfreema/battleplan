@@ -386,12 +386,13 @@ abstract final class AppTheme {
             color: s.contains(WidgetState.selected) ? g.you.face : muted,
           ),
         ),
-        // Tab names: the plain face's Bold at 11, a little spaced.
+        // Tab names: the plain face's Bold at 12 (#132; 11 before), a
+        // little spaced.
         labelTextStyle: WidgetStateProperty.resolveWith(
           (s) => label.copyWith(
-            fontSize: 11,
+            fontSize: TypeScale.label,
             fontWeight: AppFonts.bold,
-            letterSpacing: 0.11,
+            letterSpacing: TypeScale.label * 0.01,
             color: s.contains(WidgetState.selected) ? text : muted,
           ),
         ),
@@ -499,8 +500,8 @@ abstract final class AppTheme {
       badgeTheme: BadgeThemeData(
         backgroundColor: g.cherry.face,
         textColor: g.inkOn(g.cherry),
-        // A count: the plain face's Black at 11.
-        textStyle: label.copyWith(fontSize: 11),
+        // A count: the plain face's Black at 12 (#132; 11 before).
+        textStyle: label.copyWith(fontSize: TypeScale.label),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: low,

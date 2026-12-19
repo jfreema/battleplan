@@ -279,7 +279,8 @@ class _TeamCard extends ConsumerWidget {
               unreadLabel(count),
               style: style.label(
                 TextStyle(
-                  fontSize: 11.5,
+                  // 12 (#132; 11.5 before).
+                  fontSize: TypeScale.label,
                   height: 1,
                   color: muted ? c.textMuted : c.inkOn(c.you),
                 ),
@@ -364,10 +365,12 @@ class _TeamCard extends ConsumerWidget {
                                     Text(
                                       kind.toUpperCase(),
                                       semanticsLabel: kind,
+                                      // 12.5 on the 16 px line it had
+                                      // (#132; 11 before).
                                       style: GumdropStyle.caps(
                                         TextStyle(
-                                          fontSize: 11,
-                                          height: 16 / 11,
+                                          fontSize: 12.5,
+                                          height: 16 / 12.5,
                                           color: c.textMuted,
                                         ),
                                       ),

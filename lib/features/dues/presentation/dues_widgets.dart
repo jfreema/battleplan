@@ -8,6 +8,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/schemes.dart' show CandyFaces;
 import 'package:battleplan/core/design/theme_readability.dart' show nearlySame;
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
@@ -457,11 +458,16 @@ class DuesTotalsPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // A small label in the plain face's capitals (#104).
+              // A small label in the plain face's capitals (#104), at 12
+              // on the 15 px line it had (#132; 11 before).
               Text(
                 label.toUpperCase(),
                 style: GumdropStyle.caps(
-                  TextStyle(fontSize: 11, height: 15 / 11, color: c.textMuted),
+                  TextStyle(
+                    fontSize: TypeScale.label,
+                    height: 15 / TypeScale.label,
+                    color: c.textMuted,
+                  ),
                 ),
               ),
               Text(

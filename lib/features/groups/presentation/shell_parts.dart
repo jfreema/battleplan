@@ -1,6 +1,7 @@
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/team_switcher_button.dart';
@@ -300,8 +301,10 @@ class _Tab extends StatelessWidget {
     this.lines = 1,
   });
 
-  /// A label's size before the text size scales it.
-  static const double labelSize = 11;
+  /// A label's size before the text size scales it: 12 (#132; 11 before).
+  /// "Schedule", the longest of a team's five, still fits its tab at this
+  /// size on a 320-point phone.
+  static const double labelSize = TypeScale.label;
 
   /// A label's style, before the text size scales it: the plain face's
   /// Bold, spaced 0.01 em (Team Shirt, #104).
@@ -309,7 +312,8 @@ class _Tab extends StatelessWidget {
       GumdropStyle.of(context).label(
         TextStyle(
           fontSize: labelSize,
-          height: 16 / 11,
+          // The 16 px line it had at 11.
+          height: 16 / labelSize,
           fontWeight: AppFonts.bold,
           letterSpacing: labelSize * 0.01,
           color: color,

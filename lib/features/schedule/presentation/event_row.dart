@@ -2,6 +2,7 @@ import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/tokens.dart';
+import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/core/widgets/team_dot.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
@@ -79,6 +80,60 @@ class EventRow extends StatelessWidget {
   /// card's.
   final bool twinkle;
 
+  /// What a card's words need of its width at the usual text size: its
+  /// time ("6:00–7:30 PM") or a title like "Scrimmage", each about 96 px
+  /// across.
+  static const double wordsNeed = 100;
+
+  /// What they need on a card that names its team over its title (Your
+  /// schedule): "Thunder U14 · For Noah" with the team's dot is about
+  /// 150 px across.
+  static const double teamLineNeeds = 150;
+
+  /// How far a card [width] wide lets its date pennant and its answer
+  /// stamp grow with the text size (#132): the scale [asked] of them
+  /// ([StickerScale.of]), or less where they'd take room the card's words
+  /// need, which is [wordsNeed] ([teamLineNeeds] on a card with a
+  /// [teamLine]) times how far the words themselves have grown ([words],
+  /// [StickerScale.wordsOf]).
+  ///
+  /// The pennant's is worked out as if the card had a stamp, and from
+  /// those two measures, not the card's own words, so every card of a
+  /// list has the same pennant and their words line up; the stamp has
+  /// what the pennant leaves. A card is 32 px narrower than its phone. So
+  /// at 1.3 times the text a team's schedule grows both all the way on a
+  /// phone 375 points wide or more, the pennant all the way and the stamp
+  /// part of it on one 360 wide, and neither on one 320 wide: the words
+  /// are short of room there as it is, and they come first. Your
+  /// schedule's cards, whose team line is the longest of their words,
+  /// keep theirs on a phone up to 405 points wide; at 430 the pennant
+  /// grows all the way and the stamp most of it.
+  static ({double pennant, double stamp}) stickerScales({
+    required double width,
+    required double asked,
+    required double words,
+    bool teamLine = false,
+  }) {
+    final need = (teamLine ? teamLineNeeds : wordsNeed) * words;
+    final pennant = StickerScale.within(
+      asked,
+      spare:
+          width - DatePennant.width - DatePennant.gap - AnswerStamp.room - need,
+      grows: DatePennant.grows,
+    );
+    final stamp = StickerScale.within(
+      asked,
+      spare:
+          width -
+          DatePennant.widthAt(pennant) -
+          DatePennant.gap -
+          AnswerStamp.room -
+          need,
+      grows: AnswerStamp.grows,
+    );
+    return (pennant: pennant, stamp: stamp);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -130,171 +185,249 @@ class EventRow extends StatelessWidget {
               ?placeLabel(l10n, event.location),
               ?count,
             ].join(' · ');
-            return IntrinsicHeight(
-              child: Stack(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+            // The card's width says how far its pennant and its stamp
+            // may grow with the text size (#132). Outside the
+            // IntrinsicHeight, which a LayoutBuilder can't be under.
+            return LayoutBuilder(
+              builder: (context, box) {
+                final grown = stickerScales(
+                  width: box.maxWidth,
+                  asked: StickerScale.of(context),
+                  words: StickerScale.wordsOf(context),
+                  teamLine: showTeam && group != null,
+                );
+                // The stamp sits at the panel's top right, beside its
+                // first lines, which end short of it. The lines after
+                // the time (the place, its note) do too while they start
+                // beside it, as at the usual text size; at larger text
+                // they start under it and run to the panel's edge, so a
+                // bigger stamp takes no room from them (#132).
+                final beside = stamp == null
+                    ? 0.0
+                    : AnswerStamp.roomAt(grown.stamp) - 10;
+                // Where the first lines end: 5 px of padding, then the
+                // team's line (16), the title's (24) and the time's (18).
+                final firstLines =
+                    5 +
+                    ((showTeam && group != null ? 16 : 0) + 24 + 18) *
+                        StickerScale.wordsOf(context);
+                final under = firstLines >= AnswerStamp.reachAt(grown.stamp)
+                    ? 0.0
+                    : beside;
+                return IntrinsicHeight(
+                  child: Stack(
                     children: [
-                      DatePennant(
-                        day: date,
-                        color: accent.face,
-                        semanticLabel: '$type, ${dayLabel(l10n, date)}',
-                      ),
-                      const SizedBox(
-                        width: DatePennant.textStart - DatePennant.width,
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            top: 5,
-                            bottom: footer == null ? 8 : 6,
-                            // Clear of the stamp.
-                            end: stamp == null ? 10 : 96,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DatePennant(
+                            day: date,
+                            color: accent.face,
+                            scale: grown.pennant,
+                            semanticLabel: '$type, ${dayLabel(l10n, date)}',
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (showTeam && group != null)
-                                Row(
-                                  children: [
-                                    // The team's true color, ringed where
-                                    // it would vanish into the card (#36).
-                                    TeamDot(
-                                      color: group!.color == null
-                                          ? AppTokens.brand
-                                          : Color(group!.color!),
+                          const SizedBox(width: DatePennant.gap),
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.only(
+                                top: 5,
+                                bottom: footer == null ? 8 : 6,
+                                end: 10,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  // Clear of the stamp, as big as it is.
+                                  Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                      end: beside,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Flexible(
-                                      child: Text(
-                                        [
-                                          group!.name,
-                                          if (players.isNotEmpty)
-                                            l10n.eventForPlayers(
-                                              joinAnd(l10n, [
-                                                for (final p in players)
-                                                  p.firstName,
-                                              ]),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (showTeam && group != null)
+                                          Row(
+                                            children: [
+                                              // The team's true color, ringed where
+                                              // it would vanish into the card (#36).
+                                              TeamDot(
+                                                color: group!.color == null
+                                                    ? AppTokens.brand
+                                                    : Color(group!.color!),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  [
+                                                    group!.name,
+                                                    if (players.isNotEmpty)
+                                                      l10n.eventForPlayers(
+                                                        joinAnd(l10n, [
+                                                          for (final p
+                                                              in players)
+                                                            p.firstName,
+                                                        ]),
+                                                      ),
+                                                  ].join(' · '),
+                                                  maxLines: 1,
+                                                  style: style.label(
+                                                    TextStyle(
+                                                      fontWeight: AppFonts.bold,
+                                                      fontSize: 12.5,
+                                                      height: 16 / 12.5,
+                                                      color: card.textMuted,
+                                                    ),
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                event.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                // The title in the bubbly letters
+                                                // (Team Shirt, #104).
+                                                style: TextStyle(
+                                                  fontFamily: AppFonts.bubbly,
+                                                  fontFamilyFallback:
+                                                      AppFonts.bubblyFallback,
+                                                  fontWeight:
+                                                      AppFonts.displayWeight,
+                                                  fontSize: 20,
+                                                  height: 24 / 20,
+                                                  letterSpacing:
+                                                      AppFonts.bubblySpacing(
+                                                        20,
+                                                      ),
+                                                  color: card.textPrimary,
+                                                  decoration: canceled
+                                                      ? TextDecoration
+                                                            .lineThrough
+                                                      : null,
+                                                ),
+                                              ),
                                             ),
-                                        ].join(' · '),
-                                        maxLines: 1,
-                                        style: style.label(
-                                          TextStyle(
-                                            fontWeight: AppFonts.bold,
-                                            fontSize: 12.5,
-                                            height: 16 / 12.5,
-                                            color: card.textMuted,
+                                            if (canceled) ...[
+                                              const SizedBox(width: 8),
+                                              const CanceledBadge(),
+                                            ],
+                                          ],
+                                        ),
+                                        Text(
+                                          timeRange(l10n, event, viewerZone),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: muted.copyWith(
+                                            fontSize: 15,
+                                            height: 18 / 15,
+                                            color: card.textPrimary,
                                           ),
                                         ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      event.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      // The title in the bubbly letters
-                                      // (Team Shirt, #104).
-                                      style: TextStyle(
-                                        fontFamily: AppFonts.bubbly,
-                                        fontFamilyFallback:
-                                            AppFonts.bubblyFallback,
-                                        fontWeight: AppFonts.displayWeight,
-                                        fontSize: 20,
-                                        height: 24 / 20,
-                                        letterSpacing: AppFonts.bubblySpacing(
-                                          20,
-                                        ),
-                                        color: card.textPrimary,
-                                        decoration: canceled
-                                            ? TextDecoration.lineThrough
-                                            : null,
-                                      ),
+                                      ],
                                     ),
                                   ),
-                                  if (canceled) ...[
-                                    const SizedBox(width: 8),
-                                    const CanceledBadge(),
-                                  ],
+                                  // Under the stamp, or beside it.
+                                  Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                      end: under,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        // "6:00 PM CDT · 7:00 PM your time" (SCHED-9).
+                                        if (otherZoneLine(
+                                              l10n,
+                                              event,
+                                              viewerZone,
+                                            )
+                                            case final z?)
+                                          Text(z, style: muted),
+                                        if (where.isNotEmpty)
+                                          Text(
+                                            where,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: muted,
+                                            // "7 of 12 players going", not "7 slash
+                                            // 12".
+                                            semanticsLabel: count == null
+                                                ? null
+                                                : [
+                                                    ?placeLabel(
+                                                      l10n,
+                                                      event.location,
+                                                    ),
+                                                    if (isTeam)
+                                                      l10n.rsvpPlayersGoing(
+                                                        goingOf(
+                                                          event,
+                                                          isTeam: isTeam,
+                                                        ),
+                                                        total,
+                                                      )
+                                                    else
+                                                      l10n.rsvpMembersGoing(
+                                                        goingOf(
+                                                          event,
+                                                          isTeam: isTeam,
+                                                        ),
+                                                        total,
+                                                      ),
+                                                  ].join(' · '),
+                                          ),
+                                        // Where exactly, on a line of its own
+                                        // (#163, #164): "Field 2". No address, the
+                                        // coach's or Google's: it's on the event's
+                                        // page, a tap away, and the list stays short
+                                        // (#188; the owner, 2026-12-11: "If they
+                                        // want to look at the address and/or google
+                                        // maps they can click on the card and go to
+                                        // the event page where all that lives.").
+                                        if (event.location?.note
+                                            case final note?
+                                            when note.isNotEmpty)
+                                          Text(
+                                            note,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: muted,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
-                              Text(
-                                timeRange(l10n, event, viewerZone),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: muted.copyWith(
-                                  fontSize: 15,
-                                  height: 18 / 15,
-                                  color: card.textPrimary,
-                                ),
-                              ),
-                              // "6:00 PM CDT · 7:00 PM your time" (SCHED-9).
-                              if (otherZoneLine(l10n, event, viewerZone)
-                                  case final z?)
-                                Text(z, style: muted),
-                              if (where.isNotEmpty)
-                                Text(
-                                  where,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: muted,
-                                  // "7 of 12 players going", not "7 slash
-                                  // 12".
-                                  semanticsLabel: count == null
-                                      ? null
-                                      : [
-                                          ?placeLabel(l10n, event.location),
-                                          if (isTeam)
-                                            l10n.rsvpPlayersGoing(
-                                              goingOf(event, isTeam: isTeam),
-                                              total,
-                                            )
-                                          else
-                                            l10n.rsvpMembersGoing(
-                                              goingOf(event, isTeam: isTeam),
-                                              total,
-                                            ),
-                                        ].join(' · '),
-                                ),
-                              // Where exactly, on a line of its own
-                              // (#163, #164): "Field 2". No address, the
-                              // coach's or Google's: it's on the event's
-                              // page, a tap away, and the list stays short
-                              // (#188; the owner, 2026-12-11: "If they
-                              // want to look at the address and/or google
-                              // maps they can click on the card and go to
-                              // the event page where all that lives.").
-                              if (event.location?.note case final note?
-                                  when note.isNotEmpty)
-                                Text(
-                                  note,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: muted,
-                                ),
-                            ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (stamp != null && !canceled)
+                        PositionedDirectional(
+                          end: 9,
+                          top: 8,
+                          child: ExcludeSemantics(
+                            child: AnswerStamp(
+                              status: stamp,
+                              twinkle: twinkle,
+                              scale: grown.stamp,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
-                  if (stamp != null && !canceled)
-                    PositionedDirectional(
-                      end: 9,
-                      top: 8,
-                      child: ExcludeSemantics(
-                        child: AnswerStamp(status: stamp, twinkle: twinkle),
-                      ),
-                    ),
-                ],
-              ),
+                );
+              },
             );
           },
         ),

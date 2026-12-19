@@ -937,7 +937,7 @@ void main() {
 
     test('buttons are Black at 15, links and tabs Bold at 15 with the '
         'picked one Black at 14.5, chips Bold at 13.5, and counts Black at '
-        '11 (#104)', () {
+        '12 (#104, #132)', () {
       for (final scheme in bootCampSchemes) {
         final theme = AppTheme.of(scheme);
         TextStyle at(
@@ -980,7 +980,8 @@ void main() {
         expect(theme.chipTheme.labelStyle!.fontWeight, FontWeight.w700);
         expect(theme.chipTheme.labelStyle!.fontSize, 13.5);
         expect(theme.badgeTheme.textStyle!.fontWeight, FontWeight.w900);
-        expect(theme.badgeTheme.textStyle!.fontSize, 11);
+        // Nothing is under 12 (#132): it was 11.
+        expect(theme.badgeTheme.textStyle!.fontSize, 12);
         final rail = theme.navigationRailTheme.selectedLabelTextStyle!;
         expect(rail.fontWeight, FontWeight.w700);
         expect(rail.fontSize, 12);

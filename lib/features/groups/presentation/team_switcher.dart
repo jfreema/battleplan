@@ -176,7 +176,8 @@ class _TeamRow extends ConsumerWidget {
               unreadLabel(count),
               style: style.label(
                 TextStyle(
-                  fontSize: 11.5,
+                  // 12 (#132; 11.5 before).
+                  fontSize: TypeScale.label,
                   height: 1,
                   color: muted ? quiet : c.inkOn(c.you),
                 ),

@@ -1256,7 +1256,8 @@ class CampThemePreview extends StatelessWidget {
           style: TextStyle(
             fontFamily: AppFonts.label,
             fontWeight: AppFonts.heavy,
-            fontSize: 10.5,
+            // 12, as nothing in the app is smaller (#132; 10.5 before).
+            fontSize: 12,
             height: 1.1,
             color: _on(face),
           ),
@@ -1362,7 +1363,9 @@ class CampThemePreview extends StatelessWidget {
                                   ),
                                   child: Text(
                                     l10n.adminThemePreviewTag.toUpperCase(),
-                                    style: stencil(10, p.ink),
+                                    // 12, the tags' own size (#132; 10
+                                    // before).
+                                    style: stencil(12, p.ink),
                                   ),
                                 ),
                                 const SizedBox(width: 8),

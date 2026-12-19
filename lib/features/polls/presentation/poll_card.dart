@@ -392,9 +392,14 @@ class _PollCardState extends ConsumerState<PollCard> {
           final label = Text(
             l10n.pollLabel.toUpperCase(),
             semanticsLabel: l10n.pollLabel,
-            // A small label in the plain face's capitals (#104).
+            // A small label in the plain face's capitals (#104), at 12
+            // on the 16 px line it had (#132; 11 before).
             style: GumdropStyle.caps(
-              TextStyle(fontSize: 11, height: 16 / 11, color: ink),
+              TextStyle(
+                fontSize: TypeScale.label,
+                height: 16 / TypeScale.label,
+                color: ink,
+              ),
             ),
           );
           return Column(
@@ -904,8 +909,9 @@ class _OptionRow extends StatelessWidget {
         : c.mint.face;
     final shape = poll.allowMultiple ? BoxShape.rectangle : BoxShape.circle;
     final radius = poll.allowMultiple ? BorderRadius.circular(5) : null;
-    // My place for it on a ranked poll (#178), drawn at a fixed size: the
-    // row's label says it in words.
+    // My place for it on a ranked poll (#178), drawn at a fixed size (12,
+    // #132; 11 before), in its 18 px ring: the row's label says it in
+    // words.
     Widget placeNumber(Color color) => Center(
       child: Text(
         '$mark',
@@ -913,7 +919,7 @@ class _OptionRow extends StatelessWidget {
         style: TextStyle(
           fontFamily: AppFonts.body,
           fontWeight: AppFonts.bold,
-          fontSize: 11,
+          fontSize: TypeScale.label,
           height: 1,
           color: color,
         ),

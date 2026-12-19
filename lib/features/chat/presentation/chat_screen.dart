@@ -1465,7 +1465,7 @@ class _NewMessagesDivider extends StatelessWidget {
     return _RuledLabel(
       child: Container(
         // 23 tall (§3.6), taller with large text.
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
         decoration: BoxDecoration(
           color: c.you.face,
           borderRadius: BorderRadius.circular(11),
@@ -1473,9 +1473,15 @@ class _NewMessagesDivider extends StatelessWidget {
         child: Text(
           AppLocalizations.of(context).newMessages,
           textAlign: TextAlign.center,
-          // The plain face's Black at 11 (Team Shirt, #104).
-          style: GumdropStyle.of(context)
-              .label(TextStyle(fontSize: 11, height: 1, color: c.inkOn(c.you))),
+          // The plain face's Black at 12 (Team Shirt, #104; 11 until
+          // #132).
+          style: GumdropStyle.of(context).label(
+            TextStyle(
+              fontSize: TypeScale.label,
+              height: 1,
+              color: c.inkOn(c.you),
+            ),
+          ),
         ),
       ),
     );
@@ -1532,14 +1538,19 @@ class _DateSeparator extends StatelessWidget {
       ViewerZone.wallClock(context, DateTime.now()),
     );
     // Small spaced capitals between hairlines (SPEC §7.3), in the plain
-    // face (Team Shirt, #104).
+    // face (Team Shirt, #104), at 12 on the 16 px line they had (#132; 11
+    // before).
     return _RuledLabel(
       child: Text(
         label.toUpperCase(),
         semanticsLabel: label,
         textAlign: TextAlign.center,
         style: GumdropStyle.caps(
-          TextStyle(fontSize: 11, height: 16 / 11, color: c.textMutedOnPage),
+          TextStyle(
+            fontSize: TypeScale.label,
+            height: 16 / TypeScale.label,
+            color: c.textMutedOnPage,
+          ),
         ),
       ),
     );

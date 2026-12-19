@@ -66,6 +66,22 @@ class EventCard extends ConsumerWidget {
   /// this one first; 0 on any other card.
   final int canceledCount;
 
+  /// The date's starburst at the usual text size, and the room between it
+  /// and the title.
+  static const double burstWidth = 86;
+  static const double _burstHeight = 62;
+  static const double _burstGap = 11;
+
+  /// The weekday and month on the burst ("MON · OCT"): 11.5 (#132; 10.5
+  /// before), the one lettering in the app under 12, as the burst holds
+  /// no more; it grows with the text size from there.
+  static const double dateSize = 11.5;
+
+  /// What the title beside the burst needs of the header's width at the
+  /// usual text size: "vs. Eagles" at 28 in its outline, about 122 px. A
+  /// longer one is drawn smaller to fit, as it was.
+  static const double titleNeeds = 125;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -168,84 +184,112 @@ class EventCard extends ConsumerWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(9, 5, 10, 4),
-                    child: Row(
-                      children: [
-                        // The date's burst, with two twinkles, inside the
-                        // card's edge (#98).
-                        Twinkled(
-                          spots: const [
-                            TwinkleSpot(size: 20, right: -10, top: -4),
-                            TwinkleSpot(
-                              size: 14,
-                              right: -16,
-                              top: 17,
-                              second: true,
-                            ),
-                          ],
-                          child: Starburst(
-                            points: 12,
-                            inner: 0.8,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${DateFormat.E(l10n.localeName).format(day)} · '
-                                  '${DateFormat.MMM(l10n.localeName).format(day)}',
-                                  maxLines: 1,
-                                  textScaler: TextScaler.noScaling,
-                                  style: stencil.copyWith(
-                                    fontSize: 10.5,
-                                    height: 12 / 10.5,
-                                    letterSpacing: 10.5 * 0.07,
-                                  ),
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        // The date's burst grows with the text size (#132,
+                        // [StickerScale]), as far as the title beside it
+                        // keeps the room it needs.
+                        final grown = StickerScale.within(
+                          StickerScale.of(context),
+                          spare:
+                              box.maxWidth -
+                              burstWidth -
+                              _burstGap -
+                              titleNeeds * StickerScale.wordsOf(context),
+                          grows: burstWidth,
+                        );
+                        final dateScaler = TextScaler.linear(grown);
+                        return Row(
+                          children: [
+                            // The date's burst, with two twinkles, inside the
+                            // card's edge (#98).
+                            Twinkled(
+                              spots: [
+                                const TwinkleSpot(
+                                  size: 20,
+                                  right: -10,
+                                  top: -4,
                                 ),
-                                Text(
-                                  '${day.day}',
-                                  maxLines: 1,
-                                  textScaler: TextScaler.noScaling,
-                                  style: TextStyle(
-                                    fontFamily: AppFonts.bubbly,
-                                    fontWeight: AppFonts.displayWeight,
-                                    fontSize: 23,
-                                    height: 1,
-                                    letterSpacing: 0,
-                                    color: card.ink,
-                                  ),
+                                TwinkleSpot(
+                                  size: 14,
+                                  right: -16,
+                                  top: 17 * grown,
+                                  second: true,
                                 ),
                               ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CampTag(eventKindLabel(l10n, event)),
-                              const SizedBox(height: 3),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: AlignmentDirectional.centerStart,
-                                child: OutlinedText(
-                                  event.title,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    height: 37 / 28,
-                                    letterSpacing: AppFonts.bubblySpacing(28),
-                                    decoration: event.isCanceled
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                    decorationColor: card.ink,
-                                    decorationThickness: 2,
-                                  ),
+                              child: Starburst(
+                                width: burstWidth * grown,
+                                height: _burstHeight * grown,
+                                points: 12,
+                                inner: 0.8,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '${DateFormat.E(l10n.localeName).format(day)} · '
+                                      '${DateFormat.MMM(l10n.localeName).format(day)}',
+                                      maxLines: 1,
+                                      textScaler: dateScaler,
+                                      // 11.5 on the 12 px line it had (#132;
+                                      // 10.5 before): the one size under 12,
+                                      // as big as the burst holds.
+                                      style: stencil.copyWith(
+                                        fontSize: dateSize,
+                                        height: 12 / dateSize,
+                                        letterSpacing: dateSize * 0.07,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${day.day}',
+                                      maxLines: 1,
+                                      textScaler: dateScaler,
+                                      style: TextStyle(
+                                        fontFamily: AppFonts.bubbly,
+                                        fontWeight: AppFonts.displayWeight,
+                                        fontSize: 23,
+                                        height: 1,
+                                        letterSpacing: 0,
+                                        color: card.ink,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
+                            ),
+                            const SizedBox(width: _burstGap),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CampTag(eventKindLabel(l10n, event)),
+                                  const SizedBox(height: 3),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: OutlinedText(
+                                      event.title,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: 28,
+                                        height: 37 / 28,
+                                        letterSpacing: AppFonts.bubblySpacing(
+                                          28,
+                                        ),
+                                        decoration: event.isCanceled
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        decorationColor: card.ink,
+                                        decorationThickness: 2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
