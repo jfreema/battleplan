@@ -213,6 +213,10 @@ class FirestoreMessageRepository implements MessageRepository {
       deletedAt: deleted is Timestamp ? deleted.toDate() : null,
       deletedReason: x['deletedReason'] as String?,
       hidden: x['hidden'] == true,
+      seenReminderAt: switch (x['seenReminderAt']) {
+        final Timestamp t => t.toDate(),
+        _ => null,
+      },
       editedAt: (x['editedAt'] as Timestamp?)?.toDate(),
       importedFrom: switch (x['imported']) {
         {'source': final String source} => source,
@@ -308,6 +312,28 @@ class FirestoreMessageRepository implements MessageRepository {
         'messageId': messageId,
         'hidden': hidden,
       });
+    } on FirebaseFunctionsException catch (e) {
+      final message = serverMessage(e.message);
+      throw switch ((e.code, message)) {
+        ('failed-precondition', final m?) => InvalidInput(m),
+        ('permission-denied', _) => PermissionDenied(message),
+        ('not-found', _) => NotFound(message),
+        ('unavailable' || 'deadline-exceeded', _) => Offline(message),
+        _ => UnknownFailure('${e.code}: $message'),
+      };
+    }
+  }
+
+  @override
+  Future<int> remindUnseen(String messageId) async {
+    try {
+      final result = await _functions
+          .httpsCallable('remindUnseen')
+          .call<Object?>({'messageId': messageId});
+      return switch (result.data) {
+        {'reminded': final num n} => n.toInt(),
+        _ => 0,
+      };
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);
       throw switch ((e.code, message)) {

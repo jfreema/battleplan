@@ -910,6 +910,115 @@ final class TeamNamesFamily extends $Family
   String toString() => r'teamNamesProvider';
 }
 
+/// A team's members with their read markers, for who's seen an
+/// announcement or a pinned message (#50). Read once from the server, not
+/// live, for the same reason [teamNames] is: a live roster is re-read on
+/// every member's read marker. The chat watches it only while it shows one
+/// of those to an admin or its author, and reads it again when the Seen by
+/// sheet closes.
+
+@ProviderFor(seenRoster)
+final seenRosterProvider = SeenRosterFamily._();
+
+/// A team's members with their read markers, for who's seen an
+/// announcement or a pinned message (#50). Read once from the server, not
+/// live, for the same reason [teamNames] is: a live roster is re-read on
+/// every member's read marker. The chat watches it only while it shows one
+/// of those to an admin or its author, and reads it again when the Seen by
+/// sheet closes.
+
+final class SeenRosterProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Membership>>,
+          List<Membership>,
+          FutureOr<List<Membership>>
+        >
+    with $FutureModifier<List<Membership>>, $FutureProvider<List<Membership>> {
+  /// A team's members with their read markers, for who's seen an
+  /// announcement or a pinned message (#50). Read once from the server, not
+  /// live, for the same reason [teamNames] is: a live roster is re-read on
+  /// every member's read marker. The chat watches it only while it shows one
+  /// of those to an admin or its author, and reads it again when the Seen by
+  /// sheet closes.
+  SeenRosterProvider._({
+    required SeenRosterFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'seenRosterProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$seenRosterHash();
+
+  @override
+  String toString() {
+    return r'seenRosterProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<Membership>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<Membership>> create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return seenRoster(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is SeenRosterProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$seenRosterHash() => r'c6a4313535f45799d9b01644be8306c31520b003';
+
+/// A team's members with their read markers, for who's seen an
+/// announcement or a pinned message (#50). Read once from the server, not
+/// live, for the same reason [teamNames] is: a live roster is re-read on
+/// every member's read marker. The chat watches it only while it shows one
+/// of those to an admin or its author, and reads it again when the Seen by
+/// sheet closes.
+
+final class SeenRosterFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<Membership>>, GroupId> {
+  SeenRosterFamily._()
+    : super(
+        retry: null,
+        name: r'seenRosterProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A team's members with their read markers, for who's seen an
+  /// announcement or a pinned message (#50). Read once from the server, not
+  /// live, for the same reason [teamNames] is: a live roster is re-read on
+  /// every member's read marker. The chat watches it only while it shows one
+  /// of those to an admin or its author, and reads it again when the Seen by
+  /// sheet closes.
+
+  SeenRosterProvider call(GroupId groupId) =>
+      SeenRosterProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'seenRosterProvider';
+}
+
 /// [teamNames], empty until it arrives.
 
 @ProviderFor(memberNames)

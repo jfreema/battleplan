@@ -2434,6 +2434,29 @@ class FakeMessageRepository implements MessageRepository {
     if (m != null) groups?.setPinned(m.groupId, messageId, pinned: pinned);
   }
 
+  /// Every reminder to who hasn't seen a message asked for (#50), by its
+  /// message's ID.
+  final List<String> reminders = [];
+
+  /// How many people a reminder says it went to.
+  int reminded = 1;
+
+  /// When set, reminding fails with this, as a second ask would.
+  AppFailure? failReminders;
+
+  @override
+  Future<int> remindUnseen(String messageId) async {
+    if (failReminders case final error?) throw error;
+    reminders.add(messageId);
+    final i = messages.indexWhere((m) => m.id == messageId);
+    // The server stamps the message, which the live page then shows.
+    if (i >= 0 && reminded > 0) {
+      messages[i] = messages[i].copyWith(seenReminderAt: DateTime.now());
+      _changes.add(null);
+    }
+    return reminded;
+  }
+
   /// Every hide and show asked for, as "id hidden" or "id shown" (#190).
   final List<String> hides = [];
 

@@ -317,6 +317,117 @@ export async function setPinned(groupId: string, messageId: string, pinned: bool
   });
 }
 
+// ---- Who's seen it (#50) -------------------------------------------------
+
+/**
+ * Whether a read marker (CHAT-9, `groupMembers.lastReadAt`) is at or past a
+ * message sent at [createdAtMs] (#50): its reader has seen it. By the
+ * millisecond: reading up to a message writes that message's time as the
+ * app holds it, which a browser cuts to the millisecond.
+ */
+export function hasSeen(lastReadAt: unknown, createdAtMs: number): boolean {
+  return lastReadAt instanceof Timestamp && lastReadAt.toMillis() >= Math.floor(createdAtMs);
+}
+
+/**
+ * Whether a message shows who's seen it and takes a reminder (#50): an
+ * admin's announcement (CHAT-15) or one of the team's pinned messages,
+ * that members can still read (not deleted, hidden, or a system line).
+ */
+export function showsSeenBy(messageId: string, m: Record<string, unknown>, pinnedMessageIds: unknown): boolean {
+  if (m.deletedAt || m.hidden === true || m.type === 'system' || !(m.createdAt instanceof Timestamp)) return false;
+  return isAnnouncement(m) || pinnedIdsOf(pinnedMessageIds).includes(messageId);
+}
+
+/**
+ * The one reminder's push (#50, NOTIF-5): "Reminder: Announcement from Alex:
+ * Practice moves to 5:00", or for a pinned message "Reminder: Pinned
+ * message from Alex: Bring both jerseys".
+ */
+export function seenReminderBody(m: Record<string, unknown>): string {
+  if (isAnnouncement(m)) return `Reminder: ${announcementPushBody(m)}`;
+  const { name, text } = pushWording(m);
+  return text ? `Reminder: Pinned message from ${name}: ${text}` : `Reminder: Pinned message from ${name}`;
+}
+
+/**
+ * Everyone on a team who hasn't seen a message sent at [createdAtMs] (#50),
+ * by their read marker, people who haven't joined yet included, less
+ * [except] (its author, and whoever asks).
+ */
+export async function unseenBy(groupId: string, createdAtMs: number, except: string[]): Promise<string[]> {
+  const skip = new Set(except);
+  const out: string[] = [];
+  const query = db().collection(Collections.groupMembers).where('groupId', '==', groupId);
+  // Page through the whole team, as notify does: nothing else caps it.
+  let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  for (;;) {
+    let page = query.select('uid', 'lastReadAt').orderBy('__name__').limit(Limits.membersPerGroupMax);
+    if (last) page = page.startAfter(last);
+    const snap = await page.get();
+    for (const d of snap.docs) {
+      const uid = d.get('uid') as unknown;
+      if (typeof uid === 'string' && !skip.has(uid) && !hasSeen(d.get('lastReadAt'), createdAtMs)) out.push(uid);
+    }
+    if (snap.size < Limits.membersPerGroupMax) break;
+    last = snap.docs[snap.docs.length - 1];
+  }
+  return out;
+}
+
+/**
+ * Reminds everyone who hasn't seen an announcement or a pinned message
+ * (#50), once per message: a push, even at Important only, and an item in
+ * the notification center that opens the message, as the announcement's
+ * own was (the `announcement` kind, so a pinned message's reminder gets
+ * through the same way). Not to its author or to [by], who asks. The
+ * message keeps when it was sent and who sent it (`seenReminderAt`,
+ * `seenReminderBy`), which only this writes: a second ask is refused with
+ * `already-reminded`, and a message that isn't an announcement or pinned,
+ * or that members can't read, with `not-remindable`. With nobody left to
+ * remind it sends nothing and stays unused. Returns how many were
+ * reminded.
+ */
+export async function remindUnseen(
+  message: FirebaseFirestore.DocumentSnapshot,
+  group: FirebaseFirestore.DocumentSnapshot,
+  by: { uid: string; name: string },
+): Promise<number> {
+  const m = message.data() ?? {};
+  if (!showsSeenBy(message.id, m, group.get('pinnedMessageIds'))) {
+    throw new HttpsError('failed-precondition', 'not-remindable');
+  }
+  if (m.seenReminderAt != null) throw new HttpsError('failed-precondition', 'already-reminded');
+  const groupId = group.id;
+  const authorId = String(m.authorId ?? '');
+  const uids = await unseenBy(groupId, (m.createdAt as Timestamp).toMillis(), [authorId, by.uid]);
+  if (!uids.length) return 0;
+  // Once, however many ask at once: the first to mark it sends.
+  await db().runTransaction(async (tx) => {
+    const fresh = await tx.get(message.ref);
+    if (!fresh.exists || fresh.get('deletedAt') || fresh.get('hidden') === true) {
+      throw new HttpsError('failed-precondition', 'not-remindable');
+    }
+    if (fresh.get('seenReminderAt') != null) throw new HttpsError('failed-precondition', 'already-reminded');
+    tx.update(message.ref, { seenReminderAt: FieldValue.serverTimestamp(), seenReminderBy: by.uid });
+  });
+  const teamName = group.get('name') as unknown;
+  await trySend({
+    kind: 'announcement',
+    groupId,
+    recipients: { uids },
+    exclude: [authorId],
+    actor: by,
+    target: { type: 'message', id: message.id },
+    route: `/g/${groupId}/chat/m/${message.id}`,
+    params: { authorName: String(m.authorName ?? '') },
+    body: seenReminderBody(m),
+    dedupeKey: `${message.id}_seenReminder`,
+    ...(typeof teamName === 'string' ? { teamName } : {}),
+  });
+  return uids.length;
+}
+
 /**
  * Erases a message (CHAT-8): the text, photos, reactions, and quote are
  * removed from the server, not hidden, and the message becomes a

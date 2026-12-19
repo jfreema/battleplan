@@ -107,6 +107,16 @@ void main() {
           await pumpChatCanceled(tester, scheme: scheme);
           expect(find.text('CANCELED'), findsOneWidget, reason: 'the band');
         },
+    // Who's seen an announcement (#50): the line under it, then the
+    // sheet with who hasn't and Remind them.
+    'chat, seen by': (WidgetTester tester, {required TeamScheme scheme}) async {
+      await pumpChatSeen(tester, scheme: scheme);
+      expect(find.text('Seen by 2 of 5'), findsOneWidget, reason: 'the line');
+    },
+    'seen by sheet': (WidgetTester tester, {required TeamScheme scheme}) async {
+      await pumpChatSeenSheet(tester, scheme: scheme);
+      expect(find.text('Remind them'), findsOneWidget, reason: 'sheet open');
+    },
     // The Cancel event question (SCHED-7, #171).
     'cancel event': pumpEventCancel,
     // Search in the chat (CHAT-20), with a result.

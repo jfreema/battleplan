@@ -157,6 +157,7 @@ BattlePlan is a messaging and scheduling app for sports teams, doing in one app 
 | Read a direct conversation (CHAT-19) | their own | their own | their own | their own; others' only what's reported (SAFE-1) |
 | Mention @everyone; send announcements; pin messages (CHAT-14, CHAT-15) | — | ✓ | ✓ | pin any team; others in teams they've joined |
 | Hide a message from members, see hidden messages, and unhide them (CHAT-22) | — | ✓ | ✓ | ✓ any team |
+| See who's seen an announcement or a pinned message, and remind who hasn't, once (CHAT-23) | their own | ✓ | ✓ | on teams they're an admin of |
 | Create polls | setting (on) | ✓ | ✓ | in teams they've joined |
 | Close any poll | — | ✓ | ✓ | ✓ |
 | Create events | setting (off) | ✓ | ✓ | ✓ |
@@ -805,13 +806,13 @@ Players that others answer for never get accounts, and every account belongs to 
   - Editing a message doesn't notify anyone new.
 - **CHAT-15 · Edit (MVP), pin and announce (v1.1).** All built: editing in the MVP, pins and announcements in task 135.
   - **Edit** your own messages; edited messages are marked "edited", and quotes in replies follow.
-  - Admins can **pin** up to 3 messages to a bar at the top of the chat, from the message menu (Pin, Unpin). The bar shows the newest pin first, "Pinned 1 of 3" when there are several; tapping it opens that message, loading older messages if needed, and moves on to the next pin. Pinned messages say "Pinned" beside their time. A fourth pin is refused with "Unpin one first." Deleting a pinned message takes it off the bar. Not on an archived team.
-  - Admins can send **announcements**: + → Announcement, then the next text message is one ("Announcement: notifies everyone on the team, even at Important only", with ✕ to cancel). It shows as a lemon card with a lip, a megaphone and "Announcement" at its head, in the chat, and notifies everyone who hasn't turned the team off or muted it, even at "Important only", with a notification-center item ("Announcement from Coach: …"). It stands in for the reply and mention notifications. There's no switch to turn announcements off; muting the team or setting it to Off does.
+  - Admins can **pin** up to 3 messages to a bar at the top of the chat, from the message menu (Pin, Unpin). The bar shows the newest pin first, "Pinned 1 of 3" when there are several; tapping it opens that message, loading older messages if needed, and moves on to the next pin. Pinned messages say "Pinned" beside their time. A fourth pin is refused with "Unpin one first." Deleting a pinned message takes it off the bar. Not on an archived team. Admins and its author see who's seen a pinned message (CHAT-23).
+  - Admins can send **announcements**: + → Announcement, then the next text message is one ("Announcement: notifies everyone on the team, even at Important only", with ✕ to cancel). It shows as a lemon card with a lip, a megaphone and "Announcement" at its head, in the chat, and notifies everyone who hasn't turned the team off or muted it, even at "Important only", with a notification-center item ("Announcement from Coach: …"). It stands in for the reply and mention notifications. There's no switch to turn announcements off; muting the team or setting it to Off does. Admins see who's seen an announcement, and can remind the people who haven't, once (CHAT-23).
 - **CHAT-16 · v1.1 · Files in chat.** Attach any document type; it's also saved to the Documents tab.
 - **CHAT-17 · Later.**
   - Searching all of a person's chats at once, or for part of a word, which needs a search service or SQL (ARCH §12). Searching one chat by whole words is built (CHAT-20).
   - Link previews, GIFs, video, voice notes.
-  - Typing indicators and read receipts.
+  - Typing indicators, and read receipts on ordinary messages. Announcements and pinned messages say who's seen them (CHAT-23).
 
 - **CHAT-18 · MVP · Chat look.** On its own page, from Admin settings → Look → **Chat look** (#32; until 2026-11-17 a section near the bottom of Admin settings), which says the color and background ("Cherry, plain background"). Team admins choose the chat's message color and background (Plain; Sprinkles, small candy-colored dashes; or a photo), which everyone on the team sees, with text kept readable (WCAG AA): the sprinkles and the photo sit under the page color, as much of it as keeps the scheme's text and muted text at 4.5:1 over any sprinkle or a photo's white or black (a photo at least 78%). The colors are seven candies, Blue raspberry, Bubblegum, Grape, Mint, Lemon, Tangerine, and Cherry, and the team color last. Each color scheme draws a candy in its own shade, with dark text on it; the team color has white or dark text, whichever reads better. Nothing picked is coral (Cherry), every scheme's "you" color, listed first, on a team; in a group (TEAM-14) it's light blue, Blue raspberry (owner's request 2026-11-08: "make light blue the default message color for groups."), shown as picked until an admin picks another. Team color is saved as that choice, not a copy of today's color, so the bubbles change when the team color does, and a team with no color gets coral (#34, owner's go 2026-11-20). A palette color saved before #34 (by Team color then, or from the old 13-color palette before 1.1) stays as it was and shows as a swatch of its own after Team color, named for its color ("Green") and marked as picked; it goes away once an admin picks something else, and Admin settings names it the same way ("Green, plain background").
 - **CHAT-19 · MVP · Direct messages.** Owner's request (2026-10-16): "add a direct messaging feature that allows users to directly message each other." Q5 had put them after launch.
@@ -844,6 +845,11 @@ Players that others answer for never get accounts, and every account belongs to 
   - **Admins hide and unhide:** team admins and super admins have **Hide from members** in any message's menu (CHAT-7) but system lines and deleted messages; **Unhide** shows it to everyone again, and an unhidden reminder doesn't hide itself again. Not in a direct conversation, and not on an archived team. Each is recorded in the audit log.
   - **Hidden is kept, not erased:** the text, photos and reactions stay on the server as they were. Members don't see it in the chat, in search (CHAT-20), in Media (DOC-7), or in the team's preview on Teams (CHAT-9), and a reply quoting it says "Original message was hidden" with nothing to jump to. Its admins and super admins see a slim line in its place, "Hidden message from Sam Rivera" or "Hidden reminder: Practice · Sat 9:00 AM · Field 2", with **Show**, which opens it whole, marked "Hidden" beside its time; a long-press or right-click on the line opens its menu, with Unhide. A hidden message can't be pinned, and hiding takes it off the pinned bar (CHAT-15).
   - Apps from before 1.5.12 still show hidden messages until they're updated: the app, not the database, leaves them out (ARCH §6.3).
+- **CHAT-23 · v1.1 · Who's seen an announcement or a pinned message.** Owner's go (2026-12-19, #50: "after that, do #50", the tracker's "See who's seen an announcement": a coach couldn't tell who had seen one). Built in 1.5.14.
+  - **The line:** under an announcement (CHAT-15) and under a pinned message, the team's admins and the message's author see **Seen by 14 of 18** beside an eye, below its reactions: on the right under their own, on the left under someone else's. Nobody else sees it, and no other message has one: ordinary messages still have no read receipts (CHAT-17). Not in a direct conversation, on a hidden or deleted message, or for a super admin looking at a team they aren't an admin of.
+  - **Who counts:** everyone on the team but the message's author, people who were added and haven't joined yet included. Someone has seen it once they've read the chat up to it (the read position, CHAT-9), on any device; whoever is looking at the line has. The count is read when the chat shows such a message and again when the sheet closes; it isn't kept live.
+  - **The sheet:** tapping the line opens a sheet headed with the count, then **Hasn't seen it** with each person by name, "Not joined yet" under someone who hasn't, or "Everyone has seen it." People leave the list as they read, while it's open. Where the team keeps its list of people to its admins (TEAM-3), an author who isn't an admin gets how many haven't seen it ("3 people haven't seen it."), and no names.
+  - **Remind them:** one button at the sheet's foot, under "Sends one notification to everyone who hasn't seen it. You can do this once for each message." It notifies the people who haven't seen it as an announcement does (NOTIF-2): a push, even at "Important only", and a notification-center item that opens the message, for everyone who hasn't turned the team off or muted it. Not the message's author, and not whoever sends it. **Once for each message**, whoever sends it: afterwards the sheet says "Reminder sent Dec 19, 6:02 PM" in the button's place, for everyone who can open it. If everyone has seen it by the time it's pressed, nothing is sent and the reminder is kept. There's no confirmation, since the sheet says what it does. Not on an archived team.
 
 **Acceptance (MVP)**
 
@@ -1102,6 +1108,7 @@ Players that others answer for never get accounts, and every account belongs to 
   | Storage 90% full, or full (STORE-3, STORE-4) | Team admins | **Yes** | ✓ | MVP |
   | @mention (CHAT-14) | The people mentioned; everyone, for an admin's @everyone | **Yes** | ✓ | v1.1 (built) |
   | Announcement (CHAT-15) | Everyone except the sender | **Yes** | ✓ | v1.1 (built) |
+  | Reminder of an announcement or a pinned message (CHAT-23) | The people who haven't seen it, except its author and whoever sends the reminder | **Yes** | ✓ | v1.1 (built) |
   | Direct message (CHAT-19) | The other person in the conversation | **Yes** | — | MVP |
   | RSVP nudge | People who haven't answered\* | **Yes** | ✓ | v1.1 |
 
@@ -1121,12 +1128,13 @@ Players that others answer for never get accounts, and every account belongs to 
   - **Level:** All activity, Important only, or Off. It starts where the team's admins set Notifications for new members (TEAM-5), All activity unless they picked another, and the person can change it any time.
   - **Mute** for 1 hour, 8 hours, 1 week, or until unmuted. Muted teams show a muted icon, and their unread counts turn gray.
   - These settings control pushes only. Notification-center items and unread counts still appear, so nothing is lost.
-- **NOTIF-4 · MVP · Global switches.** Notification settings (Profile → Notifications, or the gear on the bell's page) has switches for Messages, Direct messages (CHAT-19), Replies, Mentions (v1.1, CHAT-14), Polls, New events, Event changes, Reminders, and Documents. They apply to every team. Announcements have no switch (CHAT-15). Someone who is the owner, an admin, or a coach of a team with players (not archived) has one more, last: **Players who can't go**, with "On teams you coach or manage, when a player says Can't go, or changes Going to Maybe, close to an event." under it (#197, NOTIF-2). It's on until they turn it off, and nobody else sees it.
+- **NOTIF-4 · MVP · Global switches.** Notification settings (Profile → Notifications, or the gear on the bell's page) has switches for Messages, Direct messages (CHAT-19), Replies, Mentions (v1.1, CHAT-14), Polls, New events, Event changes, Reminders, and Documents. They apply to every team. Announcements have no switch (CHAT-15), and neither do the reminders of them and of pinned messages (CHAT-23). Someone who is the owner, an admin, or a coach of a team with players (not archived) has one more, last: **Players who can't go**, with "On teams you coach or manage, when a player says Can't go, or changes Going to Maybe, close to an event." under it (#197, NOTIF-2). It's on until they turn it off, and nobody else sees it.
 - **NOTIF-5 · MVP · Wording.** The title is the team name, or for a direct message the sender's name, with the message alone as the text ("See you at 6", "Sent a photo", CHAT-19). Examples:
   - "Alex: Field 3 is open"
   - "Alex replied to you: Sounds good"
   - "Alex mentioned you: Can you bring the cones?" (CHAT-14)
   - "Announcement from Coach: No practice Friday" (CHAT-15)
+  - "Reminder: Announcement from Coach: No practice Friday", "Reminder: Pinned message from Alex: Snack schedule is in Documents" (CHAT-23; a pinned photo with no words is "Reminder: Pinned message from Alex")
   - "Alex sent a photo"
   - "Alex created a poll: Pizza after the game?"
   - "New game: vs. Eagles · Sat Oct 18, 10:00 AM" ("New scrimmage: Scrimmage @ Hawks · …" for a scrimmage, #183)
@@ -1950,7 +1958,7 @@ Not in v1; some may come later:
 - Voice and video calls
 - SMS
 - Email digests (reminders by email for people who can't get notifications are SCHED-14)
-- Typing indicators and read receipts
+- Typing indicators, and read receipts on ordinary messages (announcements and pinned messages say who's seen them, CHAT-23)
 - Attendance tracking, stats, and scores
 - Taking payments in the app (DUES tracks who paid, in full or in part, and shows how to pay the team; the money moves person to person, outside BattlePlan)
 - Volunteer and snack sign-ups beyond assignments (SCHED-15 has one person a task, chosen in the app)

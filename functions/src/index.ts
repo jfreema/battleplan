@@ -46,7 +46,7 @@ export {
   onGroupUpdated,
   sweepTeamFiles,
 } from './teams/triggers.js';
-export { deleteMessage, hideMessage, openDirectChat, pinMessage } from './chat/handlers.js';
+export { deleteMessage, hideMessage, openDirectChat, pinMessage, remindUnseen } from './chat/handlers.js';
 export { onDocumentCreated, onDocumentDeleted } from './documents/triggers.js';
 export { deleteDue, saveDue, setDuesAdmin } from './dues/handlers.js';
 export { setLedgerAccess } from './ledger/handlers.js';

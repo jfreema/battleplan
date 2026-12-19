@@ -87,6 +87,11 @@ abstract class Message with _$Message {
     /// shown to the team's admins and super admins marked hidden.
     @Default(false) bool hidden,
 
+    /// When the one reminder to the people who hadn't seen it was sent
+    /// (#50), for an announcement or a pinned message; null until then.
+    /// Only the server writes it.
+    DateTime? seenReminderAt,
+
     /// When the server stamped it. Null while a sent message is still local.
     /// An imported message keeps the time it was sent in the other app.
     DateTime? createdAt,

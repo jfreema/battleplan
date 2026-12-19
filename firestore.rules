@@ -549,6 +549,9 @@ service cloud.firestore {
       // card's time to hide (hideAt) are Functions' (hideMessage, the tick,
       // #190): the create rule's key list and each update's onlyChanges
       // leave them out, so no member hides, shows, or keeps a message.
+      // The same goes for the one reminder to whoever hasn't seen an
+      // announcement or a pinned message (seenReminderAt, seenReminderBy;
+      // remindUnseen, #50): no member marks one as sent, or as unsent.
 
       // Message create rule (ARCH §6.3), in a function so the message is
       // read once: a write gets 1,000 expressions, and a ten-photo message

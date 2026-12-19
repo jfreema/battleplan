@@ -32,6 +32,7 @@ import 'package:battleplan/features/chat/presentation/photo_grid.dart';
 import 'package:battleplan/features/chat/presentation/photo_viewer.dart';
 import 'package:battleplan/features/chat/presentation/quote_block.dart';
 import 'package:battleplan/features/chat/presentation/reactions.dart';
+import 'package:battleplan/features/chat/presentation/seen_by_sheet.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/polls/polls.dart';
@@ -56,6 +57,7 @@ class MessageTile extends ConsumerStatefulWidget {
     this.showSent = false,
     this.highlighted = false,
     this.pinned = false,
+    this.seenBy,
     this.bubbleColor,
     this.quoted,
     this.onReply,
@@ -78,6 +80,11 @@ class MessageTile extends ConsumerStatefulWidget {
   /// On the bar at the top of the chat (CHAT-15): says "Pinned", and the
   /// menu offers Unpin to admins.
   final bool pinned;
+
+  /// How many of the team have seen it (#50), for "Seen by 14 of 18"
+  /// under an announcement or a pinned message: only for the team's admins
+  /// and its author, and null for everyone else and every other message.
+  final ({int seen, int total})? seenBy;
 
   /// My bubbles' color from the team's chat look (CHAT-18); null uses the
   /// brand color.
@@ -132,6 +139,17 @@ class _MessageTileState extends ConsumerState<MessageTile> {
   Future<void> _react(Reaction r) => ref
       .read(chatMessagesProvider(widget.message.groupId).notifier)
       .react(widget.message, r);
+
+  /// Who hasn't seen it, with Remind them (#50). The chat's count is read
+  /// again once the sheet closes, to catch up with whoever read meanwhile.
+  Future<void> _showSeenBy() async {
+    final groupId = widget.message.groupId;
+    await showAdaptiveSheet<void>(
+      context,
+      builder: (_) => SeenBySheet(message: widget.message),
+    );
+    if (mounted) ref.invalidate(seenRosterProvider(groupId));
+  }
 
   /// Who reacted, grouped by reaction (CHAT-6).
   Future<void> _showWho() => showAdaptiveSheet<void>(
@@ -745,15 +763,23 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 Icon(AppIcons.announcement, size: 18, color: foreground),
                 const SizedBox(width: Space.xs),
                 // A small label in the plain face's capitals (#104), at
-                // 12 on the line it had (#132; 11 before).
-                Text(
-                  l10n.chatAnnouncementLabel.toUpperCase(),
-                  semanticsLabel: l10n.chatAnnouncementLabel,
-                  style: GumdropStyle.caps(
-                    TextStyle(
-                      fontSize: TypeScale.label,
-                      height: 13.2 / TypeScale.label,
-                      color: foreground,
+                // 12 on the line it had (#132; 11 before). It shrinks to
+                // fit rather than run off the balloon: at 12 it was 6 px
+                // too wide for a 320-point phone at 1.5 times the text.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      l10n.chatAnnouncementLabel.toUpperCase(),
+                      semanticsLabel: l10n.chatAnnouncementLabel,
+                      style: GumdropStyle.caps(
+                        TextStyle(
+                          fontSize: TypeScale.label,
+                          height: 13.2 / TypeScale.label,
+                          color: foreground,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1041,6 +1067,15 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                     Haptics.light();
                     fireAndForget(_react(r));
                   },
+          ),
+        // Who's seen an announcement or a pinned message (#50), for its
+        // team's admins and its author.
+        if (widget.seenBy case final by? when !deleted)
+          SeenByLine(
+            seen: by.seen,
+            total: by.total,
+            alignEnd: mine,
+            onTap: () => unawaited(_showSeenBy()),
           ),
         // Delivery state (CHAT-4): sending until the server has it, then
         // "Sent" with a mint check under my newest message, and with the

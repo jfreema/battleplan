@@ -564,6 +564,63 @@ void main() {
     }
   });
 
+  test("reminds who hasn't seen a message through remindUnseen, mapping "
+      'refusals, and reads when the reminder was sent (#50)', () async {
+    functions.handlers['remindUnseen'] = (_) => {'reminded': 4};
+    expect(await repo.remindUnseen('m1'), 4);
+    expect(functions.lastData('remindUnseen'), {'messageId': 'm1'});
+    // Nobody left to remind, or an answer without a count: none.
+    functions.handlers['remindUnseen'] = (_) => {'reminded': 0};
+    expect(await repo.remindUnseen('m1'), 0);
+    functions.handlers['remindUnseen'] = (_) => null;
+    expect(await repo.remindUnseen('m1'), 0);
+    for (final reason in ['already-reminded', 'not-remindable']) {
+      functions.fail('remindUnseen', 'failed-precondition', reason);
+      await expectLater(
+        repo.remindUnseen('m1'),
+        throwsA(
+          isA<InvalidInput>().having((e) => e.message, 'message', reason),
+        ),
+      );
+    }
+    for (final (code, type) in [
+      ('permission-denied', isA<PermissionDenied>()),
+      ('not-found', isA<NotFound>()),
+      ('unavailable', isA<Offline>()),
+      ('internal', isA<UnknownFailure>()),
+    ]) {
+      functions.fail('remindUnseen', code);
+      await expectLater(repo.remindUnseen('m1'), throwsA(type));
+    }
+
+    // The server's stamp on the message, and none on any other.
+    final sentAt = DateTime.utc(2026, 10, 2, 9, 30);
+    await db.doc('messages/a1').set({
+      'groupId': 'g1',
+      'authorId': 'pat',
+      'authorName': 'Pat',
+      'type': 'text',
+      'text': 'Practice moves to 5:00',
+      'announcement': true,
+      'seenReminderAt': Timestamp.fromDate(sentAt),
+      'seenReminderBy': 'pat',
+      'createdAt': Timestamp.fromDate(DateTime.utc(2026, 10, 1, 12)),
+    });
+    await db.doc('messages/a2').set({
+      'groupId': 'g1',
+      'authorId': 'pat',
+      'authorName': 'Pat',
+      'type': 'text',
+      'text': 'Bring both jerseys',
+      'announcement': true,
+      'createdAt': Timestamp.fromDate(DateTime.utc(2026, 10, 1, 11)),
+    });
+    final page = await repo.watchNewest(_g, limit: 2).first;
+    final [reminded, not] = page.messages;
+    expect(reminded.seenReminderAt?.toUtc(), sentAt);
+    expect(not.seenReminderAt, isNull);
+  });
+
   test("a watched message is null when it's gone or another team's", () async {
     expect(await repo.watchMessage(_g, 'nope').first, isNull);
     await db.doc('messages/x1').set({

@@ -23,6 +23,7 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/chat/domain/mentions.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
+import 'package:battleplan/features/chat/domain/seen_by.dart';
 import 'package:battleplan/features/chat/presentation/chat_search_screen.dart'
     show ChatSearchButton, openChatSearch;
 import 'package:battleplan/features/chat/presentation/composer.dart';
@@ -622,6 +623,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     // The bar at the top, newest pin first (CHAT-15).
     final pinnedIds = ref.watch(pinnedMessageIdsProvider(widget.groupId));
+    // Who's seen an announcement or a pinned message (#50): shown to the
+    // team's admins and to its author, under the message. The roster's
+    // read markers are read once, and only while one of those is loaded.
+    bool showsSeen(Message m) =>
+        !direct &&
+        !viewing &&
+        ((membership?.isAdmin ?? false) || m.authorId == me) &&
+        showsSeenBy(m, pinned: pinnedIds.contains(m.id));
+    final seenRoster = messages.any(showsSeen)
+        ? ref.watch(seenRosterProvider(widget.groupId)).value
+        : null;
+    ({int seen, int total})? seenCount(Message m) {
+      if (seenRoster == null || !showsSeen(m)) return null;
+      final who = seenBy(m, seenRoster, viewer: me);
+      final total = who.seen.length + who.unseen.length;
+      // Nobody else on the team yet: nothing to count.
+      return total == 0 ? null : (seen: who.seen.length, total: total);
+    }
+
     if (!_openedMarkerTaken &&
         !chat.loading &&
         (membership != null || viewing)) {
@@ -763,6 +783,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             bubbleColor: bubbleColor,
             highlighted: m.id == _highlighted,
             pinned: pinnedIds.contains(m.id),
+            seenBy: seenCount(m),
             // Until the server writes the quote, show it from the
             // original if it's loaded.
             quoted: m.replyToId == null ? null : byId[m.replyToId],

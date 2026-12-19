@@ -2,7 +2,8 @@
 // team switcher's preview after a message is erased, and the quotes,
 // previews, and notification-center items naming someone who deleted their
 // account, and a report's copy of what was reported once a team admin
-// resolves it. And pinning (CHAT-15) and hiding (#190). Runs against the Auth, Firestore, and Storage emulators with
+// resolves it. And pinning (CHAT-15), hiding (#190), and the reminder to
+// who hasn't seen a message (#50). Runs against the Auth, Firestore, and Storage emulators with
 // FCM faked:
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
@@ -16,7 +17,7 @@ import {
   removeAttachment,
 } from '../../src/chat/service.js';
 import { clearPendingMemberships } from '../../src/accounts/service.js';
-import { hideMessage, pinMessage } from '../../src/chat/handlers.js';
+import { hideMessage, pinMessage, remindUnseen } from '../../src/chat/handlers.js';
 import { resolveReport } from '../../src/safety/handlers.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
@@ -288,6 +289,142 @@ describe('pinning messages (CHAT-15)', () => {
     await db().collection(Collections.groups).doc(G).update({ archivedAt: null });
     await pin('boss', 'm1', true, { superAdmin: true });
     expect(await pins()).toEqual(['m1']);
+  });
+});
+
+describe("reminding who hasn't seen an announcement or a pinned message (#50)", () => {
+  type CallRequest = Parameters<typeof remindUnseen.run>[0];
+  const call = (uid: string, data: object, token: object = {}) =>
+    ({ data, auth: { uid, token }, rawRequest: {} }) as unknown as CallRequest;
+  const remind = (uid: string, messageId: string, token: object = {}) =>
+    remindUnseen.run(call(uid, { messageId }, token));
+  const pin = (uid: string, messageId: string, pinned = true) =>
+    pinMessage.run(call(uid, { messageId, pinned }) as unknown as Parameters<typeof pinMessage.run>[0]);
+  const member = (uid: string, fields: Record<string, unknown> = {}) =>
+    db()
+      .collection(Collections.groupMembers)
+      .doc(groupMemberId(G, uid))
+      .set({ groupId: G, uid, role: 'member', displayName: uid, ...fields });
+  const doc = async (id: string) => (await messages().doc(id).get()).data() ?? {};
+  /** The reminder's notification-center items for a message, by who got one. */
+  const items = async (messageId: string) => {
+    const snap = await db().collection(Collections.notifications).where('targetId', '==', messageId).get();
+    return snap.docs.map((d) => d.data()).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
+  };
+
+  beforeEach(async () => {
+    // Pat, the owner, announced at 12:10. Ana (an admin) and Lee have read
+    // past it or up to it; Kim read up to 12:05; Sam never opened the chat;
+    // Jo was added by email and hasn't joined.
+    await message('a1', 10, {
+      authorId: 'pat', authorName: 'Pat Lee', announcement: true, text: 'Practice moves to 5:00',
+    });
+    await member('pat', { role: 'owner', displayName: 'Pat Lee', lastReadAt: at(10) });
+    await member('ana', { role: 'admin', displayName: 'Ana Cruz', lastReadAt: at(30) });
+    await member('lee', { lastReadAt: at(10) });
+    await member('kim', { lastReadAt: at(5) });
+    await member('sam', { displayName: 'Sam Rivera' });
+    await member('jo', { pending: true });
+    for (const uid of ['pat', 'ana', 'lee', 'kim', 'jo']) {
+      await db().collection(Collections.users).doc(uid).set({ displayName: uid, status: 'active' });
+    }
+  });
+
+  it("an admin reminds the people who haven't seen an announcement, once", async () => {
+    expect(await remind('ana', 'a1')).toEqual({ reminded: 3 });
+    const got = await items('a1');
+    expect(got.map((i) => i.uid)).toEqual(['jo', 'kim', 'sam']);
+    for (const item of got) {
+      expect(item).toMatchObject({
+        groupId: G,
+        type: 'announcement',
+        title: G,
+        body: 'Reminder: Announcement from Pat Lee: Practice moves to 5:00',
+        route: `/g/${G}/chat/m/a1`,
+        actorId: 'ana',
+        targetType: 'message',
+        read: false,
+      });
+    }
+    const reminded = await doc('a1');
+    expect(reminded.seenReminderBy).toBe('ana');
+    expect(reminded.seenReminderAt).toBeInstanceOf(Timestamp);
+    // Once per message, whoever asks next: its author, or the same admin.
+    for (const uid of ['pat', 'ana']) {
+      await expect(remind(uid, 'a1')).rejects.toMatchObject({ code: 'failed-precondition', message: 'already-reminded' });
+    }
+    expect(await items('a1')).toHaveLength(3);
+    expect((await doc('a1')).seenReminderAt).toEqual(reminded.seenReminderAt);
+  });
+
+  it("a pinned message's author reminds too; a member who didn't write it can't", async () => {
+    await message('p1', 12, { text: 'Bring both jerseys' });
+    await pin('pat', 'p1');
+    await expect(remind('kim', 'p1')).rejects.toMatchObject({ code: 'permission-denied' });
+    // Only Ana has read past 12:12. Sam wrote it and isn't reminded of it.
+    expect(await remind('sam', 'p1')).toEqual({ reminded: 4 });
+    const got = await items('p1');
+    expect(got.map((i) => i.uid)).toEqual(['jo', 'kim', 'lee', 'pat']);
+    expect(got[0]).toMatchObject({
+      type: 'announcement',
+      body: 'Reminder: Pinned message from Sam Rivera: Bring both jerseys',
+      route: `/g/${G}/chat/m/p1`,
+      actorId: 'sam',
+    });
+    expect(await doc('p1')).toMatchObject({ seenReminderBy: 'sam' });
+  });
+
+  it('only announcements and pinned messages that members can read take one', async () => {
+    const refused = { code: 'failed-precondition', message: 'not-remindable' };
+    // An ordinary message, its author asking or an admin.
+    await message('m1', 11, { text: 'Field 3 is open' });
+    await expect(remind('sam', 'm1')).rejects.toMatchObject(refused);
+    await expect(remind('pat', 'm1')).rejects.toMatchObject(refused);
+    // Pinned it takes one; unpinned again, no more.
+    await pin('pat', 'm1');
+    await pin('pat', 'm1', false);
+    await expect(remind('pat', 'm1')).rejects.toMatchObject(refused);
+    // A hidden announcement, and a deleted one.
+    await message('a2', 13, { authorId: 'pat', authorName: 'Pat Lee', announcement: true, hidden: true });
+    await expect(remind('pat', 'a2')).rejects.toMatchObject(refused);
+    await eraseMessage('a1', 'pat', 'author');
+    await expect(remind('pat', 'a1')).rejects.toMatchObject(refused);
+    await expect(remind('pat', 'nope')).rejects.toMatchObject({ code: 'not-found' });
+    for (const id of ['m1', 'a1', 'a2']) {
+      expect(await items(id)).toEqual([]);
+      expect(await doc(id)).not.toHaveProperty('seenReminderAt');
+    }
+  });
+
+  it('with everyone caught up it sends nothing, and the one reminder is kept', async () => {
+    for (const uid of ['kim', 'sam', 'jo']) {
+      await db().collection(Collections.groupMembers).doc(groupMemberId(G, uid)).update({ lastReadAt: at(11) });
+    }
+    expect(await remind('pat', 'a1')).toEqual({ reminded: 0 });
+    expect(await items('a1')).toEqual([]);
+    expect(await doc('a1')).not.toHaveProperty('seenReminderAt');
+    // Someone joins and hasn't read it: now it goes, to them alone.
+    await member('max');
+    await db().collection(Collections.users).doc('max').set({ displayName: 'max', status: 'active' });
+    expect(await remind('pat', 'a1')).toEqual({ reminded: 1 });
+    expect((await items('a1')).map((i) => i.uid)).toEqual(['max']);
+  });
+
+  it("not on an archived or suspended team, nor from someone who isn't on it", async () => {
+    const group = db().collection(Collections.groups).doc(G);
+    await group.update({ archivedAt: Timestamp.now() });
+    await expect(remind('pat', 'a1')).rejects.toMatchObject({ code: 'failed-precondition', message: 'team-archived' });
+    await group.update({ archivedAt: null, suspendedAt: Timestamp.now() });
+    await expect(remind('pat', 'a1')).rejects.toMatchObject({ code: 'permission-denied', message: 'team-suspended' });
+    await group.update({ suspendedAt: null });
+    // A super admin who isn't on the team, and an author who left it.
+    await expect(remind('boss', 'a1', { superAdmin: true })).rejects.toMatchObject({ code: 'permission-denied' });
+    await message('p1', 12, { text: 'Bring both jerseys' });
+    await pin('pat', 'p1');
+    await db().collection(Collections.groupMembers).doc(groupMemberId(G, 'sam')).delete();
+    await expect(remind('sam', 'p1')).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(await items('a1')).toEqual([]);
+    expect(await items('p1')).toEqual([]);
   });
 });
 

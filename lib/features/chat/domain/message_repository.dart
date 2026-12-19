@@ -91,6 +91,14 @@ abstract interface class MessageRepository {
   /// or a deleted message.
   Future<void> setHidden(String messageId, {required bool hidden});
 
+  /// Reminds everyone who hasn't seen an announcement or a pinned message
+  /// through the `remindUnseen` callable (#50), once per message: the
+  /// team's admins and the message's author. Returns how many people it
+  /// went to: 0 when everyone has seen it, which keeps the one reminder.
+  /// Throws `InvalidInput('already-reminded')` once one was sent, and
+  /// `InvalidInput('not-remindable')` for any other message.
+  Future<int> remindUnseen(String messageId);
+
   /// Uploads up to 10 photos for a new message (CHAT-3). [onProgress] gets
   /// 0 to 1 as bytes upload. Needs a connection; photos don't queue offline
   /// (CHAT-4).

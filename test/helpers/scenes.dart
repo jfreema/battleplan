@@ -792,8 +792,12 @@ Future<void> pumpTeam(
   FakeDeviceLocation? deviceLocation,
   EmojiRepository? emojis,
   List<String> recentEmojis = const [],
+  List<Membership>? members,
   List<Override> overrides = const [],
 }) async {
+  // The team's people: the scene's four, unless a scene brings its own
+  // (their read markers, for who's seen a message, #50).
+  final people = members ?? sceneMembers;
   final eventRepo = FakeEventRepository(events ?? sceneEvents);
   final rsvps = FakeRsvpRepository(eventRepo)
     ..rsvps.addAll([
@@ -817,12 +821,12 @@ Future<void> pumpTeam(
     groupRepo: groupRepo,
     // My pick on the scene team is the same scheme (SET-2).
     memberships: [
-      for (final m in sceneMembers)
+      for (final m in people)
         if (m.uid.value == user.uid)
           m.copyWith(colorScheme: scheme, role: role ?? m.role)
         else
           m,
-      if (!sceneMembers.any((m) => m.uid.value == user.uid))
+      if (!people.any((m) => m.uid.value == user.uid))
         testMembership('a', user.uid).copyWith(colorScheme: scheme),
     ],
     // The account's default wins over this device's once the profile loads.
@@ -1016,6 +1020,47 @@ Future<void> pumpChatCanceled(
     ...sceneMessages,
   ]),
 );
+
+/// The chat for the coach after an announcement (#50): "Seen by 2 of 5"
+/// under it. Alex and Sam have read past it; Jo read up to the message
+/// before it, Kim never opened the chat, and Max hasn't joined.
+Future<void> pumpChatSeen(WidgetTester tester, {required TeamScheme scheme}) =>
+    pumpTeam(
+      tester,
+      scheme: scheme,
+      members: [
+        for (final m in sceneMembers)
+          switch (m.uid.value) {
+            'alex' => m.copyWith(lastReadAt: _chatAt(8, 9, 50)),
+            'sam' => m.copyWith(lastReadAt: _chatAt(8, 9, 46)),
+            'jo' => m.copyWith(lastReadAt: _chatAt(8, 9, 41)),
+            _ => m,
+          },
+        testMembership('a', 'kim', name: 'Kim Nguyen'),
+        testMembership('a', 'max', name: 'Max Ortiz').copyWith(pending: true),
+      ],
+      messages: FakeMessageRepository([
+        _msg(
+          'm8',
+          'coach',
+          'Coach Lee',
+          _chatAt(8, 9, 45),
+          text: 'Practice moves to 5:00 on Monday. Bring both jerseys.',
+        ).copyWith(announcement: true),
+        ...sceneMessages,
+      ]),
+    );
+
+/// The sheet the Seen by line opens (#50): who hasn't seen the
+/// announcement, and Remind them.
+Future<void> pumpChatSeenSheet(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpChatSeen(tester, scheme: scheme);
+  await tester.tap(find.text('Seen by 2 of 5'));
+  await tester.pumpAndSettle();
+}
 
 /// The chat with the emoji panel open in the keyboard's place (CHAT-2,
 /// #170): two recent ones, Team favorites, then the groups.
@@ -1235,6 +1280,9 @@ goldenScreens = {
   'chat_emoji': pumpChatEmoji,
   // A canceled event's card in the chat (#196).
   'chat_canceled': pumpChatCanceled,
+  // Who's seen an announcement (#50): the line under it, and its sheet.
+  'chat_seen': pumpChatSeen,
+  'chat_seen_sheet': pumpChatSeenSheet,
   // Ranked choice polls (#178): an open one's points, high to low, with my
   // places, and my closed one's winner; then the sheet to change my order.
   'poll_ranked': pumpRankedPolls,

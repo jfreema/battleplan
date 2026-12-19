@@ -10,6 +10,7 @@ import 'package:battleplan/features/chat/domain/mentions.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/chat/domain/message_repository.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/safety/application/providers.dart';
 import 'package:battleplan/features/safety/domain/strong_language.dart';
@@ -1013,6 +1014,16 @@ Stream<Map<String, String>> teamNames(Ref ref, GroupId groupId) => ref
             m.uid.value: m.displayName.trim(),
       },
     );
+
+/// A team's members with their read markers, for who's seen an
+/// announcement or a pinned message (#50). Read once from the server, not
+/// live, for the same reason [teamNames] is: a live roster is re-read on
+/// every member's read marker. The chat watches it only while it shows one
+/// of those to an admin or its author, and reads it again when the Seen by
+/// sheet closes.
+@riverpod
+Future<List<Membership>> seenRoster(Ref ref, GroupId groupId) =>
+    ref.watch(memberRepositoryProvider).fetchRoster(groupId);
 
 /// [teamNames], empty until it arrives.
 @riverpod

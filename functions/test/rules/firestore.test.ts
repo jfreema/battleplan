@@ -393,6 +393,32 @@ describe('mentions, announcements, and pins (CHAT-14, CHAT-15)', () => {
   });
 });
 
+describe("the one reminder to who hasn't seen a message (#50)", () => {
+  it('leaves when it was sent and who sent it to remindUnseen: not even admins or the author write them', async () => {
+    for (const fields of [{ seenReminderAt: now() }, { seenReminderBy: 'alice' }]) {
+      await assertFails(as('alice').doc('messages/m1').update(fields));
+      await assertFails(as('alice').doc('messages/m1').update({ text: 'x', editedAt: now(), ...fields }));
+      await assertFails(as('bob').doc('messages/m1').update(fields));
+    }
+  });
+
+  it('never takes a message sent as already reminded', async () => {
+    const send = (extra: object) => {
+      const db = as('bob');
+      const batch = db.batch();
+      batch.set(db.doc('messages/new1'), {
+        groupId: 'teamA', authorId: 'bob', authorName: 'Bob', authorPhotoPath: null,
+        type: 'text', text: 'Hi', createdAt: now(), ...extra,
+      });
+      batch.update(db.doc('groupMembers/teamA_bob'), { lastPostedAt: now(), lastPostedMessageId: 'new1' });
+      return batch.commit();
+    };
+    await assertFails(send({ seenReminderAt: now() }));
+    await assertFails(send({ seenReminderBy: 'bob' }));
+    await assertSucceeds(send({}));
+  });
+});
+
 describe('hidden messages (#190)', () => {
   const dropped = firebase.firestore.FieldValue.delete();
   beforeEach(async () => {

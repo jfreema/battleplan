@@ -7,10 +7,11 @@ import { onCall } from '../shared/callable.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { requireAuth } from '../shared/guards.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
+import { groupMemberId } from '../shared/ids.js';
 import { requireOpenTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { openDirectChat as open } from '../teams/direct.js';
-import { eraseMessage, setMessageHidden, setPinned } from './service.js';
+import { eraseMessage, remindUnseen as remind, setMessageHidden, setPinned } from './service.js';
 
 /**
  * Opens the caller's direct conversation with someone (CHAT-19), making it
@@ -138,4 +139,31 @@ export const hideMessage = onCall(async (request) => {
     });
   }
   return { ok: true };
+});
+
+/**
+ * Reminds everyone who hasn't seen an announcement or a pinned message
+ * (#50): `{ messageId }`, once per message. The team's owner and admins,
+ * and the message's author while still on the team; nobody else, super
+ * admins included, who aren't on it. Not on a suspended or archived team,
+ * nor in a direct conversation. `{ reminded }`, how many people it went
+ * to: 0 when everyone has seen it, which doesn't use the one reminder up.
+ * Refused with `already-reminded` once one was sent, and `not-remindable`
+ * for any other message (remindUnseen in the service).
+ */
+export const remindUnseen = onCall(async (request) => {
+  const uid = requireAuth(request);
+  const { messageId } = parse(z.object({ messageId: z.string().min(1).max(64) }), request.data);
+  const message = await db().collection(Collections.messages).doc(messageId).get();
+  if (!message.exists) throw new HttpsError('not-found', 'No such message.');
+  const groupId = message.get('groupId') as string;
+  const member = await db().collection(Collections.groupMembers).doc(groupMemberId(groupId, uid)).get();
+  const role = member.exists ? (member.get('role') as unknown) : null;
+  const admin = role === 'owner' || role === 'admin';
+  if (!admin && !(role === 'member' && message.get('authorId') === uid)) {
+    throw new HttpsError('permission-denied', "Only a team admin or the message's author can send this.");
+  }
+  const group = await requireOpenTeam(groupId, false);
+  const name = String(member.get('displayName') ?? '').trim() || 'Someone';
+  return { reminded: await remind(message, group, { uid, name }) };
 });

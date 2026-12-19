@@ -1,8 +1,10 @@
+import { Timestamp } from 'firebase-admin/firestore';
 import { describe, expect, it } from 'vitest';
 import { profilePhone } from '../../src/accounts/service.js';
 import { phoneChanged, snapshotChanged } from '../../src/accounts/triggers.js';
 import {
   announcementPushBody,
+  hasSeen,
   hidesPastReminders,
   isAnnouncement,
   isNamelessJoinLine,
@@ -17,6 +19,8 @@ import {
   replyPreviewOf,
   replyPushBody,
   replyRecipientOf,
+  seenReminderBody,
+  showsSeenBy,
 } from '../../src/chat/service.js';
 import { Limits } from '../../src/shared/constants.js';
 import { reportedBody, teamSeesReport } from '../../src/safety/service.js';
@@ -237,5 +241,51 @@ describe('report notifications (NOTIF-2)', () => {
     expect(teamSeesReport('admin')).toBe(false);
     expect(teamSeesReport('member')).toBe(true);
     expect(teamSeesReport(null)).toBe(true);
+  });
+});
+
+describe("who's seen an announcement or a pinned message (#50)", () => {
+  const sent = Timestamp.fromMillis(1_800_000_000_000);
+
+  it('counts a read marker at or past the message as seen, by the millisecond', () => {
+    expect(hasSeen(Timestamp.fromMillis(sent.toMillis()), sent.toMillis())).toBe(true);
+    expect(hasSeen(Timestamp.fromMillis(sent.toMillis() + 60_000), sent.toMillis())).toBe(true);
+    expect(hasSeen(Timestamp.fromMillis(sent.toMillis() - 1), sent.toMillis())).toBe(false);
+    // Read up to it in a browser: its time cut to the millisecond, a few
+    // hundred microseconds short of the message's own.
+    const precise = new Timestamp(1_800_000_000, 123_456_000);
+    expect(hasSeen(new Timestamp(1_800_000_000, 123_000_000), precise.toMillis())).toBe(true);
+    expect(hasSeen(new Timestamp(1_800_000_000, 122_999_000), precise.toMillis())).toBe(false);
+    // Never opened the chat, or not joined yet.
+    for (const none of [undefined, null, '2030-01-01', 1_800_000_000_000]) expect(hasSeen(none, sent.toMillis())).toBe(false);
+  });
+
+  it('is for announcements and pinned messages that members can read', () => {
+    const text = { type: 'text', text: 'Practice moves to 5:00', createdAt: sent };
+    expect(showsSeenBy('m1', { ...text, announcement: true }, undefined)).toBe(true);
+    expect(showsSeenBy('m1', text, ['m0', 'm1'])).toBe(true);
+    expect(showsSeenBy('m1', { type: 'image', text: '', createdAt: sent }, ['m1'])).toBe(true);
+    expect(showsSeenBy('m1', { type: 'poll', text: 'Pizza?', createdAt: sent }, ['m1'])).toBe(true);
+    // An ordinary message, or one pinned no longer.
+    expect(showsSeenBy('m1', text, undefined)).toBe(false);
+    expect(showsSeenBy('m1', text, ['m2'])).toBe(false);
+    // Deleted, hidden, a system line, or not on the server yet.
+    expect(showsSeenBy('m1', { ...text, announcement: true, deletedAt: sent }, ['m1'])).toBe(false);
+    expect(showsSeenBy('m1', { ...text, announcement: true, hidden: true }, ['m1'])).toBe(false);
+    expect(showsSeenBy('m1', { type: 'system', text: 'Sam joined', createdAt: sent }, ['m1'])).toBe(false);
+    expect(showsSeenBy('m1', { type: 'text', text: 'Hi', announcement: true }, ['m1'])).toBe(false);
+  });
+
+  it('words the reminder', () => {
+    expect(seenReminderBody({ authorName: 'Coach', type: 'text', text: 'No practice Friday', announcement: true })).toBe(
+      'Reminder: Announcement from Coach: No practice Friday',
+    );
+    expect(seenReminderBody({ authorName: 'Alex', type: 'text', text: 'Bring both jerseys' })).toBe(
+      'Reminder: Pinned message from Alex: Bring both jerseys',
+    );
+    expect(seenReminderBody({ authorName: 'Alex', type: 'image', text: '', attachments: [{}] })).toBe(
+      'Reminder: Pinned message from Alex',
+    );
+    expect(seenReminderBody({ type: 'text', text: 'Hi' })).toBe('Reminder: Pinned message from Someone: Hi');
   });
 });
