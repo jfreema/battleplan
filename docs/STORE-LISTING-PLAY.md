@@ -167,6 +167,14 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
+**1.5.14** (ROADMAP tasks 602 to 604 and 606; 316 characters. It follows `722 (1.5.13)` (`12c2657d`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
+
+```
+• Coaches and admins get a notification when a player can't go close to an event, with a team setting for how close
+• Small labels are bigger, and the date flags and stickers on events grow with your phone's text size
+• Admins can see who's seen an announcement or a pinned message, and remind the people who haven't
+```
+
 **1.5.13** (ROADMAP tasks 598, 600 and 601; 166 characters. It follows `711 (1.5.12)` (`06dfa605`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines):
 
 ```

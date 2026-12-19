@@ -47,6 +47,14 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.14** (ROADMAP task 606; the owner, 2026-12-19, after Release iOS on `6112323c` stopped at its version check because Apple had approved 1.5.13: "release iOS workflow failed." What people see since 1.5.13 (722, `12c2657d`): coaches and admins hear when a player can't go close to an event, with a team setting for how close (602, #197), the smallest text is bigger and the date pennants, answer stamps and starbursts follow the phone's text size (603, #132), and admins and an announcement's author see who's seen an announcement or a pinned message and can remind the rest once (604, #50). Not in the notes: the Super Admin Panel's Email problems page and its notification (605, #39), which only super admins see. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
+
+```
+• Coaches and admins get a notification when a player can't go close to an event, with a team setting for how close
+• Small labels are bigger, and the date flags and stickers on events grow with your phone's text size
+• Admins can see who's seen an announcement or a pinned message, and remind the people who haven't
+```
+
 **What's New in 1.5.13** (ROADMAP task 601; the owner, 2026-12-13: "1.5.12 was approved. I've run workflows for 1.5.13 Please get 1.5.13 published to ios and google app stores." What people see since 1.5.12 (711, `06dfa605`): the chat's event cards are shorter, with CANCELED across a canceled one (600, #196), and Sky Blue's answer row, the strip that holds Going, Maybe and Can't go, is a pale blue where it was tan (598, #194). Not in the notes: the Super Admin Panel's website color scheme and minimum app version settings (596 and 597, #192 and #193), which only super admins see, and the landing page's changes (595 and 599, #191 and #195), which are the website's. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):
 
 ```
