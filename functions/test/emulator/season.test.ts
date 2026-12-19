@@ -65,7 +65,7 @@ async function fall(extra: object = {}): Promise<void> {
     settings: { membersCanInvite: false, allowMaybe: false, defaultReminderOffsets: [60, 1440] },
     chatTheme: { bubbleColor: '#E53935', background: 'photo', backgroundPath: 'groups/fall/theme/2.jpg' },
     colorScheme: 'navy', newMemberNotificationLevel: 'none', duesEnabled: false, ledgerEnabled: true,
-    hidePastReminders: false,
+    hidePastReminders: false, notGoingAlertHours: 48,
     memberCount: 8, playerCount: 2, storageBytes: 100, storageQuotaBytes: 500 * 1024 * 1024, storageQuotaCustom: true,
     lastMessageAt: Timestamp.now(), archivedAt: null, suspendedAt: null, status: 'active', createdAt: Timestamp.now(),
     ...extra,
@@ -175,6 +175,8 @@ describe('starting a new season (TEAM-16)', () => {
       ledgerEnabled: true,
       // Hide past event reminders as the admins turned it (#190).
       hidePastReminders: false,
+      // How close to an event a Can't go tells the coaches (#197).
+      notGoingAlertHours: 48,
     });
     // The team's own settings, the default reminders among them; the rest default.
     expect(team.settings).toMatchObject({ membersCanInvite: false, allowMaybe: false, defaultReminderOffsets: [60, 1440], filterLanguage: true });
@@ -333,6 +335,7 @@ describe('starting a new season (TEAM-16)', () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),
       duesEnabled: FieldValue.delete(), ledgerEnabled: FieldValue.delete(), hidePastReminders: FieldValue.delete(),
+      notGoingAlertHours: FieldValue.delete(),
     });
     const { groupId } = await start();
     const made = (await groups().doc(groupId).get()).data()!;
@@ -345,6 +348,7 @@ describe('starting a new season (TEAM-16)', () => {
     expect(made).not.toHaveProperty('duesEnabled');
     expect(made).not.toHaveProperty('ledgerEnabled');
     expect(made).not.toHaveProperty('hidePastReminders');
+    expect(made).not.toHaveProperty('notGoingAlertHours');
     expect(await byTeam(Collections.players, groupId)).toHaveLength(0);
     expect(await byTeam(Collections.plays, groupId)).toHaveLength(0);
     // Its parents are just members.

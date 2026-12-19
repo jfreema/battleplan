@@ -36,6 +36,16 @@ describe('the kind table (NOTIF-2)', () => {
   it('pushes a direct message even at Important only, with its own switch (CHAT-19)', () => {
     expect(NOTIFY_KINDS.directMessage).toEqual({ important: true, pref: 'directMessages', center: false, channel: 'messages' });
   });
+
+  it("pushes a player's Can't go even at Important only, with its own switch, in the center (#197)", () => {
+    expect(NOTIFY_KINDS.playerNotGoing).toEqual({ important: true, pref: 'playerNotGoing', center: true, channel: 'events' });
+    expect(levelAllowsPush('playerNotGoing', { level: 'important', mutedUntilMs: null }, now)).toBe(true);
+    expect(levelAllowsPush('playerNotGoing', { level: 'none', mutedUntilMs: null }, now)).toBe(false);
+    expect(prefAllowsPush('playerNotGoing', {})).toBe(true);
+    expect(prefAllowsPush('playerNotGoing', { playerNotGoing: false })).toBe(false);
+    // Its own switch: Event changes and Reminders off leave it on.
+    expect(prefAllowsPush('playerNotGoing', { eventsChanged: false, reminders: false, events: false })).toBe(true);
+  });
 });
 
 describe('levelAllowsPush (NOTIF-3)', () => {

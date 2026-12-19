@@ -242,6 +242,7 @@ class FunctionsAdminRepository implements AdminRepository {
     bool? duesEnabled,
     bool? ledgerEnabled,
     bool? hidePastReminders,
+    int? notGoingAlertHours,
     String? photoPath,
   }) => _call('updateGroup', {
     'groupId': id.value,
@@ -279,6 +280,8 @@ class FunctionsAdminRepository implements AdminRepository {
     'ledgerEnabled': ?ledgerEnabled,
     // Hide past event reminders on or off (#190).
     'hidePastReminders': ?hidePastReminders,
+    // How close to an event a player's Can't go tells the coaches (#197).
+    'notGoingAlertHours': ?notGoingAlertHours,
     'photoPath': ?photoPath,
   });
 

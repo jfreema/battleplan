@@ -20,8 +20,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Settings → Notifications (SET-3): whether this device may notify, with
-/// how to turn it on (NOTIF-1, NOTIF-9); the global switches (NOTIF-4); and
-/// each team's level, which opens that team's screen (NOTIF-3).
+/// how to turn it on (NOTIF-1, NOTIF-9); the global switches (NOTIF-4),
+/// with Players who can't go for a coach or an admin (#197); and each
+/// team's level, which opens that team's screen (NOTIF-3).
 class NotificationSettingsScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -73,6 +74,15 @@ class _NotificationSettingsScreenState
     final profile = ref.watch(myProfileProvider).value;
     final teams = ref.watch(myTeamsProvider).value ?? const <MyTeam>[];
     final now = DateTime.now();
+    // Players who can't go is for coaches and admins (#197), so only
+    // someone who is one, on a team with players that's still going, has
+    // its switch.
+    final coaches = teams.any(
+      (t) =>
+          t.group.hasPlayers &&
+          t.group.archivedAt == null &&
+          (t.membership.isAdmin || t.membership.isCoach),
+    );
 
     const headingGap = SizedBox(height: 10);
     const gap = SizedBox(height: 12);
@@ -107,6 +117,19 @@ class _NotificationSettingsScreenState
                   onChanged: profile == null
                       ? null
                       : (v) => unawaited(_setPref(pref, enabled: v)),
+                ),
+              if (coaches)
+                SwitchListTile(
+                  title: Text(l10n.prefPlayerNotGoing),
+                  subtitle: Text(l10n.prefPlayerNotGoingHelp),
+                  value:
+                      profile?.notifies(NotificationPref.playerNotGoing) ??
+                      true,
+                  onChanged: profile == null
+                      ? null
+                      : (v) => unawaited(
+                          _setPref(NotificationPref.playerNotGoing, enabled: v),
+                        ),
                 ),
             ],
           ),

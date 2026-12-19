@@ -462,6 +462,8 @@ export interface GroupEdit {
   ledgerEnabled?: boolean;
   /** Hide past event reminders turned on or off (#190). */
   hidePastReminders?: boolean;
+  /** How close to an event's start a player's Can't go tells the coaches and admins (#197), in hours; 0 is any time. */
+  notGoingAlertHours?: number;
   photoPath?: string | null;
   backgroundPath?: string | null;
 }
@@ -496,6 +498,7 @@ export async function updateGroupProfile(
       'duesEnabled',
       'ledgerEnabled',
       'hidePastReminders',
+      'notGoingAlertHours',
     ] as const) {
       if (edit[key] !== undefined) after[key] = edit[key];
     }

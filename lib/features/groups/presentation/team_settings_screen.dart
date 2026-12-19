@@ -956,6 +956,41 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  // How close to an event a player's Can't go tells the
+                  // coaches and admins (#197): 24 hours unless an admin
+                  // picks another. A group has no players, so no alerts.
+                  if (group.hasPlayers) ...[
+                    PageHeading(l10n.notGoingAlerts),
+                    headingGap,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final hours in notGoingAlertHourChoices)
+                          ChoiceChip(
+                            label: Text(
+                              hours == 0
+                                  ? l10n.notGoingAlertAnyTime
+                                  : l10n.notGoingAlertHours(hours),
+                            ),
+                            selected: group.notGoingAlertHours == hours,
+                            onSelected: (_) => unawaited(
+                              _save(
+                                () =>
+                                    repo.setNotGoingAlertHours(group.id, hours),
+                                announce: false,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.notGoingAlertsHelp,
+                      style: text.bodySmall?.copyWith(color: c.textMutedOnPage),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   // Where team notifications start for people who join
                   // (TEAM-5, NOTIF-3; owner's request 2026-11-10). Each person
                   // can still change their own, and nobody already on the team

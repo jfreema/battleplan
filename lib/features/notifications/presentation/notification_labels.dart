@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 /// The global switches shown in Settings (NOTIF-4), Mentions included
 /// (CHAT-14, NOTIF-12), and Direct messages (CHAT-19). Announcements have
 /// no switch: they reach everyone who hasn't turned the team off (CHAT-15).
+/// Players who can't go has one only for coaches and admins, so the
+/// screen adds it itself (#197).
 const List<NotificationPref> shownNotificationPrefs = [
   NotificationPref.messages,
   NotificationPref.directMessages,
@@ -32,6 +34,7 @@ String notificationPrefLabel(AppLocalizations l10n, NotificationPref p) =>
       NotificationPref.eventsChanged => l10n.prefEventsChanged,
       NotificationPref.reminders => l10n.prefReminders,
       NotificationPref.documents => l10n.prefDocuments,
+      NotificationPref.playerNotGoing => l10n.prefPlayerNotGoing,
     };
 
 /// All activity, Important only, or Off (NOTIF-3).
@@ -92,6 +95,7 @@ IconData notificationIcon(NotifyKind? kind) => switch (kind) {
   NotifyKind.pollVoteReplaced => AppIcons.poll,
   NotifyKind.eventCreated || NotifyKind.eventChanged => AppIcons.event,
   NotifyKind.eventReminder => AppIcons.reminder,
+  NotifyKind.playerNotGoing => AppIcons.rsvp,
   NotifyKind.documentAdded => AppIcons.document,
   NotifyKind.mention => AppIcons.mention,
   NotifyKind.announcement => AppIcons.announcement,

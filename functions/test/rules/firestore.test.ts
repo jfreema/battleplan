@@ -857,6 +857,38 @@ describe("where new members' team notifications start (TEAM-5, NOTIF-3)", () => 
   });
 });
 
+describe("how close to an event a player's Can't go tells the coaches (#197)", () => {
+  const set = (uid: string, g: string, hours: unknown) =>
+    as(uid).doc(`groups/${g}`).update({ notGoingAlertHours: hours, updatedAt: now() });
+
+  it("lets every team's admins pick 12, 24 or 48 hours, or any time (0)", async () => {
+    for (const hours of [12, 48, 0, 24]) await assertSucceeds(set('alice', 'teamA', hours));
+    await assertSucceeds(set('carol', 'teamB', 48));
+    await assertSucceeds(as('alice').doc('groups/teamA').update({ description: 'Spring', updatedAt: now() }));
+  });
+
+  it('refuses members, other teams, and anything that is not one of the choices', async () => {
+    await assertFails(set('bob', 'teamA', 12));
+    await assertFails(set('dan', 'teamB', 12));
+    await assertFails(set('alice', 'teamB', 12));
+    for (const bad of [6, 36, 72, -1, 12.5, '24', true, null, [24], { hours: 24 }]) await assertFails(set('alice', 'teamA', bad));
+    // Not in settings, which older builds write whole.
+    await assertFails(as('alice').doc('groups/teamA').update({ 'settings.notGoingAlertHours': 12, updatedAt: now() }));
+  });
+
+  it('leaves a super admin who is not an admin to adminUpdateGroup', async () => {
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    await assertFails(root.doc('groups/teamA').update({ notGoingAlertHours: 12, updatedAt: now() }));
+  });
+
+  it('is read-only on an archived team', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
+    );
+    await assertFails(set('alice', 'teamA', 12));
+  });
+});
+
 describe('Hide past event reminders turned on or off (#190)', () => {
   const set = (uid: string, g: string, on: unknown) =>
     as(uid).doc(`groups/${g}`).update({ hidePastReminders: on, updatedAt: now() });

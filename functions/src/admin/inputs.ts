@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   Limits,
   memberRoleValues,
+  NOT_GOING_ALERT_HOURS,
   notificationLevelValues,
   REMINDER_OFFSETS_MINUTES,
   reportStatusValues,
@@ -138,6 +139,12 @@ export const UpdateGroupInput = z
     ledgerEnabled: z.boolean().optional(),
     // Hide past event reminders on or off (#190), as the rules check it.
     hidePastReminders: z.boolean().optional(),
+    // How close to an event's start a player's Can't go tells the coaches
+    // and admins (#197), in hours, 0 for any time, as the rules check it.
+    notGoingAlertHours: z
+      .number()
+      .refine((h) => (NOT_GOING_ALERT_HOURS as readonly number[]).includes(h))
+      .optional(),
     photoPath: StoragePath,
     backgroundPath: StoragePath,
   })

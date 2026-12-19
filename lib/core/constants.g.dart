@@ -76,6 +76,7 @@ abstract final class Limits {
   static const int opponentMax = 60;
   static const int arriveMinutesMax = 240;
   static const int rsvpNoteMax = 200;
+  static const int notGoingAlertHoursDefault = 24;
   static const int assignmentLabelMax = 40;
   static const int assignmentsPerEventMax = 20;
   static const int dueTitleMax = 60;
@@ -217,6 +218,9 @@ const Map<int, int> retiredTeamColorValues = {
 
 /// The reminder times an event can have, in minutes before (SCHED-3).
 const List<int> reminderOffsetsMinutes = [15, 60, 120, 1440, 2880, 10080];
+
+/// How close to an event's start a player's Can't go tells the team's coaches and admins (#197), in hours, as a team's admins pick it: 0 is any time before the start.
+const List<int> notGoingAlertHourChoices = [12, 24, 48, 0];
 
 /// The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script.
 const List<String> photoContentTypes = [
@@ -959,7 +963,8 @@ enum NotifyKind {
   documentAdded('documentAdded'),
   mention('mention'),
   announcement('announcement'),
-  directMessage('directMessage');
+  directMessage('directMessage'),
+  playerNotGoing('playerNotGoing');
 
   const NotifyKind(this.value);
 
@@ -983,7 +988,8 @@ enum NotificationPref {
   eventsNew('eventsNew'),
   eventsChanged('eventsChanged'),
   reminders('reminders'),
-  documents('documents');
+  documents('documents'),
+  playerNotGoing('playerNotGoing');
 
   const NotificationPref(this.value);
 
@@ -1153,6 +1159,12 @@ const Map<NotifyKind, NotifyKindInfo> notifyKindInfo = {
     pref: NotificationPref.directMessages,
     center: false,
     channel: NotifyChannel.messages,
+  ),
+  NotifyKind.playerNotGoing: NotifyKindInfo(
+    important: true,
+    pref: NotificationPref.playerNotGoing,
+    center: true,
+    channel: NotifyChannel.events,
   ),
 };
 

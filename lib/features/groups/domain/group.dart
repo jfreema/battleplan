@@ -203,6 +203,12 @@ abstract class Group with _$Group {
     /// ends (#190): until the admins turn Hide past event reminders off.
     @Default(true) bool hidePastReminders,
 
+    /// How close to an event's start a player's Can't go, or Going changed
+    /// to Maybe, tells the team's coaches and admins (#197), in hours: one
+    /// of [notGoingAlertHourChoices], where 0 is any time before the
+    /// start. 24 until the admins pick another.
+    @Default(Limits.notGoingAlertHoursDefault) int notGoingAlertHours,
+
     /// When the newest message ever hidden in the chat was sent (#190),
     /// kept by the server, so an unread count leaves hidden ones out only
     /// when one may be unread (CHAT-9). Null until one is hidden.

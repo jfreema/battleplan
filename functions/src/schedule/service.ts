@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { db } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
-import { Collections, Limits } from '../shared/constants.js';
+import { Collections, Limits, NOT_GOING_ALERT_HOURS } from '../shared/constants.js';
 import { groupMemberId, rsvpId } from '../shared/ids.js';
 import { searchWords } from '../chat/search_words.js';
 import {
@@ -14,7 +14,7 @@ import {
   REMINDER_HIDE_AFTER_MS,
   type HiddenChange,
 } from '../chat/service.js';
-import { chunk, trySend } from '../notify/service.js';
+import { chunk, NOTIFY_GIVE_UP_MS, trySend } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
 import { restoreWrite } from '../backups/mark.js';
@@ -23,6 +23,7 @@ import { placeWithNote, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 /** gRPC ALREADY_EXISTS, what Firestore's create() throws when the doc is there. */
 const ALREADY_EXISTS = 6;
@@ -663,6 +664,154 @@ export async function notifyEventAudience(input: {
       params: { title: input.event.title },
       body: (uid: string) => input.line(audience.get(uid) ?? []),
       dedupeKey: input.dedupeKey,
+    };
+  });
+}
+
+// ---- Coaches hear when a player can't go (#197) ---------------------------
+
+/**
+ * How close to an event's start a player's Can't go tells the team's
+ * coaches and admins (#197, TEAM-5), in hours: what its admins picked
+ * (`groups.notGoingAlertHours`, one of NOT_GOING_ALERT_HOURS, where 0 is
+ * any time before the start), or 24 for a team that hasn't picked.
+ */
+export function notGoingAlertHoursOf(group: Record<string, unknown> | undefined): number {
+  const picked = group?.notGoingAlertHours;
+  return (NOT_GOING_ALERT_HOURS as readonly unknown[]).includes(picked)
+    ? (picked as number)
+    : Limits.notGoingAlertHoursDefault;
+}
+
+/** What an RSVP write tells the coaches: the answer it left, and the one before it (null for none). */
+export interface NotGoingChange {
+  from: 'going' | 'maybe' | null;
+  to: 'not_going' | 'maybe';
+}
+
+/**
+ * What a write to an RSVP means for the coaches (#197), or null when it
+ * tells them nothing. A player who is now Not going does, whatever they
+ * were before: Going, Maybe, or no answer (the owner, 2026-12-18: "if
+ * somebody had no status and marked not going that would still be
+ * something coaches would want more immediate notifications of"). So does
+ * a player who went from Going to Maybe. Nothing else: not a first Maybe,
+ * an answer cleared or changed back toward Going, a note alone, or a
+ * member's own answer (coaches and others, and everyone in a group), which
+ * isn't a player's.
+ */
+export function notGoingChange(before: DocumentData | undefined, after: DocumentData | undefined): NotGoingChange | null {
+  if (!after || after.participantType !== 'player') return null;
+  const was: unknown = before?.participantType === 'player' ? before.status : undefined;
+  if (after.status === 'not_going' && was !== 'not_going') {
+    return { from: was === 'going' || was === 'maybe' ? was : null, to: 'not_going' };
+  }
+  if (after.status === 'maybe' && was === 'going') return { from: 'going', to: 'maybe' };
+  return null;
+}
+
+/**
+ * Whether an answer given at [atMs] is close enough to the event's start
+ * to tell the coaches (#197): before it starts, and no more than [hours]
+ * before; 0 hours is any time before. An all-day event has no start time,
+ * so it hasn't started until its first day is over ([startedBefore]).
+ * Never for a canceled event, or once it has started: answers changed
+ * then are attendance, which the coaches are there to see.
+ */
+export function inNotGoingAlertWindow(e: EventView, atMs: number, hours: number): boolean {
+  if (e.canceled || !e.startMs) return false;
+  if (e.allDay ? startedBefore(e, atMs) : e.startMs <= atMs) return false;
+  return hours === 0 || e.startMs - atMs <= hours * HOUR_MS;
+}
+
+/** The answers as the app's buttons word them. */
+const ANSWER_WORDS = { going: 'Going', maybe: 'Maybe', not_going: "Can't go" } as const;
+
+/**
+ * The line the coaches get (#197, NOTIF-5): "Sam Rivera can't go: Practice
+ * today at 6:00 PM" for a first answer, and for a change what it was:
+ * "Sam Rivera changed from Going to Can't go: Practice today at 6:00 PM",
+ * "… from Going to Maybe: …". The day is as seen from [nowMs], in the
+ * event's zone; an all-day event has no time.
+ */
+export function notGoingBody(playerName: string, change: NotGoingChange, e: EventView, nowMs: number): string {
+  const who = playerName.trim() || 'A player';
+  const time = e.allDay ? '' : ` at ${timeLabel(e.startMs, e.timeZone)}`;
+  const what = `${e.title} ${relativeDay(e, nowMs)}${time}`;
+  return change.from
+    ? `${who} changed from ${ANSWER_WORDS[change.from]} to ${ANSWER_WORDS[change.to]}: ${what}`
+    : `${who} can't go: ${what}`;
+}
+
+/**
+ * Whether a membership is one of the team's coaches or admins, who hear
+ * when a player can't go (#197): its owner and admins, and the members its
+ * admins made coaches (TEAM-3). The owner, who coaches until someone says
+ * otherwise, is here as the owner either way.
+ */
+export function coachOrAdmin(member: { role?: unknown; coach?: unknown }): boolean {
+  return member.role === 'owner' || member.role === 'admin' || member.coach === true;
+}
+
+/**
+ * rsvps written → the team's coaches and admins hear that a player can't
+ * go, or went from Going to Maybe ([notGoingChange]), when the answer was
+ * given inside the team's window before the event starts
+ * ([inNotGoingAlertWindow], [notGoingAlertHoursOf]; #197, NOTIF-2). Only
+ * them, never the rest of the team, and not whoever gave the answer: a
+ * coach answering for a player, their own or anyone's, isn't told of it.
+ * It's about the player, so it names nobody else and has no actor: a coach
+ * who blocked the parent still hears. Each can turn it off for themselves
+ * (the playerNotGoing switch, NOTIF-4).
+ *
+ * One notification per answer: the key is the RSVP's ID and the time it
+ * was written, so a trigger that runs twice tells them once, and a second
+ * change of mind tells them again. An answer more than 10 minutes old is
+ * skipped: a restore putting old answers back (#162), or a trigger that
+ * ran too late to be news. Returns who the push was for.
+ */
+export async function alertCoachesOfNotGoing(
+  rsvpDocId: string,
+  before: DocumentData | undefined,
+  after: DocumentData | undefined,
+  nowMs = Date.now(),
+): Promise<string[]> {
+  const change = notGoingChange(before, after);
+  if (!change || !after) return [];
+  const answeredMs = msOf(after.updatedAt) || nowMs;
+  if (nowMs - answeredMs > NOTIFY_GIVE_UP_MS) return [];
+  const eventId = typeof after.eventId === 'string' ? after.eventId : '';
+  const groupId = typeof after.groupId === 'string' ? after.groupId : '';
+  if (!eventId || !groupId) return [];
+  return trySend(async () => {
+    const [event, group] = await Promise.all([
+      db().collection(Collections.events).doc(eventId).get(),
+      db().collection(Collections.groups).doc(groupId).get(),
+    ]);
+    if (!event.exists || !group.exists || event.get('groupId') !== groupId) return null;
+    // A restore under way writes answers as they were (#162): old news.
+    if (restoreWrite(undefined, group.data()) || restoreWrite(undefined, event.data())) return null;
+    const view = eventView(event.data()!);
+    if (!inNotGoingAlertWindow(view, answeredMs, notGoingAlertHoursOf(group.data()))) return null;
+    const members = await db()
+      .collection(Collections.groupMembers)
+      .where('groupId', '==', groupId)
+      .select('uid', 'role', 'coach')
+      .get();
+    const uids = members.docs.filter((d) => coachOrAdmin(d.data())).map((d) => String(d.get('uid')));
+    if (!uids.length) return null;
+    return {
+      kind: 'playerNotGoing',
+      groupId,
+      recipients: { uids },
+      exclude: typeof after.respondedBy === 'string' && after.respondedBy ? [after.respondedBy] : [],
+      actor: null,
+      target: { type: 'event', id: eventId },
+      route: eventRoute(groupId, eventId),
+      params: { title: view.title },
+      body: notGoingBody(String(after.participantName ?? ''), change, view, answeredMs),
+      dedupeKey: `${rsvpDocId}_out_${answeredMs}`,
+      teamName: String(group.get('name') ?? ''),
     };
   });
 }

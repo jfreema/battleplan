@@ -361,6 +361,37 @@ void main() {
         team.lastHiddenAt!.isAtSameMomentAs(DateTime.utc(2026, 12, 12, 9)),
         isTrue,
       );
+      // How close to an event a player's Can't go tells the coaches
+      // (#197): 24 hours until the admins pick, its own field outside
+      // settings, and 0 is any time.
+      expect(team.notGoingAlertHours, 24);
+      await repo.setNotGoingAlertHours(_g, 48);
+      d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['notGoingAlertHours'], 48);
+      expect(
+        (d['settings'] as Map?)?.containsKey('notGoingAlertHours'),
+        isNot(isTrue),
+      );
+      expect((await repo.watchGroup(_g).first)!.notGoingAlertHours, 48);
+      await repo.setNotGoingAlertHours(_g, 0);
+      expect((await repo.watchGroup(_g).first)!.notGoingAlertHours, 0);
+      // Anything that isn't one of the choices reads as 24, as the server
+      // reads it.
+      for (final bad in <Object?>[7, 36.5, '48', null, true]) {
+        expect(
+          groupFromFirestore('x', {
+            'notGoingAlertHours': bad,
+          }).notGoingAlertHours,
+          24,
+          reason: '$bad',
+        );
+      }
+      expect(
+        groupFromFirestore('x', const {
+          'notGoingAlertHours': 12.0,
+        }).notGoingAlertHours,
+        12,
+      );
     });
 
     test('maps write refusals to failures', () async {
@@ -388,6 +419,7 @@ void main() {
             repo.updateNewMemberNotificationLevel(_g, NotificationLevel.none),
             throwsA(type),
           );
+          await expectLater(repo.setNotGoingAlertHours(_g, 12), throwsA(type));
           await expectLater(repo.uploadLogo(_g, Uint8List(1)), throwsA(type));
         }
       }

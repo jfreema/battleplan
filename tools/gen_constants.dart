@@ -138,6 +138,16 @@ String _dart(Map<String, dynamic> json) {
     )
     ..writeln()
     ..writeln(
+      "/// How close to an event's start a player's Can't go tells the "
+      "team's coaches and admins (#197), in hours, as a team's admins pick "
+      'it: 0 is any time before the start.',
+    )
+    ..writeln(
+      'const List<int> notGoingAlertHourChoices = '
+      '[${(json['notGoingAlertHours'] as List).join(', ')}];',
+    )
+    ..writeln()
+    ..writeln(
       '/// The photo types the app uploads and the rules take (#131): no SVG, '
       'which can carry its own script.',
     )
@@ -396,6 +406,14 @@ String _ts(Map<String, dynamic> json) {
     ..writeln(
       'export const REMINDER_OFFSETS_MINUTES = '
       '[${(json['reminderOffsetsMinutes'] as List).join(', ')}] as const;',
+    )
+    ..writeln()
+    ..writeln(
+      "/** How close to an event's start a player's Can't go tells the team's coaches and admins (#197), in hours, as a team's admins pick it: 0 is any time before the start. */",
+    )
+    ..writeln(
+      'export const NOT_GOING_ALERT_HOURS = '
+      '[${(json['notGoingAlertHours'] as List).join(', ')}] as const;',
     )
     ..writeln()
     ..writeln(

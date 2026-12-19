@@ -108,6 +108,13 @@ class TeamEditor {
       ? _admin.updateGroup(id, hidePastReminders: on)
       : _groups.setHidePastReminders(id, on: on);
 
+  /// Sets how close to an event a player's Can't go tells the coaches and
+  /// admins (#197); a super admin who isn't one of the team's admins
+  /// through the audited callable.
+  Future<void> setNotGoingAlertHours(GroupId id, int hours) => asSuperAdmin
+      ? _admin.updateGroup(id, notGoingAlertHours: hours)
+      : _groups.setNotGoingAlertHours(id, hours);
+
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) =>
       _groups.uploadChatBackground(id, jpegBytes);
 }

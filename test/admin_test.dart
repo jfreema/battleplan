@@ -941,6 +941,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(admin.calls.last, 'team t1 hidePastReminders=false');
 
+      // How close to an event a player's Can't go tells the coaches
+      // (#197).
+      final anyTime = find.widgetWithText(ChoiceChip, 'Any time');
+      await tester.ensureVisible(anyTime);
+      await tester.tap(anyTime);
+      await tester.pumpAndSettle();
+      expect(admin.calls.last, 'team t1 notGoingAlertHours=0');
+
       // Nothing was written to the team directly, which the rules refuse.
       expect(groups.updates, isEmpty);
       expect(groups.savedTheme, isNull);

@@ -651,6 +651,19 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
     });
   });
 
+  it("sets how close to an event a player's Can't go tells the coaches (#197), audited", async () => {
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', notGoingAlertHours: 48 });
+    const t = (await groups().doc('thunder').get()).data()!;
+    expect(t.notGoingAlertHours).toBe(48);
+    expect(t.settings).not.toHaveProperty('notGoingAlertHours');
+    // Any time is 0, which is a choice and not "nothing to change".
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', notGoingAlertHours: 0 });
+    expect((await groups().doc('thunder').get()).get('notGoingAlertHours')).toBe(0);
+    const [first, second] = await audits('updateGroup');
+    expect(first).toMatchObject({ before: { notGoingAlertHours: null }, after: { notGoingAlertHours: 48 } });
+    expect(second).toMatchObject({ before: { notGoingAlertHours: 48 }, after: { notGoingAlertHours: 0 } });
+  });
+
   it("keeps a basic group without a sport (TEAM-14)", async () => {
     await groups().doc('thunder').update({ kind: 'group', sport: 'other' });
     await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', sport: 'soccer' })).rejects.toMatchObject({
@@ -683,6 +696,7 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { newMemberNotificationLevel: 'off' }, { newMemberNotificationLevel: null },
       { duesEnabled: 'false' }, { ledgerEnabled: null }, { ledgerEnabled: 1 },
       { hidePastReminders: 'off' }, { hidePastReminders: null },
+      { notGoingAlertHours: 6 }, { notGoingAlertHours: '24' }, { notGoingAlertHours: null },
       { settings: { newMemberNotificationLevel: 'none' } },
       { photoPath: 'groups/hawks/avatar/1.jpg' },
       { photoPath: 'groups/thunder/avatar/a/b.jpg' }, { backgroundPath: 'groups/thunder/avatar/1.jpg' }, {},

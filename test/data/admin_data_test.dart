@@ -314,6 +314,18 @@ void main() {
         'groupId': 'g1',
         'hidePastReminders': false,
       });
+      // How close to an event a player's Can't go tells the coaches
+      // (#197); 0, any time, is sent like any other choice.
+      await repo.updateGroup(_g, notGoingAlertHours: 48);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'notGoingAlertHours': 48,
+      });
+      await repo.updateGroup(_g, notGoingAlertHours: 0);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'notGoingAlertHours': 0,
+      });
       await repo.updateGroup(_g, chatTheme: const ChatTheme());
       expect(
         ((functions.lastData('admin.updateGroup')! as Map)['chatTheme']

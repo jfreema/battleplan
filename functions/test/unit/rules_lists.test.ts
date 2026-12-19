@@ -47,6 +47,7 @@ const DOCUMENT_DART = '../lib/features/documents/domain/document.dart';
 const constants = JSON.parse(read('../shared/constants.json')) as {
   enums: Record<string, string[]>;
   reminderOffsetsMinutes: number[];
+  notGoingAlertHours: number[];
   photoContentTypes: string[];
   limits: Record<string, number>;
 };
@@ -128,6 +129,9 @@ const TABLE: Entry[] = [
   { file: F, subject: 'incoming().colorScheme', count: 2, from: 'enums.teamScheme', values: () => en('teamScheme') },
   { file: F, subject: "incoming().get('newMemberNotificationLevel', 'all')", from: 'enums.notificationLevel',
     values: () => en('notificationLevel') },
+  // How close to an event a player's Can't go tells the coaches (#197).
+  { file: F, subject: "incoming().get('notGoingAlertHours', 24)", from: 'notGoingAlertHours',
+    values: () => constants.notGoingAlertHours },
   { file: F, subject: 't.bubbleColor', from: 'TEAM_COLORS, RETIRED_TEAM_COLORS and CHAT_CANDY_COLORS',
     values: () => [...teamColors, ...CHAT_CANDY_COLORS] },
   { file: F, subject: "t.get('background', 'plain')", from: 'ChatBackground in lib/features/groups/domain/group.dart',

@@ -333,7 +333,8 @@
       "documentAdded",
       "mention",
       "announcement",
-      "directMessage"
+      "directMessage",
+      "playerNotGoing"
     ],
     "notificationPref": [
       "messages",
@@ -344,7 +345,8 @@
       "eventsNew",
       "eventsChanged",
       "reminders",
-      "documents"
+      "documents",
+      "playerNotGoing"
     ],
     "notifyChannel": [
       "messages",
@@ -382,6 +384,7 @@
     "opponentMax": 60,
     "arriveMinutesMax": 240,
     "rsvpNoteMax": 200,
+    "notGoingAlertHoursDefault": 24,
     "assignmentLabelMax": 40,
     "assignmentsPerEventMax": 20,
     "dueTitleMax": 60,
@@ -495,6 +498,8 @@
     "answerLinkTriesPerHour": 20
   },
   "reminderOffsetsMinutes": [15, 60, 120, 1440, 2880, 10080],
+  "$notGoingAlertHoursComment": "How close to an event's start a player's Can't go tells the team's coaches and admins (#197, NOTIF-2), in hours, as a team's admins pick it: 0 is any time before the start. A team that hasn't picked has limits.notGoingAlertHoursDefault.",
+  "notGoingAlertHours": [12, 24, 48, 0],
   "photoContentTypes": ["image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif"],
   "inviteCodeAlphabet": "23456789ABCDEFGHJKMNPQRSTUVWXYZ",
   "teamColors": [
@@ -634,6 +639,12 @@
       "pref": "directMessages",
       "center": false,
       "channel": "messages"
+    },
+    "playerNotGoing": {
+      "important": true,
+      "pref": "playerNotGoing",
+      "center": true,
+      "channel": "events"
     }
   },
   "campPalettes": {

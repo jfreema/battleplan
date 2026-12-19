@@ -240,6 +240,23 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setNotGoingAlertHours(GroupId id, int hours) async {
+    try {
+      // Top-level too, for the same reason (#197). The server reads it as
+      // each answer comes in; nothing already sent changes.
+      await _db.collection(Collections.groups).doc(id.value).update({
+        'notGoingAlertHours': hours,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        _ => UnknownFailure(e.code),
+      };
+    }
+  }
+
+  @override
   Future<void> updateNewMemberNotificationLevel(
     GroupId id,
     NotificationLevel level,
@@ -833,6 +850,12 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
         d[TeamFeature.ledger.field] as bool? ?? TeamFeature.ledger.on,
     // Missing is on (#190).
     hidePastReminders: d['hidePastReminders'] as bool? ?? true,
+    // Missing, or a number that isn't one of the choices, is 24 hours,
+    // as the server reads it (#197).
+    notGoingAlertHours: switch (d['notGoingAlertHours']) {
+      final num h when notGoingAlertHourChoices.contains(h) => h.toInt(),
+      _ => Limits.notGoingAlertHoursDefault,
+    },
     lastHiddenAt: _date(d['lastHiddenAt']),
   );
 }

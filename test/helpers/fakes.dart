@@ -437,6 +437,13 @@ class FakeGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setNotGoingAlertHours(GroupId id, int hours) async {
+    updates.add('notGoingAlertHours $hours');
+    final g = groups[id.value];
+    if (g != null) setGroup(g.copyWith(notGoingAlertHours: hours));
+  }
+
+  @override
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) async =>
       'groups/${id.value}/theme/bg.jpg';
 
@@ -4020,6 +4027,7 @@ class FakeAdminRepository implements AdminRepository {
     bool? duesEnabled,
     bool? ledgerEnabled,
     bool? hidePastReminders,
+    int? notGoingAlertHours,
     String? photoPath,
   }) => _act(
     [
@@ -4038,6 +4046,7 @@ class FakeAdminRepository implements AdminRepository {
       if (duesEnabled != null) 'duesEnabled=$duesEnabled',
       if (ledgerEnabled != null) 'ledgerEnabled=$ledgerEnabled',
       if (hidePastReminders != null) 'hidePastReminders=$hidePastReminders',
+      if (notGoingAlertHours != null) 'notGoingAlertHours=$notGoingAlertHours',
       if (photoPath != null) 'photoPath=$photoPath',
     ].join(' '),
   );

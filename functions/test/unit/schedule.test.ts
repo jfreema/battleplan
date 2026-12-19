@@ -23,6 +23,7 @@ import { isWebsite, websiteOf } from '../../src/schedule/website.js';
 import { hasGameFields } from '../../src/schedule/event_type.js';
 import {
   audienceOf,
+  coachOrAdmin,
   cancelCardId,
   cancelNoteOf,
   cancelOptionsOf,
@@ -34,7 +35,11 @@ import {
   eventCreatedBody,
   eventNeedsFollowUp,
   eventView,
+  inNotGoingAlertWindow,
   locationLabel,
+  notGoingAlertHoursOf,
+  notGoingBody,
+  notGoingChange,
   startedBefore,
   nextReminderAtMs,
   quietChange,
@@ -630,6 +635,136 @@ describe('counts (SCHED-1, PLAYER-6)', () => {
     expect(rsvpCountChanged(r, { ...r, status: 'maybe' })).toBe(true);
     expect(rsvpCountChanged(undefined, r)).toBe(true);
     expect(rsvpCountChanged(r, undefined)).toBe(true);
+  });
+});
+
+describe("coaches hear when a player can't go (#197)", () => {
+  const HOUR = 3_600_000;
+  const start = Date.parse('2026-10-13T23:00:00Z'); // Tue, Oct 13, 6:00 PM in Chicago
+  const player = (status: string, extra: object = {}) => ({ participantType: 'player', participantId: 'sam', status, ...extra });
+
+  it('tells them of Not going whatever the answer was before, and of Going turned to Maybe', () => {
+    // The owner's case: Going, then Not going six hours before.
+    expect(notGoingChange(player('going'), player('not_going'))).toEqual({ from: 'going', to: 'not_going' });
+    expect(notGoingChange(player('maybe'), player('not_going'))).toEqual({ from: 'maybe', to: 'not_going' });
+    // No answer before counts too (the owner, 2026-12-18).
+    expect(notGoingChange(undefined, player('not_going'))).toEqual({ from: null, to: 'not_going' });
+    expect(notGoingChange(player('going'), player('maybe'))).toEqual({ from: 'going', to: 'maybe' });
+  });
+
+  it('tells them nothing of any other write', () => {
+    // A first Maybe, and Not going softened to Maybe.
+    expect(notGoingChange(undefined, player('maybe'))).toBeNull();
+    expect(notGoingChange(player('not_going'), player('maybe'))).toBeNull();
+    // Toward Going, and no change at all (a note, a moved event's start).
+    expect(notGoingChange(player('not_going'), player('going'))).toBeNull();
+    expect(notGoingChange(player('maybe'), player('going'))).toBeNull();
+    expect(notGoingChange(undefined, player('going'))).toBeNull();
+    expect(notGoingChange(player('not_going'), player('not_going', { note: 'Sick' }))).toBeNull();
+    expect(notGoingChange(player('maybe'), player('maybe', { eventStartAt: 1 }))).toBeNull();
+    // A cleared answer is no answer, not Not going.
+    expect(notGoingChange(player('going'), undefined)).toBeNull();
+    expect(notGoingChange(undefined, undefined)).toBeNull();
+  });
+
+  it("leaves out members' own answers: coaches and others on a team, everyone in a group", () => {
+    const own = (status: string) => ({ participantType: 'member', participantId: 'coach', status });
+    expect(notGoingChange(own('going'), own('not_going'))).toBeNull();
+    expect(notGoingChange(undefined, own('not_going'))).toBeNull();
+    expect(notGoingChange(own('going'), own('maybe'))).toBeNull();
+  });
+
+  it("reads the team's window, 24 hours unless its admins picked one of the choices", () => {
+    expect(notGoingAlertHoursOf(undefined)).toBe(24);
+    expect(notGoingAlertHoursOf({})).toBe(24);
+    for (const hours of [12, 24, 48, 0]) expect(notGoingAlertHoursOf({ notGoingAlertHours: hours })).toBe(hours);
+    for (const bad of [6, 72, -1, '12', null, true]) expect(notGoingAlertHoursOf({ notGoingAlertHours: bad })).toBe(24);
+  });
+
+  it('counts an answer inside the window, up to the start and not after', () => {
+    const e = view();
+    // Six hours before, the owner's case, and at the window's edge.
+    expect(inNotGoingAlertWindow(e, start - 6 * HOUR, 24)).toBe(true);
+    expect(inNotGoingAlertWindow(e, start - 24 * HOUR, 24)).toBe(true);
+    expect(inNotGoingAlertWindow(e, start - 24 * HOUR - 1, 24)).toBe(false);
+    expect(inNotGoingAlertWindow(e, start - 1, 24)).toBe(true);
+    // Started: changing answers then is taking attendance.
+    expect(inNotGoingAlertWindow(e, start, 24)).toBe(false);
+    expect(inNotGoingAlertWindow(e, start + HOUR, 24)).toBe(false);
+  });
+
+  it("goes by the hours the team's admins picked, and any time means any time before the start", () => {
+    const e = view();
+    expect(inNotGoingAlertWindow(e, start - 13 * HOUR, 12)).toBe(false);
+    expect(inNotGoingAlertWindow(e, start - 11 * HOUR, 12)).toBe(true);
+    expect(inNotGoingAlertWindow(e, start - 30 * HOUR, 48)).toBe(true);
+    expect(inNotGoingAlertWindow(e, start - 49 * HOUR, 48)).toBe(false);
+    expect(inNotGoingAlertWindow(e, start - 30 * 24 * HOUR, 0)).toBe(true);
+    expect(inNotGoingAlertWindow(e, start + 1, 0)).toBe(false);
+  });
+
+  it('never counts a canceled event, or one with no start', () => {
+    expect(inNotGoingAlertWindow(view({ canceled: true }), start - HOUR, 24)).toBe(false);
+    expect(inNotGoingAlertWindow(view({ canceled: true }), start - HOUR, 0)).toBe(false);
+    expect(inNotGoingAlertWindow(view({ startMs: 0 }), start - HOUR, 0)).toBe(false);
+  });
+
+  it("counts an all-day event through its first day, since it has no start time", () => {
+    const chicago = (date: string, time: string) => wallTimeToMs(date, time, CHI);
+    const tournament = view({ title: 'Tournament', allDay: true, startDate: '2026-10-17', startMs: chicago('2026-10-17', '00:00') });
+    // The evening before, and that morning, with the bus about to leave.
+    expect(inNotGoingAlertWindow(tournament, chicago('2026-10-16', '19:00'), 24)).toBe(true);
+    expect(inNotGoingAlertWindow(tournament, chicago('2026-10-17', '07:00'), 24)).toBe(true);
+    expect(inNotGoingAlertWindow(tournament, chicago('2026-10-17', '07:00'), 12)).toBe(true);
+    // Two days before is outside 24 hours, and the day after is too late.
+    expect(inNotGoingAlertWindow(tournament, chicago('2026-10-15', '19:00'), 24)).toBe(false);
+    expect(inNotGoingAlertWindow(tournament, chicago('2026-10-18', '07:00'), 0)).toBe(false);
+  });
+
+  it("words the line with the app's answers, and what the answer was before (NOTIF-5)", () => {
+    const e = view();
+    const sixBefore = start - 6 * HOUR;
+    expect(notGoingBody('Sam Rivera', { from: null, to: 'not_going' }, e, sixBefore)).toBe(
+      "Sam Rivera can't go: Practice today at 6:00 PM",
+    );
+    expect(notGoingBody('Sam Rivera', { from: 'going', to: 'not_going' }, e, sixBefore)).toBe(
+      "Sam Rivera changed from Going to Can't go: Practice today at 6:00 PM",
+    );
+    expect(notGoingBody('Sam Rivera', { from: 'maybe', to: 'not_going' }, e, sixBefore)).toBe(
+      "Sam Rivera changed from Maybe to Can't go: Practice today at 6:00 PM",
+    );
+    expect(notGoingBody('Sam Rivera', { from: 'going', to: 'maybe' }, e, sixBefore)).toBe(
+      'Sam Rivera changed from Going to Maybe: Practice today at 6:00 PM',
+    );
+  });
+
+  it("says the day as it is from when the answer was given, in the event's zone", () => {
+    const e = view();
+    expect(notGoingBody('Sam', { from: null, to: 'not_going' }, e, start - 20 * HOUR)).toBe(
+      "Sam can't go: Practice tomorrow at 6:00 PM",
+    );
+    expect(notGoingBody('Sam', { from: null, to: 'not_going' }, e, start - 5 * 24 * HOUR)).toBe(
+      "Sam can't go: Practice on Tue, Oct 13 at 6:00 PM",
+    );
+    const tournament = view({ title: 'Tournament', allDay: true, startDate: '2026-10-17', startMs: wallTimeToMs('2026-10-17', '00:00', CHI) });
+    expect(notGoingBody('Sam', { from: 'going', to: 'not_going' }, tournament, wallTimeToMs('2026-10-16', '19:00', CHI))).toBe(
+      "Sam changed from Going to Can't go: Tournament tomorrow",
+    );
+    // An answer with no name on it still says something.
+    expect(notGoingBody('  ', { from: null, to: 'not_going' }, e, start - HOUR)).toBe("A player can't go: Practice today at 6:00 PM");
+  });
+
+  it('is for the owner, the admins, and the coaches the admins made, nobody else', () => {
+    expect(coachOrAdmin({ role: 'owner' })).toBe(true);
+    expect(coachOrAdmin({ role: 'admin' })).toBe(true);
+    expect(coachOrAdmin({ role: 'member', coach: true })).toBe(true);
+    // An owner or admin who isn't marked a coach still runs the team.
+    expect(coachOrAdmin({ role: 'owner', coach: false })).toBe(true);
+    expect(coachOrAdmin({ role: 'admin', coach: false })).toBe(true);
+    expect(coachOrAdmin({ role: 'member' })).toBe(false);
+    expect(coachOrAdmin({ role: 'member', coach: false })).toBe(false);
+    expect(coachOrAdmin({ role: 'participant' })).toBe(false);
+    expect(coachOrAdmin({})).toBe(false);
   });
 });
 

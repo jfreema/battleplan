@@ -73,6 +73,7 @@ export const Limits = {
   opponentMax: 60,
   arriveMinutesMax: 240,
   rsvpNoteMax: 200,
+  notGoingAlertHoursDefault: 24,
   assignmentLabelMax: 40,
   assignmentsPerEventMax: 20,
   dueTitleMax: 60,
@@ -212,6 +213,9 @@ export const RETIRED_TEAM_COLORS = {
 
 export const REMINDER_OFFSETS_MINUTES = [15, 60, 120, 1440, 2880, 10080] as const;
 
+/** How close to an event's start a player's Can't go tells the team's coaches and admins (#197), in hours, as a team's admins pick it: 0 is any time before the start. */
+export const NOT_GOING_ALERT_HOURS = [12, 24, 48, 0] as const;
+
 /** The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script. */
 export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'] as const;
 
@@ -317,10 +321,10 @@ export type ReportStatus = (typeof reportStatusValues)[number];
 export const devicePlatformValues = ['ios', 'android', 'web'] as const;
 export type DevicePlatform = (typeof devicePlatformValues)[number];
 
-export const notifyKindValues = ['message', 'reply', 'addedToTeam', 'madeAdmin', 'guardianRequest', 'guardianApproved', 'playerAdded', 'contentReported', 'storageWarning', 'pollCreated', 'pollClosed', 'pollVoteReplaced', 'eventCreated', 'eventChanged', 'eventReminder', 'documentAdded', 'mention', 'announcement', 'directMessage'] as const;
+export const notifyKindValues = ['message', 'reply', 'addedToTeam', 'madeAdmin', 'guardianRequest', 'guardianApproved', 'playerAdded', 'contentReported', 'storageWarning', 'pollCreated', 'pollClosed', 'pollVoteReplaced', 'eventCreated', 'eventChanged', 'eventReminder', 'documentAdded', 'mention', 'announcement', 'directMessage', 'playerNotGoing'] as const;
 export type NotifyKind = (typeof notifyKindValues)[number];
 
-export const notificationPrefValues = ['messages', 'directMessages', 'replies', 'mentions', 'polls', 'eventsNew', 'eventsChanged', 'reminders', 'documents'] as const;
+export const notificationPrefValues = ['messages', 'directMessages', 'replies', 'mentions', 'polls', 'eventsNew', 'eventsChanged', 'reminders', 'documents', 'playerNotGoing'] as const;
 export type NotificationPref = (typeof notificationPrefValues)[number];
 
 export const notifyChannelValues = ['messages', 'replies', 'team', 'polls', 'events', 'documents'] as const;
@@ -391,6 +395,7 @@ export const NOTIFY_KINDS = {
   mention: { important: true, pref: 'mentions' as NotificationPref | null, center: true, channel: 'replies' as NotifyChannel },
   announcement: { important: true, pref: null as NotificationPref | null, center: true, channel: 'team' as NotifyChannel },
   directMessage: { important: true, pref: 'directMessages' as NotificationPref | null, center: false, channel: 'messages' as NotifyChannel },
+  playerNotGoing: { important: true, pref: 'playerNotGoing' as NotificationPref | null, center: true, channel: 'events' as NotifyChannel },
 } as const;
 
 /** The words a team's language filter masks (SAFE-7), from shared/strong_language.json. */

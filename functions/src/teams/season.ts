@@ -252,6 +252,8 @@ export async function copyTeamForSeason(
       ...(typeof old.ledgerEnabled === 'boolean' ? { ledgerEnabled: old.ledgerEnabled } : {}),
       // Hide past event reminders as the admins turned it (#190), if they did.
       ...(typeof old.hidePastReminders === 'boolean' ? { hidePastReminders: old.hidePastReminders } : {}),
+      // How close to an event a player's Can't go tells the coaches, as the admins picked it (#197), if they did.
+      ...(typeof old.notGoingAlertHours === 'number' ? { notGoingAlertHours: old.notGoingAlertHours } : {}),
       memberCount: uids.size,
       playerCount: comingPlayers.length,
       lastMessageAt: null,

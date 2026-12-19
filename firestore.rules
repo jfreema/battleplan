@@ -170,12 +170,14 @@ service cloud.firestore {
     function validPrefs(n) {
       return n is map
         && n.keys().hasOnly(['messages', 'directMessages', 'replies', 'mentions', 'polls',
-                             'eventsNew', 'eventsChanged', 'reminders', 'documents', 'events'])
+                             'eventsNew', 'eventsChanged', 'reminders', 'documents',
+                             'playerNotGoing', 'events'])
         && n.get('messages', true) is bool && n.get('directMessages', true) is bool
         && n.get('replies', true) is bool
         && n.get('mentions', true) is bool && n.get('polls', true) is bool
         && n.get('eventsNew', true) is bool && n.get('eventsChanged', true) is bool
         && n.get('reminders', true) is bool && n.get('documents', true) is bool
+        && n.get('playerNotGoing', true) is bool
         && n.get('events', true) is bool;
     }
 
@@ -223,7 +225,7 @@ service cloud.firestore {
         && onlyChanges(['name', 'nameLower', 'description', 'photoPath', 'color',
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
                         'newMemberNotificationLevel', 'duesEnabled', 'ledgerEnabled',
-                        'hidePastReminders', 'updatedAt'])
+                        'hidePastReminders', 'notGoingAlertHours', 'updatedAt'])
         && validGroup(incoming(), g)
         // New events start in the team's zone (SCHED-9), so it must be one.
         && (!('timeZone' in changed()) || zoneId(incoming().timeZone))
@@ -249,7 +251,15 @@ service cloud.firestore {
         && (!('ledgerEnabled' in changed()) || incoming().get('ledgerEnabled', null) is bool)
         // Hide past event reminders (#190): true or false, absent is on.
         // Top-level for the same reason; Functions act on the change.
-        && (!('hidePastReminders' in changed()) || incoming().get('hidePastReminders', null) is bool);
+        && (!('hidePastReminders' in changed()) || incoming().get('hidePastReminders', null) is bool)
+        // How close to an event's start a player's Can't go tells the
+        // coaches and admins (#197), in hours: 12, 24 or 48, or 0 for any
+        // time before the start; absent is 24. Top-level for the same
+        // reason; Functions read it when an answer is written. Keep the
+        // list in step with notGoingAlertHours in shared/constants.json
+        // (rules_lists.test.ts checks).
+        && (!('notGoingAlertHours' in changed())
+            || incoming().get('notGoingAlertHours', 24) in [12, 24, 48, 0]);
       // Created and deleted by Functions (createGroup, deleteGroup).
     }
 
