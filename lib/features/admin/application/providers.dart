@@ -256,6 +256,37 @@ class AdminReports extends _$AdminReports {
   }
 }
 
+/// ADMIN-14: every email that failed in the last 90 days, newest first,
+/// 30 at a time.
+@riverpod
+class AdminEmailProblems extends _$AdminEmailProblems {
+  @override
+  Future<AdminList<EmailFailure>> build() =>
+      _first(ref.watch(adminRepositoryProvider).emailFailures());
+
+  /// Appends the next page, as [AdminTeams.loadMore] does.
+  Future<void> loadMore() async {
+    final list = state.value;
+    if (list == null || list.reachedEnd || list.loadingMore) return;
+    state = AsyncData(list.copyWith(loadingMore: true));
+    try {
+      final page = await ref
+          .read(adminRepositoryProvider)
+          .emailFailures(after: list.next);
+      if (ref.mounted) state = AsyncData(list.append(page));
+    } on Object {
+      if (ref.mounted) state = AsyncData(list);
+      rethrow;
+    }
+  }
+}
+
+/// ADMIN-14: the one email problem a notification opened, or null when
+/// it's gone.
+@riverpod
+Future<EmailFailure?> adminEmailProblem(Ref ref, String id) =>
+    ref.watch(adminRepositoryProvider).emailFailure(id);
+
 /// ADMIN-6: the audit log matching [filter], newest first.
 @riverpod
 class AdminAudit extends _$AdminAudit {

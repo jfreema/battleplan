@@ -75,6 +75,8 @@ export interface DashboardTotals {
   messages: number;
   storageBytes: number;
   openReports: number;
+  /** Emails that failed in the last 7 days (ADMIN-14, #39). */
+  emailProblems: number;
   /** Emails so far today, of the day's budget, and where bulk ones stop (#47). */
   emailsToday: number;
   emailBudget: number;
@@ -106,7 +108,7 @@ export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch)
   const count = async (q: Query) => (await q.count().get()).data().count;
   const groups = db().collection(Collections.groups);
   const direct = groups.where('kind', '==', 'direct');
-  const [users, groupCount, newGroups, activeGroups, chats, newChats, activeChats, messages, openReports, storage, emails, places, versions] =
+  const [users, groupCount, newGroups, activeGroups, chats, newChats, activeChats, messages, openReports, emailProblems, storage, emails, places, versions] =
     await Promise.all([
       count(db().collection(Collections.users)),
       count(groups),
@@ -117,6 +119,7 @@ export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch)
       count(direct.where('lastMessageAt', '>=', weekAgo)),
       count(db().collection(Collections.messages).where('createdAt', '>=', weekAgo)),
       count(db().collection(Collections.reports).where('status', '==', 'open')),
+      count(db().collection(Collections.emailFailures).where('createdAt', '>=', weekAgo)),
       groups.aggregate({ bytes: AggregateField.sum('storageBytes') }).get(),
       emailsToday(new Date(now)),
       placeUseToday(fetcher, new Date(now)),
@@ -130,6 +133,7 @@ export async function dashboard(now = Date.now(), fetcher: typeof fetch = fetch)
     messages,
     storageBytes: storage.data().bytes ?? 0,
     openReports,
+    emailProblems,
     emailsToday: emails.sent,
     emailBudget: emails.budget,
     emailBulkLimit: emails.bulkLimit,

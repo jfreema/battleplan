@@ -90,6 +90,11 @@ async function seed() {
     await db.doc('groupDocuments/d1').set({ groupId: 'teamA', kind: 'file', name: 'Schedule.pdf', uploadedBy: 'alice' });
     await db.doc('reports/r1').set({ groupId: 'teamA', status: 'open', teamVisible: true, reporterId: 'bob', createdAt: ts('2026-10-01T00:00:00Z') });
     await db.doc('auditLogs/a1').set({ actorId: 'root', action: 'viewGroup', groupId: 'teamA', createdAt: ts('2026-10-01T00:00:00Z') });
+    await db.doc('emailFailures/f1').set({
+      kind: 'setup', to: 'pat@example.com', uid: 'bob', name: 'Bob', groupId: 'teamA', teamName: 'Thunder',
+      byUid: 'alice', byName: 'Alice', source: 'provider', code: '429', message: 'daily quota',
+      plain: "The day's email limit was reached.", createdAt: ts('2026-10-01T00:00:00Z'),
+    });
     await db.doc('config/app').set({ allowUserGroupCreation: true, maxGroupsCreatedPerUserPerDay: 5 });
     await db.doc('users/bob').set({
       displayName: 'Bob', displayNameLower: 'bob', photoPath: null, themeMode: 'system', notificationPrefs: {}, status: 'active',
@@ -301,6 +306,27 @@ describe('the audit log, reports, and settings (ADMIN-5 to ADMIN-7)', () => {
     await assertFails(as('alice').collection('auditLogs').limit(50).get());
     await assertFails(root().doc('auditLogs/a2').set({ actorId: 'root', action: 'x' }));
     await assertFails(root().doc('auditLogs/a1').delete());
+  });
+
+  it('lets only super admins read Email problems, a page at a time, and nobody write them (ADMIN-14)', async () => {
+    await assertSucceeds(root().doc('emailFailures/f1').get());
+    await assertSucceeds(root().collection('emailFailures').orderBy('createdAt', 'desc').limit(30).get());
+    // The Dashboard's tile is counted by the server; a page past the limit is refused.
+    await assertFails(root().collection('emailFailures').orderBy('createdAt', 'desc').get());
+    await assertFails(root().collection('emailFailures').orderBy('createdAt', 'desc').limit(101).get());
+    // Not the team's owner, whose team it's about, the person it was to, or a visitor.
+    for (const uid of ['alice', 'bob']) {
+      await assertFails(as(uid).doc('emailFailures/f1').get());
+      await assertFails(as(uid).collection('emailFailures').limit(30).get());
+      await assertFails(as(uid).collection('emailFailures').where('uid', '==', uid).limit(30).get());
+      await assertFails(as(uid).collection('emailFailures').where('groupId', '==', 'teamA').limit(30).get());
+    }
+    await assertFails(env.unauthenticatedContext().firestore().doc('emailFailures/f1').get());
+    // Functions write them: no client does, a super admin included.
+    await assertFails(root().doc('emailFailures/f2').set({ kind: 'setup', to: 'pat@example.com' }));
+    await assertFails(root().doc('emailFailures/f1').update({ plain: 'Fine' }));
+    await assertFails(root().doc('emailFailures/f1').delete());
+    await assertFails(as('alice').doc('emailFailures/f2').set({ kind: 'setup', to: 'pat@example.com' }));
   });
 
   it('lists reports from every team for super admins, bounded, and only their team for team admins', async () => {

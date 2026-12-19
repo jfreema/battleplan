@@ -398,6 +398,7 @@ void main() {
       ('/admin/teams', 'Teams'),
       ('/admin/users', 'Users'),
       ('/admin/reports', 'Reports'),
+      ('/admin/email-problems', 'Email problems'),
       ('/admin/audit', 'Audit log'),
       ('/admin/settings/versions', 'the minimum app versions'),
     ]) {

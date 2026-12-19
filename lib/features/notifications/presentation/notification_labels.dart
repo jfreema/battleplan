@@ -100,6 +100,7 @@ IconData notificationIcon(NotifyKind? kind) => switch (kind) {
   NotifyKind.mention => AppIcons.mention,
   NotifyKind.announcement => AppIcons.announcement,
   NotifyKind.directMessage => AppIcons.directMessage,
+  NotifyKind.emailFailed => AppIcons.email,
 };
 
 /// "now", "5m", "3h", "2d", then the date in the viewer's [zone] (SET-7):

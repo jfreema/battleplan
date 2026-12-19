@@ -668,6 +668,16 @@ GoRouter router(Ref ref) {
             builder: (_, _) =>
                 _AdminPanel(() => admin_panel.AdminReportsScreen()),
           ),
+          // Email problems (ADMIN-14, #39): every email that failed. A
+          // notification opens it at one failure, `?id=`.
+          GoRoute(
+            path: 'email-problems',
+            builder: (_, state) => _AdminPanel(
+              () => admin_panel.AdminEmailProblemsScreen(
+                focusId: state.uri.queryParameters['id'],
+              ),
+            ),
+          ),
           GoRoute(
             path: 'audit',
             builder: (_, state) => _AdminPanel(

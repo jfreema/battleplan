@@ -3,6 +3,7 @@
 import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/v2';
 import { emailTier, takeEmailSlot, type EmailKind } from './budget.js';
+import { recordEmailFailure, type EmailContext } from './failures.js';
 
 /** The Resend API key, in Secret Manager. Callables that send declare it. */
 export const resendApiKey = defineSecret('RESEND_API_KEY');
@@ -23,8 +24,16 @@ export interface Email {
  * go out, and this returns false, logging `email_budget_full`. On the
  * emulators (no key), it logs the email instead and counts nothing, so
  * flows can be tested locally without sending anything.
+ *
+ * An email that doesn't go out is a failure (ADMIN-14, #39): no room in
+ * the day's budget, the provider refusing it, or the request to the
+ * provider failing, which no longer throws to the caller. Each is kept for
+ * the Email problems page and told to the super admins in the app
+ * ([recordEmailFailure]), with [who] it was to, which team it was about
+ * and who caused it, as far as the caller knows. The emulators' logged
+ * emails aren't failures.
  */
-export async function sendEmail(email: Email, about: EmailKind): Promise<boolean> {
+export async function sendEmail(email: Email, about: EmailKind, who: EmailContext = {}): Promise<boolean> {
   let key = '';
   try {
     key = resendApiKey.value();
@@ -36,16 +45,32 @@ export async function sendEmail(email: Email, about: EmailKind): Promise<boolean
     return false;
   }
   if (!(await takeEmailSlot(about))) {
-    logger.warn('email_budget_full', { about, tier: emailTier(about) });
+    const tier = emailTier(about);
+    logger.warn('email_budget_full', { about, tier });
+    await recordEmailFailure(about, email.to, who, {
+      source: 'budget',
+      code: '',
+      message: `Today's email budget has no room left for ${tier} emails.`,
+    });
     return false;
   }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: FROM, reply_to: REPLY_TO, ...email }),
-  });
+  let res: Response;
+  try {
+    res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM, reply_to: REPLY_TO, ...email }),
+    });
+  } catch (e) {
+    // The network, most often. Caught here so that no caller has to.
+    logger.error('email_send_failed', { about, error: String(e) });
+    await recordEmailFailure(about, email.to, who, { source: 'network', code: '', message: String(e) });
+    return false;
+  }
   if (!res.ok) {
-    logger.error('email_send_failed', { status: res.status, about, body: (await res.text()).slice(0, 300) });
+    const body = (await res.text().catch(() => '')).slice(0, 300);
+    logger.error('email_send_failed', { status: res.status, about, body });
+    await recordEmailFailure(about, email.to, who, { source: 'provider', code: String(res.status), message: body });
     return false;
   }
   return true;

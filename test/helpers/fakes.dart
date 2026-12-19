@@ -3886,10 +3886,12 @@ class FakeAdminRepository implements AdminRepository {
     Map<String, AdminUserDetail>? userDetails,
     List<AdminReport>? reports,
     List<AuditEntry>? audit,
+    List<EmailFailure>? emailProblems,
     this._config = const AppConfig(),
     this.pageSize = 50,
     this.teamScan,
   }) : teams = teams ?? [],
+       emailProblems = emailProblems ?? [],
        teamDetails = teamDetails ?? {},
        users = users ?? [],
        userDetails = userDetails ?? {},
@@ -3903,6 +3905,13 @@ class FakeAdminRepository implements AdminRepository {
   final Map<String, AdminUserDetail> userDetails;
   final List<AdminReport> reports;
   final List<AuditEntry> audit;
+
+  /// Every email that failed (ADMIN-14), newest first; a page of them is
+  /// [emailFailurePageSize], whatever [pageSize] is.
+  final List<EmailFailure> emailProblems;
+
+  /// Set to keep Email problems loading until it's completed.
+  Completer<void>? emailProblemsGate;
   final int pageSize;
 
   /// Set to look through only this many teams per page when filtering by
@@ -4289,6 +4298,27 @@ class FakeAdminRepository implements AdminRepository {
       }),
       after,
     );
+  }
+
+  @override
+  Future<AdminPage<EmailFailure>> emailFailures({
+    PageCursor? after,
+    int limit = emailFailurePageSize,
+  }) async {
+    _read();
+    await emailProblemsGate?.future;
+    final start = after == null ? 0 : after.handle as int;
+    final end = (start + limit).clamp(0, emailProblems.length);
+    return (
+      items: emailProblems.sublist(start, end),
+      next: end < emailProblems.length ? PageCursor(end) : null,
+    );
+  }
+
+  @override
+  Future<EmailFailure?> emailFailure(String id) async {
+    _read();
+    return emailProblems.where((f) => f.id == id).firstOrNull;
   }
 
   AppConfig _config;

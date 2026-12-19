@@ -2,32 +2,14 @@
 // (SAFE-4) and the platform alerts for new accounts and teams (ADMIN-9).
 import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { auth, db } from '../shared/admin.js';
-import { Collections, Limits } from '../shared/constants.js';
+import { Limits } from '../shared/constants.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { sendEmail, type Email } from './service.js';
+import { superAdminAccounts } from './super_admin_accounts.js';
 
-/**
- * The super admins who hold the claim in Auth now and aren't disabled, by
- * their sign-in email. users.superAdmin only finds the candidates, as in
- * wouldLeaveNoSuperAdmin, so a stale flag never gets mail.
- */
+/** The sign-in emails of the super admins ([superAdminAccounts]) who have one. */
 export async function superAdminEmails(): Promise<string[]> {
-  const flagged = await db()
-    .collection(Collections.users)
-    .where('superAdmin', '==', true)
-    .select()
-    .limit(Limits.queryLimitMax)
-    .get();
-  const emails: string[] = [];
-  const ids = flagged.docs.map((d) => d.id);
-  for (let i = 0; i < ids.length; i += 100) {
-    const result = await auth().getUsers(ids.slice(i, i + 100).map((uid) => ({ uid })));
-    for (const u of result.users) {
-      if (u.customClaims?.superAdmin === true && !u.disabled && u.email) emails.push(u.email);
-    }
-  }
-  return emails;
+  return (await superAdminAccounts()).flatMap((a) => (a.email ? [a.email] : []));
 }
 
 /**

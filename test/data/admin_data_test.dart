@@ -45,6 +45,134 @@ void main() {
     );
   });
 
+  group('Email problems (ADMIN-14, #39)', () {
+    Future<void> put(String id, int minute, [Map<String, Object?>? more]) =>
+        db.doc('emailFailures/$id').set({
+          'kind': 'setup',
+          'to': 'pat@example.com',
+          'uid': 'pat',
+          'name': 'Pat Lee',
+          'groupId': 'g1',
+          'teamName': 'Thunder',
+          'byUid': 'sam',
+          'byName': 'Sam Rivera',
+          'source': 'provider',
+          'code': '429',
+          'message': 'daily quota',
+          'plain': "The day's email limit was reached.",
+          'createdAt': Timestamp.fromDate(
+            DateTime.utc(2026, 12, 19, 15, minute),
+          ),
+          ...?more,
+        });
+
+    test('reads them straight from emailFailures, newest first, a page at a '
+        'time', () async {
+      for (var i = 0; i < 5; i++) {
+        await put('f$i', i);
+      }
+      final first = await repo.emailFailures(limit: 2);
+      expect([for (final f in first.items) f.id], ['f4', 'f3']);
+      expect(first.next, isNotNull);
+      final second = await repo.emailFailures(limit: 2, after: first.next);
+      expect([for (final f in second.items) f.id], ['f2', 'f1']);
+      final last = await repo.emailFailures(limit: 2, after: second.next);
+      expect([for (final f in last.items) f.id], ['f0']);
+      // A short page is the last one.
+      expect(last.next, isNull);
+      // No callable: the rules let only super admins list them.
+      expect(functions.sent, isEmpty);
+    });
+
+    test('a page is 30 unless asked otherwise', () async {
+      for (var i = 0; i < 31; i++) {
+        await put('f${i.toString().padLeft(2, '0')}', i);
+      }
+      final page = await repo.emailFailures();
+      expect(page.items, hasLength(emailFailurePageSize));
+      expect(emailFailurePageSize, 30);
+      expect(page.next, isNotNull);
+    });
+
+    test(
+      'maps every field, and what its sender did not know to null',
+      () async {
+        await put('whole', 1);
+        await put('bare', 0, {
+          'kind': 'passwordReset',
+          'uid': null,
+          'name': null,
+          'groupId': null,
+          'teamName': '',
+          'byUid': null,
+          'byName': null,
+          'code': '',
+          'message': '',
+        });
+        final [whole, bare] = (await repo.emailFailures()).items;
+        expect(
+          whole,
+          EmailFailure(
+            id: 'whole',
+            kind: EmailFailureKind.setup,
+            to: 'pat@example.com',
+            uid: const UserId('pat'),
+            name: 'Pat Lee',
+            groupId: _g,
+            teamName: 'Thunder',
+            byUid: const UserId('sam'),
+            byName: 'Sam Rivera',
+            plain: "The day's email limit was reached.",
+            code: '429',
+            message: 'daily quota',
+            createdAt: DateTime.utc(2026, 12, 19, 15, 1).toLocal(),
+          ),
+        );
+        expect(bare.kind, EmailFailureKind.passwordReset);
+        expect([
+          bare.uid,
+          bare.name,
+          bare.groupId,
+          bare.teamName,
+          bare.byUid,
+        ], everyElement(isNull));
+        expect(bare.byName, isNull);
+        expect([bare.code, bare.message], ['', '']);
+      },
+    );
+
+    test('a kind this build does not know reads as other', () async {
+      await put('new', 0, {'kind': 'weeklyDigest'});
+      await put('none', 1, {'kind': null});
+      final items = (await repo.emailFailures()).items;
+      expect(
+        [for (final f in items) f.kind],
+        [EmailFailureKind.other, EmailFailureKind.other],
+      );
+      expect(EmailFailureKind.parse('invite'), EmailFailureKind.invite);
+      expect(EmailFailureKind.parse('other'), EmailFailureKind.other);
+    });
+
+    test('reads one by its id, or null when it is gone', () async {
+      await put('f1', 1);
+      expect((await repo.emailFailure('f1'))?.to, 'pat@example.com');
+      expect(await repo.emailFailure('gone'), isNull);
+    });
+
+    test('the dashboard counts the last 7 days of them', () async {
+      functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
+        'users': 1,
+        'emailProblems': 7,
+      };
+      expect((await repo.totals()).emailProblems, 7);
+      // A server from before it sends none.
+      functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
+        'users': 1,
+      };
+      expect((await repo.totals()).emailProblems, 0);
+    });
+  });
+
   test('reads the dashboard totals (ADMIN-2)', () async {
     functions.handlers['admin.dashboard'] = (_) => <Object?, Object?>{
       'users': 10,

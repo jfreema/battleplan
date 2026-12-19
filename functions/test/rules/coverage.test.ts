@@ -64,6 +64,7 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   ['notifications', 'n1_alice', 'uid', 'alice'],
   ['reports', 'r1', 'groupId', 'teamA'],
   ['auditLogs', 'a1', 'groupId', 'teamA'],
+  ['emailFailures', 'f1', 'groupId', 'teamA'],
   ['config', 'app', 'allowUserGroupCreation', 'true'],
   ['invites', 'K7XPM2QR', 'groupId', 'teamA'],
   ['rateLimits', 'alice_x', 'key', 'alice'],
@@ -167,6 +168,7 @@ async function seed(group: object = {}) {
     await db.doc('notifications/n1_alice').set({ uid: 'alice', groupId: 'teamA', read: false });
     await db.doc('reports/r1').set({ groupId: 'teamA', status: 'open', teamVisible: true, reporterId: 'bob' });
     await db.doc('auditLogs/a1').set({ groupId: 'teamA', action: 'viewGroup' });
+    await db.doc('emailFailures/f1').set({ groupId: 'teamA', kind: 'setup', to: 'pat@example.com' });
     await db.doc('config/app').set({ allowUserGroupCreation: true });
     await db.doc('invites/K7XPM2QR').set({ groupId: 'teamA', type: 'link' });
     await db.doc('rateLimits/alice_x').set({ key: 'alice', count: 1 });
@@ -432,6 +434,12 @@ describe('every role, spot checks the other files leave out', () => {
     await assertFails(as('alice').doc('ops/signupBursts').get());
     await assertFails(as('alice').doc('ops/signupBursts').set({ recent: [], alertedAt: 0 }));
     await assertFails(anon().doc('ops/signupBursts').get());
+    // The hour's count of failed emails (ADMIN-14, #39): Functions only.
+    await assertFails(root().doc('ops/emailFailureAlerts').get());
+    await assertFails(as('alice').doc('ops/emailFailureAlerts').get());
+    await assertFails(as('alice').doc('ops/emailFailureAlerts').set({ windowStart: 0, count: 0 }));
+    await assertFails(root().doc('ops/emailFailureAlerts').set({ windowStart: 0, count: 0 }));
+    await assertFails(anon().doc('ops/emailFailureAlerts').get());
     // Where the nightly storage recount stopped, and notifications waiting
     // for a retry, with each one's progress (#41): Functions only.
     await assertFails(root().doc('ops/storageRecount').get());

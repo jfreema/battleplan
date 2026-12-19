@@ -792,7 +792,12 @@ export async function addMembersByEmail(
         result.invitedPeople.push(person);
         // Setup emails are essential (#47): they use the room bulk email
         // leaves. Still added when it's gone, to resend tomorrow.
-        const sent = await sendSetupEmail(person.email, teamName, actor.name).catch(() => false);
+        const sent = await sendSetupEmail(person.email, teamName, actor.name, {
+          uid: user.uid,
+          name: user.displayName,
+          groupId,
+          byUid: actor.uid,
+        }).catch(() => false);
         if (!sent) {
           result.emailFailed.push(person.email);
           if ((await emailRoom('essential').catch(() => 1)) < 1) result.emailLimited.push(person.email);
@@ -800,7 +805,14 @@ export async function addMembersByEmail(
       } else {
         // An added account joins when it first signs in (clearPendingMemberships).
         await postSystemMessage(groupId, 'joined', joinedLine(user.displayName), user.uid);
-        await sendEmail(addedToTeamEmail(entry.email, teamName, actor.name, teamUrl(groupId)), 'addedToTeam');
+        await sendEmail(addedToTeamEmail(entry.email, teamName, actor.name, teamUrl(groupId)), 'addedToTeam', {
+          uid: user.uid,
+          name: user.displayName,
+          groupId,
+          teamName,
+          byUid: actor.uid,
+          byName: actor.name,
+        });
         result.added++;
         result.addedPeople.push(person);
       }

@@ -30,6 +30,7 @@ enum AdminSection {
   teams('/admin/teams'),
   users('/admin/users'),
   reports('/admin/reports'),
+  emailProblems('/admin/email-problems'),
   audit('/admin/audit'),
   themes('/admin/themes'),
   dues('/admin/dues-tags'),
@@ -69,6 +70,7 @@ class AdminScaffold extends StatelessWidget {
     AdminSection.teams => AppIcons.group,
     AdminSection.users => AppIcons.person,
     AdminSection.reports => AppIcons.report,
+    AdminSection.emailProblems => AppIcons.email,
     AdminSection.audit => AppIcons.history,
     AdminSection.themes => AppIcons.colorScheme,
     AdminSection.dues => AppIcons.payments,
@@ -133,6 +135,9 @@ class AdminScaffold extends StatelessWidget {
         body: Row(
           children: [
             NavigationRail(
+              // Ten sections are taller than a short window (720 px): the
+              // rail scrolls there instead of overflowing.
+              scrollable: true,
               selectedIndex: section.index,
               labelType: NavigationRailLabelType.all,
               onDestinationSelected: (i) => open(AdminSection.values[i]),
@@ -201,6 +206,7 @@ String adminSectionLabel(AppLocalizations l10n, AdminSection s) => switch (s) {
   AdminSection.teams => l10n.adminTeams,
   AdminSection.users => l10n.adminUsers,
   AdminSection.reports => l10n.reportsTitle,
+  AdminSection.emailProblems => l10n.adminEmailProblems,
   AdminSection.audit => l10n.adminAuditLog,
   AdminSection.themes => l10n.adminThemes,
   AdminSection.dues => l10n.adminDueTags,

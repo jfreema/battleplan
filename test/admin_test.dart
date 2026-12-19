@@ -524,7 +524,12 @@ void main() {
       final messages = FakeMessageRepository();
       await openTeam(tester, messageRepo: messages);
       final pills = find.text('Buy cheap pills here');
-      await tester.scrollUntilVisible(pills, 200);
+      // The page's own list: the rail beside it can scroll too (#39).
+      await tester.scrollUntilVisible(
+        pills,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(pills, findsOneWidget);
       expect(find.text('2 photos'), findsOneWidget);
 

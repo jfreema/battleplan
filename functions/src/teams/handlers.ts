@@ -576,6 +576,12 @@ export const resendSetupEmail = onCall({ secrets: [resendApiKey] }, async (reque
     target.get('email') as string,
     group.get('name') as string,
     (actor.get('displayName') as string | undefined) ?? 'A team admin',
+    {
+      uid: input.uid,
+      name: (target.get('displayName') as string | undefined) ?? null,
+      groupId: input.groupId,
+      byUid: uid,
+    },
   );
   // Most often the day's email limit: the app says to try again tomorrow.
   if (!sent) throw new HttpsError('resource-exhausted', 'email-not-sent');

@@ -19,7 +19,9 @@ mixin _$AdminTotals {
  int get newTeams;/// Teams with a message in the last 7 days.
  int get activeTeams;/// Messages sent in the last 7 days.
  int get messages;/// Bytes stored across every team.
- int get storageBytes; int get openReports;/// Emails so far today (UTC), of the day's budget, and where bulk
+ int get storageBytes; int get openReports;/// Emails that failed in the last 7 days (ADMIN-14, #39); 0 from a
+/// server before it.
+ int get emailProblems;/// Emails so far today (UTC), of the day's budget, and where bulk
 /// emails (invites, "added to team" notes, RSVP emails) stop (#47).
  int get emailsToday; int get emailBudget; int get emailBulkLimit;/// Today's address lookups at Google (#165), counted by the server,
 /// and the day's most; 0 from a server before #166. A day here is
@@ -42,20 +44,20 @@ $AdminTotalsCopyWith<AdminTotals> get copyWith => _$AdminTotalsCopyWithImpl<Admi
 @override
 bool operator ==(Object other) {
   final _this = this as AdminTotals;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTotals&&(identical(other.users, _this.users) || other.users == _this.users)&&(identical(other.teams, _this.teams) || other.teams == _this.teams)&&(identical(other.newTeams, _this.newTeams) || other.newTeams == _this.newTeams)&&(identical(other.activeTeams, _this.activeTeams) || other.activeTeams == _this.activeTeams)&&(identical(other.messages, _this.messages) || other.messages == _this.messages)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.openReports, _this.openReports) || other.openReports == _this.openReports)&&(identical(other.emailsToday, _this.emailsToday) || other.emailsToday == _this.emailsToday)&&(identical(other.emailBudget, _this.emailBudget) || other.emailBudget == _this.emailBudget)&&(identical(other.emailBulkLimit, _this.emailBulkLimit) || other.emailBulkLimit == _this.emailBulkLimit)&&(identical(other.placeLookups, _this.placeLookups) || other.placeLookups == _this.placeLookups)&&(identical(other.placeLookupsMax, _this.placeLookupsMax) || other.placeLookupsMax == _this.placeLookupsMax)&&(identical(other.placeSearches, _this.placeSearches) || other.placeSearches == _this.placeSearches)&&(identical(other.placeSearchesMax, _this.placeSearchesMax) || other.placeSearchesMax == _this.placeSearchesMax)&&const DeepCollectionEquality().equals(other.versions, _this.versions));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTotals&&(identical(other.users, _this.users) || other.users == _this.users)&&(identical(other.teams, _this.teams) || other.teams == _this.teams)&&(identical(other.newTeams, _this.newTeams) || other.newTeams == _this.newTeams)&&(identical(other.activeTeams, _this.activeTeams) || other.activeTeams == _this.activeTeams)&&(identical(other.messages, _this.messages) || other.messages == _this.messages)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.openReports, _this.openReports) || other.openReports == _this.openReports)&&(identical(other.emailProblems, _this.emailProblems) || other.emailProblems == _this.emailProblems)&&(identical(other.emailsToday, _this.emailsToday) || other.emailsToday == _this.emailsToday)&&(identical(other.emailBudget, _this.emailBudget) || other.emailBudget == _this.emailBudget)&&(identical(other.emailBulkLimit, _this.emailBulkLimit) || other.emailBulkLimit == _this.emailBulkLimit)&&(identical(other.placeLookups, _this.placeLookups) || other.placeLookups == _this.placeLookups)&&(identical(other.placeLookupsMax, _this.placeLookupsMax) || other.placeLookupsMax == _this.placeLookupsMax)&&(identical(other.placeSearches, _this.placeSearches) || other.placeSearches == _this.placeSearches)&&(identical(other.placeSearchesMax, _this.placeSearchesMax) || other.placeSearchesMax == _this.placeSearchesMax)&&const DeepCollectionEquality().equals(other.versions, _this.versions));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminTotals;
-  return Object.hash(runtimeType,_this.users,_this.teams,_this.newTeams,_this.activeTeams,_this.messages,_this.storageBytes,_this.openReports,_this.emailsToday,_this.emailBudget,_this.emailBulkLimit,_this.placeLookups,_this.placeLookupsMax,_this.placeSearches,_this.placeSearchesMax,const DeepCollectionEquality().hash(_this.versions));
+  return Object.hash(runtimeType,_this.users,_this.teams,_this.newTeams,_this.activeTeams,_this.messages,_this.storageBytes,_this.openReports,_this.emailProblems,_this.emailsToday,_this.emailBudget,_this.emailBulkLimit,_this.placeLookups,_this.placeLookupsMax,_this.placeSearches,_this.placeSearchesMax,const DeepCollectionEquality().hash(_this.versions));
 }
 
 @override
 String toString() {
   final _this = this as AdminTotals;
-  return 'AdminTotals(users: ${_this.users}, teams: ${_this.teams}, newTeams: ${_this.newTeams}, activeTeams: ${_this.activeTeams}, messages: ${_this.messages}, storageBytes: ${_this.storageBytes}, openReports: ${_this.openReports}, emailsToday: ${_this.emailsToday}, emailBudget: ${_this.emailBudget}, emailBulkLimit: ${_this.emailBulkLimit}, placeLookups: ${_this.placeLookups}, placeLookupsMax: ${_this.placeLookupsMax}, placeSearches: ${_this.placeSearches}, placeSearchesMax: ${_this.placeSearchesMax}, versions: ${_this.versions})';
+  return 'AdminTotals(users: ${_this.users}, teams: ${_this.teams}, newTeams: ${_this.newTeams}, activeTeams: ${_this.activeTeams}, messages: ${_this.messages}, storageBytes: ${_this.storageBytes}, openReports: ${_this.openReports}, emailProblems: ${_this.emailProblems}, emailsToday: ${_this.emailsToday}, emailBudget: ${_this.emailBudget}, emailBulkLimit: ${_this.emailBulkLimit}, placeLookups: ${_this.placeLookups}, placeLookupsMax: ${_this.placeLookupsMax}, placeSearches: ${_this.placeSearches}, placeSearchesMax: ${_this.placeSearchesMax}, versions: ${_this.versions})';
 }
 
 
@@ -66,7 +68,7 @@ abstract mixin class $AdminTotalsCopyWith<$Res>  {
   factory $AdminTotalsCopyWith(AdminTotals value, $Res Function(AdminTotals) _then) = _$AdminTotalsCopyWithImpl;
 @useResult
 $Res call({
- int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailsToday, int emailBudget, int emailBulkLimit, int placeLookups, int placeLookupsMax, int? placeSearches, int placeSearchesMax, List<AdminVersionCount>? versions
+ int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailProblems, int emailsToday, int emailBudget, int emailBulkLimit, int placeLookups, int placeLookupsMax, int? placeSearches, int placeSearchesMax, List<AdminVersionCount>? versions
 });
 
 
@@ -83,7 +85,7 @@ class _$AdminTotalsCopyWithImpl<$Res>
 
 /// Create a copy of AdminTotals
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,Object? placeLookups = null,Object? placeLookupsMax = null,Object? placeSearches = freezed,Object? placeSearchesMax = null,Object? versions = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailProblems = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,Object? placeLookups = null,Object? placeLookupsMax = null,Object? placeSearches = freezed,Object? placeSearchesMax = null,Object? versions = freezed,}) {
   return _then(AdminTotals(
 users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
 as int,teams: null == teams ? _self.teams : teams // ignore: cast_nullable_to_non_nullable
@@ -92,6 +94,7 @@ as int,activeTeams: null == activeTeams ? _self.activeTeams : activeTeams // ign
 as int,messages: null == messages ? _self.messages : messages // ignore: cast_nullable_to_non_nullable
 as int,storageBytes: null == storageBytes ? _self.storageBytes : storageBytes // ignore: cast_nullable_to_non_nullable
 as int,openReports: null == openReports ? _self.openReports : openReports // ignore: cast_nullable_to_non_nullable
+as int,emailProblems: null == emailProblems ? _self.emailProblems : emailProblems // ignore: cast_nullable_to_non_nullable
 as int,emailsToday: null == emailsToday ? _self.emailsToday : emailsToday // ignore: cast_nullable_to_non_nullable
 as int,emailBudget: null == emailBudget ? _self.emailBudget : emailBudget // ignore: cast_nullable_to_non_nullable
 as int,emailBulkLimit: null == emailBulkLimit ? _self.emailBulkLimit : emailBulkLimit // ignore: cast_nullable_to_non_nullable
@@ -185,10 +188,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax,  List<AdminVersionCount>? versions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailProblems,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax,  List<AdminVersionCount>? versions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminTotals() when $default != null:
-return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax,_that.versions);case _:
+return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailProblems,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax,_that.versions);case _:
   return orElse();
 
 }
@@ -206,10 +209,10 @@ return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax,  List<AdminVersionCount>? versions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailProblems,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax,  List<AdminVersionCount>? versions)  $default,) {final _that = this;
 switch (_that) {
 case _AdminTotals():
-return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax,_that.versions);case _:
+return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailProblems,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax,_that.versions);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -226,10 +229,10 @@ return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax,  List<AdminVersionCount>? versions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int users,  int teams,  int newTeams,  int activeTeams,  int messages,  int storageBytes,  int openReports,  int emailProblems,  int emailsToday,  int emailBudget,  int emailBulkLimit,  int placeLookups,  int placeLookupsMax,  int? placeSearches,  int placeSearchesMax,  List<AdminVersionCount>? versions)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminTotals() when $default != null:
-return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax,_that.versions);case _:
+return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.messages,_that.storageBytes,_that.openReports,_that.emailProblems,_that.emailsToday,_that.emailBudget,_that.emailBulkLimit,_that.placeLookups,_that.placeLookupsMax,_that.placeSearches,_that.placeSearchesMax,_that.versions);case _:
   return null;
 
 }
@@ -241,7 +244,7 @@ return $default(_that.users,_that.teams,_that.newTeams,_that.activeTeams,_that.m
 
 
 class _AdminTotals implements AdminTotals {
-  const _AdminTotals({this.users = 0, this.teams = 0, this.newTeams = 0, this.activeTeams = 0, this.messages = 0, this.storageBytes = 0, this.openReports = 0, this.emailsToday = 0, this.emailBudget = 0, this.emailBulkLimit = 0, this.placeLookups = 0, this.placeLookupsMax = 0, this.placeSearches, this.placeSearchesMax = 0,  List<AdminVersionCount>? versions}): _versions = versions;
+  const _AdminTotals({this.users = 0, this.teams = 0, this.newTeams = 0, this.activeTeams = 0, this.messages = 0, this.storageBytes = 0, this.openReports = 0, this.emailProblems = 0, this.emailsToday = 0, this.emailBudget = 0, this.emailBulkLimit = 0, this.placeLookups = 0, this.placeLookupsMax = 0, this.placeSearches, this.placeSearchesMax = 0,  List<AdminVersionCount>? versions}): _versions = versions;
   
 
 @override@JsonKey() final  int users;
@@ -255,6 +258,9 @@ class _AdminTotals implements AdminTotals {
 /// Bytes stored across every team.
 @override@JsonKey() final  int storageBytes;
 @override@JsonKey() final  int openReports;
+/// Emails that failed in the last 7 days (ADMIN-14, #39); 0 from a
+/// server before it.
+@override@JsonKey() final  int emailProblems;
 /// Emails so far today (UTC), of the day's budget, and where bulk
 /// emails (invites, "added to team" notes, RSVP emails) stop (#47).
 @override@JsonKey() final  int emailsToday;
@@ -296,18 +302,18 @@ _$AdminTotalsCopyWith<_AdminTotals> get copyWith => __$AdminTotalsCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTotals&&(identical(other.users, users) || other.users == users)&&(identical(other.teams, teams) || other.teams == teams)&&(identical(other.newTeams, newTeams) || other.newTeams == newTeams)&&(identical(other.activeTeams, activeTeams) || other.activeTeams == activeTeams)&&(identical(other.messages, messages) || other.messages == messages)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.openReports, openReports) || other.openReports == openReports)&&(identical(other.emailsToday, emailsToday) || other.emailsToday == emailsToday)&&(identical(other.emailBudget, emailBudget) || other.emailBudget == emailBudget)&&(identical(other.emailBulkLimit, emailBulkLimit) || other.emailBulkLimit == emailBulkLimit)&&(identical(other.placeLookups, placeLookups) || other.placeLookups == placeLookups)&&(identical(other.placeLookupsMax, placeLookupsMax) || other.placeLookupsMax == placeLookupsMax)&&(identical(other.placeSearches, placeSearches) || other.placeSearches == placeSearches)&&(identical(other.placeSearchesMax, placeSearchesMax) || other.placeSearchesMax == placeSearchesMax)&&const DeepCollectionEquality().equals(other.versions, _versions));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTotals&&(identical(other.users, users) || other.users == users)&&(identical(other.teams, teams) || other.teams == teams)&&(identical(other.newTeams, newTeams) || other.newTeams == newTeams)&&(identical(other.activeTeams, activeTeams) || other.activeTeams == activeTeams)&&(identical(other.messages, messages) || other.messages == messages)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.openReports, openReports) || other.openReports == openReports)&&(identical(other.emailProblems, emailProblems) || other.emailProblems == emailProblems)&&(identical(other.emailsToday, emailsToday) || other.emailsToday == emailsToday)&&(identical(other.emailBudget, emailBudget) || other.emailBudget == emailBudget)&&(identical(other.emailBulkLimit, emailBulkLimit) || other.emailBulkLimit == emailBulkLimit)&&(identical(other.placeLookups, placeLookups) || other.placeLookups == placeLookups)&&(identical(other.placeLookupsMax, placeLookupsMax) || other.placeLookupsMax == placeLookupsMax)&&(identical(other.placeSearches, placeSearches) || other.placeSearches == placeSearches)&&(identical(other.placeSearchesMax, placeSearchesMax) || other.placeSearchesMax == placeSearchesMax)&&const DeepCollectionEquality().equals(other.versions, _versions));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,users,teams,newTeams,activeTeams,messages,storageBytes,openReports,emailsToday,emailBudget,emailBulkLimit,placeLookups,placeLookupsMax,placeSearches,placeSearchesMax,const DeepCollectionEquality().hash(_versions));
+    return Object.hash(runtimeType,users,teams,newTeams,activeTeams,messages,storageBytes,openReports,emailProblems,emailsToday,emailBudget,emailBulkLimit,placeLookups,placeLookupsMax,placeSearches,placeSearchesMax,const DeepCollectionEquality().hash(_versions));
 }
 
 @override
 String toString() {
-    return 'AdminTotals(users: $users, teams: $teams, newTeams: $newTeams, activeTeams: $activeTeams, messages: $messages, storageBytes: $storageBytes, openReports: $openReports, emailsToday: $emailsToday, emailBudget: $emailBudget, emailBulkLimit: $emailBulkLimit, placeLookups: $placeLookups, placeLookupsMax: $placeLookupsMax, placeSearches: $placeSearches, placeSearchesMax: $placeSearchesMax, versions: $versions)';
+    return 'AdminTotals(users: $users, teams: $teams, newTeams: $newTeams, activeTeams: $activeTeams, messages: $messages, storageBytes: $storageBytes, openReports: $openReports, emailProblems: $emailProblems, emailsToday: $emailsToday, emailBudget: $emailBudget, emailBulkLimit: $emailBulkLimit, placeLookups: $placeLookups, placeLookupsMax: $placeLookupsMax, placeSearches: $placeSearches, placeSearchesMax: $placeSearchesMax, versions: $versions)';
 }
 
 
@@ -318,7 +324,7 @@ abstract mixin class _$AdminTotalsCopyWith<$Res> implements $AdminTotalsCopyWith
   factory _$AdminTotalsCopyWith(_AdminTotals value, $Res Function(_AdminTotals) _then) = __$AdminTotalsCopyWithImpl;
 @override @useResult
 $Res call({
- int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailsToday, int emailBudget, int emailBulkLimit, int placeLookups, int placeLookupsMax, int? placeSearches, int placeSearchesMax, List<AdminVersionCount>? versions
+ int users, int teams, int newTeams, int activeTeams, int messages, int storageBytes, int openReports, int emailProblems, int emailsToday, int emailBudget, int emailBulkLimit, int placeLookups, int placeLookupsMax, int? placeSearches, int placeSearchesMax, List<AdminVersionCount>? versions
 });
 
 
@@ -335,7 +341,7 @@ class __$AdminTotalsCopyWithImpl<$Res>
 
 /// Create a copy of AdminTotals
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,Object? placeLookups = null,Object? placeLookupsMax = null,Object? placeSearches = freezed,Object? placeSearchesMax = null,Object? versions = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? users = null,Object? teams = null,Object? newTeams = null,Object? activeTeams = null,Object? messages = null,Object? storageBytes = null,Object? openReports = null,Object? emailProblems = null,Object? emailsToday = null,Object? emailBudget = null,Object? emailBulkLimit = null,Object? placeLookups = null,Object? placeLookupsMax = null,Object? placeSearches = freezed,Object? placeSearchesMax = null,Object? versions = freezed,}) {
   return _then(_AdminTotals(
 users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
 as int,teams: null == teams ? _self.teams : teams // ignore: cast_nullable_to_non_nullable
@@ -344,6 +350,7 @@ as int,activeTeams: null == activeTeams ? _self.activeTeams : activeTeams // ign
 as int,messages: null == messages ? _self.messages : messages // ignore: cast_nullable_to_non_nullable
 as int,storageBytes: null == storageBytes ? _self.storageBytes : storageBytes // ignore: cast_nullable_to_non_nullable
 as int,openReports: null == openReports ? _self.openReports : openReports // ignore: cast_nullable_to_non_nullable
+as int,emailProblems: null == emailProblems ? _self.emailProblems : emailProblems // ignore: cast_nullable_to_non_nullable
 as int,emailsToday: null == emailsToday ? _self.emailsToday : emailsToday // ignore: cast_nullable_to_non_nullable
 as int,emailBudget: null == emailBudget ? _self.emailBudget : emailBudget // ignore: cast_nullable_to_non_nullable
 as int,emailBulkLimit: null == emailBulkLimit ? _self.emailBulkLimit : emailBulkLimit // ignore: cast_nullable_to_non_nullable
@@ -4164,6 +4171,318 @@ as String,targetId: null == targetId ? _self.targetId : targetId // ignore: cast
 as String,before: freezed == before ? _self._before : before // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,after: freezed == after ? _self._after : after // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$EmailFailure {
+
+ String get id; EmailFailureKind get kind;/// The address it was to.
+ String get to;/// The person it was to, when they have an account.
+ UserId? get uid; String? get name; GroupId? get groupId; String? get teamName;/// Who caused it: the admin who added someone, whoever sent an invite.
+ UserId? get byUid; String? get byName;/// The error in plain words: "The day's email limit was reached."
+ String get plain;/// The provider's HTTP status or Firebase's code, '' when there's none.
+ String get code;/// The raw error message, cut to 300 characters.
+ String get message; DateTime? get createdAt;
+/// Create a copy of EmailFailure
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EmailFailureCopyWith<EmailFailure> get copyWith => _$EmailFailureCopyWithImpl<EmailFailure>(this as EmailFailure, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as EmailFailure;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EmailFailure&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.to, _this.to) || other.to == _this.to)&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.teamName, _this.teamName) || other.teamName == _this.teamName)&&(identical(other.byUid, _this.byUid) || other.byUid == _this.byUid)&&(identical(other.byName, _this.byName) || other.byName == _this.byName)&&(identical(other.plain, _this.plain) || other.plain == _this.plain)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as EmailFailure;
+  return Object.hash(runtimeType,_this.id,_this.kind,_this.to,_this.uid,_this.name,_this.groupId,_this.teamName,_this.byUid,_this.byName,_this.plain,_this.code,_this.message,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as EmailFailure;
+  return 'EmailFailure(id: ${_this.id}, kind: ${_this.kind}, to: ${_this.to}, uid: ${_this.uid}, name: ${_this.name}, groupId: ${_this.groupId}, teamName: ${_this.teamName}, byUid: ${_this.byUid}, byName: ${_this.byName}, plain: ${_this.plain}, code: ${_this.code}, message: ${_this.message}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EmailFailureCopyWith<$Res>  {
+  factory $EmailFailureCopyWith(EmailFailure value, $Res Function(EmailFailure) _then) = _$EmailFailureCopyWithImpl;
+@useResult
+$Res call({
+ String id, EmailFailureKind kind, String to, UserId? uid, String? name, GroupId? groupId, String? teamName, UserId? byUid, String? byName, String plain, String code, String message, DateTime? createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$EmailFailureCopyWithImpl<$Res>
+    implements $EmailFailureCopyWith<$Res> {
+  _$EmailFailureCopyWithImpl(this._self, this._then);
+
+  final EmailFailure _self;
+  final $Res Function(EmailFailure) _then;
+
+/// Create a copy of EmailFailure
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? to = null,Object? uid = freezed,Object? name = freezed,Object? groupId = freezed,Object? teamName = freezed,Object? byUid = freezed,Object? byName = freezed,Object? plain = null,Object? code = null,Object? message = null,Object? createdAt = freezed,}) {
+  return _then(EmailFailure(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as EmailFailureKind,to: null == to ? _self.to : to // ignore: cast_nullable_to_non_nullable
+as String,uid: freezed == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
+as UserId?,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String?,groupId: freezed == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as GroupId?,teamName: freezed == teamName ? _self.teamName : teamName // ignore: cast_nullable_to_non_nullable
+as String?,byUid: freezed == byUid ? _self.byUid : byUid // ignore: cast_nullable_to_non_nullable
+as UserId?,byName: freezed == byName ? _self.byName : byName // ignore: cast_nullable_to_non_nullable
+as String?,plain: null == plain ? _self.plain : plain // ignore: cast_nullable_to_non_nullable
+as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [EmailFailure].
+extension EmailFailurePatterns on EmailFailure {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _EmailFailure value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _EmailFailure() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _EmailFailure value)  $default,){
+final _that = this;
+switch (_that) {
+case _EmailFailure():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _EmailFailure value)?  $default,){
+final _that = this;
+switch (_that) {
+case _EmailFailure() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  EmailFailureKind kind,  String to,  UserId? uid,  String? name,  GroupId? groupId,  String? teamName,  UserId? byUid,  String? byName,  String plain,  String code,  String message,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _EmailFailure() when $default != null:
+return $default(_that.id,_that.kind,_that.to,_that.uid,_that.name,_that.groupId,_that.teamName,_that.byUid,_that.byName,_that.plain,_that.code,_that.message,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  EmailFailureKind kind,  String to,  UserId? uid,  String? name,  GroupId? groupId,  String? teamName,  UserId? byUid,  String? byName,  String plain,  String code,  String message,  DateTime? createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _EmailFailure():
+return $default(_that.id,_that.kind,_that.to,_that.uid,_that.name,_that.groupId,_that.teamName,_that.byUid,_that.byName,_that.plain,_that.code,_that.message,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  EmailFailureKind kind,  String to,  UserId? uid,  String? name,  GroupId? groupId,  String? teamName,  UserId? byUid,  String? byName,  String plain,  String code,  String message,  DateTime? createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _EmailFailure() when $default != null:
+return $default(_that.id,_that.kind,_that.to,_that.uid,_that.name,_that.groupId,_that.teamName,_that.byUid,_that.byName,_that.plain,_that.code,_that.message,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _EmailFailure implements EmailFailure {
+  const _EmailFailure({required this.id, required this.kind, required this.to, this.uid, this.name, this.groupId, this.teamName, this.byUid, this.byName, this.plain = '', this.code = '', this.message = '', this.createdAt});
+  
+
+@override final  String id;
+@override final  EmailFailureKind kind;
+/// The address it was to.
+@override final  String to;
+/// The person it was to, when they have an account.
+@override final  UserId? uid;
+@override final  String? name;
+@override final  GroupId? groupId;
+@override final  String? teamName;
+/// Who caused it: the admin who added someone, whoever sent an invite.
+@override final  UserId? byUid;
+@override final  String? byName;
+/// The error in plain words: "The day's email limit was reached."
+@override@JsonKey() final  String plain;
+/// The provider's HTTP status or Firebase's code, '' when there's none.
+@override@JsonKey() final  String code;
+/// The raw error message, cut to 300 characters.
+@override@JsonKey() final  String message;
+@override final  DateTime? createdAt;
+
+/// Create a copy of EmailFailure
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$EmailFailureCopyWith<_EmailFailure> get copyWith => __$EmailFailureCopyWithImpl<_EmailFailure>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EmailFailure&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.to, to) || other.to == to)&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.name, name) || other.name == name)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.teamName, teamName) || other.teamName == teamName)&&(identical(other.byUid, byUid) || other.byUid == byUid)&&(identical(other.byName, byName) || other.byName == byName)&&(identical(other.plain, plain) || other.plain == plain)&&(identical(other.code, code) || other.code == code)&&(identical(other.message, message) || other.message == message)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,kind,to,uid,name,groupId,teamName,byUid,byName,plain,code,message,createdAt);
+}
+
+@override
+String toString() {
+    return 'EmailFailure(id: $id, kind: $kind, to: $to, uid: $uid, name: $name, groupId: $groupId, teamName: $teamName, byUid: $byUid, byName: $byName, plain: $plain, code: $code, message: $message, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$EmailFailureCopyWith<$Res> implements $EmailFailureCopyWith<$Res> {
+  factory _$EmailFailureCopyWith(_EmailFailure value, $Res Function(_EmailFailure) _then) = __$EmailFailureCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, EmailFailureKind kind, String to, UserId? uid, String? name, GroupId? groupId, String? teamName, UserId? byUid, String? byName, String plain, String code, String message, DateTime? createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$EmailFailureCopyWithImpl<$Res>
+    implements _$EmailFailureCopyWith<$Res> {
+  __$EmailFailureCopyWithImpl(this._self, this._then);
+
+  final _EmailFailure _self;
+  final $Res Function(_EmailFailure) _then;
+
+/// Create a copy of EmailFailure
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? to = null,Object? uid = freezed,Object? name = freezed,Object? groupId = freezed,Object? teamName = freezed,Object? byUid = freezed,Object? byName = freezed,Object? plain = null,Object? code = null,Object? message = null,Object? createdAt = freezed,}) {
+  return _then(_EmailFailure(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as EmailFailureKind,to: null == to ? _self.to : to // ignore: cast_nullable_to_non_nullable
+as String,uid: freezed == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
+as UserId?,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String?,groupId: freezed == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as GroupId?,teamName: freezed == teamName ? _self.teamName : teamName // ignore: cast_nullable_to_non_nullable
+as String?,byUid: freezed == byUid ? _self.byUid : byUid // ignore: cast_nullable_to_non_nullable
+as UserId?,byName: freezed == byName ? _self.byName : byName // ignore: cast_nullable_to_non_nullable
+as String?,plain: null == plain ? _self.plain : plain // ignore: cast_nullable_to_non_nullable
+as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }

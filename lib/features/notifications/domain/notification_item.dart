@@ -65,8 +65,10 @@ String notificationIdFor(String nkey, UserId uid) =>
     '$nkey$idSeparator${uid.value}';
 
 /// Whether a push or center item may navigate to [route] (NOTIF-6). Only
-/// in-app team paths, direct conversations (CHAT-19), and the center
-/// itself, so a bad payload can't send the app anywhere else.
+/// in-app team paths, direct conversations (CHAT-19), the center itself,
+/// and the Super Admin Panel's pages (an email that failed, ADMIN-14; the
+/// router keeps everyone but super admins out of `/admin`), so a bad
+/// payload can't send the app anywhere else.
 bool isAllowedNotificationRoute(String? route) {
   if (route == null || !route.startsWith('/') || route.startsWith('//')) {
     return false;
@@ -77,6 +79,7 @@ bool isAllowedNotificationRoute(String? route) {
   if (segments.isEmpty) return false;
   return (segments.first == 'g' && segments.length >= 2) ||
       (segments.first == 'messages' && segments.length >= 2) ||
+      (segments.first == 'admin' && segments.length >= 2) ||
       segments.first == 'notifications';
 }
 

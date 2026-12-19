@@ -206,6 +206,22 @@ describe('buildPayload (ARCH §6.5)', () => {
     for (const v of Object.values(buildPayload(content).data ?? {})) expect(typeof v).toBe('string');
   });
 
+  it('for one that belongs to no team, has no team id and its own stack on iOS (#39)', () => {
+    const p = buildPayload({
+      teamName: 'BattlePlan admin',
+      body: "Setup email to pat@example.com for Thunder failed: the day's email limit was reached.",
+      route: '/admin/email-problems?id=f1',
+      groupId: null,
+      kind: 'emailFailed',
+      nkey: 'emailFailure_f1',
+    });
+    expect(p.notification?.title).toBe('BattlePlan admin');
+    expect(p.data).toEqual({ route: '/admin/email-problems?id=f1', groupId: '', kind: 'emailFailed', nkey: 'emailFailure_f1' });
+    expect(p.apns).toEqual({ payload: { aps: { 'thread-id': 'admin', sound: 'default' } } });
+    expect(p.android?.notification).toEqual({ channelId: 'team' });
+    expect(p.webpush?.fcmOptions).toEqual({ link: 'https://demo-battleplan.web.app/app/admin/email-problems?id=f1' });
+  });
+
   it('uses no tag, which would replace earlier notifications instead of stacking (NOTIF-8)', () => {
     const p = buildPayload(content);
     expect(p.android?.notification).not.toHaveProperty('tag');

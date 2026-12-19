@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
@@ -275,6 +276,7 @@ class _NotificationRow extends StatelessWidget {
     final c = GumdropColors.of(context);
     final unread = !item.read;
     final at = item.createdAt;
+    final wholeLine = item.kind == NotifyKind.emailFailed;
     return Semantics(
       // Read out first, so unread items stand out without the color.
       label: unread ? l10n.unread : null,
@@ -299,8 +301,12 @@ class _NotificationRow extends StatelessWidget {
         subtitle: showTeam
             ? Text(
                 item.body,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                // An email that failed (ADMIN-14) ends with why, which is
+                // the point of it: its whole line shows (the server keeps
+                // it to 140 characters), where a team's news is cut at two.
+                maxLines: wholeLine ? null : 2,
+                // An ellipsis with no line limit would cut it at one line.
+                overflow: wholeLine ? null : TextOverflow.ellipsis,
                 style: TextStyle(color: c.textMutedOnPage),
               )
             : null,

@@ -20,6 +20,9 @@ const int reportNoteMax = Limits.reportNoteMax;
 /// The most rows one admin list call returns (ADMIN-2, ADMIN-4, ADMIN-5).
 const int adminPageSize = 50;
 
+/// The most rows one page of Email problems reads (ADMIN-14).
+const int emailFailurePageSize = Limits.emailFailurePageSize;
+
 /// A page of admin rows and where the next one starts (ARCH §5.3).
 typedef AdminPage<T> = ({List<T> items, PageCursor? next});
 
@@ -42,6 +45,10 @@ abstract class AdminTotals with _$AdminTotals {
     /// Bytes stored across every team.
     @Default(0) int storageBytes,
     @Default(0) int openReports,
+
+    /// Emails that failed in the last 7 days (ADMIN-14, #39); 0 from a
+    /// server before it.
+    @Default(0) int emailProblems,
 
     /// Emails so far today (UTC), of the day's budget, and where bulk
     /// emails (invites, "added to team" notes, RSVP emails) stop (#47).
@@ -359,6 +366,59 @@ abstract class AuditEntry with _$AuditEntry {
     Map<String, Object?>? after,
     DateTime? createdAt,
   }) = _AuditEntry;
+}
+
+/// What a failed email was for (ADMIN-14): the server's kinds, by their
+/// stored names, and [other] for one this build doesn't know.
+enum EmailFailureKind {
+  setup,
+  accountSetup,
+  passwordReset,
+  securityNotice,
+  superAdminAlert,
+  invite,
+  addedToTeam,
+  rsvpReminder,
+  other;
+
+  /// The kind stored as [name], or [other].
+  static EmailFailureKind parse(String? name) =>
+      values.asNameMap()[name] ?? other;
+}
+
+/// One email that failed (ADMIN-14, #39), kept 90 days: what it was, who
+/// it was to, which team it was about, who caused it, and why, in plain
+/// words with the provider's or Firebase's own code and message beside
+/// them. What its sender didn't know is null.
+@freezed
+abstract class EmailFailure with _$EmailFailure {
+  const factory({
+    required String id,
+    required EmailFailureKind kind,
+
+    /// The address it was to.
+    required String to,
+
+    /// The person it was to, when they have an account.
+    UserId? uid,
+    String? name,
+    GroupId? groupId,
+    String? teamName,
+
+    /// Who caused it: the admin who added someone, whoever sent an invite.
+    UserId? byUid,
+    String? byName,
+
+    /// The error in plain words: "The day's email limit was reached."
+    @Default('') String plain,
+
+    /// The provider's HTTP status or Firebase's code, '' when there's none.
+    @Default('') String code,
+
+    /// The raw error message, cut to 300 characters.
+    @Default('') String message,
+    DateTime? createdAt,
+  }) = _EmailFailure;
 }
 
 /// The audit log's columns, in the table's order, each of which it sorts

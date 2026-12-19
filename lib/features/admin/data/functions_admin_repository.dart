@@ -85,6 +85,72 @@ class FunctionsAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<AdminPage<EmailFailure>> emailFailures({
+    PageCursor? after,
+    int limit = emailFailurePageSize,
+  }) async {
+    // Read straight from Firestore, as the audit log is: the rules let
+    // only super admins list them, a page at a time.
+    var q = _db
+        .collection(Collections.emailFailures)
+        .orderBy('createdAt', descending: true);
+    if (after != null) {
+      q = q.startAfterDocument(after.handle as DocumentSnapshot<Object?>);
+    }
+    try {
+      final snap = await q.limit(limit).get();
+      return (
+        items: [for (final d in snap.docs) _emailFailure(d.id, d.data())],
+        next: snap.docs.length < limit ? null : PageCursor(snap.docs.last),
+      );
+    } on FirebaseException catch (e) {
+      throw _readFailure(e);
+    }
+  }
+
+  @override
+  Future<EmailFailure?> emailFailure(String id) async {
+    try {
+      final doc = await _db.collection(Collections.emailFailures).doc(id).get();
+      final data = doc.data();
+      return data == null ? null : _emailFailure(doc.id, data);
+    } on FirebaseException catch (e) {
+      throw _readFailure(e);
+    }
+  }
+
+  /// A direct read's failure, as the callables' are told.
+  static AppFailure _readFailure(FirebaseException e) => switch (e.code) {
+    'permission-denied' => PermissionDenied(e.code),
+    'unavailable' => Offline(e.code),
+    _ => UnknownFailure('${e.code}: ${e.message}'),
+  };
+
+  static EmailFailure _emailFailure(String id, Map<String, dynamic> d) {
+    // '' and null both mean its sender didn't know.
+    String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+    final uid = text(d['uid']);
+    final groupId = text(d['groupId']);
+    final byUid = text(d['byUid']);
+    final at = d['createdAt'];
+    return EmailFailure(
+      id: id,
+      kind: EmailFailureKind.parse(d['kind'] as String?),
+      to: _str(d['to']),
+      uid: uid == null ? null : UserId(uid),
+      name: text(d['name']),
+      groupId: groupId == null ? null : GroupId(groupId),
+      teamName: text(d['teamName']),
+      byUid: byUid == null ? null : UserId(byUid),
+      byName: text(d['byName']),
+      plain: _str(d['plain']),
+      code: _str(d['code']),
+      message: _str(d['message']),
+      createdAt: at is Timestamp ? at.toDate() : null,
+    );
+  }
+
+  @override
   Future<AdminTotals> totals() async {
     final r = await _call('dashboard');
     return AdminTotals(
@@ -95,6 +161,7 @@ class FunctionsAdminRepository implements AdminRepository {
       messages: _int(r['messages']),
       storageBytes: _int(r['storageBytes']),
       openReports: _int(r['openReports']),
+      emailProblems: _int(r['emailProblems']),
       emailsToday: _int(r['emailsToday']),
       emailBudget: _int(r['emailBudget']),
       emailBulkLimit: _int(r['emailBulkLimit']),

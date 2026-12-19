@@ -20,9 +20,23 @@ const ALREADY_EXISTS = 6;
 /** Who a notification is for: the whole team, its admins, or listed people. */
 export type Recipients = { members: true } | { admins: true } | { uids: string[] };
 
+/**
+ * The title of a notification that belongs to no team (ADMIN-14, #39):
+ * what the people who run BattlePlan are told, such as an email that
+ * failed. It stands where a team's name would, in the push and in the
+ * center.
+ */
+export const PLATFORM_TITLE = 'BattlePlan admin';
+
 export interface NotifyInput {
   kind: NotifyKind;
-  groupId: string;
+  /**
+   * The team it's about, or null for one that belongs to no team (#39):
+   * then [recipients] must list uids, nobody's team level or mute applies
+   * (there's no membership to hold one), the title is [PLATFORM_TITLE], and
+   * the center shows it on Teams' bell only, never in a team's.
+   */
+  groupId: string | null;
   recipients: Recipients;
   /** Left out even when [recipients] matches them, e.g. the reporter and the reported person. */
   exclude?: string[];
@@ -126,7 +140,8 @@ export interface PushContent {
   teamName: string;
   body: string;
   route: string;
-  groupId: string;
+  /** Null for a notification that belongs to no team (#39). */
+  groupId: string | null;
   kind: NotifyKind;
   /** The dedupe key; the app finds its center item at notifications/{nkey}_{myUid}. */
   nkey: string;
@@ -141,8 +156,10 @@ export interface PushContent {
 export function buildPayload(c: PushContent): BaseMessage {
   return {
     notification: { title: c.teamName, body: truncate(c.body) },
-    data: { route: c.route, groupId: c.groupId, kind: c.kind, nkey: c.nkey },
-    apns: { payload: { aps: { 'thread-id': c.groupId, sound: 'default' } } },
+    // No team: an empty id, which no chat's path matches, and a stack of
+    // its own on iOS.
+    data: { route: c.route, groupId: c.groupId ?? '', kind: c.kind, nkey: c.nkey },
+    apns: { payload: { aps: { 'thread-id': c.groupId ?? 'admin', sound: 'default' } } },
     android: { priority: 'high', notification: { channelId: NOTIFY_KINDS[c.kind].channel } },
     webpush: {
       notification: { icon: appUrl('/icons/Icon-192.png') },
@@ -401,7 +418,8 @@ async function run(
   };
 
   // 1. Recipients, minus the actor, the excluded, and people who blocked the actor.
-  const teamName = input.teamName ?? (await teamNameOf(input.groupId));
+  const teamName =
+    input.groupId === null ? PLATFORM_TITLE : (input.teamName ?? (await teamNameOf(input.groupId)));
   if (teamName === null) return finish([]); // the team is gone
   progress.teamName = teamName;
   let members = await recipientsOf(input);
@@ -550,7 +568,7 @@ export function inputFromRetry(dedupeKey: string, d: Record<string, unknown>): N
   const bodies = d.bodies as Record<string, string> | null | undefined;
   return {
     kind: d.kind as NotifyKind,
-    groupId: d.groupId as string,
+    groupId: (d.groupId as string | null | undefined) ?? null,
     recipients: d.recipients as Recipients,
     exclude: (d.exclude as string[] | undefined) ?? [],
     actor: (d.actor as NotifyInput['actor']) ?? null,
@@ -662,7 +680,13 @@ const MEMBER_FIELDS = ['uid', 'notificationLevel', 'mutedUntil'];
  * The recipients' memberships, which carry each person's level and mute
  * for this team. Listed people who aren't on the team are left out.
  */
-async function resolveRecipients(groupId: string, recipients: Recipients): Promise<MemberSettings[]> {
+async function resolveRecipients(groupId: string | null, recipients: Recipients): Promise<MemberSettings[]> {
+  // No team (#39): the listed people as they are, at All activity and not
+  // muted, since those are a team's settings. A whole team or its admins
+  // name nobody.
+  if (groupId === null) {
+    return 'uids' in recipients ? [...new Set(recipients.uids)].map((uid) => memberSettingsOf(uid, undefined)) : [];
+  }
   if ('uids' in recipients) {
     const uids = [...new Set(recipients.uids)];
     const refs = uids.map((uid) => db().collection(Collections.groupMembers).doc(groupMemberId(groupId, uid)));

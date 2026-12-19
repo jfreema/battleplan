@@ -41,7 +41,8 @@
     "ledgerEntries": "ledgerEntries",
     "ledgerAccess": "ledgerAccess",
     "ledgerSummaries": "ledgerSummaries",
-    "ops": "ops"
+    "ops": "ops",
+    "emailFailures": "emailFailures"
   },
   "enums": {
     "dueStatus": [
@@ -334,7 +335,8 @@
       "mention",
       "announcement",
       "directMessage",
-      "playerNotGoing"
+      "playerNotGoing",
+      "emailFailed"
     ],
     "notificationPref": [
       "messages",
@@ -470,6 +472,10 @@
     "unreadCountCap": 100,
     "notificationPageSize": 30,
     "notificationTtlDays": 90,
+    "emailFailureTtlDays": 90,
+    "emailFailureAlertsPerHour": 5,
+    "emailFailureMessageMax": 300,
+    "emailFailurePageSize": 30,
     "auditLogTtlDays": 365,
     "rateLimitTtlDays": 2,
     "inviteCodeLength": 8,
@@ -645,6 +651,12 @@
       "pref": "playerNotGoing",
       "center": true,
       "channel": "events"
+    },
+    "emailFailed": {
+      "important": true,
+      "pref": null,
+      "center": true,
+      "channel": "team"
     }
   },
   "campPalettes": {

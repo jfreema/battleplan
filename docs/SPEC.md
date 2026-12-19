@@ -1111,6 +1111,7 @@ Players that others answer for never get accounts, and every account belongs to 
   | Reminder of an announcement or a pinned message (CHAT-23) | The people who haven't seen it, except its author and whoever sends the reminder | **Yes** | ✓ | v1.1 (built) |
   | Direct message (CHAT-19) | The other person in the conversation | **Yes** | — | MVP |
   | RSVP nudge | People who haven't answered\* | **Yes** | ✓ | v1.1 |
+  | An email that failed (ADMIN-14, #39) | Super admins only, with no team: on Teams' bell under "BattlePlan admin" (NOTIF-11) | **Yes** | ✓ | v1.1 (built) |
 
   \* For players, these go to the member who is the player and to the guardians of the matching players, and to coaches and unlinked members; in a group, to members who answered for themselves (PLAYER-7).
 
@@ -1121,6 +1122,8 @@ Players that others answer for never get accounts, and every account belongs to 
   - **When:** only for an answer given close to the event, inside the team's window before it starts: **24 hours**, unless the team's admins pick 12 or 48 hours, or Any time (TEAM-5). An all-day event counts through its first day. Never once the event has started (answers changed then are attendance), or for a canceled event.
   - **Who:** the team's owner, its admins, and the members its admins marked as coaches (TEAM-3), and nobody else on the team. Whoever gave the answer isn't told, so a coach answering for a player hears nothing about it. It names the player, not the parent who answered, so blocking someone (SAFE-2) doesn't hide it.
   - **How:** a push, even at "Important only", and an item in the notification center that opens the event. It's sent as soon as the answer is saved, once for each answer, and again if the player changes their mind again. Each coach or admin can turn the push off for themselves with **Players who can't go** (NOTIF-4); the item still appears in the center.
+
+  **An email that failed** (#39; the owner, 2026-11-18: "I want it to have an in-app notification that a user's email failed with info about which user, team, etc it was and what the error was. the in-app notification should be sent to super admins."): every super admin, and nobody else, gets a push and an item in the notification center when an email BattlePlan tried to send didn't go (ADMIN-14). It belongs to no team, so it has no team's level, mute or switch to stop it, and its title is **BattlePlan admin**. The first 5 failures in any hour each send one; the 6th sends one that stands for the rest, "More emails are failing: 6 in the last hour. Latest: the day's email limit was reached."; and any more in that hour send nothing, so a day when the email limit is reached can't flood the bell. Every failure is still listed on the Email problems page. No email is ever sent about a failed email.
 
   Admins can email the people who haven't RSVP'd, who answer from the email (SCHED-14). Answer buttons on pushes, and reminder emails sent on their own, come later.
 - **NOTIF-3 · MVP · Notification settings for each team.**
@@ -1140,7 +1143,8 @@ Players that others answer for never get accounts, and every account belongs to 
   - "New game: vs. Eagles · Sat Oct 18, 10:00 AM" ("New scrimmage: Scrimmage @ Hawks · …" for a scrimmage, #183)
   - "Emma, Liam: Practice today at 6:00 PM" (to a guardian; no names for a member's own player)
   - "Sam Rivera can't go: Practice today at 6:00 PM" (to the coaches and admins, #197), and when the answer changed, what it was: "Sam Rivera changed from Going to Can't go: Practice today at 6:00 PM", "Sam Rivera changed from Going to Maybe: Practice tomorrow at 9:00 AM". The answers are worded as the app's buttons are; an all-day event has no time.
-- **NOTIF-6 · MVP · Tap to open.** Tapping a notification opens the exact message, poll, event, or document, switching teams if needed.
+  - "Setup email to Pat Lee (pat@example.com) for Thunder, from Sam Rivera, failed: the day's email limit was reached.", "Invite to pat@example.com for Thunder, from Sam Rivera, failed: the provider rejected this address.", "Password reset email to Pat Lee (pat@example.com) failed: couldn't reach the email provider." (to super admins, under "BattlePlan admin", #39). What isn't known is left out. A notification holds 140 characters, so a line that would be longer gives up who caused it, then the team, then the name, and never why it failed.
+- **NOTIF-6 · MVP · Tap to open.** Tapping a notification opens the exact message, poll, event, or document, switching teams if needed. An email that failed opens that failure on the Super Admin Panel's Email problems page (ADMIN-14), which only a super admin can open.
 - **NOTIF-7 · MVP · While the app is open.** A small in-app banner appears instead of a system notification. Nothing appears if you're already in that team's chat, or in that conversation (CHAT-19).
 - **NOTIF-8 · MVP · Grouping.** The phone's notification list groups BattlePlan notifications by team.
 - **NOTIF-9 · MVP · Web.**
@@ -1157,6 +1161,7 @@ Players that others answer for never get accounts, and every account belongs to 
   - Tapping an item opens the exact place, switching teams if needed, and marks it read. "Mark all as read" clears the rest of the list it's on: every team's on Teams, or only that team's.
   - A gear beside Mark all as read, "Notification settings", opens Notification settings (NOTIF-4), so what you're told about is one tap from what you were told (#28).
   - It lists everything marked "In notification center" in NOTIF-2. Plain chat messages aren't listed.
+  - **Items with no team** (#39): an email that failed (NOTIF-2) belongs to no team. It's listed on **Teams'** bell under the title **BattlePlan admin**, with a mail icon, among the teams' items by time, and it counts on that bell. It's never in a team's own bell; unread, it lights the dot on a team's arrow back to Teams, as another team's news does. Its whole line shows, however many lines that takes, since why it failed is at the end; a team's item is still cut at two.
   - Items appear even when pushes are muted or off for that team. Activity from people you blocked never appears.
   - Read state syncs across devices. Items older than 90 days are removed automatically.
 - **NOTIF-12 · v1.1.**
@@ -1192,7 +1197,7 @@ This is for platform operators (super admins) to manage every team and user.
 - **It's called the Super Admin Panel** (owner's request 2026-11-18, #67: it was the "Admin panel", easy to mix up with a team's own admins and Team settings): on Profile's row, the header's button and the rail's link (which wraps, "Super Admin / Panel"), its menu's heading, Leave the Super Admin Panel, Back to the Super Admin Panel, what screen readers hear, and the alert emails' Open in the Super Admin Panel.
 - Only super admins see it, at `/admin`, one tap from where they usually are (owner's request 2026-11-07: "make admin panel easier to get to with fewer steps to get there"; §5.1): the **Super Admin Panel** button in the Teams header and a team's header on phones, **Super Admin Panel** at the foot of the rail on wide screens, and the Super Admin Panel row on Profile. Viewing a team they aren't on (ADMIN-3), the phone header has no button, since the banner has **Back to the Super Admin Panel**. It opens over the page they were on, so Back returns there. **Back is at the top left of every page of the panel**, as everywhere in the app (owner's request 2026-11-18, #68: on phones the menu sat there, and the way out was an icon at the top right): to the page before (a team's or a person's page goes to its list, a section to the Dashboard), or, with none, out of the panel to the team and tab they were last on, or Teams, heard as "Leave the Super Admin Panel". On phones the menu is at the top right, on every page, and its sections slide in from that side.
 - It's designed for a desktop browser but works on phones, where tables become lists.
-- **Its sections** (Dashboard, Teams, Users, Reports, Audit log, Themes, Dues tags, Backups, Platform settings) are a rail on wide screens and a menu (☰) on phones. Every section has the menu, also when the panel opened over another page, so any section is two taps from any other; a team's or a person's page in the panel, and a person's or a team's audit entries opened from it, have Back instead. On the dashboard, the Users, Teams, and Open reports totals open their lists.
+- **Its sections** (Dashboard, Teams, Users, Reports, Email problems, Audit log, Themes, Dues tags, Backups, Platform settings) are a rail on wide screens and a menu (☰) on phones. The rail scrolls when a short window can't hold all ten (#39). Every section has the menu, also when the panel opened over another page, so any section is two taps from any other; a team's or a person's page in the panel, and a person's or a team's audit entries opened from it, have Back instead. On the dashboard, the Users, Teams, and Open reports totals open their lists.
 - It's loaded separately, so regular users never download it. The buttons that lead to it are part of the app, not the panel.
 
 **Requirements**
@@ -1204,6 +1209,7 @@ This is for platform operators (super admins) to manage every team and user.
   - messages in the last 7 days;
   - total storage;
   - open reports;
+  - **Email problems (7 days)** (#39), next to Open reports: how many emails failed in the last 7 days (ADMIN-14), under "Emails that didn't send" with the number in the warning red, or 0 under "None failed". It opens the Email problems page.
   - **Emails today** (#47): "38 of 90" of the day's budget, saying "Invites and RSVP emails stop at 63. Setup emails can use the rest." Its badge is mint, the warning yellow once invites and RSVP emails have stopped, and red with the number when the day is full.
   - **Place searches today** and **Address lookups today** (#166, owner 2026-12-06: "can the admin panel track the search count?"): the day's Find on Google Maps searches, "57 of 320", as Google counts them against its cap, a few minutes behind ("Not known" when Google's count can't be read, with "Retry in a minute"); and the day's lookups of pinned places' addresses (SCHED-3, #165), "41 of 322", which the server counts itself as it makes them. Both start over at midnight Pacific, Google's day, and each card says so. A badge is mint, the warning yellow from four fifths of the day's most, and red with the number once it's used up, when searches find only the team's own places and pinned places show no address until the next day.
   - **Versions in use** (#169): under the totals, how many people opened each version in the last 30 days, Android first, then iPhone and iPad, then web, newest version first, each "Android 1.5.4 (661)" with "412 people", so it's plain when an old version is gone. Each person counts once for each platform, version and build they opened. Apps built before this (#169) don't say which they are, so they aren't counted; the card says so, and "No app has said which it is in the last 30 days." when there are none. A server from before it sends none and there's no card.
@@ -1267,7 +1273,7 @@ This is for platform operators (super admins) to manage every team and user.
   - **New team:** who created it and its sport, linking to it in the Super Admin Panel.
   - **Team deleted:** who deleted it (the owner, or a super admin) and how many members it had, linking to its audit entries.
   - Platform settings (ADMIN-7) has **Email super admins about new accounts and teams**, on by default. Report alerts (SAFE-4) and the sign-up spike always email.
-  - An email that fails never stops what it's about; it's logged.
+  - An email that fails never stops what it's about; it's logged, and shown to super admins in the app (ADMIN-14).
 
 - **ADMIN-10 · MVP · Themes** (#82, owner's request 2026-11-20: "make the app's default buttons and whatever is always coral colored, customizable for the theme. To do that I want you to create a theme editor in the super admin menu that makes those adjustable so that each theme doesnt have to have coral text boxes. Allow the background and the background of the bubbles to be changed in the theme editor and allow new themes to be saved.").
   - **Back for Boot Camp Mix** (#88, owner's request 2026-11-22: "can you put the theme editor back in? only available to super admins, of course."; the same evening he'd asked of a theme's red: "does that have to be red in every theme? can it be changed in the theme editor?"). #85 had taken **Themes** out of the Super Admin Panel, since its five colors were Open Field's. Now it changes the colors each Boot Camp Mix scheme is drawn from, for everyone using it.
@@ -1315,6 +1321,30 @@ This is for platform operators (super admins) to manage every team and user.
   - The server takes only a version from that platform's list. If the minimums changed between the page reading them and the save (in the Firebase console, or by another super admin), nothing is saved, "The minimum versions changed while you were saving. Look at them again, then save.", and the page shows them as they stand. Each save that changes something is audited (ADMIN-8) with the minimums before and after.
   - Until the server's account is allowed to change them (a one-time step in Google Cloud, TODO.md), the page says so and has nothing to save. Against the local emulators it says they have none.
   - It's in the web app's panel with the next Release to prod, and in the phones' from 1.5.13.
+
+- **ADMIN-14 · v1.1 · Email problems** (#39, the owner's request 2026-11-18: "for #39 i dont want it to send me an email to alert me of email failures. Instead, I want it to have an in-app notification that a user's email failed with info about which user, team, etc it was and what the error was. the in-app notification should be sent to super admins."):
+  - **Every email that fails is kept**, whichever part of BattlePlan sent it: setup emails (AUTH-6, TEAM-7, PLAYER-5), the email to someone added to a team, invites (INV-4), password resets and account setup emails sent from the panel (ADMIN-4), security notices (AUTH-7), RSVP emails (SCHED-14), and super admins' own alert emails (ADMIN-9, SAFE-4). A failure is: the email provider refused it, the request never reached the provider, Firebase wouldn't make the sign-in link a setup email needs, or the day's email budget was already spent (#47). An email the local emulators only log isn't one, and neither is an email Firebase Authentication sends itself, which BattlePlan never sees.
+  - **What's kept** for each, for 90 days: when; what kind of email; the address; whose it was, by name, when they have an account; the team, by name; who caused it (the admin who added them, sent the invite or pressed the button), by name; and the error, as the provider or Firebase gave it (its status or code, and its message up to 300 characters) and in plain words:
+
+    | The error | In plain words |
+    |---|---|
+    | The provider's daily quota (429), or BattlePlan's own day's budget (#47) | The day's email limit was reached. |
+    | Too many at once (429) | Too many emails at once. The provider asked us to slow down. |
+    | The provider says the address is bad (400 or 422) | The provider rejected this address. |
+    | The key was refused (401 or 403) | The email key was refused. It may be wrong or revoked. |
+    | Firebase won't make sign-in links (`auth/operation-not-allowed`) | Firebase won't make sign-in links. Email link sign-in is off in Firebase Authentication. |
+    | The request didn't get through | Couldn't reach the email provider. |
+    | Anything else | The email couldn't be sent. |
+
+    Keeping it never fails or slows what the email was about: someone added to a team is still added, and Add people by email still tells the admin which emails didn't go (TEAM-7).
+  - **Super admins are told in the app** (NOTIF-2): a push and an item on Teams' bell, under "BattlePlan admin", saying which email, whose, for which team and why. A tap opens that failure here. At most 5 an hour, then one that stands for the rest. A super admin who caused the failure is told too.
+  - **Email problems** (`/admin/email-problems`), after Reports in the panel's rail and menu, lists them newest first, 30 at a time with **Load more**, as plain rows between hairlines: the kind of email and the person ("Setup email · Pat Lee", or the address when there's no name), with the time at the row's end; under it, muted, the address, the team and "from Sam Rivera"; then the error in plain words with its status or code after it in small muted text ("The day's email limit was reached. 429"). Opened from a notification, that failure's row is scrolled to and tinted for a few seconds, once; one that's past the first 30 is read on its own and shown first.
+  - **A row opens its details**, a sheet on a phone and a panel under the row on a computer: To, Team, From (who caused it), When, and the error in plain words with its code and the provider's own message ("The provider gave no message." when it gave none); **Open person** and **Open team**, to their pages in the panel (ADMIN-2, ADMIN-4), each only when it's known; and **Copy details**, which copies all of it as text and says "Copied."
+  - With none: "No email problems in the last 90 days." While it loads, placeholder rows; a read that fails has Try again (§7.5).
+  - The Dashboard counts the last 7 days' (ADMIN-1).
+  - Only super admins can read them, a page at a time, and nothing but the server writes them. The page and the notifications show email addresses, as the Users page does (ADMIN-4).
+  - Not here: push notifications that fail, the server's own errors, and emails Firebase Authentication sends itself.
+  - The server's part is live with the next Release to prod, for every version of the app; the page comes to the web app's panel with it and to the phones' with 1.5.14. An older app lists the notification with the chat's icon and can't open the page from it.
 
 ### 6.12 Safety and moderation (SAFE)
 

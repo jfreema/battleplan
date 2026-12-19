@@ -141,6 +141,14 @@ abstract interface class AdminRepository {
     int limit,
   });
 
+  /// A page of Email problems, newest first (ADMIN-14, #39): every email
+  /// that failed in the last 90 days.
+  Future<AdminPage<EmailFailure>> emailFailures({PageCursor? after, int limit});
+
+  /// One email problem, or null when it's gone (they're kept 90 days):
+  /// the one a notification opens, when it isn't on the first page.
+  Future<EmailFailure?> emailFailure(String id);
+
   /// Platform settings, live. Everyone signed in reads them, for the
   /// announcement banner (ADMIN-7).
   Stream<AppConfig> watchConfig();

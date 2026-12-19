@@ -46,6 +46,7 @@ abstract final class Collections {
   static const String ledgerAccess = 'ledgerAccess';
   static const String ledgerSummaries = 'ledgerSummaries';
   static const String ops = 'ops';
+  static const String emailFailures = 'emailFailures';
 }
 
 /// Limits shared with the server and security rules.
@@ -162,6 +163,10 @@ abstract final class Limits {
   static const int unreadCountCap = 100;
   static const int notificationPageSize = 30;
   static const int notificationTtlDays = 90;
+  static const int emailFailureTtlDays = 90;
+  static const int emailFailureAlertsPerHour = 5;
+  static const int emailFailureMessageMax = 300;
+  static const int emailFailurePageSize = 30;
   static const int auditLogTtlDays = 365;
   static const int rateLimitTtlDays = 2;
   static const int inviteCodeLength = 8;
@@ -964,7 +969,8 @@ enum NotifyKind {
   mention('mention'),
   announcement('announcement'),
   directMessage('directMessage'),
-  playerNotGoing('playerNotGoing');
+  playerNotGoing('playerNotGoing'),
+  emailFailed('emailFailed');
 
   const NotifyKind(this.value);
 
@@ -1165,6 +1171,12 @@ const Map<NotifyKind, NotifyKindInfo> notifyKindInfo = {
     pref: NotificationPref.playerNotGoing,
     center: true,
     channel: NotifyChannel.events,
+  ),
+  NotifyKind.emailFailed: NotifyKindInfo(
+    important: true,
+    pref: null,
+    center: true,
+    channel: NotifyChannel.team,
   ),
 };
 

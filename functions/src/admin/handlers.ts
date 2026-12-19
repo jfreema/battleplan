@@ -323,7 +323,7 @@ async function adminCreateUser(actor: string, data: unknown) {
     if (input.role === 'admin') await setMemberRole(input.groupId, uid, 'admin');
   } else {
     uid = (await findOrProvisionUser(input.email, input.displayName)).uid;
-    await sendAccountSetupEmail(input.email, await actorName(actor));
+    await sendAccountSetupEmail(input.email, await actorName(actor), { uid, name: input.displayName, byUid: actor });
   }
   await audit({
     actorId: actor,
@@ -402,7 +402,7 @@ async function adminRevokeSessions(actor: string, data: unknown) {
 /** Emails someone a link to choose a new password (ADMIN-4, AUTH-6). The link is never returned. */
 async function adminSendPasswordReset(actor: string, data: unknown) {
   const { uid } = parse(UidInput, data);
-  await sendPasswordReset(uid);
+  await sendPasswordReset(uid, { uid: actor, name: await actorName(actor) });
   await audit({ actorId: actor, action: 'sendPasswordReset', targetType: 'user', targetId: uid });
   return { ok: true };
 }

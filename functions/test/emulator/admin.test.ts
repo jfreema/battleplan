@@ -288,6 +288,8 @@ describe('dashboard (ADMIN-1)', () => {
       messages: 2,
       storageBytes: 325 * MB,
       openReports: 1,
+      // Emails that failed in the last 7 days (#39): none.
+      emailProblems: 0,
       // Today's emails (#47): none counted on the emulators, of dev's 10.
       emailsToday: 0,
       emailBudget: 10,

@@ -176,6 +176,18 @@ class AdminDashboardScreen extends ConsumerWidget {
                   route: AdminSection.reports.path,
                   alert: value.openReports > 0,
                 ),
+                // Emails that failed in the last 7 days (ADMIN-14, #39).
+                _Stat(
+                  label: l10n.adminStatEmailProblems,
+                  note: value.emailProblems > 0
+                      ? l10n.adminStatEmailProblemsSome
+                      : l10n.adminStatEmailProblemsNone,
+                  value: number.format(value.emailProblems),
+                  icon: AppIcons.email,
+                  accent: (c) => c.blueRaspberry,
+                  route: AdminSection.emailProblems.path,
+                  alert: value.emailProblems > 0,
+                ),
               ],
             ),
             // A server from before it sends none: no card.
@@ -375,6 +387,13 @@ class _Stat extends StatelessWidget {
       fontWeight: AppFonts.displayWeight,
       fontSize: 27,
       height: 1,
+      // As the outlined letters' ink is laid out (OutlinedText's stroke
+      // takes no leading from the theme), so a solid number sits where an
+      // outlined one does, whichever was laid out first: the text engine
+      // keeps one layout for the same words in the same font, and without
+      // this a solid number sat a point higher or lower by what was drawn
+      // before it (#39, found with the Dashboard's pictures).
+      leadingDistribution: TextLeadingDistribution.proportional,
       letterSpacing: 0,
       color: c.ink,
     );

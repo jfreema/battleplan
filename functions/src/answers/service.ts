@@ -304,7 +304,16 @@ export async function emailRsvpReminder(
   for (const [i, email] of emails.entries()) {
     // The emulators log emails instead of sending them; that counts as sent.
     // A send that throws (the network) is a failure too, given back below.
-    const sent = (await sendEmail(email, 'rsvpReminder').catch(() => false)) || process.env.FUNCTIONS_EMULATOR === 'true';
+    const about = {
+      uid: recipients[i].id,
+      name: (recipients[i].get('displayName') as string | undefined) ?? null,
+      groupId,
+      teamName,
+      byUid: caller.uid,
+      byName: sentBy,
+    };
+    const sent =
+      (await sendEmail(email, 'rsvpReminder', about).catch(() => false)) || process.env.FUNCTIONS_EMULATOR === 'true';
     if (!sent) failed.push(recipients[i].id);
   }
   result.failed = failed.length;

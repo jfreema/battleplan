@@ -27,6 +27,7 @@ import {
   securityNoticeEmail,
   setupEmail,
 } from '../email/templates.js';
+import { recordEmailFailure, type EmailContext } from '../email/failures.js';
 import { sendEmail } from '../email/service.js';
 import { alertNewAccount } from '../admin/alerts.js';
 import { noteSignUp } from '../admin/signup_bursts.js';
@@ -210,8 +211,8 @@ export async function ensureUserProfile(
   if (result.emailChangedFrom && user.email) {
     logger.info('account_email_changed', { uid });
     const change = `The email for your BattlePlan account was changed to ${user.email.toLowerCase()}.`;
-    await sendEmail(securityNoticeEmail(result.emailChangedFrom, change), 'securityNotice');
-    await sendEmail(securityNoticeEmail(user.email.toLowerCase(), change), 'securityNotice');
+    await sendEmail(securityNoticeEmail(result.emailChangedFrom, change), 'securityNotice', { uid });
+    await sendEmail(securityNoticeEmail(user.email.toLowerCase(), change), 'securityNotice', { uid });
   }
 
   // AUTH-7: a method Firebase added or removed at sign-in gets the same
@@ -325,7 +326,7 @@ export async function recordSignInMethodChange(
   ];
   const email = (snap.get('email') as string | undefined) ?? user.email;
   if (email && lines.length && (await securityNoticeAllowed(uid))) {
-    await sendEmail(securityNoticeEmail(email, lines.join(' ')), 'securityNotice');
+    await sendEmail(securityNoticeEmail(email, lines.join(' ')), 'securityNotice', { uid });
   }
   return { added, removed };
 }
@@ -464,25 +465,44 @@ export async function setupLink(email: string): Promise<string> {
 /**
  * Sends the setup email for an added account. Returns false if not sent,
  * for example past the day's email limit. The emulators log emails instead
- * of sending them; that counts as sent.
+ * of sending them; that counts as sent. [who] says who it's to, which team
+ * and who added them, for the record if it fails (ADMIN-14); the team's
+ * name and the adder's are filled in from [teamName] and [addedBy].
  */
-export async function sendSetupEmail(email: string, teamName: string, addedBy: string): Promise<boolean> {
-  const link = await setupLinkOrNull(email);
+export async function sendSetupEmail(
+  email: string,
+  teamName: string,
+  addedBy: string,
+  who: EmailContext = {},
+): Promise<boolean> {
+  const about = { teamName, byName: addedBy, ...who };
+  const link = await setupLinkOrNull(email, 'setup', about);
   if (!link) return false;
-  return (await sendEmail(setupEmail(email, teamName, addedBy, link), 'setup')) || process.env.FUNCTIONS_EMULATOR === 'true';
+  return (
+    (await sendEmail(setupEmail(email, teamName, addedBy, link), 'setup', about)) ||
+    process.env.FUNCTIONS_EMULATOR === 'true'
+  );
 }
 
 /**
  * [email]'s setup link, or null when Firebase Auth won't make one, with
  * its reason in the log (without the address). Until 2026-11-15 the
  * reason was lost: 18 testers' setup emails failed with nothing logged.
+ * The email it was for is never sent, so that's an email failure too
+ * (ADMIN-14, #39), kept with Firebase's code and told to the super admins.
  */
-async function setupLinkOrNull(email: string): Promise<string | null> {
+async function setupLinkOrNull(
+  email: string,
+  kind: 'setup' | 'accountSetup',
+  who: EmailContext,
+): Promise<string | null> {
   try {
     return await setupLink(email);
   } catch (e) {
     const error = e as { code?: string; message?: string };
-    logger.warn('setup_link_failed', { code: error.code ?? null, message: String(error.message ?? e).slice(0, 300) });
+    const message = String(error.message ?? e).slice(0, 300);
+    logger.warn('setup_link_failed', { code: error.code ?? null, message });
+    await recordEmailFailure(kind, email, who, { source: 'setupLink', code: error.code ?? '', message });
     return null;
   }
 }
@@ -520,10 +540,11 @@ function isUserNotFound(e: unknown): boolean {
  * Sends a setup email for an account a super admin created without a team
  * (ADMIN-4, AUTH-6): the same one-time sign-in link as an added member gets.
  */
-export async function sendAccountSetupEmail(email: string, addedBy: string): Promise<boolean> {
-  const link = await setupLinkOrNull(email);
+export async function sendAccountSetupEmail(email: string, addedBy: string, who: EmailContext = {}): Promise<boolean> {
+  const about = { byName: addedBy, ...who };
+  const link = await setupLinkOrNull(email, 'accountSetup', about);
   if (!link) return false;
-  return sendEmail(accountSetupEmail(email, addedBy, link), 'accountSetup');
+  return sendEmail(accountSetupEmail(email, addedBy, link), 'accountSetup', about);
 }
 
 /**
@@ -573,7 +594,7 @@ export async function setAccountDisabled(uid: string, disabled: boolean): Promis
  * Emails [uid] a link to choose a new password (ADMIN-4, AUTH-6). Nobody
  * but the person ever sets or sees the password; the link isn't returned.
  */
-export async function sendPasswordReset(uid: string): Promise<void> {
+export async function sendPasswordReset(uid: string, by?: { uid: string; name: string }): Promise<void> {
   const profile = await profileOrThrow(uid);
   const user = await requireAccount(uid);
   const email = (profile.get('email') as string | null | undefined) ?? user.email;
@@ -581,7 +602,7 @@ export async function sendPasswordReset(uid: string): Promise<void> {
   // After the new password is set, Continue goes to email sign-in in the
   // app (AUTH-2), which the sign-in screen doesn't link to.
   const link = await auth().generatePasswordResetLink(email, { url: appUrl('/emaillogin') });
-  await sendEmail(passwordResetEmail(email, link), 'passwordReset');
+  await sendEmail(passwordResetEmail(email, link), 'passwordReset', { uid, byUid: by?.uid, byName: by?.name });
 }
 
 /**

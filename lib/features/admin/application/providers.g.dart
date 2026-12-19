@@ -1363,6 +1363,160 @@ abstract class _$AdminReports extends $AsyncNotifier<AdminList<AdminReport>> {
   }
 }
 
+/// ADMIN-14: every email that failed in the last 90 days, newest first,
+/// 30 at a time.
+
+@ProviderFor(AdminEmailProblems)
+final adminEmailProblemsProvider = AdminEmailProblemsProvider._();
+
+/// ADMIN-14: every email that failed in the last 90 days, newest first,
+/// 30 at a time.
+final class AdminEmailProblemsProvider
+    extends
+        $AsyncNotifierProvider<AdminEmailProblems, AdminList<EmailFailure>> {
+  /// ADMIN-14: every email that failed in the last 90 days, newest first,
+  /// 30 at a time.
+  AdminEmailProblemsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminEmailProblemsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminEmailProblemsHash();
+
+  @$internal
+  @override
+  AdminEmailProblems create() => AdminEmailProblems();
+}
+
+String _$adminEmailProblemsHash() =>
+    r'b0b30ede266fd913c6f4dca9e23b53dbb29d019a';
+
+/// ADMIN-14: every email that failed in the last 90 days, newest first,
+/// 30 at a time.
+
+abstract class _$AdminEmailProblems
+    extends $AsyncNotifier<AdminList<EmailFailure>> {
+  FutureOr<AdminList<EmailFailure>> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<
+              AsyncValue<AdminList<EmailFailure>>,
+              AdminList<EmailFailure>
+            >;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<AdminList<EmailFailure>>,
+                AdminList<EmailFailure>
+              >,
+              AsyncValue<AdminList<EmailFailure>>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// ADMIN-14: the one email problem a notification opened, or null when
+/// it's gone.
+
+@ProviderFor(adminEmailProblem)
+final adminEmailProblemProvider = AdminEmailProblemFamily._();
+
+/// ADMIN-14: the one email problem a notification opened, or null when
+/// it's gone.
+
+final class AdminEmailProblemProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<EmailFailure?>,
+          EmailFailure?,
+          FutureOr<EmailFailure?>
+        >
+    with $FutureModifier<EmailFailure?>, $FutureProvider<EmailFailure?> {
+  /// ADMIN-14: the one email problem a notification opened, or null when
+  /// it's gone.
+  AdminEmailProblemProvider._({
+    required AdminEmailProblemFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'adminEmailProblemProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminEmailProblemHash();
+
+  @override
+  String toString() {
+    return r'adminEmailProblemProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<EmailFailure?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<EmailFailure?> create(Ref ref) {
+    final argument = this.argument as String;
+    return adminEmailProblem(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AdminEmailProblemProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$adminEmailProblemHash() => r'633b82faf39012a74349217c27591a37462cc0da';
+
+/// ADMIN-14: the one email problem a notification opened, or null when
+/// it's gone.
+
+final class AdminEmailProblemFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<EmailFailure?>, String> {
+  AdminEmailProblemFamily._()
+    : super(
+        retry: null,
+        name: r'adminEmailProblemProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// ADMIN-14: the one email problem a notification opened, or null when
+  /// it's gone.
+
+  AdminEmailProblemProvider call(String id) =>
+      AdminEmailProblemProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'adminEmailProblemProvider';
+}
+
 /// ADMIN-6: the audit log matching [filter], newest first.
 
 @ProviderFor(AdminAudit)

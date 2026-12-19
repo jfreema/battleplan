@@ -117,6 +117,23 @@ void main() {
       await pumpChatSeenSheet(tester, scheme: scheme);
       expect(find.text('Remind them'), findsOneWidget, reason: 'sheet open');
     },
+    // Emails that failed (#39): the Super Admin Panel's page, a row's
+    // details, and Teams' bell with them under "BattlePlan admin".
+    'email problems':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpEmailProblems(tester, scheme: scheme);
+          expect(find.text('Setup email · Pat Lee'), findsOneWidget);
+        },
+    'email problem details':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpEmailProblemDetails(tester, scheme: scheme);
+          expect(find.text('Copy details'), findsOneWidget, reason: 'open');
+        },
+    'notifications, email failed':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpNotificationsEmailFailed(tester, scheme: scheme);
+          expect(find.text('BattlePlan admin'), findsWidgets);
+        },
     // The Cancel event question (SCHED-7, #171).
     'cancel event': pumpEventCancel,
     // Search in the chat (CHAT-20), with a result.

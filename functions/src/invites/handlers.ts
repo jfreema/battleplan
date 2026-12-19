@@ -265,7 +265,8 @@ async function sendEmailInvitesOp(request: CallableRequest) {
   for (const email of emails) {
     const code = await createEmailInvite(input.groupId, email, uid);
     const message = inviteEmail(email, group.get('name') as string, inviterName, joinUrl(code), input.note);
-    if (await sendEmail(message, 'invite')) sent++;
+    const about = { groupId: input.groupId, teamName: group.get('name') as string, byUid: uid, byName: inviterName };
+    if (await sendEmail(message, 'invite', about)) sent++;
   }
   return { invited: emails.length, sent, notSent };
 }
@@ -354,6 +355,12 @@ async function resendEmailInviteOp(request: CallableRequest) {
       joinUrl(invite.id),
     ),
     'invite',
+    {
+      groupId,
+      teamName: group.get('name') as string,
+      byUid: uid,
+      byName: (inviter.get('displayName') as string | undefined) ?? null,
+    },
   );
   return { ok: true };
 }

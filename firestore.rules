@@ -1815,6 +1815,15 @@ service cloud.firestore {
       allow list: if boundedQuery() && superAdmin();
     }
 
+    // Email problems (ADMIN-14, #39): every email that failed, kept 90
+    // days. Read-only, for super admins, a page at a time; recordEmailFailure
+    // writes them. They name people's addresses, which super admins already
+    // see (ADMIN-4).
+    match /emailFailures/{failureId} {
+      allow get: if superAdmin();
+      allow list: if boundedQuery() && superAdmin();
+    }
+
     // config/app (ADMIN-7): every signed-in app reads it (the announcement
     // banner, the upload limit, the support email). Super admins change it
     // through adminUpdateConfig, which validates it and writes the audit
@@ -1826,7 +1835,8 @@ service cloud.firestore {
 
     // invites, rateLimits, notifyLog (each notification's progress),
     // notifyRetries (notifications waiting for retryNotifications, #41), and
-    // ops (the sign-up spike counter, ADMIN-9, and where the nightly storage
-    // recount stopped, #41): Functions only (no client access).
+    // ops (the sign-up spike counter, ADMIN-9, where the nightly storage
+    // recount stopped, #41, and the hour's count of failed emails,
+    // ADMIN-14): Functions only (no client access).
   }
 }

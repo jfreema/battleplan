@@ -119,7 +119,10 @@ export const addPlayers = onCall({ secrets: [resendApiKey] }, async (request) =>
   // AUTH-6: new people get a setup email. One failure doesn't stop the
   // rest; the results list them, and the admin can resend from the roster.
   for (const email of result.invitedEmails) {
-    const sent = await sendSetupEmail(email, group.get('name') as string, actorName).catch((e: unknown) => {
+    const sent = await sendSetupEmail(email, group.get('name') as string, actorName, {
+      groupId: input.groupId,
+      byUid: uid,
+    }).catch((e: unknown) => {
       logger.error('setup_email_failed', { groupId: input.groupId, error: String(e) });
       return false;
     });
@@ -519,13 +522,23 @@ export const inviteGuardian = onCall({ secrets: [resendApiKey] }, async (request
   // The setup email can fail, most often past the day's email limit: the
   // app says so, and they can be sent another from the roster.
   let emailFailed = false;
+  // Who the email is to and about, for the record if it fails (ADMIN-14).
+  const about = {
+    uid: user.uid,
+    name: user.displayName,
+    groupId: input.groupId,
+    teamName,
+    byUid: actor,
+    byName: actorName,
+  };
   try {
     if (user.provisioned) {
-      emailFailed = !(await sendSetupEmail(email, teamName, actorName));
+      emailFailed = !(await sendSetupEmail(email, teamName, actorName, about));
     } else if (!wasMember) {
       await sendEmail(
         addedToTeamEmail(email.trim().toLowerCase(), teamName, actorName, teamUrl(input.groupId)),
         'addedToTeam',
+        about,
       );
     }
   } catch (e) {

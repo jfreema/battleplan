@@ -30,6 +30,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(390, 844),
     int reports = 0,
+    int problems = 0,
     TeamScheme scheme = TeamScheme.dark,
     int? searches = 57,
     int lookups = 41,
@@ -49,6 +50,7 @@ void main() {
           messages: 1312,
           storageBytes: 1024,
           openReports: reports,
+          emailProblems: problems,
           placeSearches: searches,
           placeSearchesMax: placesMax,
           placeLookups: lookups,
@@ -104,12 +106,29 @@ void main() {
   testWidgets('waiting reports stand out in the warning red; none, they '
       "don't", (tester) async {
     await open(tester, reports: 5);
-    Color? numberColor(String value) =>
-        tester.widget<Text>(find.text(value)).style?.color;
+    // A card's own number: two cards can show the same one.
+    Color? numberColor(String label, String value) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find
+                .ancestor(of: find.text(label), matching: find.byType(Row))
+                .first,
+            matching: find.text(value),
+          ),
+        )
+        .style
+        ?.color;
     // Salmon in an ink outline (#85).
-    expect(numberColor('5'), CampPalette.cantGo);
-    await open(tester);
-    expect(numberColor('0'), isNot(CampPalette.cantGo));
+    expect(numberColor('Open reports', '5'), CampPalette.cantGo);
+    // No emails failed this week (#39): its 0 isn't.
+    expect(
+      numberColor('Email problems (7 days)', '0'),
+      isNot(CampPalette.cantGo),
+    );
+    await open(tester, problems: 2);
+    expect(numberColor('Open reports', '0'), isNot(CampPalette.cantGo));
+    // Emails that failed stand out the same way.
+    expect(numberColor('Email problems (7 days)', '2'), CampPalette.cantGo);
   });
 
   testWidgets('a row with a list opens it, with a chevron; the others have '

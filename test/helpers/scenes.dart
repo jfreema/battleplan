@@ -20,6 +20,7 @@ import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/teams_screen.dart';
 import 'package:battleplan/features/ledger/domain/ledger.dart';
+import 'package:battleplan/features/notifications/domain/notification_item.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/plays/application/providers.dart';
 import 'package:battleplan/features/plays/domain/board_layout.dart';
@@ -858,6 +859,8 @@ Future<void> pumpTeam(
         messages: 18420,
         storageBytes: 18 * 1024 * bytesPerMb,
         openReports: 3,
+        // The week's emails that failed (#39): the scene's five.
+        emailProblems: 5,
         // Today's emails (#47), under where invites stop.
         emailsToday: 38,
         emailBudget: 90,
@@ -895,10 +898,194 @@ Future<void> pumpTeam(
           ),
         ],
       ),
+      emailProblems: sceneEmailProblems(),
     ),
     size: size,
     overrides: overrides,
   );
+}
+
+/// Five emails that failed (#39), newest first: a setup email the day's
+/// limit stopped, one Firebase wouldn't make a link for, an invite to an
+/// address the provider rejected, a password reset that couldn't reach the
+/// provider, and a team email. All inside the week, so each row's time is
+/// an age ("6m", "2d") that reads the same whatever day the pictures are
+/// taken.
+List<EmailFailure> sceneEmailProblems() {
+  final now = DateTime.now();
+  const limit = "The day's email limit was reached.";
+  const quota =
+      '{"statusCode":429,"name":"daily_quota_exceeded","message":"You have '
+      'reached your daily email sending quota."}';
+  return [
+    EmailFailure(
+      id: 'f1',
+      kind: EmailFailureKind.setup,
+      to: 'pat@example.com',
+      uid: const UserId('pat'),
+      name: 'Pat Lee',
+      groupId: const GroupId('a'),
+      teamName: 'Thunder U14',
+      byUid: const UserId('sam'),
+      byName: 'Sam Rivera',
+      plain: limit,
+      code: '429',
+      message: quota,
+      createdAt: now.subtract(const Duration(minutes: 6)),
+    ),
+    EmailFailure(
+      id: 'f2',
+      kind: EmailFailureKind.setup,
+      to: 'nia@example.com',
+      uid: const UserId('nia'),
+      name: 'Nia Cole',
+      groupId: const GroupId('a'),
+      teamName: 'Thunder U14',
+      byUid: const UserId('sam'),
+      byName: 'Sam Rivera',
+      plain:
+          "Firebase won't make sign-in links. Email link sign-in is off in "
+          'Firebase Authentication.',
+      code: 'auth/operation-not-allowed',
+      message: 'OPERATION_NOT_ALLOWED',
+      createdAt: now.subtract(const Duration(minutes: 55)),
+    ),
+    EmailFailure(
+      id: 'f3',
+      kind: EmailFailureKind.invite,
+      to: 'kim@example.com',
+      groupId: const GroupId('b'),
+      teamName: 'Lightning',
+      byUid: const UserId('jo'),
+      byName: 'Jo Park',
+      plain: 'The provider rejected this address.',
+      code: '422',
+      message: '{"name":"validation_error","message":"Invalid `to` field."}',
+      createdAt: now.subtract(const Duration(hours: 3)),
+    ),
+    EmailFailure(
+      id: 'f4',
+      kind: EmailFailureKind.passwordReset,
+      to: 'max@example.com',
+      uid: const UserId('max'),
+      name: 'Max Ortiz',
+      // No code and no message: the request never got an answer.
+      plain: "Couldn't reach the email provider.",
+      createdAt: now.subtract(const Duration(days: 2)),
+    ),
+    EmailFailure(
+      id: 'f5',
+      kind: EmailFailureKind.addedToTeam,
+      to: 'lee@example.com',
+      uid: const UserId('lee'),
+      name: 'Lee Tran',
+      groupId: const GroupId('a'),
+      teamName: 'Thunder U14',
+      byUid: const UserId('sam'),
+      byName: 'Sam Rivera',
+      plain: limit,
+      code: '429',
+      message: quota,
+      createdAt: now.subtract(const Duration(days: 4)),
+    ),
+  ];
+}
+
+/// The Super Admin Panel's Email problems page (ADMIN-14, #39), as a super
+/// admin opens it on a phone.
+Future<void> pumpEmailProblems(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpTeam(tester, scheme: scheme, user: boss);
+  await goTo(tester, '/admin/email-problems');
+}
+
+/// One email problem's details (#39): who it was to, the team, who caused
+/// it, when, the whole error, and Open person, Open team and Copy details.
+Future<void> pumpEmailProblemDetails(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpEmailProblems(tester, scheme: scheme);
+  await tester.tap(find.text('Setup email · Nia Cole'));
+  await tester.pumpAndSettle();
+}
+
+/// Teams' bell as a super admin sees it (NOTIF-11, #39): an email that
+/// failed and the one that stands for the rest of an hour's, under
+/// "BattlePlan admin", among a team's own news.
+Future<void> pumpNotificationsEmailFailed(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  NotificationItem item(
+    String id,
+    String body,
+    Duration age, {
+    NotifyKind kind = NotifyKind.emailFailed,
+    String groupId = '',
+    String title = 'BattlePlan admin',
+    String route = '/admin/email-problems',
+    bool read = false,
+  }) => NotificationItem(
+    id: id,
+    groupId: GroupId(groupId),
+    kind: kind,
+    title: title,
+    body: body,
+    route: route,
+    read: read,
+    createdAt: DateTime.now().subtract(age),
+  );
+  await pumpTeam(
+    tester,
+    scheme: scheme,
+    user: boss,
+    notifications: FakeNotificationRepository([
+      item(
+        'n1',
+        'Sam replied to you: Sounds good',
+        const Duration(minutes: 2),
+        kind: NotifyKind.reply,
+        groupId: 'a',
+        title: 'Thunder U14',
+        route: '/g/a/chat',
+      ),
+      item(
+        'n2',
+        'Setup email to Pat Lee (pat@example.com) for Thunder U14, from Sam '
+            "Rivera, failed: the day's email limit was reached.",
+        const Duration(minutes: 6),
+        route: '/admin/email-problems?id=f1',
+      ),
+      item(
+        'n3',
+        'Practice tomorrow at 6:00 PM',
+        const Duration(minutes: 40),
+        kind: NotifyKind.eventReminder,
+        groupId: 'a',
+        title: 'Thunder U14',
+        route: '/g/a/schedule',
+        read: true,
+      ),
+      item(
+        'n4',
+        'More emails are failing: 6 in the last hour. Latest: the '
+            "day's email limit was reached.",
+        const Duration(minutes: 50),
+      ),
+      item(
+        'n5',
+        'Invite to kim@example.com for Lightning, from Jo Park, failed: the '
+            'provider rejected this address.',
+        const Duration(hours: 3),
+        route: '/admin/email-problems?id=f3',
+        read: true,
+      ),
+    ]),
+  );
+  await pushTo(tester, '/notifications');
 }
 
 Future<void> goTo(WidgetTester tester, String path) async {
@@ -1431,6 +1618,10 @@ goldenScreens = {
     await pumpTeam(tester, scheme: scheme, user: boss);
     await goTo(tester, '/admin/dues-tags');
   },
+  // Emails that failed (#39, ADMIN-14): the Super Admin Panel's page, and
+  // Teams' bell with two of them under "BattlePlan admin" (NOTIF-11).
+  'admin_email_problems': pumpEmailProblems,
+  'notifications_email_failed': pumpNotificationsEmailFailed,
   // The coach's whiteboard (BOARD-2) on a baseball team, with the mockup's
   // relay on it: Boot Camp's board pieces (#87).
   'plays': (tester, {required scheme}) => pumpWhiteboard(
