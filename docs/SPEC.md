@@ -167,6 +167,8 @@ BattlePlan is a messaging and scheduling app for sports teams, doing in one app 
 | RSVP for yourself as a coach, on a team whose coaches RSVP too (PLAYER-6, #199) | members marked Coach | if marked Coach | ✓ unless un-marked | in teams they coach |
 | RSVP for a coach, on a team whose coaches RSVP too (PLAYER-6, #199) | — | ✓ | ✓ | ✓ |
 | Turn Coaches RSVP too on or off (TEAM-5, #199) | — | ✓ | ✓ | ✓ |
+| Turn Pester mode on or off and pick its times, on a team whose plan has it (TEAM-5, SCHED-16, #202) | — | ✓ | ✓ | ✓ |
+| Put a team on a plan (ADMIN-16, #201) | — | — | — | ✓ |
 | Volunteer for an open assignment, or drop out of your own (SCHED-15) | ✓ | ✓ | ✓ | in teams they've joined |
 | Add, edit, and remove assignments; assign anyone on the team (SCHED-15) | — | ✓ | ✓ | ✓ |
 | See what you owe, or your players owe, what's been paid, and how to pay (DUES-2, DUES-3) | ✓ | ✓ | ✓ | ✓ any team |
@@ -510,6 +512,7 @@ Each requirement has an ID, a release tag, and a short description. IDs are stab
     - allow "Maybe" RSVPs [on]
     - everyone can see who's on the team [on]: off, only admins see all the people on the roster (TEAM-3), and the phone numbers and emails members share (TEAM-10, #45)
   - **RSVPs** (#199; a team only, since everyone in a group already answers for themselves): **Coaches RSVP too** [off], under "Each coach gets their own RSVP on every event, counted apart from the players. Off hides the coaches' answers and keeps them." (PLAYER-6). It saves as soon as it's touched. A field of its own on the team (`coachesRsvp`), like Features, with the time it was first turned on (`coachesRsvpSince`), which stays through off and on again: a coach's answer counts only if it was given since then. A new season starts with it on when the old team has it on (TEAM-16), from the new season's first day.
+    - **Pester mode** [off] (SCHED-16, #202), under Coaches RSVP too, only on a team on Premium (ADMIN-16): "Keeps reminding everyone who hasn't RSVP'd until they answer: every day as an event gets close, then every hour before it starts." A team on another plan has no switch and nothing says why. While it's on, two headings follow the card: **Pester mode: daily reminders** with 1, 2, **3**, 5 or 7 days before ("From this many days before an event, everyone who hasn't RSVP'd gets a reminder in the chat, a notification and an email, each morning at 9.") and **Pester mode: hourly notifications** with 1, 2, **3**, 4 or 6 hours before ("From this many hours before an event, they get a notification every hour. Nothing is sent between 9 PM and 8 AM, and each person's own notification settings still apply."). Each saves as soon as it's touched, as fields of the team's own (`pesterMode`, `pesterDays`, `pesterHours`); off keeps the times.
   - **Features** (TEAM-17): **Dues** [on] and **Ledger** [off], each a switch with what turning it off does.
   - **Chat:** **Hide past event reminders** [on] (CHAT-22, #190): "Reminders posted in the chat hide themselves a day after their event ends; admins still see them. Off keeps every reminder in the chat." Off brings back the reminders that hid themselves (not those an admin hid), and on again hides them again. Like Features, a field of its own on the team, outside the settings older builds write whole.
   - **Language:** filter strong language [on] (SAFE-7).
@@ -1059,6 +1062,15 @@ Players that others answer for never get accounts, and every account belongs to 
   - Each kind has its own icon on a candy color: Snacks a cookie, Drinks a cup, Scorekeeper a scoreboard, DJ headphones (on bubblegum, which none of the others use), and Other a check. An app from before #152 knows no DJ, so it shows a DJ task as Other: by its details if it has some ("Warm-up playlist"), else as "Other", and an admin who edits one there saves it as one of that app's kinds.
   - Assignments go with their event when it's deleted, and with the team. Someone who leaves the team, or deletes their account, comes off their tasks, which are open again.
   - No notifications yet (a reminder for the person on a task would be a later addition).
+- **SCHED-16 · 1.1 · Pester mode** (#202, the owner's request 2026-12-20: "When a team is a premium tier team they get the option to enable "Pester mode" which means it sends daily emails, notifications and chat reminders to those who havent RSVP'd daily when a certain threshold of number of days from the event happens. also, it sends hourly pushes within a certain threshold of hours before an event."). A team on Premium (ADMIN-16) whose admins turn it on (TEAM-5) keeps reminding whoever hasn't RSVP'd to each event that takes answers (RSVPs on, before its deadline, not canceled), until they answer:
+  - **Daily, at 9 AM in the team's time zone**, from the team's number of days before the event (3 to start; counted by the calendar there, so 3 days on Monday is Monday through Thursday) through the day of the event, while it hasn't started: a reminder card in the chat (the event card marked as a reminder, from the event's creator, or the team's owner once they've left), a notification and a notification-center line to each person who hasn't answered, worded as Post a reminder's "Only people who haven't RSVP'd" ("Emma hasn't RSVP'd yet: Practice on Wed, Jan 13 at 6:00 PM · Riverside Park", SCHED-8), and one email. The next day's card hides the day before's, as past reminders hide (CHAT-22), so the chat has one Pester card for an event at a time; a team with Hide past event reminders off keeps them all.
+  - **The email** is one a day per person per team, naming every event they still owe an answer for, soonest first, each with Going, Maybe and Can't go buttons that answer without signing in (SCHED-14), and saying how to stop ("Answer and these stop. To stop them without answering, turn off the team's notifications in BattlePlan."). It goes to players and their guardians only, as RSVP emails do, and never names a plan. It follows the person's notification settings: a team turned off or muted, or Reminders off, gets no email.
+  - **Hourly**, from the team's number of hours before a timed event (3 to start) until it starts: a push alone, no line in the notification center or chat, on the hour. All-day events get the daily reminder only.
+  - **Nothing is sent from 9 PM to 8 AM in the team's time zone**, so a 7 AM game's hourly pushes don't come at 4, 5 and 6.
+  - **Who:** whoever Post a reminder's "Only people who haven't RSVP'd" reaches (SCHED-8): on a team, the people of players with no answer, and coaches with no answer of their own where coaches RSVP too (#199); each person's own notification settings apply to the pushes as to every reminder (NOTIF-3).
+  - **Limits:** each person gets one email a day from a team. The emails share the team's 15 RSVP emails a day (SCHED-14) and stop at 70% of the day's bulk emails across BattlePlan (44 of 63 on the current email plan), so invites and sign-in emails keep their room; people past either wait for the next day, and nothing is reported as a failure. A team runs at most once an hour.
+  - **Off**, or leaving Premium, stops it at once; the team's times are kept. A new season carries it on as it was, on only while the plan still has it.
+  - The server's part (the hourly job, `pester`) goes live with the next Release to prod; the switch comes with 1.5.15.
 
 **Acceptance (MVP)**
 
@@ -1123,6 +1135,8 @@ Players that others answer for never get accounts, and every account belongs to 
   | Reminder of an announcement or a pinned message (CHAT-23) | The people who haven't seen it, except its author and whoever sends the reminder | **Yes** | ✓ | v1.1 (built) |
   | Direct message (CHAT-19) | The other person in the conversation | **Yes** | — | MVP |
   | RSVP nudge | People who haven't answered\* | **Yes** | ✓ | v1.1 |
+  | Pester mode's daily reminder (SCHED-16, #202) | People who haven't answered, as Post a reminder's "Only people who haven't RSVP'd" | **Yes** | ✓ | v1.1 (built) |
+  | Pester mode's hourly push (SCHED-16, #202) | The same | **Yes** | — (push only) | v1.1 (built) |
   | An email that failed (ADMIN-14, #39) | Super admins only, with no team: on Teams' bell under "BattlePlan admin" (NOTIF-11) | **Yes** | ✓ | v1.1 (built) |
 
   \* For players, these go to the member who is the player and to the guardians of the matching players, and to coaches and unlinked members (where coaches RSVP too, #199, a coach goes by their own answer, and still hears for a player of theirs); in a group, to members who answered for themselves (PLAYER-7).
@@ -1369,7 +1383,15 @@ This is for platform operators (super admins) to manage every team and user.
   - Turning on one that's already on changes nothing, so nobody's pick is overridden a second time; off and on again is a new one, which overrides again.
   - It stays on until a super admin turns it off: there's no end date, and a team's admins can't turn it off. A new season (TEAM-16) carries it on, with the picks made over it. A basic group takes one as a team does; a direct conversation doesn't.
   - Super admins only, through the server, audited (`setSpecialScheme`, with the scheme before and after). No app can write it: the rules leave `groups.specialScheme` out of every list of fields a client may change.
+  - **Only a team on Premium** (ADMIN-16, #201) can have one turned on: the theme's page lists other teams with "Not on Premium" and they can't be picked, and their page's card says "Special edition themes come with Premium. Put the team on Premium, under Plan, to turn one on." with no button. One that's on can always be turned off, and moving a team off Premium turns it off.
   - The server's part is live with the next Release to prod; the panel's pages and the theme itself come with 1.5.15. An app from before 1.5.15 doesn't know the theme and keeps showing the team as it did.
+- **ADMIN-16 · v1.1 · Plans** (#201, the owner's request 2026-12-20: "I want tiers of plans that are assigned to teams. Eventually this will be levels of paid plans but for now they're all free and Im just testing them out. I dont want any mention of there being tiers anywhere in the public facing site or to anyone that isn't a super admin. Free is what it is right now. Pro is next level, and then Premium is the highest level. The only two things added to the premium tier is to add the special edition themes ... Other thing to include with premium tier is the new feature I want to add, which is called "pester mode""):
+  - Every team and basic group is on **Free**, **Pro** or **Premium**; Free to start. Free is everything every team has; Pro adds nothing yet; Premium adds special edition themes (ADMIN-15) and Pester mode (SCHED-16). Every plan is free.
+  - **A team's page in the panel** (ADMIN-3) has a **Plan** card above Special edition theme: "Only super admins see plans, and every plan is free for now. Nothing in the app tells a team which one it's on.", the three as choices with the one it's on picked, and what each adds. Picking another asks first ("Put Thunder on Premium?"; leaving Premium says "It loses what Premium adds: a special edition theme that's on turns off, so the team goes back to its own colors, and Pester mode turns off."), and every version says "Nobody on the team is told."
+  - **Nobody but a super admin sees a plan:** no screen, email, notification, store text or the website names one. A team's admins just have a Pester mode switch while the team is on Premium, with no word of why, and nothing when it isn't.
+  - Leaving Premium turns off the special edition theme that's on and Pester mode (its times are kept); going back to Premium turns neither back on. A new season carries the plan on.
+  - Super admins only, through the server, audited (`setPlan`, with the plan before and after, and what leaving Premium turned off). No app can write it: `groups.plan` is in no client rule's list of fields, and the rules and the server both check the plan before a Pester mode or special edition write.
+  - The server's part goes live with the next Release to prod; the panel's card comes with 1.5.15.
 
 ### 6.12 Safety and moderation (SAFE)
 
@@ -1457,7 +1479,7 @@ The App Store requires these for apps with user-generated content (guideline 1.2
 
 ### 6.14 Free for everyone, and team storage (STORE)
 
-**Everything is free, with no ads.** Every team gets every feature. Ads may come later, once enough teams use BattlePlan to justify the work; any ads plan has to respect children's privacy rules, because parents and guardians manage youth players' records in the app (ROADMAP "Ads, later"). [PLANS.md](PLANS.md) summarizes this.
+**Everything is free, with no ads.** Every team gets every feature, apart from the few a super admin turns on for a team by putting it on a plan (ADMIN-16), which are free too. Ads may come later, once enough teams use BattlePlan to justify the work; any ads plan has to respect children's privacy rules, because parents and guardians manage youth players' records in the app (ROADMAP "Ads, later"). [PLANS.md](PLANS.md) summarizes this.
 
 What does cost money as teams grow is storage, so each team has a limit, and admins can see and free their space.
 

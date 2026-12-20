@@ -4,7 +4,7 @@
 // against the Auth, Firestore, and Storage emulators with email and FCM
 // faked:
 //   npm --prefix functions run emulators:test
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
 import type { RemoteConfigTemplate } from 'firebase-admin/remote-config';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -236,6 +236,7 @@ describe('only super admins (ADMIN-8)', () => {
     ['setMinVersions', { ios: '0.0.0', android: '0.0.0', web: '0.0.0' }],
     ['setSpecialScheme', { groupId: 'thunder', scheme: 'uglysweatergreen' }],
     ['listSpecialTeams', {}],
+    ['setPlan', { groupId: 'thunder', plan: 'premium' }],
   ];
 
   it('lists every op', () => {
@@ -266,6 +267,7 @@ describe('only super admins (ADMIN-8)', () => {
     expect((await db().collection(Collections.auditLogs).get()).size).toBe(0);
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeNull();
     expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('specialScheme');
+    expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('plan');
     expect((await auth().getUser('sam')).disabled).toBe(false);
     expect(mail.sent).toEqual([]);
     expect(rc.reads).toBe(0);
@@ -791,8 +793,26 @@ describe('special edition color schemes (#200)', () => {
     (await asRoot<{ rows: { id: string; name: string; scheme: string; since: string | null }[] }>(adminOp('listSpecialTeams'))).rows;
 
   beforeEach(async () => {
-    await groups().doc('thunder').update({ colorScheme: 'navy' });
+    // The special editions come with Premium (#201).
+    await groups().doc('thunder').update({ colorScheme: 'navy', plan: 'premium' });
+    await groups().doc('hawks').update({ plan: 'premium' });
     await db().collection(Collections.groupMembers).doc('thunder_sam').update({ colorScheme: 'army' });
+  });
+
+  it('only a team on Premium takes one (#201); turning one off is always allowed', async () => {
+    for (const plan of [undefined, 'pro', 'free', 'gold']) {
+      await groups().doc('thunder').update({ plan: plan ?? FieldValue.delete() });
+      await expect(on()).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-premium' });
+      expect(await thunder()).not.toHaveProperty('specialScheme');
+    }
+    expect(await audits('setSpecialScheme')).toEqual([]);
+    // One left on a team that isn't on Premium can still be turned off.
+    await groups().doc('thunder').update({ specialScheme: { scheme: 'uglysweatergreen', since: Timestamp.now(), by: 'root' } });
+    await off();
+    expect(await thunder()).not.toHaveProperty('specialScheme');
+    // And off, with none on, is still nothing.
+    await off();
+    expect(await audits('setSpecialScheme')).toHaveLength(1);
   });
 
   it("turns one on for a team, beside the team's own default and every member's pick, which stay as they were", async () => {
@@ -859,6 +879,7 @@ describe('special edition color schemes (#200)', () => {
   it('lists the teams it is on for, by name, with when; none to start', async () => {
     expect(await listed()).toEqual([]);
     await team('aces', 'Aces');
+    await groups().doc('aces').update({ plan: 'premium' });
     await on();
     await on('aces');
     // An archived team keeps it (it's turned off there the same way), and a basic group takes one as a team does.
@@ -901,6 +922,156 @@ describe('special edition color schemes (#200)', () => {
     t = await thunder();
     expect(t.colorScheme).toBe('sky');
     expect(t).not.toHaveProperty('specialScheme');
+  });
+});
+
+// #201, the owner 2026-12-20: "I want tiers of plans that are assigned to
+// teams ... Free is what it is right now. Pro is next level, and then
+// Premium is the highest level. The only two things added to the premium
+// tier is to add the special edition themes ... Other thing to include
+// with premium tier is the new feature I want to add, which is called
+// 'pester mode'".
+describe('plans (#201)', () => {
+  const thunder = async () => (await groups().doc('thunder').get()).data()!;
+  const setPlan = (plan: unknown, groupId = 'thunder') => asRoot(adminOp('setPlan'), { groupId, plan });
+  type Rows = { rows: { id: string; plan: string }[] };
+  const planInList = async (id: string) =>
+    (await asRoot<Rows>(adminOp('listTeams'), { sort: 'name', limit: 50 })).rows.find((r) => r.id === id)?.plan;
+
+  it('a team starts on Free, with no field, and a super admin puts it on Pro or Premium, audited', async () => {
+    expect(await thunder()).not.toHaveProperty('plan');
+    expect(await planInList('thunder')).toBe('free');
+    await setPlan('premium');
+    expect((await thunder()).plan).toBe('premium');
+    expect(await planInList('thunder')).toBe('premium');
+    await setPlan('pro');
+    expect((await thunder()).plan).toBe('pro');
+    expect(await planInList('thunder')).toBe('pro');
+    // Free takes the field away again.
+    await setPlan('free');
+    expect(await thunder()).not.toHaveProperty('plan');
+    expect(await audits('setPlan')).toEqual([
+      expect.objectContaining({
+        actorId: 'root', groupId: 'thunder', targetType: 'group', targetId: 'thunder',
+        before: { plan: 'free' }, after: { plan: 'premium' },
+      }),
+      expect.objectContaining({ before: { plan: 'premium' }, after: { plan: 'pro' } }),
+      expect.objectContaining({ before: { plan: 'pro' }, after: { plan: 'free' } }),
+    ]);
+  });
+
+  it('the plan it is already on writes and audits nothing', async () => {
+    const before = (await thunder()).updatedAt;
+    await setPlan('free');
+    await setPlan('premium');
+    const at = (await thunder()).updatedAt;
+    await setPlan('premium');
+    expect((await thunder()).updatedAt).toEqual(at);
+    expect(at).not.toEqual(before);
+    expect(await audits('setPlan')).toHaveLength(1);
+  });
+
+  it('leaving Premium turns off the special edition that is on and Pester mode, and keeps the days and hours', async () => {
+    await setPlan('premium');
+    await asRoot(adminOp('setSpecialScheme'), { groupId: 'thunder', scheme: 'uglysweatergreen' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', pesterMode: true, pesterDays: 5, pesterHours: 2 });
+    await groups().doc('thunder').update({ colorScheme: 'navy' });
+    await setPlan('pro');
+    const t = await thunder();
+    expect(t.plan).toBe('pro');
+    expect(t).not.toHaveProperty('specialScheme');
+    expect(t).toMatchObject({ pesterMode: false, pesterDays: 5, pesterHours: 2, colorScheme: 'navy' });
+    const [, entry] = await audits('setPlan');
+    expect(entry).toMatchObject({
+      before: { plan: 'premium', specialScheme: 'uglysweatergreen', pesterMode: true },
+      after: { plan: 'pro', specialScheme: null, pesterMode: false },
+    });
+    // Back on Premium, neither comes back on its own.
+    await setPlan('premium');
+    expect(await thunder()).toMatchObject({ plan: 'premium', pesterMode: false });
+    expect(await thunder()).not.toHaveProperty('specialScheme');
+    // And Pro to Free, with nothing of Premium's on, turns nothing off.
+    await setPlan('pro');
+    await setPlan('free');
+    expect((await audits('setPlan')).at(-1)).toMatchObject({ before: { plan: 'pro' }, after: { plan: 'free' } });
+  });
+
+  it('a basic group and an archived team take a plan as a team does; a direct conversation and a missing team do not', async () => {
+    await team('aces', 'Aces');
+    await groups().doc('aces').update({ kind: 'group', sport: 'other' });
+    await setPlan('premium', 'aces');
+    expect((await groups().doc('aces').get()).get('plan')).toBe('premium');
+    await setPlan('pro', 'hawks');
+    expect((await groups().doc('hawks').get()).get('plan')).toBe('pro');
+    await groups().doc('dm').set({ kind: 'direct', name: '', memberIds: ['pat', 'sam'] });
+    await expect(setPlan('premium', 'dm')).rejects.toMatchObject({ code: 'not-found' });
+    await expect(setPlan('premium', 'nope')).rejects.toMatchObject({ code: 'not-found' });
+    expect((await groups().doc('dm').get()).data()).not.toHaveProperty('plan');
+  });
+
+  it('refuses anything but the three plans', async () => {
+    for (const plan of ['gold', 'Premium', '', 1, true, null, undefined, { plan: 'premium' }]) {
+      await expect(setPlan(plan)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    await expect(asRoot(adminOp('setPlan'), { plan: 'premium' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(await thunder()).not.toHaveProperty('plan');
+    expect(await audits('setPlan')).toEqual([]);
+  });
+
+  it('a plan this server does not know reads as Free', async () => {
+    await groups().doc('thunder').update({ plan: 'gold' });
+    expect(await planInList('thunder')).toBe('free');
+    await setPlan('free');
+    // Free already, as it reads: nothing written.
+    expect((await thunder()).plan).toBe('gold');
+  });
+});
+
+describe('Pester mode through updateGroup (#202)', () => {
+  const thunder = async () => (await groups().doc('thunder').get()).data()!;
+  const update = (edit: object, groupId = 'thunder') => asRoot(adminOp('updateGroup'), { groupId, ...edit });
+
+  it('a team on Premium turns it on and off and picks its days and hours, audited', async () => {
+    await groups().doc('thunder').update({ plan: 'premium' });
+    await update({ pesterMode: true });
+    expect(await thunder()).toMatchObject({ pesterMode: true });
+    await update({ pesterDays: 7, pesterHours: 6 });
+    expect(await thunder()).toMatchObject({ pesterMode: true, pesterDays: 7, pesterHours: 6 });
+    await update({ pesterMode: false });
+    expect(await thunder()).toMatchObject({ pesterMode: false, pesterDays: 7, pesterHours: 6 });
+    expect((await audits('updateGroup')).map((a) => [a.before, a.after])).toEqual([
+      [{ pesterMode: null }, { pesterMode: true }],
+      [{ pesterDays: null, pesterHours: null }, { pesterDays: 7, pesterHours: 6 }],
+      [{ pesterMode: true }, { pesterMode: false }],
+    ]);
+  });
+
+  it('a team on Free or Pro cannot turn it on or set its times, and can always turn it off', async () => {
+    for (const plan of [undefined, 'pro']) {
+      await groups().doc('thunder').update({ plan: plan ?? FieldValue.delete() });
+      for (const edit of [{ pesterMode: true }, { pesterDays: 5 }, { pesterHours: 2 }]) {
+        await expect(update(edit)).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-premium' });
+      }
+      await update({ pesterMode: false });
+      expect(await thunder()).toMatchObject({ pesterMode: false });
+    }
+    expect(await thunder()).not.toHaveProperty('pesterDays');
+  });
+
+  it('a basic group has none, and only the choices are taken', async () => {
+    await team('aces', 'Aces');
+    await groups().doc('aces').update({ kind: 'group', sport: 'other', plan: 'premium' });
+    for (const edit of [{ pesterMode: true }, { pesterDays: 3 }, { pesterHours: 3 }]) {
+      await expect(update(edit, 'aces')).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-a-team' });
+    }
+    await groups().doc('thunder').update({ plan: 'premium' });
+    for (const edit of [
+      { pesterDays: 4 }, { pesterDays: 0 }, { pesterDays: 14 }, { pesterDays: '3' }, { pesterHours: 5 }, { pesterHours: 0 },
+      { pesterHours: 12 }, { pesterMode: 'yes' }, { pesterMode: 1 },
+    ]) {
+      await expect(update(edit)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    expect(await thunder()).not.toHaveProperty('pesterMode');
   });
 });
 

@@ -461,6 +461,34 @@ class FakeGroupRepository implements GroupRepository {
     if (g != null) setGroup(g.copyWith(notGoingAlertHours: hours));
   }
 
+  /// What the next Pester mode write throws (#202), as the rules would
+  /// refuse one from a team that isn't on the plan any more.
+  AppFailure? pesterFailure;
+
+  @override
+  Future<void> setPesterMode(GroupId id, {required bool on}) async {
+    if (pesterFailure != null) throw pesterFailure!;
+    updates.add('pesterMode $on');
+    final g = groups[id.value];
+    if (g != null) setGroup(g.copyWith(pesterMode: on));
+  }
+
+  @override
+  Future<void> setPesterDays(GroupId id, int days) async {
+    if (pesterFailure != null) throw pesterFailure!;
+    updates.add('pesterDays $days');
+    final g = groups[id.value];
+    if (g != null) setGroup(g.copyWith(pesterDays: days));
+  }
+
+  @override
+  Future<void> setPesterHours(GroupId id, int hours) async {
+    if (pesterFailure != null) throw pesterFailure!;
+    updates.add('pesterHours $hours');
+    final g = groups[id.value];
+    if (g != null) setGroup(g.copyWith(pesterHours: hours));
+  }
+
   @override
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) async =>
       'groups/${id.value}/theme/bg.jpg';
@@ -4204,6 +4232,29 @@ class FakeAdminRepository implements AdminRepository {
     return [...special]..sort((a, b) => a.name.compareTo(b.name));
   }
 
+  /// Puts a team on a plan (#201), as `plan t1 premium`. Leaving Premium
+  /// turns off the special edition that's on and Pester mode, as the
+  /// server does.
+  @override
+  Future<void> setPlan(GroupId id, TeamPlan plan) async {
+    await _act('plan ${id.value} ${plan.value}');
+    for (var i = 0; i < teams.length; i++) {
+      if (teams[i].id == id) teams[i] = teams[i].copyWith(plan: plan);
+    }
+    final g = groups?.groups[id.value];
+    if (g == null) return;
+    final leaving = g.hasPremium && plan != TeamPlan.premium;
+    if (leaving) special.removeWhere((t) => t.id == id);
+    groups!.setGroup(
+      g.copyWith(
+        plan: plan,
+        specialScheme: leaving ? null : g.specialScheme,
+        specialSchemeSince: leaving ? null : g.specialSchemeSince,
+        pesterMode: !leaving && g.pesterMode,
+      ),
+    );
+  }
+
   @override
   Future<void> deleteGroup(GroupId id, String confirmName) =>
       _act('delete ${id.value} $confirmName');
@@ -4227,6 +4278,9 @@ class FakeAdminRepository implements AdminRepository {
     bool? hidePastReminders,
     int? notGoingAlertHours,
     bool? coachesRsvp,
+    bool? pesterMode,
+    int? pesterDays,
+    int? pesterHours,
     String? photoPath,
   }) => _act(
     [
@@ -4247,6 +4301,9 @@ class FakeAdminRepository implements AdminRepository {
       if (hidePastReminders != null) 'hidePastReminders=$hidePastReminders',
       if (notGoingAlertHours != null) 'notGoingAlertHours=$notGoingAlertHours',
       if (coachesRsvp != null) 'coachesRsvp=$coachesRsvp',
+      if (pesterMode != null) 'pesterMode=$pesterMode',
+      if (pesterDays != null) 'pesterDays=$pesterDays',
+      if (pesterHours != null) 'pesterHours=$pesterHours',
       if (photoPath != null) 'photoPath=$photoPath',
     ].join(' '),
   );

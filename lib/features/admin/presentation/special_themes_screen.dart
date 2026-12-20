@@ -206,7 +206,8 @@ class AdminSpecialThemeScreen extends ConsumerWidget {
 /// Finds a team by name to turn a special edition scheme on for (#200):
 /// the newest teams until something is typed, then the teams whose names
 /// start with it, as the Teams list searches. A team it's already on for
-/// says so and can't be picked.
+/// says so and can't be picked, and neither can one that isn't on
+/// Premium, which the special editions come with (#201).
 class _TeamPicker extends ConsumerStatefulWidget {
   const new({required this.on});
 
@@ -270,12 +271,16 @@ class _TeamPickerState extends ConsumerState<_TeamPicker> {
                       ListTile(
                         key: ValueKey('pick-team-${t.id.value}'),
                         contentPadding: EdgeInsets.zero,
-                        enabled: !widget.on.contains(t.id),
+                        enabled:
+                            !widget.on.contains(t.id) &&
+                            t.plan == TeamPlan.premium,
                         title: Text(t.name),
                         subtitle: Text(
                           widget.on.contains(t.id)
                               ? l10n.adminSpecialAlreadyOn
-                              : t.ownerName,
+                              : t.plan == TeamPlan.premium
+                              ? t.ownerName
+                              : l10n.adminSpecialNotPremium,
                         ),
                         onTap: () => Navigator.of(context).pop(t),
                       ),
@@ -303,7 +308,9 @@ class _TeamPickerState extends ConsumerState<_TeamPicker> {
 
 /// A team's Special edition theme card on its page in the panel (#200):
 /// which special edition scheme is on for it and since when, with Turn
-/// off; or none, with a button to turn each one on.
+/// off; or none, with a button to turn each one on. They come with
+/// Premium (#201): a team on another plan has no buttons, and is told to
+/// change its plan first.
 class TeamSpecialThemeCard extends ConsumerWidget {
   const new({required this.group, super.key});
 
@@ -329,7 +336,9 @@ class TeamSpecialThemeCard extends ConsumerWidget {
       children: [
         Text(
           on == null
-              ? l10n.adminSpecialNone
+              ? group.hasPremium
+                    ? l10n.adminSpecialNone
+                    : l10n.adminSpecialNeedsPremium
               : l10n.adminSpecialOnSince(
                   on.label(l10n),
                   adminDate(
@@ -350,7 +359,7 @@ class TeamSpecialThemeCard extends ConsumerWidget {
                 icon: const Icon(AppIcons.colorScheme),
                 label: Text(l10n.adminSpecialTurnOffNamed(on.label(l10n))),
               )
-            else
+            else if (group.hasPremium)
               for (final scheme in specialEditionSchemes)
                 OutlinedButton.icon(
                   key: ValueKey('special-on-${scheme.value}'),

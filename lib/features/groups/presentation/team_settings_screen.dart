@@ -891,7 +891,82 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                           ),
                         ),
                       ),
+                      // Pester mode (#202): the team keeps reminding
+                      // whoever hasn't RSVP'd. Only a team whose plan has
+                      // it gets the switch (#201), and nothing here says
+                      // why: plans are never named outside the Super
+                      // Admin Panel.
+                      if (group.canPester)
+                        switchRow(
+                          title: l10n.pesterMode,
+                          subtitle: l10n.pesterModeHelp,
+                          value: group.pesterMode,
+                          onChanged: (on) => unawaited(
+                            _save(
+                              () => repo.setPesterMode(group.id, on: on),
+                              announce: false,
+                            ),
+                          ),
+                        ),
                     ]),
+                  ],
+                  // Pester mode's two times, while it's on (#202): how
+                  // many days before an event the daily reminders start,
+                  // and how many hours before it the hourly pushes do.
+                  if (group.pesters) ...[
+                    gap,
+                    PageHeading(l10n.pesterDaily),
+                    headingGap,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final days in pesterDayChoices)
+                          ChoiceChip(
+                            key: ValueKey('pester-days-$days'),
+                            label: Text(l10n.pesterDays(days)),
+                            selected: group.pesterDays == days,
+                            onSelected: (_) => unawaited(
+                              _save(
+                                () => repo.setPesterDays(group.id, days),
+                                announce: false,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.pesterDailyHelp,
+                      style: text.bodySmall?.copyWith(color: c.textMutedOnPage),
+                    ),
+                    const SizedBox(height: 18),
+                    PageHeading(l10n.pesterHourly),
+                    headingGap,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final hours in pesterHourChoices)
+                          ChoiceChip(
+                            key: ValueKey('pester-hours-$hours'),
+                            label: Text(l10n.pesterHours(hours)),
+                            selected: group.pesterHours == hours,
+                            onSelected: (_) => unawaited(
+                              _save(
+                                () => repo.setPesterHours(group.id, hours),
+                                announce: false,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.pesterHourlyHelp,
+                      style: text.bodySmall?.copyWith(color: c.textMutedOnPage),
+                    ),
+                    const SizedBox(height: 6),
                   ],
                   gap,
                   // Dues and the ledger, on or off for the whole team

@@ -194,6 +194,13 @@ abstract final class Limits {
   static const int rsvpEmailsPerTeamPerDay = 15;
   static const int rsvpEmailRepeatDays = 7;
   static const int answerLinkTriesPerHour = 20;
+  static const int pesterDaysDefault = 3;
+  static const int pesterHoursDefault = 3;
+  static const int pesterDailyHour = 9;
+  static const int pesterFromHour = 8;
+  static const int pesterUntilHour = 21;
+  static const int pesterEmailBulkPercent = 70;
+  static const int pesterTeamsMax = 500;
 }
 
 /// The team colors (TEAM-1), as ARGB.
@@ -227,6 +234,12 @@ const List<int> reminderOffsetsMinutes = [15, 60, 120, 1440, 2880, 10080];
 
 /// How close to an event's start a player's Can't go tells the team's coaches and admins (#197), in hours, as a team's admins pick it: 0 is any time before the start.
 const List<int> notGoingAlertHourChoices = [12, 24, 48, 0];
+
+/// How many days before an event Pester mode starts its daily reminders (#202), as a team's admins pick it.
+const List<int> pesterDayChoices = [1, 2, 3, 5, 7];
+
+/// How many hours before an event Pester mode starts its hourly pushes (#202), as a team's admins pick it.
+const List<int> pesterHourChoices = [1, 2, 3, 4, 6];
 
 /// The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script.
 const List<String> photoContentTypes = [
@@ -516,6 +529,24 @@ enum GroupKind {
   final String value;
 
   static GroupKind? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum TeamPlan {
+  free('free'),
+  pro('pro'),
+  premium('premium');
+
+  const TeamPlan(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static TeamPlan? tryParse(String? value) {
     for (final e in values) {
       if (e.value == value) return e;
     }

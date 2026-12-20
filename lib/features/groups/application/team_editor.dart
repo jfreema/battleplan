@@ -121,6 +121,24 @@ class TeamEditor {
       ? _admin.updateGroup(id, coachesRsvp: on)
       : _groups.setCoachesRsvp(id, on: on);
 
+  /// Turns Pester mode on or off (#202); a super admin who isn't one of
+  /// the team's admins through the audited callable.
+  Future<void> setPesterMode(GroupId id, {required bool on}) => asSuperAdmin
+      ? _admin.updateGroup(id, pesterMode: on)
+      : _groups.setPesterMode(id, on: on);
+
+  /// Sets how many days before an event Pester mode's daily reminders
+  /// start (#202), the same two ways.
+  Future<void> setPesterDays(GroupId id, int days) => asSuperAdmin
+      ? _admin.updateGroup(id, pesterDays: days)
+      : _groups.setPesterDays(id, days);
+
+  /// Sets how many hours before an event Pester mode's hourly pushes
+  /// start (#202), the same two ways.
+  Future<void> setPesterHours(GroupId id, int hours) => asSuperAdmin
+      ? _admin.updateGroup(id, pesterHours: hours)
+      : _groups.setPesterHours(id, hours);
+
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) =>
       _groups.uploadChatBackground(id, jpegBytes);
 }

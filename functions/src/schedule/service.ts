@@ -1123,8 +1123,13 @@ export async function postEventCard(card: {
   text: string;
   eventId: string;
   seriesId: string | null;
-  /** Posted again by hand as a reminder (SCHED-8). */
+  /** Posted again as a reminder, by hand (SCHED-8) or by Pester mode (#202). */
   reminder?: boolean;
+  /**
+   * Pester mode's daily reminder (#202): marked, so the next day's finds
+   * it and hides it.
+   */
+  pester?: boolean;
   /**
    * A reminder's: when it hides itself, a day after its event ends
    * (#190), unless its team turned Hide past event reminders off by then.
@@ -1150,6 +1155,7 @@ export async function postEventCard(card: {
         eventId: card.eventId,
         seriesId: card.seriesId,
         ...(card.reminder ? { reminder: true } : {}),
+        ...(card.pester ? { pester: true } : {}),
         ...(card.hideAt ? { hideAt: card.hideAt } : {}),
         ...(card.canceledCount ? { canceledCount: card.canceledCount } : {}),
         attachments: [],

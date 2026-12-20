@@ -59,6 +59,12 @@ export interface NotifyInput {
   dedupeKey: string;
   /** The team name, when the caller already read the group. */
   teamName?: string;
+  /**
+   * A push alone, with no notification-center item, for a kind that has
+   * one (#202): Pester mode's hourly pushes, which would fill the center
+   * with one line an hour. Everything else about the send is the same.
+   */
+  pushOnly?: boolean;
 }
 
 /** A recipient's settings for this team (NOTIF-3), from their membership. */
@@ -399,7 +405,9 @@ async function run(
   progress: Progress,
   startedAt: number,
 ): Promise<{ outcome: Outcome; uids: string[] }> {
-  const info = NOTIFY_KINDS[input.kind];
+  // Whether this send keeps items in the notification center: its kind
+  // does, unless it's a push alone (#202).
+  const info = { center: NOTIFY_KINDS[input.kind].center && input.pushOnly !== true };
   const now = startedAt;
   const marker = db().collection(Collections.notifyLog).doc(input.dedupeKey);
 
@@ -551,6 +559,7 @@ async function queueRetry(input: NotifyInput, progress: Progress, now: number): 
     body: typeof body === 'string' ? body : null,
     bodies: typeof body === 'function' ? Object.fromEntries((uids ?? []).map((uid) => [uid, truncate(body(uid))])) : null,
     teamName: progress.teamName ?? input.teamName ?? null,
+    ...(input.pushOnly === true ? { pushOnly: true } : {}),
     tries: 0,
     nextAt: Timestamp.fromMillis(now),
     createdAt: Timestamp.fromMillis(now),
@@ -578,6 +587,7 @@ export function inputFromRetry(dedupeKey: string, d: Record<string, unknown>): N
     body: bodies ? (uid: string) => bodies[uid] ?? '' : String(d.body ?? ''),
     dedupeKey,
     ...(typeof d.teamName === 'string' ? { teamName: d.teamName } : {}),
+    ...(d.pushOnly === true ? { pushOnly: true } : {}),
   };
 }
 

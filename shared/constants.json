@@ -162,6 +162,11 @@
       "group",
       "direct"
     ],
+    "teamPlan": [
+      "free",
+      "pro",
+      "premium"
+    ],
     "sport": [
       "baseball",
       "basketball",
@@ -503,11 +508,22 @@
     "rsvpEmailPeopleMax": 100,
     "rsvpEmailsPerTeamPerDay": 15,
     "rsvpEmailRepeatDays": 7,
-    "answerLinkTriesPerHour": 20
+    "answerLinkTriesPerHour": 20,
+    "pesterDaysDefault": 3,
+    "pesterHoursDefault": 3,
+    "pesterDailyHour": 9,
+    "pesterFromHour": 8,
+    "pesterUntilHour": 21,
+    "pesterEmailBulkPercent": 70,
+    "pesterTeamsMax": 500
   },
   "reminderOffsetsMinutes": [15, 60, 120, 1440, 2880, 10080],
   "$notGoingAlertHoursComment": "How close to an event's start a player's Can't go tells the team's coaches and admins (#197, NOTIF-2), in hours, as a team's admins pick it: 0 is any time before the start. A team that hasn't picked has limits.notGoingAlertHoursDefault.",
   "notGoingAlertHours": [12, 24, 48, 0],
+  "$teamPlanComment": "A team's plan (enums.teamPlan, #201, the owner 2026-12-20: \"I want tiers of plans that are assigned to teams. Eventually this will be levels of paid plans but for now they're all free and Im just testing them out. I dont want any mention of there being tiers anywhere in the public facing site or to anyone that isn't a super admin. Free is what it is right now. Pro is next level, and then Premium is the highest level.\"): groups.plan, which only a super admin sets, through the server. A team with none is on Free, which is everything the app did before plans. Pro adds nothing yet. Premium adds the special edition color schemes (specialSchemes) and Pester mode. Nothing a member or a team's admin sees names a plan.",
+  "$pesterComment": "Pester mode (#202, the owner 2026-12-20: \"it sends daily emails, notifications and chat reminders to those who havent RSVP'd daily when a certain threshold of number of days from the event happens. also, it sends hourly pushes within a certain threshold of hours before an event\"), which a team on the Premium plan (enums.teamPlan, #201) can turn on. pesterDays is how many days before an event the daily reminders start, and pesterHours how many hours before it the hourly pushes start, as the team's admins pick them; a team that hasn't picked has limits.pesterDaysDefault and limits.pesterHoursDefault. The daily reminders go at limits.pesterDailyHour in the team's time zone, nothing is sent before limits.pesterFromHour or from limits.pesterUntilHour there, its emails stop at limits.pesterEmailBulkPercent of the day's bulk emails so invites keep their room, and one run reads at most limits.pesterTeamsMax teams.",
+  "pesterDays": [1, 2, 3, 5, 7],
+  "pesterHours": [1, 2, 3, 4, 6],
   "photoContentTypes": ["image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif"],
   "inviteCodeAlphabet": "23456789ABCDEFGHJKMNPQRSTUVWXYZ",
   "teamColors": [

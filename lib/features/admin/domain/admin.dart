@@ -154,6 +154,10 @@ abstract class AdminTeamRow with _$AdminTeamRow {
     @Default(0) int storageQuotaBytes,
     @Default(TeamStatus.active) TeamStatus status,
     DateTime? createdAt,
+
+    /// The team's plan (#201), which decides whether a special edition
+    /// color scheme can be turned on for it.
+    @Default(TeamPlan.free) TeamPlan plan,
   }) = _AdminTeamRow;
 }
 

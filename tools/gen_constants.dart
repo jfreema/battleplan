@@ -148,6 +148,24 @@ String _dart(Map<String, dynamic> json) {
     )
     ..writeln()
     ..writeln(
+      '/// How many days before an event Pester mode starts its daily '
+      "reminders (#202), as a team's admins pick it.",
+    )
+    ..writeln(
+      'const List<int> pesterDayChoices = '
+      '[${(json['pesterDays'] as List).join(', ')}];',
+    )
+    ..writeln()
+    ..writeln(
+      '/// How many hours before an event Pester mode starts its hourly '
+      "pushes (#202), as a team's admins pick it.",
+    )
+    ..writeln(
+      'const List<int> pesterHourChoices = '
+      '[${(json['pesterHours'] as List).join(', ')}];',
+    )
+    ..writeln()
+    ..writeln(
       '/// The photo types the app uploads and the rules take (#131): no SVG, '
       'which can carry its own script.',
     )
@@ -453,6 +471,22 @@ String _ts(Map<String, dynamic> json) {
     ..writeln(
       'export const NOT_GOING_ALERT_HOURS = '
       '[${(json['notGoingAlertHours'] as List).join(', ')}] as const;',
+    )
+    ..writeln()
+    ..writeln(
+      "/** How many days before an event Pester mode starts its daily reminders (#202), as a team's admins pick it. */",
+    )
+    ..writeln(
+      'export const PESTER_DAYS = '
+      '[${(json['pesterDays'] as List).join(', ')}] as const;',
+    )
+    ..writeln()
+    ..writeln(
+      "/** How many hours before an event Pester mode starts its hourly pushes (#202), as a team's admins pick it. */",
+    )
+    ..writeln(
+      'export const PESTER_HOURS = '
+      '[${(json['pesterHours'] as List).join(', ')}] as const;',
     )
     ..writeln()
     ..writeln(

@@ -290,6 +290,10 @@ class FunctionsAdminRepository implements AdminRepository {
       _call('setSpecialScheme', {'groupId': id.value, 'scheme': scheme?.value});
 
   @override
+  Future<void> setPlan(GroupId id, TeamPlan plan) =>
+      _call('setPlan', {'groupId': id.value, 'plan': plan.value});
+
+  @override
   Future<List<AdminSpecialTeam>> specialTeams() async {
     final r = await _call('listSpecialTeams');
     return [
@@ -332,6 +336,9 @@ class FunctionsAdminRepository implements AdminRepository {
     bool? hidePastReminders,
     int? notGoingAlertHours,
     bool? coachesRsvp,
+    bool? pesterMode,
+    int? pesterDays,
+    int? pesterHours,
     String? photoPath,
   }) => _call('updateGroup', {
     'groupId': id.value,
@@ -374,6 +381,10 @@ class FunctionsAdminRepository implements AdminRepository {
     // Coaches RSVP too on or off (#199); the server keeps when it was
     // first turned on.
     'coachesRsvp': ?coachesRsvp,
+    // Pester mode on or off, and its days and hours (#202).
+    'pesterMode': ?pesterMode,
+    'pesterDays': ?pesterDays,
+    'pesterHours': ?pesterHours,
     'photoPath': ?photoPath,
   });
 
@@ -734,6 +745,12 @@ AdminTeamRow _teamRow(Map<String, dynamic> r) {
     storageQuotaBytes: _int(r['storageQuotaBytes']),
     status: _teamStatus(r['status']),
     createdAt: _date(r['createdAt']),
+    // Missing, from a server before plans, is Free (#201).
+    // Free when there's none, or one this build doesn't know (#201).
+    plan: switch (r['plan']) {
+      final String p => TeamPlan.tryParse(p) ?? TeamPlan.free,
+      _ => TeamPlan.free,
+    },
   );
 }
 

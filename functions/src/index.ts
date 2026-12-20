@@ -69,7 +69,7 @@ export {
 } from './invites/handlers.js';
 export { retryNotifications } from './notify/jobs.js';
 export { logClientError } from './ops/handlers.js';
-export { tick } from './ops/jobs.js';
+export { pester, tick } from './ops/jobs.js';
 export { closePoll, votePollForPlayers } from './polls/handlers.js';
 export { onPollVoteWritten } from './polls/triggers.js';
 export { placeAddress, repostEvent, saveEventSeries } from './schedule/handlers.js';

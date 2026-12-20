@@ -50,6 +50,8 @@ const ADMIN_OPS_SINCE = [
   'saveCampCustomColors', 'saveDueTags', 'getMinVersions', 'setMinVersions',
   // Special edition color schemes (#200).
   'setSpecialScheme', 'listSpecialTeams',
+  // Plans (#201).
+  'setPlan',
 ];
 const ADMIN_OPS_THEN = () => Object.keys(ADMIN_OPS).filter((op) => !ADMIN_OPS_SINCE.includes(op));
 

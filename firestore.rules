@@ -226,7 +226,8 @@ service cloud.firestore {
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
                         'newMemberNotificationLevel', 'duesEnabled', 'ledgerEnabled',
                         'hidePastReminders', 'notGoingAlertHours', 'coachesRsvp',
-                        'coachesRsvpSince', 'updatedAt'])
+                        'coachesRsvpSince', 'pesterMode', 'pesterDays', 'pesterHours',
+                        'updatedAt'])
         && validGroup(incoming(), g)
         // New events start in the team's zone (SCHED-9), so it must be one.
         && (!('timeZone' in changed()) || zoneId(incoming().timeZone))
@@ -280,8 +281,33 @@ service cloud.firestore {
         && (!('coachesRsvpSince' in changed())
             || (resource.data.get('coachesRsvpSince', null) == null
                 && incoming().get('coachesRsvpSince', null) == request.time
-                && incoming().get('coachesRsvp', false) == true));
+                && incoming().get('coachesRsvp', false) == true))
+        // Pester mode (#202, TEAM-5): true or false; absent is off. Only a
+        // team on the plan that has it turns it on (hasPester, below), and
+        // turning it off is always allowed. Top-level for the same reason.
+        // Functions send its reminders (the hourly pester job).
+        && (!('pesterMode' in changed())
+            || (incoming().get('pesterMode', null) is bool
+                && (incoming().pesterMode == false || hasPester(resource.data))))
+        // How many days before an event Pester mode's daily reminders
+        // start, and how many hours before it the hourly pushes start
+        // (#202): absent is 3 and 3. Keep the lists in step with
+        // pesterDays and pesterHours in shared/constants.json
+        // (rules_lists.test.ts checks).
+        && (!('pesterDays' in changed())
+            || (incoming().get('pesterDays', 3) in [1, 2, 3, 5, 7] && hasPester(resource.data)))
+        && (!('pesterHours' in changed())
+            || (incoming().get('pesterHours', 3) in [1, 2, 3, 4, 6] && hasPester(resource.data)));
       // Created and deleted by Functions (createGroup, deleteGroup).
+    }
+
+    // Whether a team may have Pester mode (#202): a team, not a basic
+    // group, on the plan that has it (#201). A team's plan (groups.plan:
+    // 'pro' or 'premium', and Free with none) is set by a super admin
+    // through Functions and by nobody else: it's in no list of fields a
+    // client may change, like storageQuotaBytes and specialScheme.
+    function hasPester(team) {
+      return team.get('kind', 'team') == 'team' && team.get('plan', 'free') == 'premium';
     }
 
     // A team's chat look (CHAT-18), set by its admins: a bubble color from the

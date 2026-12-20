@@ -48,6 +48,11 @@ abstract interface class AdminRepository {
   /// The teams with a special edition color scheme on (#200), by name.
   Future<List<AdminSpecialTeam>> specialTeams();
 
+  /// Puts the team on [plan] (#201): Free, Pro or Premium. Leaving
+  /// Premium turns off the special edition color scheme that's on and
+  /// Pester mode. Audited.
+  Future<void> setPlan(GroupId id, TeamPlan plan);
+
   /// Permanently deletes the team; [confirmName] must match its name.
   Future<void> deleteGroup(GroupId id, String confirmName);
 
@@ -75,6 +80,9 @@ abstract interface class AdminRepository {
     bool? hidePastReminders,
     int? notGoingAlertHours,
     bool? coachesRsvp,
+    bool? pesterMode,
+    int? pesterDays,
+    int? pesterHours,
     String? photoPath,
   });
 

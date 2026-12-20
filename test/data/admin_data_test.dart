@@ -268,6 +268,7 @@ void main() {
           'lastMessageAt': '2026-10-01T12:00:00Z',
           'status': 'suspended',
           'createdAt': 1700000000000,
+          'plan': 'premium',
         },
         {'id': 'g2', 'name': 'Other', 'ownerId': 'x', 'ownerName': 'Pat'},
       ],
@@ -284,6 +285,9 @@ void main() {
     );
     expect(page.items.last.ownerId, 'x');
     expect(page.items.last.status, TeamStatus.active);
+    // The plan (#201), Free when there's none.
+    expect(page.items.first.plan, TeamPlan.premium);
+    expect(page.items.last.plan, TeamPlan.free);
     expect(page.next!.handle, 'g2');
     expect(functions.lastData('admin.listTeams'), {
       'query': 'thu',
@@ -539,6 +543,29 @@ void main() {
     // None on anywhere.
     functions.handlers['admin.listSpecialTeams'] = (_) => {'rows': <Object>[]};
     expect(await repo.specialTeams(), isEmpty);
+  });
+
+  test("puts a team on a plan, and sets a team's Pester mode for a super "
+      'admin who is not on it (#201, #202)', () async {
+    for (final plan in TeamPlan.values) {
+      await repo.setPlan(_g, plan);
+      expect(functions.lastData('admin.setPlan'), {
+        'groupId': _g.value,
+        'plan': plan.value,
+      });
+    }
+    await repo.updateGroup(_g, pesterMode: true, pesterDays: 5, pesterHours: 2);
+    expect(functions.lastData('admin.updateGroup'), {
+      'groupId': _g.value,
+      'pesterMode': true,
+      'pesterDays': 5,
+      'pesterHours': 2,
+    });
+    await repo.updateGroup(_g, pesterMode: false);
+    expect(functions.lastData('admin.updateGroup'), {
+      'groupId': _g.value,
+      'pesterMode': false,
+    });
   });
 
   test('lists, reads, and manages people (ADMIN-4)', () async {

@@ -15,6 +15,7 @@ import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/admin/presentation/special_themes_screen.dart';
+import 'package:battleplan/features/admin/presentation/team_plan_card.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -70,7 +71,10 @@ class AdminTeamScreen extends ConsumerWidget {
               children: [
                 _Summary(group: g, detail: detail.value),
                 _Actions(group: g, onChanged: () => _refresh(ref)),
-                // A special edition color scheme, on or off (#200).
+                // The team's plan (#201), which only this panel shows.
+                TeamPlanCard(group: g, onChanged: () => _refresh(ref)),
+                // A special edition color scheme, on or off (#200), on a
+                // team whose plan has them.
                 TeamSpecialThemeCard(group: g),
                 _Storage(group: g, onChanged: () => _refresh(ref)),
                 switch (detail) {

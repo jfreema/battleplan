@@ -23,9 +23,13 @@ import {
   Collections,
   Limits,
   notificationLevelValues,
+  PESTER_DAYS,
+  PESTER_HOURS,
   specialSchemeValues,
+  teamPlanValues,
   type NotificationLevel,
   type SpecialScheme,
+  type TeamPlan,
 } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { teamCountOf, teamMembershipsOf, type Role } from '../shared/roles.js';
@@ -347,6 +351,104 @@ export async function clearColorSchemePicks(groupId: string): Promise<number> {
   return cleared;
 }
 
+// ---- Plans (#201) ------------------------------------------------------------
+
+/**
+ * A team's plan (#201, the owner 2026-12-20: "I want tiers of plans that
+ * are assigned to teams. Eventually this will be levels of paid plans but
+ * for now they're all free and Im just testing them out ... Free is what
+ * it is right now. Pro is next level, and then Premium is the highest
+ * level."): `groups.plan`, which only a super admin sets, through
+ * [setPlan]. A team with none, or with anything else there, is on Free.
+ */
+export function planOf(group: FirebaseFirestore.DocumentData | undefined): TeamPlan {
+  const plan: unknown = group?.plan;
+  return (teamPlanValues as readonly unknown[]).includes(plan) ? (plan as TeamPlan) : 'free';
+}
+
+/**
+ * Whether a team has what Premium adds (#201): the special edition color
+ * schemes (#200) and Pester mode (#202). Pro adds nothing yet.
+ */
+export function hasPremium(group: FirebaseFirestore.DocumentData | undefined): boolean {
+  return planOf(group) === 'premium';
+}
+
+/** A team's Pester mode (#202), as its admins set it. */
+export interface PesterSettings {
+  /** Turned on, on a team whose plan has it. */
+  on: boolean;
+  /** How many days before an event the daily reminders start. */
+  days: number;
+  /** How many hours before an event the hourly pushes start. */
+  hours: number;
+}
+
+/**
+ * A team's Pester mode (#202): on only for a team (a basic group has
+ * none) on Premium that turned it on (`groups.pesterMode`), with the days
+ * and hours its admins picked (`pesterDays`, `pesterHours`, each one of
+ * the choices), or the defaults, 3 and 3, where they haven't.
+ */
+export function pesterOf(group: FirebaseFirestore.DocumentData | undefined): PesterSettings {
+  const pick = (value: unknown, choices: readonly number[], fallback: number) =>
+    typeof value === 'number' && choices.includes(value) ? value : fallback;
+  return {
+    on: group?.pesterMode === true && (group.kind ?? 'team') === 'team' && hasPremium(group),
+    days: pick(group?.pesterDays, PESTER_DAYS, Limits.pesterDaysDefault),
+    hours: pick(group?.pesterHours, PESTER_HOURS, Limits.pesterHoursDefault),
+  };
+}
+
+/** What [setPlan] changed, for the audit log: the plan, and what leaving Premium turned off. */
+export interface PlanChange {
+  plan: TeamPlan;
+  /** The special edition scheme that was on, when leaving Premium turned it off. */
+  specialScheme?: SpecialScheme | null;
+  /** Pester mode, when leaving Premium turned it off. */
+  pesterMode?: boolean;
+}
+
+/**
+ * Puts a team on a plan (#201). Free is no field at all, so a team that
+ * was never given one is untouched. A team leaving Premium loses what
+ * Premium adds in the same write: the special edition scheme that's on is
+ * turned off, which puts its colors back as [setSpecialScheme] does, and
+ * Pester mode is turned off; the days and hours its admins picked stay,
+ * for when it comes back. The plan it's already on changes nothing. No
+ * client writes the field (the rules leave it out). Returns what changed,
+ * before and after.
+ */
+export async function setPlan(groupId: string, plan: TeamPlan): Promise<{ before: PlanChange; after: PlanChange }> {
+  const ref = db().collection(Collections.groups).doc(groupId);
+  return db().runTransaction(async (tx) => {
+    const group = await tx.get(ref);
+    if (!group.exists) throw new HttpsError('not-found', 'No such team.');
+    const before: PlanChange = { plan: planOf(group.data()) };
+    const after: PlanChange = { plan };
+    if (before.plan === plan) return { before, after };
+    const update: Record<string, unknown> = {
+      plan: plan === 'free' ? FieldValue.delete() : plan,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (before.plan === 'premium') {
+      const special = specialSchemeOf(group.data());
+      if (special !== null) {
+        before.specialScheme = special;
+        after.specialScheme = null;
+        update.specialScheme = FieldValue.delete();
+      }
+      if (group.get('pesterMode') === true) {
+        before.pesterMode = true;
+        after.pesterMode = false;
+        update.pesterMode = false;
+      }
+    }
+    tx.update(ref, update);
+    return { before, after };
+  });
+}
+
 /** The special edition scheme that's on for a team (#200), from its `specialScheme`, or null. */
 export function specialSchemeOf(group: FirebaseFirestore.DocumentData | undefined): SpecialScheme | null {
   const scheme: unknown = (group?.specialScheme as FirebaseFirestore.DocumentData | undefined)?.scheme;
@@ -366,8 +468,9 @@ export function specialSchemeOf(group: FirebaseFirestore.DocumentData | undefine
  * time as a number) names it the same on every platform: a pick from
  * before is overridden, and one made after shows again. Turning on the one
  * that's already on changes nothing, so it doesn't override picks a second
- * time. No client writes the field (the rules leave it out). Returns the
- * scheme before and after.
+ * time. No client writes the field (the rules leave it out). Only a team
+ * on Premium takes one (#201, `not-premium`); turning one off is always
+ * allowed. Returns the scheme before and after.
  */
 export async function setSpecialScheme(
   groupId: string,
@@ -379,6 +482,10 @@ export async function setSpecialScheme(
     const group = await tx.get(ref);
     if (!group.exists) throw new HttpsError('not-found', 'No such team.');
     const before = specialSchemeOf(group.data());
+    // The special editions come with Premium (#201).
+    if (scheme !== null && before !== scheme && !hasPremium(group.data())) {
+      throw new HttpsError('failed-precondition', 'not-premium');
+    }
     if (before !== scheme) {
       tx.update(ref, {
         specialScheme: scheme === null ? FieldValue.delete() : { scheme, since: Timestamp.fromMillis(Date.now()), by },
@@ -516,6 +623,12 @@ export interface GroupEdit {
   notGoingAlertHours?: number;
   /** Coaches RSVP too turned on or off (#199), on a team. */
   coachesRsvp?: boolean;
+  /** Pester mode turned on or off (#202), on a team whose plan has it. */
+  pesterMode?: boolean;
+  /** How many days before an event Pester mode's daily reminders start (#202). */
+  pesterDays?: number;
+  /** How many hours before an event Pester mode's hourly pushes start (#202). */
+  pesterHours?: number;
   photoPath?: string | null;
   backgroundPath?: string | null;
 }
@@ -552,6 +665,9 @@ export async function updateGroupProfile(
       'hidePastReminders',
       'notGoingAlertHours',
       'coachesRsvp',
+      'pesterMode',
+      'pesterDays',
+      'pesterHours',
     ] as const) {
       if (edit[key] !== undefined) after[key] = edit[key];
     }
@@ -564,6 +680,11 @@ export async function updateGroupProfile(
     if (after.coachesRsvp !== undefined && (group.get('kind') ?? 'team') !== 'team') {
       throw new HttpsError('failed-precondition', 'not-a-team');
     }
+    // Pester mode is a team's too (#202), and comes with Premium (#201),
+    // as the rules have it: turning it off is always allowed.
+    const pester = after.pesterMode === true || after.pesterDays !== undefined || after.pesterHours !== undefined;
+    if (pester && (group.get('kind') ?? 'team') !== 'team') throw new HttpsError('failed-precondition', 'not-a-team');
+    if (pester && !hasPremium(group.data())) throw new HttpsError('failed-precondition', 'not-premium');
     if (edit.settings) {
       after.settings = { ...((group.get('settings') as Record<string, unknown> | undefined) ?? {}), ...edit.settings };
     }

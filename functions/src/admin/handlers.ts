@@ -50,6 +50,7 @@ import {
   setGroupArchived,
   setGroupSuspended,
   setMemberRole,
+  setPlan,
   setSpecialScheme,
   updateGroupProfile,
 } from '../teams/service.js';
@@ -67,6 +68,7 @@ import {
   ResolveReportInput,
   SetDisabledInput,
   SetMinVersionsInput,
+  SetPlanInput,
   SetSpecialSchemeInput,
   SetSuperAdminInput,
   SetSuspendedInput,
@@ -213,8 +215,9 @@ async function adminArchiveGroup(actor: string, data: unknown) {
  * Turns a special edition color scheme on for a team, or off (#200): the
  * team is drawn in it for everyone, over its own default and each member's
  * pick, until it's turned off, which puts all of those back. A basic group
- * takes one as a team does. Audited with the scheme before and after;
- * turning on the one that's on, or off when none is, writes nothing.
+ * takes one as a team does, and either only on Premium (#201,
+ * `not-premium`). Audited with the scheme before and after; turning on the
+ * one that's on, or off when none is, writes nothing.
  */
 async function adminSetSpecialScheme(actor: string, data: unknown) {
   const input = parse(SetSpecialSchemeInput, data);
@@ -234,6 +237,30 @@ async function adminSetSpecialScheme(actor: string, data: unknown) {
   return { ok: true };
 }
 
+/**
+ * Puts a team on a plan (#201): Free, Pro or Premium, a basic group as a
+ * team. Leaving Premium turns off the special edition scheme that's on and
+ * Pester mode. Audited with the plan, and what that turned off, before and
+ * after; the plan it's already on writes nothing.
+ */
+async function adminSetPlan(actor: string, data: unknown) {
+  const input = parse(SetPlanInput, data);
+  await requireTeam(input.groupId);
+  const { before, after } = await setPlan(input.groupId, input.plan);
+  if (before.plan !== after.plan) {
+    await audit({
+      actorId: actor,
+      action: 'setPlan',
+      groupId: input.groupId,
+      targetType: 'group',
+      targetId: input.groupId,
+      before: { ...before },
+      after: { ...after },
+    });
+  }
+  return { ok: true };
+}
+
 /** The teams with a special edition color scheme on (#200), by name. */
 async function adminListSpecialTeams() {
   return { rows: await listSpecialTeams() };
@@ -245,8 +272,9 @@ async function adminListSpecialTeams() {
  * (merged), chatTheme, photoPath, backgroundPath (the chat look's photo),
  * Dues and the ledger turned on or off (TEAM-17), Hide past event
  * reminders (#190), how close to an event a player's Can't go tells
- * the coaches (#197), and Coaches RSVP too on a team (#199,
- * `not-a-team` in a basic group), validated as the
+ * the coaches (#197), Coaches RSVP too on a team (#199,
+ * `not-a-team` in a basic group), and Pester mode with its days and hours
+ * on a team on Premium (#202, `not-a-team`, `not-premium`), validated as the
  * rules validate its admins' writes. A new logo or
  * background is uploaded first; its path must name a file there
  * (`no-such-file`). An archived team is `archived`. Audited with each
@@ -710,6 +738,7 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   archiveGroup: adminArchiveGroup,
   updateGroup: adminUpdateGroup,
   setSpecialScheme: adminSetSpecialScheme,
+  setPlan: adminSetPlan,
   listSpecialTeams: adminListSpecialTeams,
   updatePlayer: adminUpdatePlayer,
   deleteGroup: adminDeleteGroup,

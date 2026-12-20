@@ -234,6 +234,27 @@ abstract class Group with _$Group {
     /// its way to the server.
     DateTime? coachesRsvpSince,
 
+    /// The team's plan (#201): Free unless a super admin put it on Pro or
+    /// Premium. Only the server writes it, and only the Super Admin Panel
+    /// names it: nothing a member or a team's admin sees says there are
+    /// plans. Premium adds the special edition color schemes and Pester
+    /// mode ([canPester]).
+    @Default(TeamPlan.free) TeamPlan plan,
+
+    /// Pester mode (#202, TEAM-5): the team keeps reminding whoever hasn't
+    /// RSVP'd, once a day from [pesterDays] days before an event and every
+    /// hour from [pesterHours] hours before it. Off until the admins turn
+    /// it on; only a team on Premium has it ([pesters]).
+    @Default(false) bool pesterMode,
+
+    /// How many days before an event Pester mode's daily reminders start:
+    /// one of [pesterDayChoices], 3 until the admins pick another.
+    @Default(Limits.pesterDaysDefault) int pesterDays,
+
+    /// How many hours before an event Pester mode's hourly pushes start:
+    /// one of [pesterHourChoices], 3 until the admins pick another.
+    @Default(Limits.pesterHoursDefault) int pesterHours,
+
     /// When the newest message ever hidden in the chat was sent (#190),
     /// kept by the server, so an unread count leaves hidden ones out only
     /// when one may be unread (CHAT-9). Null until one is hidden.
@@ -280,6 +301,17 @@ abstract class Group with _$Group {
   /// Its coaches answer for themselves on its events (#199): a team that
   /// turned Coaches RSVP too on. In a basic group everyone already does.
   bool get asksCoaches => hasPlayers && coachesRsvp;
+
+  /// It's on Premium (#201), which has the special edition color schemes
+  /// (#200) and Pester mode (#202).
+  bool get hasPremium => plan == TeamPlan.premium;
+
+  /// Its admins may turn Pester mode on (#202): a team, not a basic
+  /// group, on Premium, as the rules and the server have it.
+  bool get canPester => hasPlayers && hasPremium;
+
+  /// Pester mode is on and running (#202).
+  bool get pesters => canPester && pesterMode;
 
   /// In a direct conversation, the person who isn't [me].
   String? otherThan(String? me) => uids.where((u) => u != me).firstOrNull;

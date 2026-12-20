@@ -268,6 +268,37 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setPesterMode(GroupId id, {required bool on}) =>
+      _setPester(id, {'pesterMode': on});
+
+  @override
+  Future<void> setPesterDays(GroupId id, int days) =>
+      _setPester(id, {'pesterDays': days});
+
+  @override
+  Future<void> setPesterHours(GroupId id, int hours) =>
+      _setPester(id, {'pesterHours': hours});
+
+  /// Writes one of Pester mode's fields (#202): top-level, like the other
+  /// switches, for the same reason. The rules take them only from a team
+  /// on the plan that has it; the server's hourly job reads them, so a
+  /// change counts from its next run.
+  Future<void> _setPester(GroupId id, Map<String, Object> fields) async {
+    try {
+      await _db.collection(Collections.groups).doc(id.value).update({
+        ...fields,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        'unavailable' => Offline(e.code),
+        _ => UnknownFailure(e.code),
+      };
+    }
+  }
+
+  @override
   Future<void> setNotGoingAlertHours(GroupId id, int hours) async {
     try {
       // Top-level too, for the same reason (#197). The server reads it as
@@ -904,6 +935,23 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
     // read it (#199).
     coachesRsvp: d['coachesRsvp'] == true,
     coachesRsvpSince: _date(d['coachesRsvpSince']),
+    // Missing, or a plan this build doesn't know, is Free, as the server
+    // reads it (#201).
+    plan: switch (d['plan']) {
+      final String p => TeamPlan.tryParse(p) ?? TeamPlan.free,
+      _ => TeamPlan.free,
+    },
+    // Missing, or anything but true, is off; a number that isn't one of
+    // the choices is the default, as the server reads them (#202).
+    pesterMode: d['pesterMode'] == true,
+    pesterDays: switch (d['pesterDays']) {
+      final num n when pesterDayChoices.contains(n) => n.toInt(),
+      _ => Limits.pesterDaysDefault,
+    },
+    pesterHours: switch (d['pesterHours']) {
+      final num n when pesterHourChoices.contains(n) => n.toInt(),
+      _ => Limits.pesterHoursDefault,
+    },
     lastHiddenAt: _date(d['lastHiddenAt']),
   );
 }

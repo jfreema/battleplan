@@ -379,6 +379,24 @@ describe('starting a new season (TEAM-16)', () => {
     expect(odd).not.toHaveProperty('specialScheme');
   });
 
+  it('the plan carries on, and Pester mode as its admins set it, on only where the plan still has it (#201, #202)', async () => {
+    // Free, never set: neither is there.
+    const plain = (await groups().doc((await start()).groupId).get()).data()!;
+    expect(plain).not.toHaveProperty('plan');
+    expect(plain).not.toHaveProperty('pesterMode');
+    expect(plain).not.toHaveProperty('pesterDays');
+    // Premium with Pester mode on and its own times.
+    await groups().doc('fall').update({
+      archivedAt: null, status: 'active', plan: 'premium', pesterMode: true, pesterDays: 5, pesterHours: 2,
+    });
+    const made = (await groups().doc((await start({ name: 'Thunder Summer' })).groupId).get()).data()!;
+    expect(made).toMatchObject({ plan: 'premium', pesterMode: true, pesterDays: 5, pesterHours: 2 });
+    // On Pro, with Pester mode left on and a time that isn't a choice: off, and the default.
+    await groups().doc('fall').update({ archivedAt: null, status: 'active', plan: 'pro', pesterDays: 4 });
+    const pro = (await groups().doc((await start({ name: 'Thunder Winter' })).groupId).get()).data()!;
+    expect(pro).toMatchObject({ plan: 'pro', pesterMode: false, pesterDays: 3, pesterHours: 2 });
+  });
+
   it('a group brings no players or plays, even when asked (TEAM-14)', async () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),

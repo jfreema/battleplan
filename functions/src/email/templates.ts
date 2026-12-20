@@ -308,3 +308,72 @@ export function rsvpReminderEmail(input: {
     '<p style="color:#5b5f6b;font-size:14px">— BattlePlan</p></div>';
   return { to: input.to, subject: `${input.team}: RSVP for ${input.title}, ${input.when}`, text, html };
 }
+
+/** One event a daily reminder email asks about (#202), with each player it asks about. */
+export interface PesterEvent {
+  title: string;
+  when: string;
+  place: string;
+  asks: RsvpAsk[];
+  /** The event in BattlePlan. */
+  eventUrl: string;
+}
+
+/**
+ * Pester mode's daily email (#202): every event of one team that the
+ * person hasn't answered for and that's within the team's days, soonest
+ * first, each with its players asked on their own and an answer link for
+ * each answer, as [rsvpReminderEmail] has them. One email a day for a
+ * team, however many events it names. It says how to stop them: answer,
+ * or turn the team's notifications off, which these emails follow.
+ */
+export function pesterEmail(input: { to: string; team: string; events: PesterEvent[] }): Email {
+  const answersOf = (ask: RsvpAsk): [string, string, boolean][] => [
+    ['Going', ask.going, true],
+    ...(ask.maybe ? [['Maybe', ask.maybe, false] as [string, string, boolean]] : []),
+    ["Can't go", ask.notGoing, false],
+  ];
+  const why =
+    `${input.team} reminds everyone who hasn't RSVP'd once a day. Answer and these stop. ` +
+    "To stop them without answering, turn off the team's notifications in BattlePlan.";
+  const text = [
+    input.team,
+    ...input.events.flatMap((e) => [
+      [e.title, e.when, e.place].filter(Boolean).join('\n'),
+      ...e.asks.flatMap((ask) => [ask.question, answersOf(ask).map(([label, url]) => `${label}: ${url}`).join('\n')]),
+      `Open it in BattlePlan: ${e.eventUrl}`,
+    ]),
+    why,
+    '— BattlePlan',
+  ].join('\n\n');
+  const button = (label: string, url: string, primary: boolean) =>
+    `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;border-radius:999px;` +
+    `text-decoration:none;font-weight:600;${primary ? 'background:#2F5BEA;color:#fff' : 'border:2px solid #2F5BEA;color:#2F5BEA'}">` +
+    `${escapeHtml(label)}</a>`;
+  const html =
+    '<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.5;color:#1a1c22;max-width:520px">' +
+    `<p style="margin:0;color:#5b5f6b;font-size:14px">${escapeHtml(input.team)}</p>` +
+    input.events
+      .map(
+        (e) =>
+          `<p style="margin:16px 0 0;font-size:22px;font-weight:700">${escapeHtml(e.title)}</p>` +
+          `<p style="margin:4px 0 16px">${[e.when, e.place].filter(Boolean).map(escapeHtml).join('<br>')}</p>` +
+          e.asks
+            .map(
+              (ask) =>
+                `<p style="font-weight:600">${escapeHtml(ask.question)}</p>` +
+                `<p>${answersOf(ask).map(([label, url, primary]) => button(label, url, primary)).join('')}</p>`,
+            )
+            .join('') +
+          `<p style="font-size:14px"><a href="${escapeHtml(e.eventUrl)}" style="color:#2549c4">Open it in BattlePlan</a></p>`,
+      )
+      .join('') +
+    `<p style="color:#5b5f6b;font-size:14px">${escapeHtml(why)}</p>` +
+    '<p style="color:#5b5f6b;font-size:14px">— BattlePlan</p></div>';
+  const first = input.events[0];
+  const subject =
+    input.events.length === 1
+      ? `${input.team}: RSVP for ${first.title}, ${first.when}`
+      : `${input.team}: ${input.events.length} events need your RSVP`;
+  return { to: input.to, subject, text, html };
+}

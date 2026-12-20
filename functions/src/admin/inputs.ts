@@ -8,10 +8,13 @@ import {
   memberRoleValues,
   NOT_GOING_ALERT_HOURS,
   notificationLevelValues,
+  PESTER_DAYS,
+  PESTER_HOURS,
   REMINDER_OFFSETS_MINUTES,
   reportStatusValues,
   specialSchemeValues,
   sportValues,
+  teamPlanValues,
   teamSchemeValues,
 } from '../shared/constants.js';
 import { teamColor } from '../shared/team_color.js';
@@ -56,6 +59,9 @@ const PickableScheme = z.enum(teamSchemeValues).refine((s) => !(specialSchemeVal
 
 /** Turning a special edition scheme on for a team, or off with null (#200). */
 export const SetSpecialSchemeInput = z.object({ groupId: Id, scheme: z.enum(specialSchemeValues).nullable() });
+
+/** Putting a team on a plan (#201): Free, Pro or Premium. */
+export const SetPlanInput = z.object({ groupId: Id, plan: z.enum(teamPlanValues) });
 export const UidInput = z.object({ uid: Id });
 
 // ---- Teams (ADMIN-2, ADMIN-3) ------------------------------------------------
@@ -158,6 +164,18 @@ export const UpdateGroupInput = z
     // Coaches RSVP too on or off (#199), as the rules check it; the server
     // keeps when it was first turned on.
     coachesRsvp: z.boolean().optional(),
+    // Pester mode on or off (#202), and how many days and hours before an
+    // event it starts, as the rules check them: only a team on the plan
+    // that has it turns it on or sets them.
+    pesterMode: z.boolean().optional(),
+    pesterDays: z
+      .number()
+      .refine((d) => (PESTER_DAYS as readonly number[]).includes(d))
+      .optional(),
+    pesterHours: z
+      .number()
+      .refine((h) => (PESTER_HOURS as readonly number[]).includes(h))
+      .optional(),
     photoPath: StoragePath,
     backgroundPath: StoragePath,
   })

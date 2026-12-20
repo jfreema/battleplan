@@ -12,7 +12,15 @@ import { isUsable } from '../invites/service.js';
 import { playerStatusOf, relationOf } from '../players/roster.js';
 import { auth, db } from '../shared/admin.js';
 import { applyDefaultQuota, defaultQuotaMbOf } from '../teams/storage.js';
-import { Collections, devicePlatformValues, Limits, specialSchemeValues, type DevicePlatform } from '../shared/constants.js';
+import {
+  Collections,
+  devicePlatformValues,
+  Limits,
+  specialSchemeValues,
+  type DevicePlatform,
+  type TeamPlan,
+} from '../shared/constants.js';
+import { planOf } from '../teams/service.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
 import { placeUseToday } from '../schedule/place_usage.js';
@@ -264,6 +272,8 @@ export interface TeamRow {
   storageQuotaBytes: number;
   status: TeamStatus;
   createdAt: string | null;
+  /** The team's plan (#201): free, pro or premium. */
+  plan: TeamPlan;
 }
 
 /**
@@ -447,6 +457,7 @@ async function teamRows(found: FirebaseFirestore.QueryDocumentSnapshot[]): Promi
       storageQuotaBytes: Number(t.storageQuotaBytes ?? Limits.defaultStorageQuotaMb * 1024 * 1024),
       status: teamStatus(t),
       createdAt: iso(t.createdAt),
+      plan: planOf(t),
     };
   });
 }

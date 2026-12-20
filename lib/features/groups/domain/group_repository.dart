@@ -49,6 +49,18 @@ abstract interface class GroupRepository {
   /// hides the coaches' answers and keeps them.
   Future<void> setCoachesRsvp(GroupId id, {required bool on});
 
+  /// Turns Pester mode on or off (#202). Admins only, on a team whose
+  /// plan has it (`Group.canPester`); off is always taken.
+  Future<void> setPesterMode(GroupId id, {required bool on});
+
+  /// Sets how many days before an event Pester mode's daily reminders
+  /// start (#202): one of `pesterDayChoices`. Admins only.
+  Future<void> setPesterDays(GroupId id, int days);
+
+  /// Sets how many hours before an event Pester mode's hourly pushes
+  /// start (#202): one of `pesterHourChoices`. Admins only.
+  Future<void> setPesterHours(GroupId id, int hours);
+
   /// Sets how close to an event's start a player's Can't go tells the
   /// team's coaches and admins (#197): one of `notGoingAlertHourChoices`
   /// (hours; 0 is any time before the start). Admins only.

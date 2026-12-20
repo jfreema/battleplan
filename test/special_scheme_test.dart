@@ -508,13 +508,15 @@ void main() {
   });
 
   group('the Super Admin Panel', () {
-    AdminTeamRow row(String id, String name) => AdminTeamRow(
-      id: GroupId(id),
-      name: name,
-      sport: Sport.soccer,
-      ownerName: 'Olive Owner',
-      createdAt: DateTime(2026, 12),
-    );
+    AdminTeamRow row(String id, String name, {TeamPlan plan = .free}) =>
+        AdminTeamRow(
+          id: GroupId(id),
+          name: name,
+          sport: Sport.soccer,
+          ownerName: 'Olive Owner',
+          createdAt: DateTime(2026, 12),
+          plan: plan,
+        );
 
     /// Opens [path] as a super admin, on team "a" themselves.
     Future<(FakeAdminRepository, FakeGroupRepository)> open(
@@ -528,15 +530,19 @@ void main() {
         teams ??
             {
               'a': testGroup('a', 'Home team'),
+              // On Premium, which the special editions come with (#201).
               't1': testGroup(
                 't1',
                 'Thunder',
-              ).copyWith(colorScheme: TeamScheme.army),
+              ).copyWith(colorScheme: TeamScheme.army, plan: TeamPlan.premium),
               't2': testGroup('t2', 'Lightning'),
             },
       );
       final admin = FakeAdminRepository(
-        teams: [row('t1', 'Thunder'), row('t2', 'Lightning')],
+        teams: [
+          row('t1', 'Thunder', plan: .premium),
+          row('t2', 'Lightning'),
+        ],
       )..groups = groups;
       await pumpApp(
         tester,
@@ -699,6 +705,71 @@ void main() {
       expect(admin.calls.last, 'special t1 off');
       expect(groups.groups['t1']!.specialScheme, isNull);
       expect(find.textContaining('None is on.'), findsOneWidget);
+    });
+
+    // #201: "The only two things added to the premium tier is to add the
+    // special edition themes, which includes the ugly sweater theme".
+    testWidgets('only a team on Premium can have one turned on', (
+      tester,
+    ) async {
+      final (admin, _) = await open(
+        tester,
+        '/admin/themes/special/uglysweatergreen',
+      );
+      await tester.tap(find.text('Turn on for a team'));
+      await tester.pumpAndSettle();
+      // Lightning is on Free: listed, says why, and can't be picked.
+      expect(find.text('Not on Premium'), findsOneWidget);
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(const ValueKey('pick-team-t2')))
+            .enabled,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(const ValueKey('pick-team-t1')))
+            .enabled,
+        isTrue,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Its page has no button, and says to change its plan first.
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go('/admin/teams/t2');
+      await tester.pumpAndSettle();
+      expect(find.text('Special edition theme'), findsOneWidget);
+      expect(find.textContaining('come with Premium'), findsOneWidget);
+      expect(find.text('Turn on Ugliest Sweater Green'), findsNothing);
+      expect(admin.calls, isEmpty);
+    });
+
+    testWidgets('one left on a team that is not on Premium can still be '
+        'turned off', (tester) async {
+      final (admin, groups) = await open(
+        tester,
+        '/admin/teams/t2',
+        teams: {
+          'a': testGroup('a', 'Home team'),
+          't1': testGroup('t1', 'Thunder'),
+          't2': testGroup(
+            't2',
+            'Lightning',
+          ).copyWith(specialScheme: _sweater, specialSchemeSince: _since),
+        },
+      );
+      expect(
+        find.textContaining('Ugliest Sweater Green is on, since '),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Turn off Ugliest Sweater Green'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Turn off'));
+      await tester.pumpAndSettle();
+      expect(admin.calls.last, 'special t2 off');
+      expect(groups.groups['t2']!.specialScheme, isNull);
+      expect(find.text('Turn on Ugliest Sweater Green'), findsNothing);
     });
 
     testWidgets('an address for a scheme that is not special goes to '

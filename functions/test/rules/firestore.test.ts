@@ -967,6 +967,82 @@ describe("how close to an event a player's Can't go tells the coaches (#197)", (
   });
 });
 
+// #201, the owner 2026-12-20: "I want tiers of plans that are assigned to
+// teams ... I dont want any mention of there being tiers anywhere in the
+// public facing site or to anyone that isn't a super admin."
+describe("a team's plan (#201)", () => {
+  it('no client sets it, takes it away or changes it: only the server, for a super admin', async () => {
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    for (const db of [as('alice'), as('bob'), as('carol'), root]) {
+      for (const plan of ['premium', 'pro', 'free', null]) {
+        await assertFails(db.doc('groups/teamA').update({ plan, updatedAt: now() }));
+      }
+    }
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ plan: 'premium' }));
+    for (const db of [as('alice'), as('bob'), root]) {
+      await assertFails(db.doc('groups/teamA').update({ plan: 'pro', updatedAt: now() }));
+      await assertFails(db.doc('groups/teamA').update({ plan: firebase.firestore.FieldValue.delete(), updatedAt: now() }));
+    }
+    // The team's own settings still save beside it, and every member reads the team.
+    await assertSucceeds(as('alice').doc('groups/teamA').update({ description: 'Spring', updatedAt: now() }));
+    await assertSucceeds(as('bob').doc('groups/teamA').get());
+  });
+});
+
+// #202, the owner 2026-12-20: "When a team is a premium tier team they get
+// the option to enable 'Pester mode'".
+describe('Pester mode turned on or off (#202, TEAM-5)', () => {
+  const premium = () =>
+    env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ plan: 'premium' }));
+  const set = (uid: string, fields: object, g = 'teamA') => as(uid).doc(`groups/${g}`).update({ ...fields, updatedAt: now() });
+
+  it("lets a Premium team's admins turn it on and off and pick its days and hours", async () => {
+    await premium();
+    await assertSucceeds(set('alice', { pesterMode: true }));
+    await assertSucceeds(set('alice', { pesterDays: 7, pesterHours: 1 }));
+    for (const days of [1, 2, 3, 5, 7]) await assertSucceeds(set('alice', { pesterDays: days }));
+    for (const hours of [1, 2, 3, 4, 6]) await assertSucceeds(set('alice', { pesterHours: hours }));
+    await assertSucceeds(set('alice', { pesterMode: false }));
+    // Its times are kept while it's off, and can be changed then too.
+    await assertSucceeds(set('alice', { pesterDays: 2 }));
+  });
+
+  it('a team on Free or Pro cannot turn it on or set its times, and can always turn it off', async () => {
+    for (const plan of [null, 'pro', 'free', 'Premium']) {
+      await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ plan }));
+      await assertFails(set('alice', { pesterMode: true }));
+      await assertFails(set('alice', { pesterDays: 3 }));
+      await assertFails(set('alice', { pesterHours: 3 }));
+      await assertSucceeds(set('alice', { pesterMode: false }));
+    }
+  });
+
+  it('refuses members, other teams, a super admin from a client, and anything but the choices', async () => {
+    await premium();
+    await assertFails(set('bob', { pesterMode: true }));
+    await assertFails(set('carol', { pesterMode: true }));
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    await assertFails(root.doc('groups/teamA').update({ pesterMode: true, updatedAt: now() }));
+    for (const bad of ['true', 1, null, [true]]) await assertFails(set('alice', { pesterMode: bad }));
+    for (const bad of [0, 4, 6, 14, '3', null, 2.5]) await assertFails(set('alice', { pesterDays: bad }));
+    for (const bad of [0, 5, 12, 24, '3', null]) await assertFails(set('alice', { pesterHours: bad }));
+    // Not in settings, which older builds write whole.
+    await assertFails(set('alice', { 'settings.pesterMode': true }));
+  });
+
+  it("isn't a basic group's, and is read-only on an archived team", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ plan: 'premium', kind: 'group', sport: 'other' }),
+    );
+    await assertFails(set('alice', { pesterMode: true }));
+    await assertFails(set('alice', { pesterDays: 3 }));
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ kind: 'team', archivedAt: ts('2026-05-01T00:00:00Z') }),
+    );
+    await assertFails(set('alice', { pesterMode: true }));
+  });
+});
+
 describe('Coaches RSVP too turned on or off (#199, TEAM-5)', () => {
   const set = (uid: string, g: string, on: unknown, extra: object = {}) =>
     as(uid).doc(`groups/${g}`).update({ coachesRsvp: on, updatedAt: now(), ...extra });

@@ -459,6 +459,99 @@ void main() {
       );
     });
 
+    test("a team's plan reads as Free unless the server put it on Pro or "
+        'Premium (#201)', () {
+      expect(groupFromFirestore('x', const {}).plan, TeamPlan.free);
+      expect(groupFromFirestore('x', const {'plan': 'pro'}).plan, TeamPlan.pro);
+      final premium = groupFromFirestore('x', const {'plan': 'premium'});
+      expect(premium.plan, TeamPlan.premium);
+      expect(premium.hasPremium, isTrue);
+      for (final bad in <Object?>['gold', 'Premium', '', 2, true, null]) {
+        expect(
+          groupFromFirestore('x', {'plan': bad}).plan,
+          TeamPlan.free,
+          reason: '$bad',
+        );
+      }
+    });
+
+    test(
+      'Pester mode is three fields of its own, off at 3 days and 3 '
+      'hours until the admins of a team on Premium change them (#202)',
+      () async {
+        await db.doc('groups/g1').set({
+          'name': 'Thunder',
+          'kind': 'team',
+          'plan': 'premium',
+        });
+        final repo = FirestoreGroupRepository(db, functions, storage);
+        var team = (await repo.watchGroup(_g).first)!;
+        expect(team.pesterMode, isFalse);
+        expect((team.pesterDays, team.pesterHours), (3, 3));
+        expect(team.canPester, isTrue);
+        expect(team.pesters, isFalse);
+
+        await repo.setPesterMode(_g, on: true);
+        await repo.setPesterDays(_g, 7);
+        await repo.setPesterHours(_g, 1);
+        final d = (await db.doc('groups/g1').get()).data()!;
+        expect(d['pesterMode'], isTrue);
+        expect(d['pesterDays'], 7);
+        expect(d['pesterHours'], 1);
+        expect(d['updatedAt'], isA<Timestamp>());
+        // Outside settings, which older apps overwrite whole.
+        expect(d['settings'], isNull);
+        team = (await repo.watchGroup(_g).first)!;
+        expect(team.pesters, isTrue);
+        expect((team.pesterDays, team.pesterHours), (7, 1));
+        await repo.setPesterMode(_g, on: false);
+        team = (await repo.watchGroup(_g).first)!;
+        expect(team.pesters, isFalse);
+        expect(team.pesterDays, 7);
+
+        // Anything but true is off, and a time that isn't a choice reads as
+        // the default, as the server reads it.
+        for (final bad in <Object?>['true', 1, null]) {
+          expect(
+            groupFromFirestore('x', {'pesterMode': bad}).pesterMode,
+            isFalse,
+            reason: '$bad',
+          );
+        }
+        for (final bad in <Object?>[0, 4, 14, '3', null, 2.5]) {
+          expect(
+            groupFromFirestore('x', {'pesterDays': bad}).pesterDays,
+            3,
+            reason: '$bad',
+          );
+        }
+        for (final bad in <Object?>[0, 5, 24, '3', null]) {
+          expect(
+            groupFromFirestore('x', {'pesterHours': bad}).pesterHours,
+            3,
+            reason: '$bad',
+          );
+        }
+        expect(
+          groupFromFirestore('x', const {'pesterDays': 5.0}).pesterDays,
+          5,
+        );
+        // Not on Premium, or a basic group: there's none.
+        expect(
+          groupFromFirestore('x', const {'pesterMode': true}).pesters,
+          isFalse,
+        );
+        expect(
+          groupFromFirestore('x', const {
+            'kind': 'group',
+            'plan': 'premium',
+            'pesterMode': true,
+          }).pesters,
+          isFalse,
+        );
+      },
+    );
+
     test('maps write refusals to failures', () async {
       for (final (code, type) in [
         ('permission-denied', isA<PermissionDenied>()),

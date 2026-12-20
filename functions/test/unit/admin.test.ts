@@ -19,6 +19,7 @@ import {
   REPORT_NOTE_MAX,
   resolutionFor,
   ResolveReportInput,
+  SetPlanInput,
   SetSpecialSchemeInput,
   SetSuspendedInput,
   teamStatus,
@@ -40,8 +41,15 @@ import {
   type UserRow,
 } from '../../src/admin/service.js';
 import { accountSetupEmail, passwordResetEmail } from '../../src/email/templates.js';
-import { Limits, specialSchemeValues, teamSchemeValues } from '../../src/shared/constants.js';
-import { specialSchemeOf } from '../../src/teams/service.js';
+import {
+  Limits,
+  PESTER_DAYS,
+  PESTER_HOURS,
+  specialSchemeValues,
+  teamPlanValues,
+  teamSchemeValues,
+} from '../../src/shared/constants.js';
+import { hasPremium, pesterOf, planOf, specialSchemeOf } from '../../src/teams/service.js';
 
 const ok = (schema: { safeParse: (d: unknown) => { success: boolean } }, data: unknown) => schema.safeParse(data).success;
 
@@ -229,6 +237,76 @@ describe('special edition color schemes (#200)', () => {
       { specialScheme: { scheme: 'navy', since } }, { specialScheme: { since } }, { colorScheme: 'uglysweatergreen' },
     ]) {
       expect(specialSchemeOf(group)).toBeNull();
+    }
+  });
+});
+
+// #201, the owner 2026-12-20: "I want tiers of plans that are assigned to
+// teams ... Free is what it is right now. Pro is next level, and then
+// Premium is the highest level."
+describe('plans (#201)', () => {
+  it('are Free, Pro and Premium, in that order, and a team is put on one by name', () => {
+    expect(teamPlanValues).toEqual(['free', 'pro', 'premium']);
+    for (const plan of teamPlanValues) expect(SetPlanInput.parse({ groupId: 'g1', plan })).toEqual({ groupId: 'g1', plan });
+    for (const bad of [{}, { plan: 'gold' }, { plan: 'Premium' }, { plan: '' }, { plan: null }, { plan: 2 }]) {
+      expect(ok(SetPlanInput, { groupId: 'g1', ...bad })).toBe(false);
+    }
+    expect(ok(SetPlanInput, { plan: 'premium' })).toBe(false);
+    expect(ok(SetPlanInput, { groupId: '', plan: 'premium' })).toBe(false);
+  });
+
+  it('planOf reads Free for a team with none, or with anything it does not know', () => {
+    for (const group of [undefined, {}, { plan: null }, { plan: 'free' }, { plan: 'gold' }, { plan: 'Premium' }, { plan: 2 }, { plan: true }]) {
+      expect(planOf(group)).toBe('free');
+      expect(hasPremium(group)).toBe(false);
+    }
+    expect(planOf({ plan: 'pro' })).toBe('pro');
+    expect(hasPremium({ plan: 'pro' })).toBe(false);
+    expect(planOf({ plan: 'premium' })).toBe('premium');
+    expect(hasPremium({ plan: 'premium' })).toBe(true);
+  });
+});
+
+// #202, the owner 2026-12-20: "When a team is a premium tier team they get
+// the option to enable 'Pester mode'".
+describe('Pester mode settings (#202)', () => {
+  it('is on only for a team on Premium that turned it on', () => {
+    expect(pesterOf({ plan: 'premium', pesterMode: true }).on).toBe(true);
+    expect(pesterOf({ plan: 'premium', pesterMode: true, kind: 'team' }).on).toBe(true);
+    for (const group of [
+      undefined, {}, { plan: 'premium' }, { plan: 'premium', pesterMode: false }, { plan: 'premium', pesterMode: 'true' },
+      { plan: 'premium', pesterMode: 1 }, { pesterMode: true }, { plan: 'pro', pesterMode: true }, { plan: 'free', pesterMode: true },
+      { plan: 'premium', pesterMode: true, kind: 'group' }, { plan: 'premium', pesterMode: true, kind: 'direct' },
+    ]) {
+      expect(pesterOf(group).on).toBe(false);
+    }
+  });
+
+  it('has the days and hours the admins picked, or 3 and 3', () => {
+    expect(PESTER_DAYS).toEqual([1, 2, 3, 5, 7]);
+    expect(PESTER_HOURS).toEqual([1, 2, 3, 4, 6]);
+    expect(pesterOf(undefined)).toEqual({ on: false, days: 3, hours: 3 });
+    expect(pesterOf({})).toMatchObject({ days: Limits.pesterDaysDefault, hours: Limits.pesterHoursDefault });
+    for (const days of PESTER_DAYS) expect(pesterOf({ pesterDays: days }).days).toBe(days);
+    for (const hours of PESTER_HOURS) expect(pesterOf({ pesterHours: hours }).hours).toBe(hours);
+    for (const bad of [0, 14, -1, '3', null, true, 2.5]) {
+      expect(pesterOf({ pesterDays: bad, pesterHours: bad })).toMatchObject({ days: 3, hours: 3 });
+    }
+    // 5 is a day but not an hour, and 4 an hour but not a day.
+    expect(pesterOf({ pesterDays: 5, pesterHours: 5 })).toMatchObject({ days: 5, hours: 3 });
+    expect(pesterOf({ pesterDays: 4, pesterHours: 4 })).toMatchObject({ days: 3, hours: 4 });
+  });
+
+  it("a super admin's edit takes the switch and only the choices", () => {
+    const group = (extra: object) => ({ groupId: 'g1', ...extra });
+    for (const on of [true, false]) expect(ok(UpdateGroupInput, group({ pesterMode: on }))).toBe(true);
+    for (const days of PESTER_DAYS) expect(ok(UpdateGroupInput, group({ pesterDays: days }))).toBe(true);
+    for (const hours of PESTER_HOURS) expect(ok(UpdateGroupInput, group({ pesterHours: hours }))).toBe(true);
+    for (const bad of [
+      { pesterMode: 'true' }, { pesterMode: 1 }, { pesterMode: null }, { pesterDays: 0 }, { pesterDays: 4 }, { pesterDays: 14 },
+      { pesterDays: '3' }, { pesterDays: null }, { pesterHours: 0 }, { pesterHours: 5 }, { pesterHours: 24 }, { pesterHours: '3' },
+    ]) {
+      expect(ok(UpdateGroupInput, group(bad))).toBe(false);
     }
   });
 });
@@ -533,6 +611,7 @@ describe('sorting the teams and the audit log (ADMIN-2, ADMIN-6)', () => {
     storageQuotaBytes: 0,
     status: 'active',
     createdAt: null,
+    plan: 'free',
     ...extra,
   });
   const entry = (id: string, extra: Partial<AuditRow> = {}): AuditRow => ({

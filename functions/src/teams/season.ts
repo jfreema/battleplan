@@ -18,7 +18,7 @@ import { db, storage } from '../shared/admin.js';
 import { Collections, Limits, hereForValues } from '../shared/constants.js';
 import { compositeId, groupMemberId } from '../shared/ids.js';
 import { teamCountOf } from '../shared/roles.js';
-import { DEFAULT_SETTINGS, newMemberLevelOf, refreshMemberCount, specialSchemeOf } from './service.js';
+import { DEFAULT_SETTINGS, newMemberLevelOf, pesterOf, planOf, refreshMemberCount, specialSchemeOf } from './service.js';
 import { maxUploadBytes } from './storage.js';
 import { seasonDuesAdmins } from '../dues/admins.js';
 import { ledgerTotalsOf, seasonLedgerAccess, startingBalanceLine } from '../ledger/service.js';
@@ -259,6 +259,14 @@ export async function copyTeamForSeason(
       ...(typeof old.notGoingAlertHours === 'number' ? { notGoingAlertHours: old.notGoingAlertHours } : {}),
       // Coaches RSVP too, when the old team has it on (#199): on from the new season's first day.
       ...(old.coachesRsvp === true ? { coachesRsvp: true, coachesRsvpSince: FieldValue.serverTimestamp() } : {}),
+      // The plan a super admin put the team on (#201) carries on, as the
+      // same team does; Free is no field.
+      ...(planOf(old) === 'free' ? {} : { plan: planOf(old) }),
+      // Pester mode as the admins set it (#202), if they did: on only
+      // where the plan still has it, and the days and hours they picked.
+      ...(typeof old.pesterMode === 'boolean' ? { pesterMode: pesterOf(old).on } : {}),
+      ...(typeof old.pesterDays === 'number' ? { pesterDays: pesterOf(old).days } : {}),
+      ...(typeof old.pesterHours === 'number' ? { pesterHours: pesterOf(old).hours } : {}),
       memberCount: uids.size,
       playerCount: comingPlayers.length,
       lastMessageAt: null,
