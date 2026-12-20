@@ -186,7 +186,8 @@ final class AppSchemeProvider
 String _$appSchemeHash() => r'58fbfcb87838948bfa51b86834867ed94cd09342';
 
 /// The scheme I see [groupId] in ([resolveTeamScheme]): my pick on my
-/// membership, else the team's default, else my default. The team is read
+/// membership, else the team's special edition scheme while one is on
+/// (#200), else the team's default, else my default. The team is read
 /// only while I'm on it, through the read my teams already keep
 /// (myTeams), so this provider (kept for the session) keeps no reads of a
 /// team I've left or only viewed: a super admin viewing a team they
@@ -199,7 +200,8 @@ String _$appSchemeHash() => r'58fbfcb87838948bfa51b86834867ed94cd09342';
 final teamSchemeProvider = TeamSchemeFamily._();
 
 /// The scheme I see [groupId] in ([resolveTeamScheme]): my pick on my
-/// membership, else the team's default, else my default. The team is read
+/// membership, else the team's special edition scheme while one is on
+/// (#200), else the team's default, else my default. The team is read
 /// only while I'm on it, through the read my teams already keep
 /// (myTeams), so this provider (kept for the session) keeps no reads of a
 /// team I've left or only viewed: a super admin viewing a team they
@@ -212,7 +214,8 @@ final class TeamSchemeProvider
     extends $FunctionalProvider<TeamScheme, TeamScheme, TeamScheme>
     with $Provider<TeamScheme> {
   /// The scheme I see [groupId] in ([resolveTeamScheme]): my pick on my
-  /// membership, else the team's default, else my default. The team is read
+  /// membership, else the team's special edition scheme while one is on
+  /// (#200), else the team's default, else my default. The team is read
   /// only while I'm on it, through the read my teams already keep
   /// (myTeams), so this provider (kept for the session) keeps no reads of a
   /// team I've left or only viewed: a super admin viewing a team they
@@ -274,7 +277,8 @@ final class TeamSchemeProvider
 String _$teamSchemeHash() => r'c3a11fbc49ad1ebcd17cd25ab913d354b1fc792b';
 
 /// The scheme I see [groupId] in ([resolveTeamScheme]): my pick on my
-/// membership, else the team's default, else my default. The team is read
+/// membership, else the team's special edition scheme while one is on
+/// (#200), else the team's default, else my default. The team is read
 /// only while I'm on it, through the read my teams already keep
 /// (myTeams), so this provider (kept for the session) keeps no reads of a
 /// team I've left or only viewed: a super admin viewing a team they
@@ -295,7 +299,8 @@ final class TeamSchemeFamily extends $Family
       );
 
   /// The scheme I see [groupId] in ([resolveTeamScheme]): my pick on my
-  /// membership, else the team's default, else my default. The team is read
+  /// membership, else the team's special edition scheme while one is on
+  /// (#200), else the team's default, else my default. The team is read
   /// only while I'm on it, through the read my teams already keep
   /// (myTeams), so this provider (kept for the session) keeps no reads of a
   /// team I've left or only viewed: a super admin viewing a team they
@@ -312,8 +317,9 @@ final class TeamSchemeFamily extends $Family
 }
 
 /// Keeps this device's copy of how I see my teams current (for
-/// [teamScheme] on a cold start): my pick, else the team's default, for
-/// each team that has one. A team whose own read hasn't come back yet
+/// [teamScheme] on a cold start): my pick, else the team's special edition
+/// scheme while one is on (#200), else the team's default, for each team
+/// that has one. A team whose own read hasn't come back yet
 /// keeps its last copy, so a cold start into it doesn't flash my default
 /// before its default arrives. Watched at the app root.
 
@@ -321,8 +327,9 @@ final class TeamSchemeFamily extends $Family
 final teamSchemeCacheProvider = TeamSchemeCacheProvider._();
 
 /// Keeps this device's copy of how I see my teams current (for
-/// [teamScheme] on a cold start): my pick, else the team's default, for
-/// each team that has one. A team whose own read hasn't come back yet
+/// [teamScheme] on a cold start): my pick, else the team's special edition
+/// scheme while one is on (#200), else the team's default, for each team
+/// that has one. A team whose own read hasn't come back yet
 /// keeps its last copy, so a cold start into it doesn't flash my default
 /// before its default arrives. Watched at the app root.
 
@@ -330,8 +337,9 @@ final class TeamSchemeCacheProvider
     extends $FunctionalProvider<void, void, void>
     with $Provider<void> {
   /// Keeps this device's copy of how I see my teams current (for
-  /// [teamScheme] on a cold start): my pick, else the team's default, for
-  /// each team that has one. A team whose own read hasn't come back yet
+  /// [teamScheme] on a cold start): my pick, else the team's special edition
+  /// scheme while one is on (#200), else the team's default, for each team
+  /// that has one. A team whose own read hasn't come back yet
   /// keeps its last copy, so a cold start into it doesn't flash my default
   /// before its default arrives. Watched at the app root.
   TeamSchemeCacheProvider._()
@@ -367,4 +375,4 @@ final class TeamSchemeCacheProvider
   }
 }
 
-String _$teamSchemeCacheHash() => r'4cd7ba2587453f54f68b075bc416568d7a99b20b';
+String _$teamSchemeCacheHash() => r'9a40d273608ae230bdaafdd7191c1b5810ae6e85';

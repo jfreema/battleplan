@@ -353,6 +353,32 @@ describe('starting a new season (TEAM-16)', () => {
     expect(((await groups().doc('fall').get()).get('coachesRsvpSince') as Timestamp).toMillis()).toBe(longAgo.toMillis());
   });
 
+  it('a special edition color scheme that is on stays on for the new season, with the picks made over it (#200)', async () => {
+    // None on: the new season has none.
+    const plain = (await groups().doc((await start()).groupId).get()).data()!;
+    expect(plain).not.toHaveProperty('specialScheme');
+    // On, with sam's pick made over it and lee's from before it.
+    const since = Timestamp.fromMillis(Date.UTC(2026, 11, 20, 15, 0, 0, 123));
+    const special = { scheme: 'uglysweatergreen', since, by: 'root' };
+    await groups().doc('fall').update({ archivedAt: null, status: 'active', specialScheme: special });
+    await db().collection(Collections.groupMembers).doc('fall_sam').update({ colorSchemeOver: since.toMillis() });
+    await db().collection(Collections.groupMembers).doc('fall_lee').update({ colorScheme: 'dark' });
+    const { groupId } = await start({ name: 'Thunder Summer' });
+    const made = (await groups().doc(groupId).get()).data()!;
+    // As it was turned on, so the picks made over it still name it.
+    expect(made.specialScheme).toEqual(special);
+    expect(made.colorScheme).toBe('navy');
+    expect(await member(groupId, 'sam')).toMatchObject({ colorScheme: 'navy', colorSchemeOver: since.toMillis() });
+    expect(await member(groupId, 'lee')).toMatchObject({ colorScheme: 'dark' });
+    expect(await member(groupId, 'lee')).not.toHaveProperty('colorSchemeOver');
+    // The old team keeps its own.
+    expect((await groups().doc('fall').get()).get('specialScheme')).toEqual(special);
+    // Something that isn't one of the special edition schemes isn't carried.
+    await groups().doc('fall').update({ archivedAt: null, status: 'active', specialScheme: { scheme: 'navy', since, by: 'root' } });
+    const odd = (await groups().doc((await start({ name: 'Thunder Winter' })).groupId).get()).data()!;
+    expect(odd).not.toHaveProperty('specialScheme');
+  });
+
   it('a group brings no players or plays, even when asked (TEAM-14)', async () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),

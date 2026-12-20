@@ -19,7 +19,14 @@ import { hideReportsAbout } from '../safety/service.js';
 import { tryClearAssignmentsOf } from '../schedule/assignments.js';
 import { db, storage } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
-import { Collections, Limits, notificationLevelValues, type NotificationLevel } from '../shared/constants.js';
+import {
+  Collections,
+  Limits,
+  notificationLevelValues,
+  specialSchemeValues,
+  type NotificationLevel,
+  type SpecialScheme,
+} from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { teamCountOf, teamMembershipsOf, type Role } from '../shared/roles.js';
 import { leaveDirectChats, updateDirectPeople } from './direct.js';
@@ -333,10 +340,53 @@ export async function clearColorSchemePicks(groupId: string): Promise<number> {
   let cleared = 0;
   await forEachPage(db().collection(Collections.groupMembers).where('groupId', '==', groupId), (batch, doc) => {
     if (doc.get('colorScheme') == null) return;
-    batch.update(doc.ref, { colorScheme: FieldValue.delete() });
+    // And which special edition scheme the pick was made over (#200).
+    batch.update(doc.ref, { colorScheme: FieldValue.delete(), colorSchemeOver: FieldValue.delete() });
     cleared++;
   });
   return cleared;
+}
+
+/** The special edition scheme that's on for a team (#200), from its `specialScheme`, or null. */
+export function specialSchemeOf(group: FirebaseFirestore.DocumentData | undefined): SpecialScheme | null {
+  const scheme: unknown = (group?.specialScheme as FirebaseFirestore.DocumentData | undefined)?.scheme;
+  return (specialSchemeValues as readonly unknown[]).includes(scheme) ? (scheme as SpecialScheme) : null;
+}
+
+/**
+ * Turns a special edition color scheme on for a team, or off with null
+ * (#200, the owner 2026-12-20: "allow super admins to make them available
+ * to teams temporarily ... once the team's default theme gets disabled the
+ * team should revert back to the theme is was before the switch"). It's
+ * kept apart from the team's own default (`colorScheme`) and every
+ * member's pick, which are never touched: `specialScheme` is
+ * `{ scheme, since, by }`, the apps draw the team in it while it's there,
+ * and taking it away is the whole revert. `since` is to the millisecond,
+ * so a member's pick made over it (`groupMembers.colorSchemeOver`, that
+ * time as a number) names it the same on every platform: a pick from
+ * before is overridden, and one made after shows again. Turning on the one
+ * that's already on changes nothing, so it doesn't override picks a second
+ * time. No client writes the field (the rules leave it out). Returns the
+ * scheme before and after.
+ */
+export async function setSpecialScheme(
+  groupId: string,
+  scheme: SpecialScheme | null,
+  by: string,
+): Promise<{ before: SpecialScheme | null; after: SpecialScheme | null }> {
+  const ref = db().collection(Collections.groups).doc(groupId);
+  return db().runTransaction(async (tx) => {
+    const group = await tx.get(ref);
+    if (!group.exists) throw new HttpsError('not-found', 'No such team.');
+    const before = specialSchemeOf(group.data());
+    if (before !== scheme) {
+      tx.update(ref, {
+        specialScheme: scheme === null ? FieldValue.delete() : { scheme, since: Timestamp.fromMillis(Date.now()), by },
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { before, after: scheme };
+  });
 }
 
 /** Recomputes a team's member count (D12: recompute, never increment). */

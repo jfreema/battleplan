@@ -504,6 +504,43 @@ void main() {
     },
   );
 
+  test('turns a special edition scheme on and off for a team, and lists the '
+      "teams it's on for (#200)", () async {
+    await repo.setSpecialScheme(_g, TeamScheme.uglysweatergreen);
+    expect(functions.lastData('admin.setSpecialScheme'), {
+      'groupId': _g.value,
+      'scheme': 'uglysweatergreen',
+    });
+    await repo.setSpecialScheme(_g, null);
+    expect(functions.lastData('admin.setSpecialScheme'), {
+      'groupId': _g.value,
+      'scheme': null,
+    });
+    functions.handlers['admin.listSpecialTeams'] = (_) => {
+      'rows': [
+        {
+          'id': 'g1',
+          'name': 'Thunder',
+          'scheme': 'uglysweatergreen',
+          'since': '2026-12-20T15:00:00.000Z',
+        },
+        // One a newer server knows and this build doesn't is left out.
+        {'id': 'g2', 'name': 'Comets', 'scheme': 'ugliestsweaterred'},
+        // And so is anything that isn't special.
+        {'id': 'g3', 'name': 'Hail', 'scheme': 'navy'},
+      ],
+    };
+    final teams = await repo.specialTeams();
+    expect(teams, hasLength(1));
+    expect(teams.single.id, const GroupId('g1'));
+    expect(teams.single.name, 'Thunder');
+    expect(teams.single.scheme, TeamScheme.uglysweatergreen);
+    expect(teams.single.since!.toUtc(), DateTime.utc(2026, 12, 20, 15));
+    // None on anywhere.
+    functions.handlers['admin.listSpecialTeams'] = (_) => {'rows': <Object>[]};
+    expect(await repo.specialTeams(), isEmpty);
+  });
+
   test('lists, reads, and manages people (ADMIN-4)', () async {
     functions.handlers['admin.listUsers'] = (_) => {
       'rows': [

@@ -7,6 +7,7 @@ import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/special_edition.dart';
 import 'package:battleplan/features/groups/presentation/color_scheme_screen.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/team_card.dart';
@@ -86,15 +87,22 @@ class TeamInfoScreen extends ConsumerWidget {
                     SettingsRow(
                       icon: AppIcons.colorScheme,
                       title: l10n.colorScheme,
+                      // While a special edition scheme is on (#200), it's
+                      // the team's default, and only a pick made since
+                      // counts.
                       subtitle:
-                          ref
-                              .watch(myMembershipProvider(groupId))
-                              ?.colorScheme
+                          (group == null
+                                  ? ref
+                                        .watch(myMembershipProvider(groupId))
+                                        ?.colorScheme
+                                  : group.pickOf(
+                                      ref.watch(myMembershipProvider(groupId)),
+                                    ))
                               ?.label(l10n) ??
                           schemeDefaultLabel(
                             l10n,
                             isGroup: isGroup,
-                            teamDefault: group?.colorScheme,
+                            teamDefault: group?.shownDefault,
                             mine: ref.watch(defaultSchemeControllerProvider),
                           ),
                       onTap: () =>

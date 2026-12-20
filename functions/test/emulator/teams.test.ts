@@ -1582,6 +1582,23 @@ describe("Reset for everyone: each member's own color scheme (SET-2, #73)", () =
     await expect(run(teams.resetColorSchemes, 'pat', { groupId: 'open' })).resolves.toEqual({ reset: 0 });
   });
 
+  it('takes back what a pick was made over too, and leaves a special edition scheme on (#200)', async () => {
+    const since = Timestamp.fromMillis(Date.UTC(2026, 11, 20, 15));
+    await groups().doc('open').update({ specialScheme: { scheme: 'uglysweatergreen', since, by: 'root' } });
+    // sam picked over the special edition; pat's pick is from before it.
+    await members().doc('open_sam').update({ colorScheme: 'sky', colorSchemeOver: since.toMillis() });
+    await expect(run(teams.resetColorSchemes, 'ada', { groupId: 'open' })).resolves.toEqual({ reset: 2 });
+    for (const uid of ['pat', 'sam']) {
+      const m = (await members().doc(`open_${uid}`).get()).data()!;
+      expect(m).not.toHaveProperty('colorScheme');
+      expect(m).not.toHaveProperty('colorSchemeOver');
+    }
+    // Only a super admin turns the special edition off.
+    const team = (await groups().doc('open').get()).data()!;
+    expect(team.specialScheme).toMatchObject({ scheme: 'uglysweatergreen', by: 'root' });
+    expect(team.colorScheme).toBe('navy');
+  });
+
   it("is its admins' and super admins', on a team that takes changes", async () => {
     await expect(run(teams.resetColorSchemes, 'sam', { groupId: 'open' })).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(run(teams.resetColorSchemes, 'lee', { groupId: 'open' })).rejects.toMatchObject({ code: 'permission-denied' });

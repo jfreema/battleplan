@@ -19,6 +19,7 @@ import {
   REPORT_NOTE_MAX,
   resolutionFor,
   ResolveReportInput,
+  SetSpecialSchemeInput,
   SetSuspendedInput,
   teamStatus,
   UpdateConfigInput,
@@ -39,7 +40,8 @@ import {
   type UserRow,
 } from '../../src/admin/service.js';
 import { accountSetupEmail, passwordResetEmail } from '../../src/email/templates.js';
-import { Limits } from '../../src/shared/constants.js';
+import { Limits, specialSchemeValues, teamSchemeValues } from '../../src/shared/constants.js';
+import { specialSchemeOf } from '../../src/teams/service.js';
 
 const ok = (schema: { safeParse: (d: unknown) => { success: boolean } }, data: unknown) => schema.safeParse(data).success;
 
@@ -185,6 +187,48 @@ describe('super-admin team and player edits (ADMIN-3)', () => {
     expect(UpdatePlayerInput.parse({ playerId: 'p1', jerseyNumber: null })).toEqual({ playerId: 'p1', jerseyNumber: null });
     for (const bad of [{}, { displayName: '' }, { displayName: 'x'.repeat(61) }, { jerseyNumber: '12345' }, { position: 'x'.repeat(31) }]) {
       expect(ok(UpdatePlayerInput, { playerId: 'p1', ...bad })).toBe(false);
+    }
+  });
+});
+
+// #200, the owner 2026-12-20: "a list of themes that only a super admin can
+// see and allow super admins to make them available to teams temporarily".
+describe('special edition color schemes (#200)', () => {
+  const group = (extra: object) => ({ groupId: 'g1', ...extra });
+
+  it('are known schemes that nobody picks: not a team default, not the default for everyone', () => {
+    expect(specialSchemeValues).toEqual(['uglysweatergreen']);
+    for (const scheme of specialSchemeValues) {
+      expect(teamSchemeValues).toContain(scheme);
+      expect(ok(UpdateGroupInput, group({ colorScheme: scheme }))).toBe(false);
+      expect(ok(UpdateConfigInput, config({ defaultScheme: scheme }))).toBe(false);
+    }
+    // Every other scheme still is one.
+    for (const scheme of teamSchemeValues.filter((v) => !(specialSchemeValues as readonly string[]).includes(v))) {
+      expect(ok(UpdateGroupInput, group({ colorScheme: scheme }))).toBe(true);
+      expect(ok(UpdateConfigInput, config({ defaultScheme: scheme }))).toBe(true);
+    }
+    expect(ok(UpdateGroupInput, group({ colorScheme: null }))).toBe(true);
+  });
+
+  it('are turned on for a team by name, and off with null', () => {
+    expect(SetSpecialSchemeInput.parse(group({ scheme: 'uglysweatergreen' }))).toEqual({ groupId: 'g1', scheme: 'uglysweatergreen' });
+    expect(SetSpecialSchemeInput.parse(group({ scheme: null }))).toEqual({ groupId: 'g1', scheme: null });
+    for (const bad of [{}, { scheme: 'navy' }, { scheme: 'custom1' }, { scheme: '' }, { scheme: 'UglySweaterGreen' }, { scheme: 1 }]) {
+      expect(ok(SetSpecialSchemeInput, group(bad))).toBe(false);
+    }
+    expect(ok(SetSpecialSchemeInput, { scheme: 'uglysweatergreen' })).toBe(false);
+    expect(ok(SetSpecialSchemeInput, { groupId: '', scheme: null })).toBe(false);
+  });
+
+  it("specialSchemeOf reads the one that's on, and nothing else as one", () => {
+    const since = Timestamp.fromMillis(Date.UTC(2026, 11, 20, 15));
+    expect(specialSchemeOf({ specialScheme: { scheme: 'uglysweatergreen', since, by: 'root' } })).toBe('uglysweatergreen');
+    for (const group of [
+      undefined, {}, { specialScheme: null }, { specialScheme: 'uglysweatergreen' },
+      { specialScheme: { scheme: 'navy', since } }, { specialScheme: { since } }, { colorScheme: 'uglysweatergreen' },
+    ]) {
+      expect(specialSchemeOf(group)).toBeNull();
     }
   });
 });

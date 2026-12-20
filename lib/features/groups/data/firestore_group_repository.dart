@@ -566,12 +566,21 @@ class FirestoreMemberRepository implements MemberRepository {
   Future<void> setMyColorScheme(
     GroupId groupId,
     UserId uid,
-    TeamScheme scheme,
-  ) => _updateMine(groupId, uid, {'colorScheme': scheme.value});
+    TeamScheme scheme, {
+    DateTime? over,
+  }) => _updateMine(groupId, uid, {
+    'colorScheme': scheme.value,
+    // The special edition scheme it's picked over (#200), by when that
+    // was turned on, so the pick shows while it's on; none otherwise.
+    'colorSchemeOver': over?.millisecondsSinceEpoch ?? FieldValue.delete(),
+  });
 
   @override
   Future<void> clearMyColorScheme(GroupId groupId, UserId uid) =>
-      _updateMine(groupId, uid, {'colorScheme': FieldValue.delete()});
+      _updateMine(groupId, uid, {
+        'colorScheme': FieldValue.delete(),
+        'colorSchemeOver': FieldValue.delete(),
+      });
 
   @override
   Future<int> resetColorSchemes(GroupId groupId) async {
@@ -843,6 +852,13 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
       _ => null,
     },
     colorScheme: TeamScheme.tryParse(d['colorScheme'] as String?),
+    // A special edition scheme a super admin turned on (#200), and when:
+    // only one this build knows as special, so nothing else is ever drawn
+    // from it.
+    specialScheme: _special(d['specialScheme']),
+    specialSchemeSince: _special(d['specialScheme']) == null
+        ? null
+        : _date((d['specialScheme'] as Map)['since']),
     // Missing, or not one of the three: All activity, as the server reads
     // it (TEAM-5).
     newMemberNotificationLevel:
@@ -892,6 +908,17 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
   );
 }
 
+/// The special edition scheme in a team's `specialScheme` (#200), or null:
+/// `{ scheme, since, by }`, with a scheme this build knows as special.
+TeamScheme? _special(Object? value) {
+  if (value is! Map) return null;
+  final scheme = switch (value['scheme']) {
+    final String s => TeamScheme.tryParse(s),
+    _ => null,
+  };
+  return specialEditionSchemes.contains(scheme) ? scheme : null;
+}
+
 Membership membershipFromFirestore(Map<String, dynamic> d) => Membership(
   groupId: GroupId(d['groupId'] as String),
   uid: UserId(d['uid'] as String),
@@ -906,6 +933,10 @@ Membership membershipFromFirestore(Map<String, dynamic> d) => Membership(
   photoPath: d['photoPath'] as String?,
   avatarColor: AvatarColor.tryParse(d['avatarColor'] as String?),
   colorScheme: TeamScheme.tryParse(d['colorScheme'] as String?),
+  colorSchemeOver: switch (d['colorSchemeOver']) {
+    final num n => n.toInt(),
+    _ => null,
+  },
   playerSummary: d['playerSummary'] as String?,
   pending: d['pending'] as bool? ?? false,
   contactPhone: _shared(d['contactPhone']),

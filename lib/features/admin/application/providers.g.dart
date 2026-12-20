@@ -878,6 +878,55 @@ final class AdminTeamFamily extends $Family
   String toString() => r'adminTeamProvider';
 }
 
+/// The teams with a special edition color scheme on (#200), by name, read
+/// when the Themes page or a special edition's page opens.
+
+@ProviderFor(adminSpecialTeams)
+final adminSpecialTeamsProvider = AdminSpecialTeamsProvider._();
+
+/// The teams with a special edition color scheme on (#200), by name, read
+/// when the Themes page or a special edition's page opens.
+
+final class AdminSpecialTeamsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<AdminSpecialTeam>>,
+          List<AdminSpecialTeam>,
+          FutureOr<List<AdminSpecialTeam>>
+        >
+    with
+        $FutureModifier<List<AdminSpecialTeam>>,
+        $FutureProvider<List<AdminSpecialTeam>> {
+  /// The teams with a special edition color scheme on (#200), by name, read
+  /// when the Themes page or a special edition's page opens.
+  AdminSpecialTeamsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminSpecialTeamsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminSpecialTeamsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<AdminSpecialTeam>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<AdminSpecialTeam>> create(Ref ref) {
+    return adminSpecialTeams(ref);
+  }
+}
+
+String _$adminSpecialTeamsHash() => r'3355d5225bc0ccaef2385f9ba87d28204353b635';
+
 /// ADMIN-4: one person's details.
 
 @ProviderFor(adminUser)

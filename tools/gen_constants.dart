@@ -183,6 +183,7 @@ String _dart(Map<String, dynamic> json) {
   _dartNotifyKinds(b, json);
   _dartCampSeeThrough(b, json);
   _dartCampThemeKeys(b, json);
+  _dartSpecialSchemes(b, json);
   b
     ..writeln()
     ..writeln(
@@ -254,6 +255,44 @@ void _dartCampThemeKeys(StringBuffer b, Map<String, dynamic> json) {
     ..writeln('const Map<String, String> campThemeKeys = {');
   keys.forEach((scheme, key) => b.writeln("  '$scheme': '$key',"));
   b.writeln('};');
+}
+
+/// The special edition color schemes (#200), for the app: the ones a super
+/// admin turns on for a team, which no picker offers.
+void _dartSpecialSchemes(StringBuffer b, Map<String, dynamic> json) {
+  final special = json['specialSchemes'] as Map<String, dynamic>?;
+  if (special == null) return;
+  final schemes = (special['schemes'] as List)
+      .cast<String>()
+      .map((s) => 'TeamScheme.${_camel(s)}')
+      .join(', ');
+  b
+    ..writeln()
+    ..writeln(
+      '/// The special edition color schemes (#200): a super admin turns one '
+      'on for a team for a while, and no picker offers them.',
+    )
+    ..writeln('const List<TeamScheme> specialEditionSchemes = [$schemes];');
+}
+
+/// The special edition color schemes (#200), for the server, which takes
+/// one only from a super admin turning it on for a team.
+void _tsSpecialSchemes(StringBuffer b, Map<String, dynamic> json) {
+  final special = json['specialSchemes'] as Map<String, dynamic>?;
+  if (special == null) return;
+  final schemes = (special['schemes'] as List)
+      .cast<String>()
+      .map((s) => "'$s'")
+      .join(', ');
+  b
+    ..writeln()
+    ..writeln(
+      '/** The special edition color schemes (#200): a super admin turns one on for a team for a while. Never a pick or a default. */',
+    )
+    ..writeln('export const specialSchemeValues = [$schemes] as const;')
+    ..writeln(
+      'export type SpecialScheme = (typeof specialSchemeValues)[number];',
+    );
 }
 
 /// The notification kind table (NOTIF-2) as a Dart map.
@@ -436,6 +475,7 @@ String _ts(Map<String, dynamic> json) {
   });
   _tsCampPalettes(b, json);
   _tsCampPlainHeaders(b, json);
+  _tsSpecialSchemes(b, json);
   _tsCampThemeKeys(b, json);
   final over =
       (json['campSeeThrough'] as Map<String, dynamic>?)?['over']

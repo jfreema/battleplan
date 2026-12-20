@@ -240,6 +240,78 @@ void main() {
       expect(c.read(teamSchemeProvider(_b)), TeamScheme.light);
     });
 
+    test(
+      "is the team's special edition scheme while one is on, over its "
+      'default and my pick from before, until I pick over it (#200)',
+      () async {
+        final since = DateTime(2026, 12, 20, 9);
+        final groups = FakeGroupRepository({
+          'a': testGroup('a', 'Thunder').copyWith(
+            colorScheme: TeamScheme.army,
+            specialScheme: TeamScheme.uglysweatergreen,
+            specialSchemeSince: since,
+          ),
+          // A pick made over the one that's on shows.
+          'b': testGroup('b', 'Comets').copyWith(
+            specialScheme: TeamScheme.uglysweatergreen,
+            specialSchemeSince: since,
+          ),
+        });
+        final prefs = FakeLocalPrefs();
+        final c = await container(
+          users: FakeUserRepository()..colorScheme = TeamScheme.light,
+          prefs: prefs,
+          groups: groups,
+          memberships: [
+            testMembership('a', 'coach').copyWith(colorScheme: TeamScheme.navy),
+            testMembership('b', 'coach').copyWith(
+              colorScheme: TeamScheme.sky,
+              colorSchemeOver: since.millisecondsSinceEpoch,
+            ),
+          ],
+        );
+        c
+          ..listen(teamSchemeProvider(_a), (_, _) {})
+          ..listen(teamSchemeProvider(_b), (_, _) {})
+          ..listen(teamSchemeCacheProvider, (_, _) {});
+        await _settle();
+        expect(c.read(teamSchemeProvider(_a)), TeamScheme.uglysweatergreen);
+        expect(c.read(teamSchemeProvider(_b)), TeamScheme.sky);
+        // This device's copy is what I see, for a cold start.
+        expect(prefs.teamSchemes, {
+          'a': TeamScheme.uglysweatergreen,
+          'b': TeamScheme.sky,
+        });
+
+        // Turned off: my pick from before is back, live, and nothing of
+        // mine was written.
+        groups.setGroup(
+          groups.groups['a']!.copyWith(
+            specialScheme: null,
+            specialSchemeSince: null,
+          ),
+        );
+        await _settle();
+        expect(c.read(teamSchemeProvider(_a)), TeamScheme.navy);
+        expect(prefs.teamSchemes['a'], TeamScheme.navy);
+
+        // Turned on again, later: it overrides once more, the pick I made
+        // over the first one too.
+        final again = since.add(const Duration(days: 1));
+        for (final id in ['a', 'b']) {
+          groups.setGroup(
+            groups.groups[id]!.copyWith(
+              specialScheme: TeamScheme.uglysweatergreen,
+              specialSchemeSince: again,
+            ),
+          );
+        }
+        await _settle();
+        expect(c.read(teamSchemeProvider(_a)), TeamScheme.uglysweatergreen);
+        expect(c.read(teamSchemeProvider(_b)), TeamScheme.uglysweatergreen);
+      },
+    );
+
     test("with no membership yet, this device's copy, else my default", () {
       // Memberships still loading: the auth stream never says who's in.
       final prefs = FakeLocalPrefs()

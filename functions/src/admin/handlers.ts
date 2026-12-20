@@ -50,6 +50,7 @@ import {
   setGroupArchived,
   setGroupSuspended,
   setMemberRole,
+  setSpecialScheme,
   updateGroupProfile,
 } from '../teams/service.js';
 import {
@@ -66,6 +67,7 @@ import {
   ResolveReportInput,
   SetDisabledInput,
   SetMinVersionsInput,
+  SetSpecialSchemeInput,
   SetSuperAdminInput,
   SetSuspendedInput,
   plain,
@@ -81,6 +83,7 @@ import {
   getUser,
   listAudit,
   listReports,
+  listSpecialTeams,
   listTeams,
   listUsers,
   requireCurrentSuperAdmin,
@@ -204,6 +207,36 @@ async function adminArchiveGroup(actor: string, data: unknown) {
     after: { archived: input.archived },
   });
   return { ok: true };
+}
+
+/**
+ * Turns a special edition color scheme on for a team, or off (#200): the
+ * team is drawn in it for everyone, over its own default and each member's
+ * pick, until it's turned off, which puts all of those back. A basic group
+ * takes one as a team does. Audited with the scheme before and after;
+ * turning on the one that's on, or off when none is, writes nothing.
+ */
+async function adminSetSpecialScheme(actor: string, data: unknown) {
+  const input = parse(SetSpecialSchemeInput, data);
+  await requireTeam(input.groupId);
+  const { before, after } = await setSpecialScheme(input.groupId, input.scheme, actor);
+  if (before !== after) {
+    await audit({
+      actorId: actor,
+      action: 'setSpecialScheme',
+      groupId: input.groupId,
+      targetType: 'group',
+      targetId: input.groupId,
+      before: { specialScheme: before },
+      after: { specialScheme: after },
+    });
+  }
+  return { ok: true };
+}
+
+/** The teams with a special edition color scheme on (#200), by name. */
+async function adminListSpecialTeams() {
+  return { rows: await listSpecialTeams() };
 }
 
 /**
@@ -676,6 +709,8 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   setGroupSuspended: adminSetGroupSuspended,
   archiveGroup: adminArchiveGroup,
   updateGroup: adminUpdateGroup,
+  setSpecialScheme: adminSetSpecialScheme,
+  listSpecialTeams: adminListSpecialTeams,
   updatePlayer: adminUpdatePlayer,
   deleteGroup: adminDeleteGroup,
   setGroupQuota: adminSetGroupQuota,

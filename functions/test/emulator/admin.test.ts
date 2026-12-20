@@ -234,6 +234,8 @@ describe('only super admins (ADMIN-8)', () => {
     ['saveDueTags', { soonDays: 7, pastDueDays: 10 }],
     ['getMinVersions', {}],
     ['setMinVersions', { ios: '0.0.0', android: '0.0.0', web: '0.0.0' }],
+    ['setSpecialScheme', { groupId: 'thunder', scheme: 'uglysweatergreen' }],
+    ['listSpecialTeams', {}],
   ];
 
   it('lists every op', () => {
@@ -263,6 +265,7 @@ describe('only super admins (ADMIN-8)', () => {
     for (const [op, data] of calls) await run(adminOp(op), 'pat', data).catch(() => undefined);
     expect((await db().collection(Collections.auditLogs).get()).size).toBe(0);
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeNull();
+    expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('specialScheme');
     expect((await auth().getUser('sam')).disabled).toBe(false);
     expect(mail.sent).toEqual([]);
     expect(rc.reads).toBe(0);
@@ -728,6 +731,9 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { color: '#123456' }, { sport: 'cricket' }, { name: '' }, { name: 'x'.repeat(51) }, { description: 'x'.repeat(501) },
       { settings: { secret: true } }, { settings: { defaultReminderOffsets: [7] } },
       { chatTheme: { background: 'video' } }, { colorScheme: 'olive' }, { colorScheme: 'Navy' },
+      // A special edition scheme is never a team's own default, and isn't turned on here (#200).
+      { colorScheme: 'uglysweatergreen' }, { specialScheme: 'uglysweatergreen' },
+      { specialScheme: { scheme: 'uglysweatergreen' } }, { specialScheme: null },
       { newMemberNotificationLevel: 'off' }, { newMemberNotificationLevel: null },
       { duesEnabled: 'false' }, { ledgerEnabled: null }, { ledgerEnabled: 1 },
       { hidePastReminders: 'off' }, { hidePastReminders: null },
@@ -769,6 +775,132 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
     }
     await expect(asRoot(adminOp('updatePlayer'), { playerId: 'nope', displayName: 'X' })).rejects.toMatchObject({ code: 'not-found' });
     expect(await audits('updatePlayer')).toHaveLength(0);
+  });
+});
+
+// #200, the owner 2026-12-20: "add theme #40 the ugliest sweater green to a
+// list of themes that only a super admin can see and allow super admins to
+// make them available to teams temporarily ... once the team's default
+// theme gets disabled the team should revert back to the theme is was
+// before the switch."
+describe('special edition color schemes (#200)', () => {
+  const thunder = async () => (await groups().doc('thunder').get()).data()!;
+  const on = (groupId = 'thunder') => asRoot(adminOp('setSpecialScheme'), { groupId, scheme: 'uglysweatergreen' });
+  const off = (groupId = 'thunder') => asRoot(adminOp('setSpecialScheme'), { groupId, scheme: null });
+  const listed = async () =>
+    (await asRoot<{ rows: { id: string; name: string; scheme: string; since: string | null }[] }>(adminOp('listSpecialTeams'))).rows;
+
+  beforeEach(async () => {
+    await groups().doc('thunder').update({ colorScheme: 'navy' });
+    await db().collection(Collections.groupMembers).doc('thunder_sam').update({ colorScheme: 'army' });
+  });
+
+  it("turns one on for a team, beside the team's own default and every member's pick, which stay as they were", async () => {
+    const before = Date.now();
+    await on();
+    const t = await thunder();
+    expect(t.specialScheme).toMatchObject({ scheme: 'uglysweatergreen', by: 'root' });
+    // To the millisecond, so a pick made over it names it the same on every platform.
+    const since = t.specialScheme.since as Timestamp;
+    expect(since).toBeInstanceOf(Timestamp);
+    expect(since.nanoseconds % 1_000_000).toBe(0);
+    expect(since.toMillis()).toBeGreaterThanOrEqual(before - 5000);
+    expect(since.toMillis()).toBeLessThanOrEqual(Date.now() + 5000);
+    expect(t.colorScheme).toBe('navy');
+    expect((await db().collection(Collections.groupMembers).doc('thunder_sam').get()).data()).toMatchObject({ colorScheme: 'army' });
+    expect((await db().collection(Collections.groupMembers).doc('thunder_pat').get()).data()).not.toHaveProperty('colorScheme');
+    expect(await audits('setSpecialScheme')).toEqual([
+      expect.objectContaining({
+        actorId: 'root', groupId: 'thunder', targetType: 'group', targetId: 'thunder',
+        before: { specialScheme: null }, after: { specialScheme: 'uglysweatergreen' },
+      }),
+    ]);
+  });
+
+  it('turning it off takes only it away, which is the whole revert', async () => {
+    await on();
+    // A member picks over it, as the app saves that.
+    const since = ((await thunder()).specialScheme.since as Timestamp).toMillis();
+    await db().collection(Collections.groupMembers).doc('thunder_lee').set(
+      { groupId: 'thunder', uid: 'lee', role: 'member', colorScheme: 'sky', colorSchemeOver: since },
+      { merge: true },
+    );
+    await off();
+    const t = await thunder();
+    expect(t).not.toHaveProperty('specialScheme');
+    expect(t.colorScheme).toBe('navy');
+    // Picks from before it and during it are both still there.
+    expect((await db().collection(Collections.groupMembers).doc('thunder_sam').get()).get('colorScheme')).toBe('army');
+    expect((await db().collection(Collections.groupMembers).doc('thunder_lee').get()).data()).toMatchObject({
+      colorScheme: 'sky', colorSchemeOver: since,
+    });
+    const [, entry] = await audits('setSpecialScheme');
+    expect(entry).toMatchObject({ before: { specialScheme: 'uglysweatergreen' }, after: { specialScheme: null } });
+  });
+
+  it("on when it's already on, or off when none is, writes and audits nothing, so picks aren't overridden twice", async () => {
+    await off();
+    expect(await thunder()).not.toHaveProperty('specialScheme');
+    expect(await audits('setSpecialScheme')).toEqual([]);
+    await on();
+    const first = ((await thunder()).specialScheme.since as Timestamp).toMillis();
+    await new Promise((r) => setTimeout(r, 5));
+    await on();
+    expect(((await thunder()).specialScheme.since as Timestamp).toMillis()).toBe(first);
+    expect(await audits('setSpecialScheme')).toHaveLength(1);
+    // Off and on again is a new one, with its own time.
+    await off();
+    await new Promise((r) => setTimeout(r, 5));
+    await on();
+    expect(((await thunder()).specialScheme.since as Timestamp).toMillis()).toBeGreaterThan(first);
+    expect(await audits('setSpecialScheme')).toHaveLength(3);
+  });
+
+  it('lists the teams it is on for, by name, with when; none to start', async () => {
+    expect(await listed()).toEqual([]);
+    await team('aces', 'Aces');
+    await on();
+    await on('aces');
+    // An archived team keeps it (it's turned off there the same way), and a basic group takes one as a team does.
+    await on('hawks');
+    await groups().doc('aces').update({ kind: 'group', sport: 'other' });
+    const rows = await listed();
+    expect(rows.map((r) => [r.id, r.name, r.scheme])).toEqual([
+      ['aces', 'Aces', 'uglysweatergreen'],
+      ['hawks', 'Hawks U14', 'uglysweatergreen'],
+      ['thunder', 'Thunder', 'uglysweatergreen'],
+    ]);
+    for (const r of rows) expect(Math.abs(Date.now() - Date.parse(r.since!))).toBeLessThan(60_000);
+    await off('aces');
+    expect((await listed()).map((r) => r.id)).toEqual(['hawks', 'thunder']);
+    // A value this server doesn't know isn't one.
+    await groups().doc('aces').update({ specialScheme: { scheme: 'plaid', since: Timestamp.now(), by: 'root' } });
+    expect((await listed()).map((r) => r.id)).toEqual(['hawks', 'thunder']);
+  });
+
+  it('refuses anything but a special edition scheme or null, a team that is not there, and a direct conversation', async () => {
+    for (const scheme of ['navy', 'dark', 'custom1', 'plaid', '', 'Uglysweatergreen', 1, true, undefined, { scheme: 'uglysweatergreen' }]) {
+      await expect(asRoot(adminOp('setSpecialScheme'), { groupId: 'thunder', scheme })).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    await expect(asRoot(adminOp('setSpecialScheme'), { scheme: 'uglysweatergreen' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(on('nope')).rejects.toMatchObject({ code: 'not-found' });
+    await groups().doc('dm').set({ kind: 'direct', name: '', memberIds: ['pat', 'sam'] });
+    await expect(on('dm')).rejects.toMatchObject({ code: 'not-found' });
+    expect((await groups().doc('dm').get()).data()).not.toHaveProperty('specialScheme');
+    expect(await thunder()).not.toHaveProperty('specialScheme');
+    expect(await audits('setSpecialScheme')).toEqual([]);
+  });
+
+  it("the team's admins changing its own default leaves the special edition on, and the default is there when it ends", async () => {
+    await on();
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', colorScheme: 'sky' });
+    let t = await thunder();
+    expect(t.colorScheme).toBe('sky');
+    expect(t.specialScheme.scheme).toBe('uglysweatergreen');
+    await off();
+    t = await thunder();
+    expect(t.colorScheme).toBe('sky');
+    expect(t).not.toHaveProperty('specialScheme');
   });
 });
 
@@ -1280,6 +1412,11 @@ describe('platform settings (ADMIN-7) and createGroup', () => {
       ]),
     );
     await expect(asRoot(adminOp('updateConfig'), settings({ defaultScheme: 'plaid' }))).rejects.toMatchObject({ code: 'invalid-argument' });
+    // A special edition scheme is for a team, for a while, and never everyone's default (#200).
+    await expect(asRoot(adminOp('updateConfig'), settings({ defaultScheme: 'uglysweatergreen' }))).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    expect((await config()).defaultScheme).toBeNull();
   });
 
   it("saves the website's color scheme, audits it, and the website's endpoint says it (#192)", async () => {

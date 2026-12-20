@@ -105,8 +105,15 @@ class SchemeRoles {
     // A word in an accent color (a game's type, Going in green) is drawn
     // from the accent solid (#135): see-through is for fills alone.
     final s = solid ?? p;
-    Color on(Color c, Color bg, {double minimum = 4.5}) =>
-        ColorMath.readable(c, [bg], minimum: minimum);
+    // On a page with a sweater's design knitted in (#200,
+    // `CandyTouches.knit`), a word on the page reads on each of its yarns
+    // too.
+    final yarns = p.touches.knit ?? const <Color>[];
+    Color on(Color c, Color bg, {double minimum = 4.5}) => ColorMath.readable(
+      c,
+      [bg, if (bg == p.page) ...yarns],
+      minimum: minimum,
+    );
     // Candy Pop's panels are white under navy lettering while its page is
     // blue under white (#86): text boxes and menus opened from the page
     // take the camouflage's deeper blue, where the page's white reads.
@@ -118,6 +125,7 @@ class SchemeRoles {
     // segments sit on its tools row's khaki, #90).
     final muted = ColorMath.readable(p.muted, [
       p.page,
+      ...yarns,
       field,
       p.tabBar,
       if (!twoLetterings) ...[p.panel, p.toolsRow],
@@ -595,6 +603,12 @@ class SchemeRoles {
   /// Sugar Rush (#98): vanilla and bubblegum, a light scheme.
   static final sugarrush = SchemeRoles.camp(CampPalette.sugarRush);
 
+  /// Ugliest Sweater Green (#200): a green Christmas sweater, a special
+  /// edition scheme ([specialEditionSchemes]).
+  static final uglysweatergreen = SchemeRoles.camp(
+    CampPalette.uglySweaterGreen,
+  );
+
   /// The roles of [scheme]'s Boot Camp Mix scheme ([TeamSchemeLook.look]),
   /// whatever was stored.
   static SchemeRoles builtIn(TeamScheme scheme) => switch (scheme.look) {
@@ -609,6 +623,7 @@ class SchemeRoles {
     TeamScheme.darkarmy => darkarmy,
     TeamScheme.deserttan => deserttan,
     TeamScheme.sugarrush => sugarrush,
+    TeamScheme.uglysweatergreen => uglysweatergreen,
     _ => dark,
   };
 
@@ -762,6 +777,8 @@ extension TeamSchemeLook on TeamScheme {
     TeamScheme.darkarmy => TeamScheme.darkarmy,
     TeamScheme.deserttan => TeamScheme.deserttan,
     TeamScheme.sugarrush => TeamScheme.sugarrush,
+    // A special edition scheme (#200) is drawn as itself.
+    TeamScheme.uglysweatergreen => TeamScheme.uglysweatergreen,
     TeamScheme.dark || TeamScheme.scoreboard => TeamScheme.dark,
     _ => _savedLook,
   };
@@ -798,6 +815,7 @@ extension TeamSchemeLook on TeamScheme {
     TeamScheme.darkarmy => l10n.schemeDarkarmy,
     TeamScheme.deserttan => l10n.schemeDeserttan,
     TeamScheme.sugarrush => l10n.schemeSugarrush,
+    TeamScheme.uglysweatergreen => l10n.schemeUglysweatergreen,
     _ => l10n.schemeDark,
   };
 
@@ -814,6 +832,7 @@ extension TeamSchemeLook on TeamScheme {
     TeamScheme.darkarmy => l10n.schemeDarkarmyShort,
     TeamScheme.deserttan => l10n.schemeDeserttanShort,
     TeamScheme.sugarrush => l10n.schemeSugarrushShort,
+    TeamScheme.uglysweatergreen => l10n.schemeUglysweatergreenShort,
     _ => l10n.schemeDarkShort,
   };
 }

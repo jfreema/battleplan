@@ -50,6 +50,7 @@ const constants = JSON.parse(read('../shared/constants.json')) as {
   notGoingAlertHours: number[];
   photoContentTypes: string[];
   limits: Record<string, number>;
+  specialSchemes: { schemes: string[] };
 };
 const enums = constants.enums;
 /** The master list of an enum in constants.json, failing loudly if it's gone. */
@@ -109,6 +110,14 @@ interface Entry {
 const F: RulesFile = 'firestore.rules';
 const S: RulesFile = 'storage.rules';
 
+/**
+ * The color schemes someone may pick or set as a default (SET-2): all of
+ * enums.teamScheme but the special edition ones (#200), which only a super
+ * admin puts on a team, through Functions. So a special edition scheme in
+ * one of the rules' lists fails here, as one missing from them would.
+ */
+const pickableSchemes = (): string[] => en('teamScheme').filter((s) => !constants.specialSchemes.schemes.includes(s));
+
 const TABLE: Entry[] = [
   // Who's an admin of a team: the owner and the admins, a part of the roles on purpose.
   { file: F, subject: 'member(g).role', from: 'enums.memberRole', values: () => en('memberRole'),
@@ -118,7 +127,7 @@ const TABLE: Entry[] = [
 
   // The account (users/{uid}).
   { file: F, subject: 'p.themeMode', from: 'enums.themePreference', values: () => en('themePreference') },
-  { file: F, subject: 'p.colorScheme', from: 'enums.teamScheme', values: () => en('teamScheme') },
+  { file: F, subject: 'p.colorScheme', from: 'enums.teamScheme but specialSchemes', values: pickableSchemes },
   { file: F, subject: 'p.avatarColor', from: 'enums.avatarColor', values: () => en('avatarColor') },
   { file: F, subject: 'd.platform', from: 'enums.devicePlatform', values: () => en('devicePlatform') },
   // The app they last opened (#169).
@@ -126,7 +135,7 @@ const TABLE: Entry[] = [
 
   // The team: its default scheme, where new members' notifications start,
   // its chat look, its sport and its color.
-  { file: F, subject: 'incoming().colorScheme', count: 2, from: 'enums.teamScheme', values: () => en('teamScheme') },
+  { file: F, subject: 'incoming().colorScheme', count: 2, from: 'enums.teamScheme but specialSchemes', values: pickableSchemes },
   { file: F, subject: "incoming().get('newMemberNotificationLevel', 'all')", from: 'enums.notificationLevel',
     values: () => en('notificationLevel') },
   // How close to an event a player's Can't go tells the coaches (#197).

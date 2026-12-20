@@ -167,7 +167,7 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.15** (ROADMAP tasks 607 to 609; 197 characters so far. It follows `728 (1.5.14)` (`77f0cce4`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.15** (ROADMAP tasks 607 to 611; 197 characters so far; special edition themes, task 611 and #200, are turned on for a team by a super admin and have no line. It follows `728 (1.5.14)` (`77f0cce4`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • Add a short note to an RSVP, like "Out of town", that only coaches and admins see

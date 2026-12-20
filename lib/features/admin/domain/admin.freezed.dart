@@ -1488,6 +1488,279 @@ as DateTime?,
 }
 
 /// @nodoc
+mixin _$AdminSpecialTeam {
+
+ GroupId get id; String get name; TeamScheme get scheme; DateTime? get since;
+/// Create a copy of AdminSpecialTeam
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AdminSpecialTeamCopyWith<AdminSpecialTeam> get copyWith => _$AdminSpecialTeamCopyWithImpl<AdminSpecialTeam>(this as AdminSpecialTeam, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AdminSpecialTeam;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminSpecialTeam&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.scheme, _this.scheme) || other.scheme == _this.scheme)&&(identical(other.since, _this.since) || other.since == _this.since));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as AdminSpecialTeam;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.scheme,_this.since);
+}
+
+@override
+String toString() {
+  final _this = this as AdminSpecialTeam;
+  return 'AdminSpecialTeam(id: ${_this.id}, name: ${_this.name}, scheme: ${_this.scheme}, since: ${_this.since})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AdminSpecialTeamCopyWith<$Res>  {
+  factory $AdminSpecialTeamCopyWith(AdminSpecialTeam value, $Res Function(AdminSpecialTeam) _then) = _$AdminSpecialTeamCopyWithImpl;
+@useResult
+$Res call({
+ GroupId id, String name, TeamScheme scheme, DateTime? since
+});
+
+
+
+
+}
+/// @nodoc
+class _$AdminSpecialTeamCopyWithImpl<$Res>
+    implements $AdminSpecialTeamCopyWith<$Res> {
+  _$AdminSpecialTeamCopyWithImpl(this._self, this._then);
+
+  final AdminSpecialTeam _self;
+  final $Res Function(AdminSpecialTeam) _then;
+
+/// Create a copy of AdminSpecialTeam
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? scheme = null,Object? since = freezed,}) {
+  return _then(AdminSpecialTeam(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,scheme: null == scheme ? _self.scheme : scheme // ignore: cast_nullable_to_non_nullable
+as TeamScheme,since: freezed == since ? _self.since : since // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AdminSpecialTeam].
+extension AdminSpecialTeamPatterns on AdminSpecialTeam {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _AdminSpecialTeam value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _AdminSpecialTeam() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _AdminSpecialTeam value)  $default,){
+final _that = this;
+switch (_that) {
+case _AdminSpecialTeam():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _AdminSpecialTeam value)?  $default,){
+final _that = this;
+switch (_that) {
+case _AdminSpecialTeam() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String name,  TeamScheme scheme,  DateTime? since)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _AdminSpecialTeam() when $default != null:
+return $default(_that.id,_that.name,_that.scheme,_that.since);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String name,  TeamScheme scheme,  DateTime? since)  $default,) {final _that = this;
+switch (_that) {
+case _AdminSpecialTeam():
+return $default(_that.id,_that.name,_that.scheme,_that.since);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String name,  TeamScheme scheme,  DateTime? since)?  $default,) {final _that = this;
+switch (_that) {
+case _AdminSpecialTeam() when $default != null:
+return $default(_that.id,_that.name,_that.scheme,_that.since);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _AdminSpecialTeam implements AdminSpecialTeam {
+  const _AdminSpecialTeam({required this.id, required this.name, required this.scheme, this.since});
+  
+
+@override final  GroupId id;
+@override final  String name;
+@override final  TeamScheme scheme;
+@override final  DateTime? since;
+
+/// Create a copy of AdminSpecialTeam
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AdminSpecialTeamCopyWith<_AdminSpecialTeam> get copyWith => __$AdminSpecialTeamCopyWithImpl<_AdminSpecialTeam>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminSpecialTeam&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.scheme, scheme) || other.scheme == scheme)&&(identical(other.since, since) || other.since == since));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,name,scheme,since);
+}
+
+@override
+String toString() {
+    return 'AdminSpecialTeam(id: $id, name: $name, scheme: $scheme, since: $since)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AdminSpecialTeamCopyWith<$Res> implements $AdminSpecialTeamCopyWith<$Res> {
+  factory _$AdminSpecialTeamCopyWith(_AdminSpecialTeam value, $Res Function(_AdminSpecialTeam) _then) = __$AdminSpecialTeamCopyWithImpl;
+@override @useResult
+$Res call({
+ GroupId id, String name, TeamScheme scheme, DateTime? since
+});
+
+
+
+
+}
+/// @nodoc
+class __$AdminSpecialTeamCopyWithImpl<$Res>
+    implements _$AdminSpecialTeamCopyWith<$Res> {
+  __$AdminSpecialTeamCopyWithImpl(this._self, this._then);
+
+  final _AdminSpecialTeam _self;
+  final $Res Function(_AdminSpecialTeam) _then;
+
+/// Create a copy of AdminSpecialTeam
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? scheme = null,Object? since = freezed,}) {
+  return _then(_AdminSpecialTeam(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,scheme: null == scheme ? _self.scheme : scheme // ignore: cast_nullable_to_non_nullable
+as TeamScheme,since: freezed == since ? _self.since : since // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$AdminInvite {
 
  String get code;/// True for the team's reusable link, false for an email invite.

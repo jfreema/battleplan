@@ -68,6 +68,26 @@ void main() {
     }
   }
 
+  // A special edition scheme (#200) on the screens that show the most of
+  // it: the knitted page, the knitted headers under their lights, the
+  // cards and the bars. Not every screen, since each picture of knitting
+  // is a big file.
+  for (final scheme in specialEditionSchemes) {
+    for (final name in const [
+      'chat',
+      'schedule',
+      'event_details',
+      'teams',
+      'team_settings',
+    ]) {
+      testWidgets('$name (${scheme.value})', skip: skip != null, (
+        tester,
+      ) async {
+        await shoot(tester, name, goldenScreens[name]!, scheme);
+      });
+    }
+  }
+
   // As a computer shows them (a Mac's browser).
   for (final MapEntry(key: name, value: pump) in computerScreens.entries) {
     for (final scheme in bootCampSchemes) {

@@ -18,7 +18,7 @@ import { db, storage } from '../shared/admin.js';
 import { Collections, Limits, hereForValues } from '../shared/constants.js';
 import { compositeId, groupMemberId } from '../shared/ids.js';
 import { teamCountOf } from '../shared/roles.js';
-import { DEFAULT_SETTINGS, newMemberLevelOf, refreshMemberCount } from './service.js';
+import { DEFAULT_SETTINGS, newMemberLevelOf, refreshMemberCount, specialSchemeOf } from './service.js';
 import { maxUploadBytes } from './storage.js';
 import { seasonDuesAdmins } from '../dues/admins.js';
 import { ledgerTotalsOf, seasonLedgerAccess, startingBalanceLine } from '../ledger/service.js';
@@ -243,6 +243,9 @@ export async function copyTeamForSeason(
       ...(theme ? { chatTheme: { ...theme, backgroundPath: null } } : {}),
       // The team's default color scheme (SET-2), if its admins set one.
       ...(typeof old.colorScheme === 'string' ? { colorScheme: old.colorScheme } : {}),
+      // A special edition scheme that's on (#200) stays on for the new
+      // season, as it was turned on: the same team carrying on.
+      ...(specialSchemeOf(old) === null ? {} : { specialScheme: old.specialScheme }),
       // Where new members' notifications start (TEAM-5, NOTIF-3), if its
       // admins picked.
       ...(old.newMemberNotificationLevel === undefined ? {} : { newMemberNotificationLevel: newMemberLevelOf(old) }),
@@ -341,6 +344,8 @@ export async function copyTeamForSeason(
       notificationLevel: m.notificationLevel ?? 'all',
       mutedUntil: m.mutedUntil ?? null,
       colorScheme: m.colorScheme ?? null,
+      // And the special edition scheme a pick was made over (#200).
+      ...(typeof m.colorSchemeOver === 'number' ? { colorSchemeOver: m.colorSchemeOver } : {}),
       avatarColor: m.avatarColor ?? null,
       // And what they said to "Who are you here for?" without picking a
       // player (PLAYER-3): Not now, or that they're a coach or another

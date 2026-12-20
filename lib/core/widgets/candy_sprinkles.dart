@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:battleplan/core/design/camp_palette.dart';
 import 'package:battleplan/core/design/color_math.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
+import 'package:battleplan/core/widgets/sweater_knit.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,6 +111,19 @@ abstract final class CandySprinkles {
           final a = at - d;
           final b = at + d;
           if (clear.any((k) => k.contains(a) || k.contains(b))) continue;
+          // Christmas lights (#200): a bulb in each rod's place.
+          final bulbs = palette.touches.lights;
+          if (bulbs != null) {
+            LightString.bulb(
+              canvas,
+              a,
+              bulbs[r.color % bulbs.length],
+              palette.ink,
+              turn: r.angle - math.pi / 2,
+              scale: 0.8,
+            );
+            continue;
+          }
           if (!dark) canvas.drawLine(a, b, edge);
           final color = candies[r.color % candies.length];
           rod.color = dark ? color.withValues(alpha: 0.9) : color;

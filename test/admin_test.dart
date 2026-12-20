@@ -623,6 +623,10 @@ void main() {
       tester,
     ) async {
       final (_, members) = await openTeam(tester);
+      // The people are under the Special edition theme card now (#200),
+      // past the screen's foot until it's scrolled.
+      await tester.ensureVisible(find.byTooltip('Actions for Sam Rivera'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Actions for Sam Rivera'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Make admin'));

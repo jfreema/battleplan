@@ -39,6 +39,15 @@ abstract interface class AdminRepository {
   /// Archives (read-only) or restores the team (ADMIN-3, TEAM-9).
   Future<void> setGroupArchived(GroupId id, {required bool archived});
 
+  /// Turns the special edition color scheme [scheme] on for the team, or
+  /// with null turns off the one that's on (#200): everyone sees the team
+  /// in it, over the team's default and their own pick, until it's turned
+  /// off, which puts those back. Audited.
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme);
+
+  /// The teams with a special edition color scheme on (#200), by name.
+  Future<List<AdminSpecialTeam>> specialTeams();
+
   /// Permanently deletes the team; [confirmName] must match its name.
   Future<void> deleteGroup(GroupId id, String confirmName);
 

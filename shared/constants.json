@@ -134,6 +134,7 @@
       "tropicblue",
       "deserttan",
       "sugarrush",
+      "uglysweatergreen",
       "custom1",
       "custom2",
       "custom3",
@@ -998,6 +999,10 @@
       "camoSmall": "#FFE27D",
       "ballChain": "#2B1A4A"
     }
+  },
+  "specialSchemes": {
+    "$comment": "The special edition color schemes (#200, the owner 2026-12-20: \"a list of themes that only a super admin can see and allow super admins to make them available to teams temporarily\"): in enums.teamScheme so every app and the server know them, but in no picker, never a pick the rules or the server take, and not in the theme editor. A super admin turns one on for a team (groups.specialScheme), and it's drawn there until they turn it off. test/special_scheme_test.dart and functions/test/unit/rules_lists.test.ts check they stay out of the lists.",
+    "schemes": ["uglysweatergreen"]
   },
   "campPlainHeaders": {
     "$comment": "The Boot Camp Mix schemes whose own header has no camouflage, the page's color under its dots (#117: True Royal; #151: Noir and Nightfall, under Black's and Graphite's stored values), so the server checks their header lettering against the page too. test/scheme_ink_test.dart checks they match CandyTouches.plainHeader.",

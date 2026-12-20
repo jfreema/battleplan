@@ -10,6 +10,7 @@ import {
   notificationLevelValues,
   REMINDER_OFFSETS_MINUTES,
   reportStatusValues,
+  specialSchemeValues,
   sportValues,
   teamSchemeValues,
 } from '../shared/constants.js';
@@ -46,6 +47,15 @@ const Query = z
   .transform((q) => (q ? q.toLowerCase() : undefined));
 
 export const GroupInput = z.object({ groupId: Id });
+
+/**
+ * A color scheme someone may pick (SET-2): any but the special edition
+ * ones (#200), which only `setSpecialScheme` puts on a team.
+ */
+const PickableScheme = z.enum(teamSchemeValues).refine((s) => !(specialSchemeValues as readonly string[]).includes(s));
+
+/** Turning a special edition scheme on for a team, or off with null (#200). */
+export const SetSpecialSchemeInput = z.object({ groupId: Id, scheme: z.enum(specialSchemeValues).nullable() });
 export const UidInput = z.object({ uid: Id });
 
 // ---- Teams (ADMIN-2, ADMIN-3) ------------------------------------------------
@@ -129,7 +139,7 @@ export const UpdateGroupInput = z
       })
       .optional(),
     // The team's default color scheme (SET-2), as the rules check it.
-    colorScheme: z.enum(teamSchemeValues).nullable().optional(),
+    colorScheme: PickableScheme.nullable().optional(),
     // Where team notifications start for people who join (TEAM-5,
     // NOTIF-3), as the rules check it.
     newMemberNotificationLevel: z.enum(notificationLevelValues).optional(),
@@ -363,7 +373,7 @@ export const UpdateConfigInput = z.object({
   // #142: the color scheme people who haven't picked one see; null is the
   // app's own (Black). Optional, so an admin panel from before it still
   // saves (and leaves it as it was).
-  defaultScheme: z.enum(teamSchemeValues).nullable().optional(),
+  defaultScheme: PickableScheme.nullable().optional(),
   // #192: the color scheme the website is in for a visitor who hasn't
   // picked one; null is the pages' own (Army green). Optional, so an admin
   // panel from before it still saves (and leaves it as it was).

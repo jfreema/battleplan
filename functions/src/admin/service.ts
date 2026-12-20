@@ -12,7 +12,7 @@ import { isUsable } from '../invites/service.js';
 import { playerStatusOf, relationOf } from '../players/roster.js';
 import { auth, db } from '../shared/admin.js';
 import { applyDefaultQuota, defaultQuotaMbOf } from '../teams/storage.js';
-import { Collections, devicePlatformValues, Limits, type DevicePlatform } from '../shared/constants.js';
+import { Collections, devicePlatformValues, Limits, specialSchemeValues, type DevicePlatform } from '../shared/constants.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
 import { placeUseToday } from '../schedule/place_usage.js';
@@ -385,6 +385,31 @@ export async function listTeams(input: {
   const every = await filtered.orderBy('createdAt', 'desc').limit(TEAM_SORT_MAX).get();
   const rows = sortTeamRows(await teamRows(teamsOf(every.docs)), input.sort, direction);
   return pageAt(rows, start, input.limit);
+}
+
+/** The most teams the special edition list shows (#200). */
+const SPECIAL_TEAMS_MAX = 200;
+
+/**
+ * The teams with a special edition color scheme on (#200), by name: each
+ * with its id, name, the scheme, and when it was turned on (ISO 8601). Up
+ * to SPECIAL_TEAMS_MAX; a super admin turns these on one team at a time.
+ */
+export async function listSpecialTeams(): Promise<{ id: string; name: string; scheme: string; since: string | null }[]> {
+  const snap = await db()
+    .collection(Collections.groups)
+    .where('specialScheme.scheme', 'in', [...specialSchemeValues])
+    .limit(SPECIAL_TEAMS_MAX)
+    .get();
+  return snap.docs
+    .filter((d) => d.get('kind') !== 'direct')
+    .map((d) => ({
+      id: d.id,
+      name: String(d.get('name') ?? ''),
+      scheme: String(d.get('specialScheme.scheme')),
+      since: iso(d.get('specialScheme.since')),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** A sorted list's cursor: the position of its next row; none is the start. */

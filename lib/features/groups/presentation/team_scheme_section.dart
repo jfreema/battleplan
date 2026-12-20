@@ -17,6 +17,10 @@ import 'package:material_ui/material_ui.dart';
 /// team default, so each member sees their own default; it's checked until
 /// one is set. Under the six, Reset for everyone takes back every member's
 /// own pick, so they all see what's checked here, and can pick again.
+///
+/// While a super admin has a special edition scheme on for the team (#200)
+/// a note at the top says so: everyone sees that one for now, and what's
+/// checked here comes back when it ends.
 class TeamSchemeSection extends StatelessWidget {
   const new({
     required this.group,
@@ -48,9 +52,37 @@ class TeamSchemeSection extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final muted = text.bodyMedium?.copyWith(color: c.textMutedOnPage);
     final current = group.colorScheme;
+    final special = group.specialScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // A special edition scheme is on (#200): everyone sees it for now,
+        // and what's picked here comes back when it ends.
+        if (special != null) ...[
+          Row(
+            key: const ValueKey('special-scheme-note'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(AppIcons.info, size: 20, color: c.textOnPage),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  group.isGroup
+                      ? l10n.teamSchemeSpecialNoteGroup(
+                          special.label(l10n),
+                          group.name,
+                        )
+                      : l10n.teamSchemeSpecialNote(
+                          special.label(l10n),
+                          group.name,
+                        ),
+                  style: text.bodyMedium?.copyWith(color: c.textOnPage),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
         Text(
           group.isGroup
               ? l10n.groupDefaultSchemeIntro(group.name)

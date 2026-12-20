@@ -286,6 +286,27 @@ class FunctionsAdminRepository implements AdminRepository {
       _call('archiveGroup', {'groupId': id.value, 'archived': archived});
 
   @override
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme) =>
+      _call('setSpecialScheme', {'groupId': id.value, 'scheme': scheme?.value});
+
+  @override
+  Future<List<AdminSpecialTeam>> specialTeams() async {
+    final r = await _call('listSpecialTeams');
+    return [
+      for (final row in _list(r['rows']).map(_map))
+        // Only a scheme this build knows as special.
+        if (TeamScheme.tryParse(row['scheme'] as String?) case final scheme?
+            when specialEditionSchemes.contains(scheme))
+          AdminSpecialTeam(
+            id: GroupId(_str(row['id'])),
+            name: _str(row['name']),
+            scheme: scheme,
+            since: _date(row['since']),
+          ),
+    ];
+  }
+
+  @override
   Future<void> deleteGroup(GroupId id, String confirmName) => _call(
     'deleteGroup',
     {'groupId': id.value, 'confirmName': confirmName},

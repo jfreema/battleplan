@@ -157,6 +157,18 @@ abstract class AdminTeamRow with _$AdminTeamRow {
   }) = _AdminTeamRow;
 }
 
+/// A team with a special edition color scheme on (#200), on the special
+/// edition's page: which one, and since when.
+@freezed
+abstract class AdminSpecialTeam with _$AdminSpecialTeam {
+  const factory({
+    required GroupId id,
+    required String name,
+    required TeamScheme scheme,
+    DateTime? since,
+  }) = _AdminSpecialTeam;
+}
+
 /// An invite that still works, on a team's admin page (ADMIN-3).
 @freezed
 abstract class AdminInvite with _$AdminInvite {

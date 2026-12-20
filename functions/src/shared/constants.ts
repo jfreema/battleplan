@@ -255,7 +255,7 @@ export type UserStatus = (typeof userStatusValues)[number];
 export const themePreferenceValues = ['system', 'light', 'dark', 'candy', 'arena', 'olive'] as const;
 export type ThemePreference = (typeof themePreferenceValues)[number];
 
-export const teamSchemeValues = ['army', 'darkarmy', 'light', 'dark', 'navy', 'sky', 'skyblue', 'candypop', 'wildcat', 'purplegold', 'scoreboard', 'graphite', 'tealwave', 'tropicblue', 'deserttan', 'sugarrush', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'custom7', 'custom8', 'custom9', 'custom10', 'custom11', 'custom12'] as const;
+export const teamSchemeValues = ['army', 'darkarmy', 'light', 'dark', 'navy', 'sky', 'skyblue', 'candypop', 'wildcat', 'purplegold', 'scoreboard', 'graphite', 'tealwave', 'tropicblue', 'deserttan', 'sugarrush', 'uglysweatergreen', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'custom7', 'custom8', 'custom9', 'custom10', 'custom11', 'custom12'] as const;
 export type TeamScheme = (typeof teamSchemeValues)[number];
 
 export const avatarColorValues = ['blueRaspberry', 'lemon', 'mint', 'grape', 'bubblegum', 'tangerine', 'cherry'] as const;
@@ -354,6 +354,10 @@ export const CAMP_PALETTES: Readonly<Record<string, Readonly<Record<CampColor, s
 
 /** The Boot Camp Mix schemes whose own header has no camouflage, the page's color under its dots (#117): their header lettering is checked against the page too. */
 export const PLAIN_HEADER_SCHEMES: readonly string[] = ['dark', 'candypop', 'graphite'];
+
+/** The special edition color schemes (#200): a super admin turns one on for a team for a while. Never a pick or a default. */
+export const specialSchemeValues = ['uglysweatergreen'] as const;
+export type SpecialScheme = (typeof specialSchemeValues)[number];
 
 /** Where config/app.campThemes keeps a scheme's theme editor changes when that isn't under its stored value (#151), by stored value. */
 export const CAMP_THEME_KEYS: Readonly<Record<string, string>> = {

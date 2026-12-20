@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { CHAT_CANDY_COLORS } from '../../src/admin/inputs.js';
-import { reactionValues, RETIRED_TEAM_COLORS, TEAM_COLORS } from '../../src/shared/constants.js';
+import { reactionValues, RETIRED_TEAM_COLORS, specialSchemeValues, TEAM_COLORS } from '../../src/shared/constants.js';
 
 type Db = firebase.firestore.Firestore;
 
@@ -859,6 +859,34 @@ describe("a team's default color scheme (SET-2)", () => {
     await assertFails(root.doc('groups/teamA').update({ colorScheme: 'navy', updatedAt: now() }));
   });
 
+  // #200, the owner 2026-12-20: "a list of themes that only a super admin
+  // can see and allow super admins to make them available to teams
+  // temporarily".
+  it("a special edition scheme is never a team's own default, and only the server turns one on or off (#200)", async () => {
+    for (const scheme of specialSchemeValues) await assertFails(set('alice', 'teamA', scheme));
+    const special = (scheme: string) => ({ scheme, since: now(), by: 'alice' });
+    // Not its owner, a member, or a super admin from a client: the admin callable's setSpecialScheme.
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    for (const db of [as('alice'), as('bob'), root]) {
+      await assertFails(db.doc('groups/teamA').update({ specialScheme: special('uglysweatergreen'), updatedAt: now() }));
+      await assertFails(db.doc('groups/teamA').update({ specialScheme: 'uglysweatergreen', updatedAt: now() }));
+    }
+    // Nor, once one is on, change it or take it away.
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ colorScheme: 'navy', specialScheme: special('uglysweatergreen') }),
+    );
+    for (const db of [as('alice'), as('bob'), root]) {
+      await assertFails(db.doc('groups/teamA').update({ specialScheme: firebase.firestore.FieldValue.delete(), updatedAt: now() }));
+      await assertFails(db.doc('groups/teamA').update({ specialScheme: null, updatedAt: now() }));
+      await assertFails(db.doc('groups/teamA').update({ 'specialScheme.since': now(), updatedAt: now() }));
+      await assertFails(db.doc('groups/teamA').update({ 'specialScheme.scheme': 'navy', updatedAt: now() }));
+    }
+    // The team's own default still changes under it, and every member reads the team with it.
+    await assertSucceeds(set('alice', 'teamA', 'sky'));
+    await assertSucceeds(set('alice', 'teamA', null));
+    await assertSucceeds(as('bob').doc('groups/teamA').get());
+  });
+
   it('is read-only on an archived team', async () => {
     await env.withSecurityRulesDisabled((ctx) =>
       ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
@@ -1123,6 +1151,43 @@ describe('a member picks how a team looks to them (SET-2)', () => {
       ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
     );
     await assertSucceeds(db.doc('groupMembers/teamA_bob').update({ colorScheme: 'navy' }));
+  });
+
+  it('says which special edition scheme a pick was made over, by when it was turned on (#200)', async () => {
+    const db = as('bob');
+    const over = Date.UTC(2026, 11, 20, 15, 0, 0, 123);
+    await assertSucceeds(db.doc('groupMembers/teamA_bob').update({ colorScheme: 'navy', colorSchemeOver: over }));
+    // A pick with none on names none, and takes the old one away.
+    await assertSucceeds(
+      db.doc('groupMembers/teamA_bob').update({ colorScheme: 'sky', colorSchemeOver: firebase.firestore.FieldValue.delete() }),
+    );
+    await assertSucceeds(db.doc('groupMembers/teamA_bob').update({ colorScheme: 'navy', colorSchemeOver: over }));
+    // Taking the pick back takes it too.
+    await assertSucceeds(
+      db.doc('groupMembers/teamA_bob').update({
+        colorScheme: firebase.firestore.FieldValue.delete(),
+        colorSchemeOver: firebase.firestore.FieldValue.delete(),
+      }),
+    );
+    // On an archived team too, as the pick is.
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
+    );
+    await assertSucceeds(db.doc('groupMembers/teamA_bob').update({ colorScheme: 'dark', colorSchemeOver: over }));
+    // A whole number of milliseconds, and nothing else.
+    for (const bad of ['1766242800123', 1.5, true, null, now(), { ms: over }, [over]]) {
+      await assertFails(db.doc('groupMembers/teamA_bob').update({ colorScheme: 'navy', colorSchemeOver: bad }));
+    }
+    // Nobody sets someone else's.
+    await assertFails(as('alice').doc('groupMembers/teamA_bob').update({ colorSchemeOver: over }));
+    await assertFails(as('alice').doc('groupMembers/teamA_bob').update({ colorScheme: 'navy', colorSchemeOver: over }));
+  });
+
+  it('nobody picks a special edition scheme (#200)', async () => {
+    for (const scheme of specialSchemeValues) {
+      await assertFails(as('bob').doc('groupMembers/teamA_bob').update({ colorScheme: scheme }));
+      await assertFails(as('bob').doc('groupMembers/teamA_bob').update({ colorScheme: scheme, colorSchemeOver: 1 }));
+    }
   });
 
   it("checks the value, and nobody sets someone else's", async () => {

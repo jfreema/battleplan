@@ -110,10 +110,15 @@ class TeamSchemeScreen extends ConsumerWidget {
       final g = group;
       if (g == null) return;
       final teamDefault = g.colorScheme;
+      // While a special edition scheme is on (#200), that's what everyone
+      // then sees, until it ends.
+      final special = g.specialScheme;
       final go = await showConfirmDialog(
         context,
         title: l10n.resetSchemesTitle,
-        message: teamDefault == null
+        message: special != null
+            ? l10n.resetSchemesBodySpecial(g.name, special.label(l10n))
+            : teamDefault == null
             ? l10n.resetSchemesBodySystem(g.name)
             : l10n.resetSchemesBody(g.name, teamDefault.label(l10n)),
         confirmLabel: l10n.resetSchemesConfirm,

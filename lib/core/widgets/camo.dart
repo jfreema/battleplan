@@ -5,6 +5,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/core/widgets/header_patterns.dart';
+import 'package:battleplan/core/widgets/sweater_knit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Boot Camp Mix's camouflage header (#85, SPEC §7.4): [child] on the
@@ -121,12 +122,29 @@ class CamoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    _ground(canvas, size);
+    // Christmas lights strung across the top (#200, `CandyTouches.lights`).
+    final lights = palette.touches.lights;
+    if (lights != null) {
+      LightString.paint(canvas, size, lights, palette.ink);
+    }
+  }
+
+  /// The pattern, the camouflage, the knitting, or the plain page, with
+  /// the halftone.
+  void _ground(Canvas canvas, Size size) {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
     if (style != HeaderStyle.camo) {
       HeaderPatternPainter(style, palette).paint(canvas, size);
       _halftone(canvas, size);
+      canvas.restore();
+      return;
+    }
+    // An ugly Christmas sweater's knitting (#200, `CandyTouches.sweater`).
+    if (palette.touches.sweater) {
+      SweaterKnit.paint(canvas, size, palette);
       canvas.restore();
       return;
     }
@@ -258,7 +276,8 @@ class DotGridPainter extends CustomPainter {
 }
 
 /// [child] on the page's 8 px dot grid (#85), drawn behind it; on Sugar
-/// Rush its candy dots (#98, [CandyDotsPainter]).
+/// Rush its candy dots (#98, [CandyDotsPainter]); on Ugliest Sweater Green
+/// the page knitted (#200, [KnitPainter]).
 class PageDots extends StatelessWidget {
   const new({required this.child, super.key});
 
@@ -268,7 +287,9 @@ class PageDots extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = GumdropColors.of(context).roles.palette;
     return CustomPaint(
-      painter: palette.touches.candyDots
+      painter: palette.touches.sweater
+          ? KnitPainter(palette)
+          : palette.touches.candyDots
           ? const CandyDotsPainter()
           : DotGridPainter(color: palette.pageDots),
       child: child,

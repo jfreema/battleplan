@@ -47,7 +47,7 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.15** (ROADMAP task 607; made 2026-12-19, right after 1.5.14 (728, `77f0cce4`) was sent for review, so main carries the version being worked on. What people see since 1.5.14: notes on RSVPs that only coaches and admins see (608, #198), and Coaches RSVP too, a team setting that gives each coach their own answer (609, #199). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see. No emoji.)
+**What's New in 1.5.15** (ROADMAP task 607; made 2026-12-19, right after 1.5.14 (728, `77f0cce4`) was sent for review, so main carries the version being worked on. What people see since 1.5.14: notes on RSVPs that only coaches and admins see (608, #198), and Coaches RSVP too, a team setting that gives each coach their own answer (609, #199). Special edition themes (611, #200) are turned on for a team by a super admin and have no line. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see. No emoji.)
 
 ```
 • Add a short note to an RSVP, like "Out of town", that only coaches and admins see

@@ -14,6 +14,7 @@ import 'package:battleplan/features/admin/application/providers.dart'
     show themeOverridesProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/special_edition.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -43,6 +44,12 @@ String schemeDefaultLabel(
 /// checked while I have no pick of my own; tapping it takes my pick back,
 /// so later changes to the default reach me. Only tapping one of the five
 /// saves a pick.
+///
+/// While a special edition scheme is on for the team (#200), the first row
+/// is that scheme, "Special edition, for a limited time", and it's checked
+/// until I pick another: a pick of mine from before it was turned on is
+/// kept but doesn't count, and comes back when the special edition ends.
+/// A pick made now is saved as made over it, so it shows.
 class ColorSchemeScreen extends ConsumerWidget {
   /// My default: Teams, Profile, and every team I haven't picked for.
   const new defaultScheme({super.key}) : groupId = null;
@@ -77,12 +84,18 @@ class ColorSchemeScreen extends ConsumerWidget {
         (usableScheme(ref.watch(defaultSchemeControllerProvider), themes) ??
                 defaultTeamScheme)
             .look;
-    final teamDefault = usableScheme(group?.colorScheme, themes)?.look;
-    // My explicit pick for this team, or null when I follow the default.
+    // The team's special edition scheme while one is on (#200): its
+    // default for now, over the one its admins set.
+    final special = group?.specialScheme;
+    final teamDefault =
+        special ?? usableScheme(group?.colorScheme, themes)?.look;
+    // My explicit pick for this team, or null when I follow the default:
+    // while a special edition scheme is on, only a pick made since.
+    final membership = id == null ? null : ref.watch(myMembershipProvider(id));
     final pick = id == null
         ? mine
         : usableScheme(
-            ref.watch(myMembershipProvider(id))?.colorScheme,
+            group == null ? membership?.colorScheme : group.pickOf(membership),
             themes,
           )?.look;
     final title = id == null ? l10n.defaultColorScheme : l10n.colorScheme;
@@ -93,6 +106,8 @@ class ColorSchemeScreen extends ConsumerWidget {
         : l10n.colorSchemeTeamLede(group?.name ?? '');
     final note = id == null
         ? l10n.defaultColorSchemeNote
+        : special != null
+        ? l10n.colorSchemeNoteSpecial
         : teamDefault == null
         ? l10n.colorSchemeNoteNoTeamDefault
         : l10n.colorSchemeNote;
@@ -118,7 +133,13 @@ class ColorSchemeScreen extends ConsumerWidget {
           final members = ref.read(memberRepositoryProvider);
           await (scheme == null
               ? members.clearMyColorScheme(id, UserId(uid))
-              : members.setMyColorScheme(id, UserId(uid), scheme));
+              : members.setMyColorScheme(
+                  id,
+                  UserId(uid),
+                  scheme,
+                  // Over the special edition scheme, while one is on.
+                  over: group?.specialSchemeSince,
+                ));
         }
       } on Object catch (e) {
         Log.warn('Color scheme save failed', e);
@@ -169,7 +190,9 @@ class ColorSchemeScreen extends ConsumerWidget {
                     teamDefault: teamDefault,
                     mine: mine,
                   ),
-                  subtitle: teamDefault == null
+                  subtitle: special != null
+                      ? l10n.colorSchemeSpecialSubtitle
+                      : teamDefault == null
                       ? (isGroup
                             ? l10n.colorSchemeYourDefaultSubtitleGroup
                             : l10n.colorSchemeYourDefaultSubtitle)

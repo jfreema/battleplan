@@ -144,6 +144,12 @@ Future<MinVersionSettings> adminMinVersions(Ref ref) =>
 Future<AdminTeamDetail> adminTeam(Ref ref, GroupId groupId) =>
     ref.watch(adminRepositoryProvider).team(groupId);
 
+/// The teams with a special edition color scheme on (#200), by name, read
+/// when the Themes page or a special edition's page opens.
+@riverpod
+Future<List<AdminSpecialTeam>> adminSpecialTeams(Ref ref) =>
+    ref.watch(adminRepositoryProvider).specialTeams();
+
 /// ADMIN-4: one person's details.
 @riverpod
 Future<AdminUserDetail> adminUser(Ref ref, UserId uid) =>

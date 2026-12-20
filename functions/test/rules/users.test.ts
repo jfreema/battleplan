@@ -14,6 +14,7 @@ import { defaultNotificationPrefs } from '../../src/accounts/service.js';
 import {
   avatarColorValues,
   notificationPrefValues,
+  specialSchemeValues,
   teamSchemeValues,
   themePreferenceValues,
 } from '../../src/shared/constants.js';
@@ -108,11 +109,15 @@ describe('users: writing', () => {
 
   it('takes a default color scheme (SET-2) and an icon color (SET-8), or null', async () => {
     const db = as('alice');
-    for (const scheme of teamSchemeValues) {
+    // Every scheme but the special edition ones (#200), which nobody
+    // picks: a super admin turns one on for a team.
+    const pickable = teamSchemeValues.filter((v) => !(specialSchemeValues as readonly string[]).includes(v));
+    expect(pickable).toHaveLength(teamSchemeValues.length - specialSchemeValues.length);
+    for (const scheme of pickable) {
       await assertSucceeds(db.doc('users/alice').update({ colorScheme: scheme, updatedAt: now() }));
     }
     await assertSucceeds(db.doc('users/alice').update({ colorScheme: null, updatedAt: now() }));
-    for (const bad of ['olive', '', 'Army', 3]) {
+    for (const bad of ['olive', '', 'Army', 3, ...specialSchemeValues]) {
       await assertFails(db.doc('users/alice').update({ colorScheme: bad }));
     }
     for (const color of avatarColorValues) {

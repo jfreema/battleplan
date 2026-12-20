@@ -159,6 +159,17 @@ abstract class Group with _$Group {
     /// members who haven't picked their own see. Null until one is set.
     TeamScheme? colorScheme,
 
+    /// A special edition color scheme a super admin turned on for the team
+    /// (#200), one of [specialEditionSchemes]: everyone sees the team in
+    /// it, over [colorScheme] and their own pick from before, until it's
+    /// turned off. Only the server writes it. Null: none is on.
+    TeamScheme? specialScheme,
+
+    /// When [specialScheme] was turned on, to the millisecond: a member's
+    /// pick made since then names it (`Membership.colorSchemeOver`) and
+    /// shows again.
+    DateTime? specialSchemeSince,
+
     /// Where team notifications start for people who join (TEAM-5,
     /// NOTIF-3), set by its admins: All activity until they pick another.
     /// Each person can still change their own, and people already on the

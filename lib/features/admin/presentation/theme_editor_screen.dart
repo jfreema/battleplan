@@ -16,9 +16,11 @@ import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
+import 'package:battleplan/core/widgets/sweater_knit.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/color_groups.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
+import 'package:battleplan/features/admin/presentation/special_themes_screen.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -199,7 +201,8 @@ String _changes(AppLocalizations l10n, TeamScheme scheme, CampTheme theme) {
 
 /// Themes (#88): every Boot Camp Mix scheme, each with a strip of its colors as
 /// they're drawn, and how many are changed. A scheme whose saved colors
-/// the app won't draw says so.
+/// the app won't draw says so. Under them, the special edition schemes
+/// (#200, [SpecialThemesCard]), which only this page lists.
 class AdminThemesScreen extends ConsumerWidget {
   const new({super.key});
 
@@ -223,7 +226,7 @@ class AdminThemesScreen extends ConsumerWidget {
                 ListTile(
                   key: ValueKey('theme-${scheme.value}'),
                   contentPadding: EdgeInsets.zero,
-                  leading: _PaletteStrip(_paletteOf(scheme, saved[scheme])),
+                  leading: PaletteStrip(_paletteOf(scheme, saved[scheme])),
                   title: Text(scheme.label(l10n)),
                   subtitle: Text(switch (saved[scheme]) {
                     null => l10n.adminThemeAsShipped,
@@ -236,6 +239,9 @@ class AdminThemesScreen extends ConsumerWidget {
                 ),
             ],
           ),
+          // The special edition schemes (#200): in no picker, turned on
+          // for a team from here.
+          const SpecialThemesCard(),
         ],
       ),
     );
@@ -244,8 +250,8 @@ class AdminThemesScreen extends ConsumerWidget {
 
 /// A scheme's main colors in a row of ink-edged squares: its page, panels,
 /// tab bar, games, trim, your messages, and camouflage.
-class _PaletteStrip extends StatelessWidget {
-  const new(this.palette);
+class PaletteStrip extends StatelessWidget {
+  const new(this.palette, {super.key});
 
   final CampPalette palette;
 
@@ -1319,7 +1325,10 @@ class CampThemePreview extends StatelessWidget {
             Container(height: 3, color: p.ink),
             // The page: balloons and a game.
             CustomPaint(
-              painter: DotGridPainter(color: p.pageDots),
+              // Knitted, in a scheme whose page is (#200).
+              painter: p.touches.sweater
+                  ? KnitPainter(p)
+                  : DotGridPainter(color: p.pageDots),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(

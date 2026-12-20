@@ -605,9 +605,10 @@ void main() {
     handle.dispose();
   }
 
-  // Every screen in every color scheme: their colors all differ.
+  // Every screen in every color scheme: their colors all differ. The
+  // special edition ones too (#200), which no picker lists.
   for (final MapEntry(key: name, value: pump) in screens.entries) {
-    for (final scheme in bootCampSchemes) {
+    for (final scheme in [...bootCampSchemes, ...specialEditionSchemes]) {
       testWidgets('$name (${scheme.value}) meets the guidelines', (
         tester,
       ) async {
@@ -619,7 +620,7 @@ void main() {
   // And the ones only a computer shows (the emoji pop-up and the list a
   // ":word" suggests, #170), as a Mac's browser.
   for (final MapEntry(key: name, value: pump) in computerScreens.entries) {
-    for (final scheme in bootCampSchemes) {
+    for (final scheme in [...bootCampSchemes, ...specialEditionSchemes]) {
       testWidgets(
         '$name (${scheme.value}) meets the guidelines',
         variant: TargetPlatformVariant.only(TargetPlatform.macOS),

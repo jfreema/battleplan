@@ -190,8 +190,15 @@ abstract interface class MemberRepository {
 
   /// The color scheme I see this team in (SET-2), only for me: my own
   /// explicit pick, over the team's default. Syncs to every device. Only
-  /// ever written when I pick one in Team settings → Color scheme.
-  Future<void> setMyColorScheme(GroupId groupId, UserId uid, TeamScheme scheme);
+  /// ever written when I pick one in Team settings → Color scheme. [over]
+  /// is when the team's special edition scheme was turned on, while one is
+  /// (#200): the pick is saved as made over it, so it shows while it's on.
+  Future<void> setMyColorScheme(
+    GroupId groupId,
+    UserId uid,
+    TeamScheme scheme, {
+    DateTime? over,
+  });
 
   /// Takes back my pick for this team (SET-2), deleting it, so I see the
   /// team's default (and any later change to it), else my own default.

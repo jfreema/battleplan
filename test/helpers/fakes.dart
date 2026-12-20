@@ -692,16 +692,29 @@ class FakeMemberRepository implements MemberRepository {
   Future<void> setMyColorScheme(
     GroupId groupId,
     UserId uid,
-    TeamScheme scheme,
-  ) async {
+    TeamScheme scheme, {
+    DateTime? over,
+  }) async {
     calls.add('scheme ${groupId.value} ${scheme.value}');
-    _updateMine(groupId, uid, (m) => m.copyWith(colorScheme: scheme));
+    _updateMine(
+      groupId,
+      uid,
+      (m) => m.copyWith(
+        colorScheme: scheme,
+        // Over the team's special edition scheme (#200), while one is on.
+        colorSchemeOver: over?.millisecondsSinceEpoch,
+      ),
+    );
   }
 
   @override
   Future<void> clearMyColorScheme(GroupId groupId, UserId uid) async {
     calls.add('scheme ${groupId.value} cleared');
-    _updateMine(groupId, uid, (m) => m.copyWith(colorScheme: null));
+    _updateMine(
+      groupId,
+      uid,
+      (m) => m.copyWith(colorScheme: null, colorSchemeOver: null),
+    );
   }
 
   /// What resetColorSchemes refuses with, if anything.
@@ -4146,6 +4159,50 @@ class FakeAdminRepository implements AdminRepository {
   @override
   Future<void> setGroupArchived(GroupId id, {required bool archived}) =>
       _act('archive ${id.value} $archived');
+
+  /// The teams with a special edition scheme on (#200), as the server
+  /// lists them; [setSpecialScheme] keeps it, naming a team from [teams].
+  final List<AdminSpecialTeam> special = [];
+
+  /// The teams' own repository, when a scene has one: a special edition
+  /// scheme turned on or off here reaches the team there too, as the
+  /// server's write would.
+  FakeGroupRepository? groups;
+
+  @override
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme) async {
+    await _act('special ${id.value} ${scheme?.value ?? 'off'}');
+    special.removeWhere((t) => t.id == id);
+    final since = DateTime(2026, 12, 20, 9);
+    if (scheme != null) {
+      special.add(
+        AdminSpecialTeam(
+          id: id,
+          name:
+              teams.where((t) => t.id == id).firstOrNull?.name ??
+              groups?.groups[id.value]?.name ??
+              id.value,
+          scheme: scheme,
+          since: since,
+        ),
+      );
+    }
+    final g = groups?.groups[id.value];
+    if (g != null) {
+      groups!.setGroup(
+        g.copyWith(
+          specialScheme: scheme,
+          specialSchemeSince: scheme == null ? null : since,
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<List<AdminSpecialTeam>> specialTeams() async {
+    _read();
+    return [...special]..sort((a, b) => a.name.compareTo(b.name));
+  }
 
   @override
   Future<void> deleteGroup(GroupId id, String confirmName) =>

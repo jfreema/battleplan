@@ -748,6 +748,70 @@ void main() {
       expect(odd.avatarColor, isNull);
     });
 
+    test('a pick made while a special edition scheme is on is saved as made '
+        'over it, by when it was turned on (#200)', () async {
+      final repo = FirestoreMemberRepository(db, functions);
+      final since = DateTime.utc(2026, 12, 20, 15, 0, 0, 123);
+      await repo.setMyColorScheme(_g, _me, TeamScheme.navy, over: since);
+      var d = (await db.doc('groupMembers/g1_alex').get()).data()!;
+      expect(d['colorScheme'], 'navy');
+      expect(d['colorSchemeOver'], since.millisecondsSinceEpoch);
+      final alex = (await repo.watchRoster(_g).first).firstWhere(
+        (m) => m.uid == _me,
+      );
+      expect(alex.colorSchemeOver, since.millisecondsSinceEpoch);
+      // A pick with none on names none, and takes the old mark away.
+      await repo.setMyColorScheme(_g, _me, TeamScheme.sky);
+      d = (await db.doc('groupMembers/g1_alex').get()).data()!;
+      expect(d['colorScheme'], 'sky');
+      expect(d, isNot(contains('colorSchemeOver')));
+      // Taking the pick back takes the mark with it.
+      await repo.setMyColorScheme(_g, _me, TeamScheme.navy, over: since);
+      await repo.clearMyColorScheme(_g, _me);
+      d = (await db.doc('groupMembers/g1_alex').get()).data()!;
+      expect(d, isNot(contains('colorScheme')));
+      expect(d, isNot(contains('colorSchemeOver')));
+      // Anything but a number reads as no mark.
+      expect(
+        membershipFromFirestore(const {
+          'groupId': 'g1',
+          'uid': 'x',
+          'colorSchemeOver': 'yesterday',
+        }).colorSchemeOver,
+        isNull,
+      );
+    });
+
+    test("reads a team's special edition scheme and when it was turned on, "
+        'and nothing that is not one (#200)', () {
+      final since = DateTime.utc(2026, 12, 20, 15);
+      final on = groupFromFirestore('x', {
+        'colorScheme': 'army',
+        'specialScheme': {
+          'scheme': 'uglysweatergreen',
+          'since': Timestamp.fromDate(since),
+          'by': 'boss',
+        },
+      });
+      expect(on.specialScheme, TeamScheme.uglysweatergreen);
+      expect(on.specialSchemeSince!.toUtc(), since);
+      // The team's own default is beside it, untouched.
+      expect(on.colorScheme, TeamScheme.army);
+      // None, a scheme anyone can pick, one this build doesn't know, or
+      // something that isn't a map: no special edition.
+      for (final value in [
+        null,
+        'uglysweatergreen',
+        {'scheme': 'navy', 'since': Timestamp.fromDate(since)},
+        {'scheme': 'ugliestsweaterred', 'since': Timestamp.fromDate(since)},
+        {'since': Timestamp.fromDate(since)},
+      ]) {
+        final g = groupFromFirestore('x', {'specialScheme': value});
+        expect(g.specialScheme, isNull, reason: '$value');
+        expect(g.specialSchemeSince, isNull, reason: '$value');
+      }
+    });
+
     test('saves what I said to "Who are you here for?" without picking a '
         'player (PLAYER-3)', () async {
       final repo = FirestoreMemberRepository(db, functions);

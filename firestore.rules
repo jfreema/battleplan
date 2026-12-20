@@ -336,7 +336,7 @@ service cloud.firestore {
         && onlyChanges(['notificationLevel', 'mutedUntil', 'lastReadAt',
                         'lastPostedAt', 'lastPostedMessageId',
                         'contactPhone', 'contactEmail', 'colorScheme',
-                        'hereFor', 'setupClosed'])
+                        'colorSchemeOver', 'hereFor', 'setupClosed'])
         // Shared contacts moved to memberContacts (TEAM-10, #45), since
         // every member can read a membership. The old fields can only be
         // cleared: the app clears them when it saves the new record, and
@@ -361,6 +361,15 @@ service cloud.firestore {
             || incoming().colorScheme in ['army', 'darkarmy', 'light', 'dark', 'navy', 'sky', 'skyblue', 'candypop', 'wildcat', 'purplegold', 'scoreboard',
                  'graphite', 'tealwave', 'tropicblue', 'deserttan', 'sugarrush',
                  'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'custom7', 'custom8', 'custom9', 'custom10', 'custom11', 'custom12'])
+        // Which special edition scheme their pick was made over (#200):
+        // the time the team's was turned on (groups.specialScheme.since),
+        // as a number, written with the pick. A pick without it, or from
+        // before, is overridden while the special is on; this only decides
+        // what the member themselves sees. No special edition scheme is in
+        // the list above: only a super admin puts one on a team, through
+        // Functions (groups.specialScheme is in no client's list of
+        // fields). Checked the cheap way too.
+        && incoming().get('colorSchemeOver', 0) is int
         // What they said to "Who are you here for?" without picking a
         // player (PLAYER-3): Not now ('later'), or a coach or another adult
         // ('nobody'), so the team's prompts stop asking them. Theirs alone,

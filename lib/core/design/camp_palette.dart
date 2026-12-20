@@ -715,11 +715,53 @@ final class CampPalette {
     ballChain: Color(0xFF2B1A4A),
     touches: CandyTouches.sugarRush,
   );
+
+  /// Ugliest Sweater Green (#200, the owner 2026-12-20: "add theme #40 the
+  /// ugliest sweater green to a list of themes that only a super admin can
+  /// see"; number 40 of the 2026-12-16 preview round): a special edition
+  /// scheme, in no picker, which a super admin turns on for a team for a
+  /// while. The whole page is a green sweater with snowflakes, reindeer,
+  /// red trees, stripes, teeth and diamonds knitted in; Fair Isle headers
+  /// in white, red and gold under a string of lights; red trim, snow-white
+  /// balloons, gold games, a red tab bar, and white cuffs under the cards
+  /// ([CandyTouches.uglySweaterGreen]). A dark scheme.
+  static const uglySweaterGreen = CampPalette(
+    ink: Color(0xFF04170B),
+    shadow: Color(0xFF04170B),
+    page: Color(0xFF14522A),
+    pageDots: Color(0x2E000000),
+    panel: Color(0xFF0F4020),
+    tabBar: Color(0xFF9E1622),
+    text: Color(0xFFFFFFFF),
+    muted: Color(0xFFE2F5E8),
+    panelText: Color(0xFFFFFFFF),
+    panelMuted: Color(0xFFE2F5E8),
+    mustard: Color(0xFFFF4D5A),
+    balloon: Color(0xFFFFFFFF),
+    red: Color(0xFFFFD23F),
+    blue: Color(0xFF7CC4FF),
+    green: Color(0xFFB8F06A),
+    orange: Color(0xFFFFB347),
+    purple: Color(0xFFE0B8FF),
+    unansweredTag: Color(0xFF1F6A38),
+    answerRow: Color(0xFF124A25),
+    toolsRow: Color(0xFF134D27),
+    disabledIcon: Color(0xFF7DB08C),
+    camoGround: Color(0xFF217A3D),
+    camoBig: Color(0xFFC21F2C),
+    camoMid: Color(0xFFFFFFFF),
+    camoSmall: Color(0xFFFFD23F),
+    headerHalftone: Color(0x00FFFFFF),
+    headerLettering: Color(0xFFFFFFFF),
+    ballChain: Color(0xFFFFFFFF),
+    touches: CandyTouches.uglySweaterGreen,
+  );
 }
 
 /// A scheme's own touches past its colors (#98): Sugar Rush's candy, True
 /// Royal's plain headers (#117), Noir's and Nightfall's plain headers with
-/// no sprinkles (#151), and none in the others. They come with the scheme,
+/// no sprinkles (#151), Ugliest Sweater Green's knitting and lights (#200),
+/// and none in the others. They come with the scheme,
 /// fixed: the theme editor has no roles for them, and keeps them whatever
 /// colors it sets.
 @immutable
@@ -737,6 +779,9 @@ final class CandyTouches {
     this.twinkles,
     this.plainHeader = false,
     this.noSprinkles = false,
+    this.lights,
+    this.sweater = false,
+    this.knit,
   });
 
   /// None: the other schemes'.
@@ -771,6 +816,31 @@ final class CandyTouches {
     ],
     sprinkleCount: 50,
     twinkles: (first: Color(0xFFFFD43A), second: Color(0xFF8FD8FF)),
+  );
+
+  /// Ugliest Sweater Green's (#200): the headers and the page knitted as
+  /// an ugly Christmas sweater, the page in a lighter green, a red and a
+  /// dark green yarn; a string of lights across every header, with bulbs
+  /// for its sprinkles; a red drop under outlined titles, white
+  /// starbursts, white cuffs under the panels, pill buttons, striped
+  /// pennants, and white and gold twinkles.
+  static const uglySweaterGreen = CandyTouches(
+    titleDrop: Color(0xFFC21F2C),
+    burst: Color(0xFFFFFFFF),
+    panelLip: Color(0xFFFFFFFF),
+    pills: true,
+    stripes: true,
+    sprinkleCount: 50,
+    twinkles: (first: Color(0xFFFFFFFF), second: Color(0xFFFFD23F)),
+    lights: [
+      Color(0xFFFFD23F),
+      Color(0xFFFF3B3B),
+      Color(0xFF4AA8FF),
+      Color(0xFFFFFFFF),
+      Color(0xFFFF8A1F),
+    ],
+    sweater: true,
+    knit: [Color(0xFF20843F), Color(0xFFCC2533), Color(0xFF0A2E16)],
   );
 
   /// The drop under outlined titles (the team's name, a page's title), in
@@ -820,4 +890,21 @@ final class CandyTouches {
   /// previews had none). The scheme's own, as its other touches are: the
   /// theme editor shows no Sprinkles switch for it.
   final bool noSprinkles;
+
+  /// Christmas lights (#200): the bulbs' colors, in turn. Set, a string of
+  /// bulbs swags across the top of every header, and the header sprinkles
+  /// are bulbs (`LightString`).
+  final List<Color>? lights;
+
+  /// Whether the headers are knitted as an ugly Christmas sweater's Fair
+  /// Isle, from the four camouflage colors, and the page in small V
+  /// stitches (#200; `SweaterKnit`, `KnitPainter`).
+  final bool sweater;
+
+  /// A sweater's design knitted into the page, in three yarns (#200): a
+  /// light one (snowflakes, reindeer, teeth), a second color (trees,
+  /// stripes) and a dark one (dots, trunks). The page's white lettering
+  /// reads on each (4.5 to 1), and its colored and muted words are moved
+  /// until they do (`SchemeRoles.camp`). Null: the page is knitted plain.
+  final List<Color>? knit;
 }

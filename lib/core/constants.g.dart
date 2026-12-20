@@ -456,6 +456,7 @@ enum TeamScheme {
   tropicblue('tropicblue'),
   deserttan('deserttan'),
   sugarrush('sugarrush'),
+  uglysweatergreen('uglysweatergreen'),
   custom1('custom1'),
   custom2('custom2'),
   custom3('custom3'),
@@ -1205,6 +1206,9 @@ const Map<String, String> campThemeKeys = {
   'dark': 'noir',
   'graphite': 'nightfall',
 };
+
+/// The special edition color schemes (#200): a super admin turns one on for a team for a while, and no picker offers them.
+const List<TeamScheme> specialEditionSchemes = [TeamScheme.uglysweatergreen];
 
 /// The words a team's language filter masks (SAFE-7), from shared/strong_language.json.
 const List<String> strongLanguage = [

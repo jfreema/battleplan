@@ -35,6 +35,13 @@ abstract class Membership with _$Membership {
     /// by them. Null follows their default.
     TeamScheme? colorScheme,
 
+    /// The special edition scheme [colorScheme] was picked over (#200):
+    /// the time the team's was turned on (`Group.specialSchemeSince`), in
+    /// milliseconds, written with a pick made while one is on. A pick
+    /// without it, or over an earlier one, is overridden while a special
+    /// edition scheme is on (`SpecialEdition.pickOf`).
+    int? colorSchemeOver,
+
     /// Who's who from their player links (PLAYER-8): "Emma #7, Liam #23"
     /// for a guardian, "#12" for a member who is a player (number first
     /// when both), or null.

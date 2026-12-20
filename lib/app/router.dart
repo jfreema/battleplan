@@ -734,6 +734,25 @@ GoRouter router(Ref ref) {
             builder: (_, _) =>
                 _AdminPanel(() => admin_panel.AdminThemesScreen()),
             routes: [
+              // A special edition scheme's page (#200): the teams it's on
+              // for, and turning it on and off. Any other address goes to
+              // the list.
+              GoRoute(
+                path: 'special/:scheme',
+                redirect: (_, state) =>
+                    specialEditionSchemes.contains(
+                      TeamScheme.tryParse(state.pathParameters['scheme']),
+                    )
+                    ? null
+                    : '/admin/themes',
+                builder: (_, state) => _AdminPanel(
+                  () => admin_panel.AdminSpecialThemeScreen(
+                    scheme: TeamScheme.tryParse(
+                      state.pathParameters['scheme'],
+                    )!,
+                  ),
+                ),
+              ),
               GoRoute(
                 path: ':scheme',
                 redirect: (_, state) =>
