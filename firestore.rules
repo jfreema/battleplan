@@ -225,7 +225,8 @@ service cloud.firestore {
         && onlyChanges(['name', 'nameLower', 'description', 'photoPath', 'color',
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
                         'newMemberNotificationLevel', 'duesEnabled', 'ledgerEnabled',
-                        'hidePastReminders', 'notGoingAlertHours', 'updatedAt'])
+                        'hidePastReminders', 'notGoingAlertHours', 'coachesRsvp',
+                        'coachesRsvpSince', 'updatedAt'])
         && validGroup(incoming(), g)
         // New events start in the team's zone (SCHED-9), so it must be one.
         && (!('timeZone' in changed()) || zoneId(incoming().timeZone))
@@ -259,7 +260,27 @@ service cloud.firestore {
         // list in step with notGoingAlertHours in shared/constants.json
         // (rules_lists.test.ts checks).
         && (!('notGoingAlertHours' in changed())
-            || incoming().get('notGoingAlertHours', 24) in [12, 24, 48, 0]);
+            || incoming().get('notGoingAlertHours', 24) in [12, 24, 48, 0])
+        // Coaches RSVP too (#199, TEAM-5): true or false, on a team only (a
+        // basic group's people already answer for themselves, TEAM-14);
+        // absent is off. Top-level for the same reason. On, each coach has
+        // their own answer on every event (rsvpCoachOk, below), and it
+        // must come with when it was first turned on (coachesRsvpSince).
+        && (!('coachesRsvp' in changed())
+            || (incoming().get('coachesRsvp', null) is bool
+                && resource.data.get('kind', 'team') == 'team'
+                && (incoming().coachesRsvp == false
+                    || incoming().get('coachesRsvpSince', null) is timestamp)))
+        // When Coaches RSVP too was first turned on: set once, to the
+        // write's own time, as it's turned on, and never changed after.
+        // A coach's own answer counts only when given since then, so what
+        // adults answered before RSVPs were players only (PLAYER-6) stays
+        // hidden, and turning it off and on again keeps the coaches'
+        // answers. Functions and the app read it; the rules don't.
+        && (!('coachesRsvpSince' in changed())
+            || (resource.data.get('coachesRsvpSince', null) == null
+                && incoming().get('coachesRsvpSince', null) == request.time
+                && incoming().get('coachesRsvp', false) == true));
       // Created and deleted by Functions (createGroup, deleteGroup).
     }
 
@@ -1079,9 +1100,10 @@ service cloud.firestore {
         && event.groupId == g
         && event.rsvpEnabled == true
         && event.get('canceledAt', null) == null
-        // Players, and members answering for themselves (coaches and
-        // others, SCHED-5, D34), on every event. An old event's rsvpFor
-        // is ignored.
+        // Players, and members answering for themselves: everyone in a
+        // basic group, and on a team its coaches once it turns Coaches
+        // RSVP too on (rsvpWriterOk; SCHED-5, PLAYER-6, #199), on every
+        // event. An old event's rsvpFor is ignored.
         && r.participantType in ['member', 'player']
         // A basic group has no players (TEAM-14).
         && (r.participantType == 'member' || !isGroupKind(g))
@@ -1175,17 +1197,35 @@ service cloud.firestore {
 
     // The member themselves, or for a player the member who is the player
     // or a guardian (a player link), or a team admin (or super admin). A
-    // player must be an active one on this team.
+    // player must be an active one on this team. A member's own answer is
+    // everyone's in a basic group (TEAM-14). On a team only players have
+    // answers (PLAYER-6), and its coaches once it turns Coaches RSVP too
+    // on (#199, rsvpCoachOk): the coach, or an admin for that coach. No
+    // other adult has one there, so a build from before RSVPs were players
+    // only is refused (task 349). Notes and clearing go by this too.
     function rsvpWriterOk(g, r) {
       return (r.participantType == 'member'
               && ((r.participantId == uid() && isMember(g))
-                  || (rsvpAdmin(g) && exists(/databases/$(database)/documents/groupMembers/$(g + '_' + r.participantId)))))
+                  || (rsvpAdmin(g) && exists(/databases/$(database)/documents/groupMembers/$(g + '_' + r.participantId))))
+              && (isGroupKind(g) || rsvpCoachOk(g, r.participantId)))
         || (r.participantType == 'player'
               && rsvpPlayerOk(get(/databases/$(database)/documents/players/$(r.participantId)).data, g)
               && ((isGuardian(r.participantId) && isMember(g)) || rsvpAdmin(g)));
     }
     function rsvpPlayerOk(p, g) {
       return p.groupId == g && p.get('status', 'active') == 'active';
+    }
+    // Whether member [who] has their own answer on team g (#199): the team
+    // turned Coaches RSVP too on, and they're one of its coaches (TEAM-3:
+    // marked Coach by its admins; unset, the owner coaches, as the app's
+    // Membership.isCoach reads it). Being an admin isn't being a coach. A
+    // coach who is also one of its players answers on the player's row;
+    // the app and Functions leave their own answer out, which the rules
+    // can't tell.
+    function rsvpCoachOk(g, who) {
+      let m = get(/databases/$(database)/documents/groupMembers/$(g + '_' + who)).data;
+      return get(groupPath(g)).data.get('coachesRsvp', false) == true
+        && m.get('coach', m.role == 'owner') == true;
     }
 
     // Assignments (SCHED-15): tasks on an event, such as snacks, drinks,

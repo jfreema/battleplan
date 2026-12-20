@@ -136,6 +136,18 @@ void main() {
         },
     // The Cancel event question (SCHED-7, #171).
     'cancel event': pumpEventCancel,
+    // An event's page where coaches RSVP too (#199): a coach's own
+    // question under their player's, then the COACHES list at its foot.
+    'event, coaches':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpEventCoaches(tester, scheme: scheme);
+          expect(find.text('Are you coaching?'), findsOneWidget);
+        },
+    'event, coaches list':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpEventCoachesList(tester, scheme: scheme);
+          expect(find.text('RSVP for a coach'), findsOneWidget);
+        },
     // Search in the chat (CHAT-20), with a result.
     'chat search': (WidgetTester tester, {required TeamScheme scheme}) async {
       await pumpChat(tester, scheme: scheme);

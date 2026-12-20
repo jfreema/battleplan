@@ -30,8 +30,9 @@ abstract class Rsvp with _$Rsvp {
   }) = _Rsvp;
 }
 
-/// Someone an RSVP can be given for: a member answering for themselves,
-/// or a player (PLAYER-6).
+/// Someone an RSVP can be given for: a member answering for themselves
+/// (anyone in a group, a coach on a team whose coaches RSVP too), or a
+/// player (PLAYER-6).
 @freezed
 abstract class Participant with _$Participant {
   const factory({
@@ -46,6 +47,11 @@ abstract class Participant with _$Participant {
 
     /// The signed-in member is this player ("I am this player").
     @Default(false) bool isMe,
+
+    /// A coach answering for themselves on a team whose coaches RSVP too
+    /// (#199): asked "Are you coaching?", and counted apart from the
+    /// players.
+    @Default(false) bool isCoach,
   }) = _Participant;
 
   const new _();

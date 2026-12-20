@@ -140,14 +140,30 @@ String? rsvpRowLabel(AppLocalizations l10n, Participant p, int count) {
 }
 
 /// The name on a card's RSVP row (6.2): the player's first name ("Luke"),
-/// or "You" for my own player and in a group.
+/// or "You" for my own player, in a group, and for a coach's own row on a
+/// team whose coaches RSVP too (#199).
 String cardRsvpLabel(AppLocalizations l10n, Participant p) =>
     p.isPlayer && !p.isMe ? p.firstName : l10n.eventYou;
 
-/// The event screen's question over my answer buttons (PLAYER-6): "Are
-/// you going?" for myself (my own player, or in a group), "Is Luke
-/// going?" for one player, "Are your players going?" for several.
+/// The question over my answer buttons (PLAYER-6): "Are you going?" for
+/// myself (my own player, or in a group), "Is Luke going?" for one player,
+/// "Are your players going?" for several. A coach answering for themselves
+/// (#199) is asked "Are you coaching?", and beside the players they're here
+/// for, on a card where one question covers every row, "Are you and Luke
+/// going?" or "Are you and your players going?". The event's page asks the
+/// coach apart from the players, so it passes each on its own.
 String rsvpHeading(AppLocalizations l10n, List<Participant> mine) {
+  final players = [
+    for (final p in mine)
+      if (!p.isCoach) p,
+  ];
+  if (players.length < mine.length) {
+    return switch (players) {
+      [] => l10n.eventAreYouCoaching,
+      [final p] => l10n.eventAreYouAndPlayerGoing(p.firstName),
+      _ => l10n.eventAreYouAndPlayersGoing,
+    };
+  }
   if (mine.length > 1) return l10n.eventArePlayersGoing;
   final p = mine.single;
   return p.isPlayer && !p.isMe

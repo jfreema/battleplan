@@ -436,6 +436,24 @@ class FakeGroupRepository implements GroupRepository {
     if (g != null) setGroup(g.copyWith(hidePastReminders: on));
   }
 
+  /// The time the fake saves Coaches RSVP too's first turning on with.
+  DateTime coachesRsvpNow = DateTime.utc(2026, 12, 19, 18);
+
+  @override
+  Future<void> setCoachesRsvp(GroupId id, {required bool on}) async {
+    updates.add('coachesRsvp $on');
+    final g = groups[id.value];
+    if (g != null) {
+      setGroup(
+        g.copyWith(
+          coachesRsvp: on,
+          // Set the first time it's turned on, and kept after.
+          coachesRsvpSince: g.coachesRsvpSince ?? (on ? coachesRsvpNow : null),
+        ),
+      );
+    }
+  }
+
   @override
   Future<void> setNotGoingAlertHours(GroupId id, int hours) async {
     updates.add('notGoingAlertHours $hours');
@@ -4151,6 +4169,7 @@ class FakeAdminRepository implements AdminRepository {
     bool? ledgerEnabled,
     bool? hidePastReminders,
     int? notGoingAlertHours,
+    bool? coachesRsvp,
     String? photoPath,
   }) => _act(
     [
@@ -4170,6 +4189,7 @@ class FakeAdminRepository implements AdminRepository {
       if (ledgerEnabled != null) 'ledgerEnabled=$ledgerEnabled',
       if (hidePastReminders != null) 'hidePastReminders=$hidePastReminders',
       if (notGoingAlertHours != null) 'notGoingAlertHours=$notGoingAlertHours',
+      if (coachesRsvp != null) 'coachesRsvp=$coachesRsvp',
       if (photoPath != null) 'photoPath=$photoPath',
     ].join(' '),
   );

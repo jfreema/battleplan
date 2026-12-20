@@ -115,6 +115,12 @@ class TeamEditor {
       ? _admin.updateGroup(id, notGoingAlertHours: hours)
       : _groups.setNotGoingAlertHours(id, hours);
 
+  /// Turns Coaches RSVP too on or off (#199); a super admin who isn't one
+  /// of the team's admins through the audited callable.
+  Future<void> setCoachesRsvp(GroupId id, {required bool on}) => asSuperAdmin
+      ? _admin.updateGroup(id, coachesRsvp: on)
+      : _groups.setCoachesRsvp(id, on: on);
+
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) =>
       _groups.uploadChatBackground(id, jpegBytes);
 }

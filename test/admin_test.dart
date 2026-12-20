@@ -954,6 +954,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(admin.calls.last, 'team t1 notGoingAlertHours=0');
 
+      // Coaches RSVP too turned on (#199), through the server too.
+      final coachesRsvp = find.widgetWithText(
+        SwitchListTile,
+        'Coaches RSVP too',
+      );
+      await tester.ensureVisible(coachesRsvp);
+      await tester.tap(coachesRsvp);
+      await tester.pumpAndSettle();
+      expect(admin.calls.last, 'team t1 coachesRsvp=true');
+
       // Nothing was written to the team directly, which the rules refuse.
       expect(groups.updates, isEmpty);
       expect(groups.savedTheme, isNull);

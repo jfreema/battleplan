@@ -454,6 +454,17 @@ void main() {
         'groupId': 'g1',
         'notGoingAlertHours': 0,
       });
+      // Coaches RSVP too (#199), on or off, only when given.
+      await repo.updateGroup(_g, coachesRsvp: true);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'coachesRsvp': true,
+      });
+      await repo.updateGroup(_g, coachesRsvp: false);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'coachesRsvp': false,
+      });
       await repo.updateGroup(_g, chatTheme: const ChatTheme());
       expect(
         ((functions.lastData('admin.updateGroup')! as Map)['chatTheme']

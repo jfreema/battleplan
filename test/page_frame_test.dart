@@ -155,6 +155,10 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    // The scroll stops as soon as the row shows, which can leave its
+    // middle just under the screen's foot.
+    await tester.ensureVisible(find.text('Thunder U14'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Thunder U14'));
     await tester.pumpAndSettle();
     expect(

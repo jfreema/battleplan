@@ -666,6 +666,39 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
     expect(second).toMatchObject({ before: { notGoingAlertHours: 48 }, after: { notGoingAlertHours: 0 } });
   });
 
+  it('turns Coaches RSVP too on and off (#199), keeping when it was first turned on, audited, and only on a team', async () => {
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', coachesRsvp: true });
+    let t = (await groups().doc('thunder').get()).data()!;
+    expect(t.coachesRsvp).toBe(true);
+    expect(t.settings).not.toHaveProperty('coachesRsvp');
+    // The time it was first turned on goes with it: a coach's answer counts from then.
+    expect(t.coachesRsvpSince).toBeInstanceOf(Timestamp);
+    const first = (t.coachesRsvpSince as Timestamp).toMillis();
+    expect(Math.abs(Date.now() - first)).toBeLessThan(60_000);
+    // Off keeps it, and on again doesn't move it.
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', coachesRsvp: false });
+    t = (await groups().doc('thunder').get()).data()!;
+    expect(t.coachesRsvp).toBe(false);
+    expect((t.coachesRsvpSince as Timestamp).toMillis()).toBe(first);
+    await new Promise((r) => setTimeout(r, 5));
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', coachesRsvp: true });
+    t = (await groups().doc('thunder').get()).data()!;
+    expect(t.coachesRsvp).toBe(true);
+    expect((t.coachesRsvpSince as Timestamp).toMillis()).toBe(first);
+    const [on, off] = await audits('updateGroup');
+    expect(on).toMatchObject({ before: { coachesRsvp: null }, after: { coachesRsvp: true } });
+    expect(off).toMatchObject({ before: { coachesRsvp: true }, after: { coachesRsvp: false } });
+    // A basic group's people already answer for themselves (TEAM-14).
+    await groups().doc('thunder').update({ kind: 'group', sport: 'other' });
+    await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', coachesRsvp: true })).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'not-a-team',
+    });
+    await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', coachesRsvp: false })).rejects.toMatchObject({
+      message: 'not-a-team',
+    });
+  });
+
   it("keeps a basic group without a sport (TEAM-14)", async () => {
     await groups().doc('thunder').update({ kind: 'group', sport: 'other' });
     await expect(asRoot(adminOp('updateGroup'), { groupId: 'thunder', sport: 'soccer' })).rejects.toMatchObject({
@@ -699,6 +732,7 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { duesEnabled: 'false' }, { ledgerEnabled: null }, { ledgerEnabled: 1 },
       { hidePastReminders: 'off' }, { hidePastReminders: null },
       { notGoingAlertHours: 6 }, { notGoingAlertHours: '24' }, { notGoingAlertHours: null },
+      { coachesRsvp: 'true' }, { coachesRsvp: 1 }, { coachesRsvp: null }, { coachesRsvpSince: 1 },
       { settings: { newMemberNotificationLevel: 'none' } },
       { photoPath: 'groups/hawks/avatar/1.jpg' },
       { photoPath: 'groups/thunder/avatar/a/b.jpg' }, { backgroundPath: 'groups/thunder/avatar/1.jpg' }, {},

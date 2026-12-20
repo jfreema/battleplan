@@ -1342,6 +1342,243 @@ describe('notes on answers (#198)', () => {
   });
 });
 
+// Coaches RSVP too (#199): a team setting. With it on, each coach has
+// their own answer, which decides what they hear about the event, and a
+// late Can't go of theirs tells the other coaches and admins.
+describe('coaches RSVP too (#199)', () => {
+  const HOUR = 3_600_000;
+  /** When the Tigers turned it on: three days ago. */
+  const SINCE = Timestamp.fromMillis(Date.now() - 3 * DAY);
+  const group = () => db().collection(Collections.groups).doc(Y);
+  const member = (uid: string) => db().collection(Collections.groupMembers).doc(groupMemberId(Y, uid));
+  const event = (id: string, inMs: number, extra: object = {}) =>
+    db().collection(Collections.events).doc(id).set(oneOff(inMs, { groupId: Y, createdBy: 'coach', ...extra }));
+  const NAME = (uid: string) => uid[0].toUpperCase() + uid.slice(1);
+  /** [uid]'s own answer to y1 as the app writes it, given by [by] at [at]. */
+  const own = (uid: string, status: string, by = uid, at = Timestamp.now()) => ({
+    eventId: 'y1', groupId: Y, participantType: 'member', participantId: uid, participantName: NAME(uid),
+    eventStartAt: Timestamp.now(), status, note: '', guests: 0, respondedBy: by, updatedAt: at,
+  });
+  /** Saves [uid]'s own answer to [eventId], given at [at]. */
+  const answerAs = (eventId: string, uid: string, status: string, at = Timestamp.now()) =>
+    db().collection(Collections.rsvps).doc(`${eventId}_${uid}`).set({ ...own(uid, status, uid, at), eventId });
+  /** The trigger's work for [uid]'s own answer changing from [was] to [now]; who the push was for, sorted. */
+  const tell = async (uid: string, was: string | null, now: string, by = uid) =>
+    (await alertCoachesOfNotGoing(`y1_${uid}`, was ? own(uid, was, by) : undefined, own(uid, now, by))).sort();
+  const runTick = () => tick.run({ scheduleTime: new Date().toISOString() } as Parameters<typeof tick.run>[0]);
+
+  // The Tigers: Olive owns the team, so coaches until someone says
+  // otherwise; Kim is a parent the admins marked Coach; "coach" is an
+  // admin who isn't marked Coach; Maria (Emma, Liam) and Dan (Ava) are
+  // parents; the aunt is here for nobody. Practice is in 6 hours.
+  beforeEach(async () => {
+    await person(Y, 'olive', 'owner');
+    await person(Y, 'kim');
+    await member('kim').update({ coach: true });
+    await group().update({ coachesRsvp: true, coachesRsvpSince: SINCE });
+    await event('y1', 6 * HOUR);
+  });
+
+  it("tells the other coaches and admins of a coach's late Can't go, named as a coach, and not the coach", async () => {
+    expect(await tell('kim', null, 'not_going')).toEqual(['coach', 'olive']);
+    const [key] = await sends('playerNotGoing');
+    expect(key).toMatch(/^y1_kim_out_\d+$/);
+    expect(await centerFor(key)).toEqual(['coach', 'olive']);
+    expect(await body(key, 'olive')).toMatch(/^Coach Kim can't go: Practice (today|tomorrow) at \d+:\d\d [AP]M$/);
+    const item = (await db().collection(Collections.notifications).doc(`${key}_olive`).get()).data();
+    expect(item).toMatchObject({ type: 'playerNotGoing', groupId: Y, route: `/g/${Y}/schedule/e/y1`, actorId: null, targetType: 'event', targetId: 'y1' });
+    // The owner, who coaches until someone says otherwise: Kim and the admin hear.
+    expect(await tell('olive', 'going', 'not_going')).toEqual(['coach', 'kim']);
+    // Going changed to Maybe, as for a player.
+    await db().collection(Collections.notifyLog).doc(key).delete();
+    expect(await tell('kim', 'going', 'maybe')).toEqual(['coach', 'olive']);
+    const bodies = await Promise.all((await sends('playerNotGoing')).map((k) => body(k, 'coach')));
+    expect(bodies.some((b) => b.startsWith("Coach Olive changed from Going to Can't go: Practice "))).toBe(true);
+    expect(bodies.some((b) => b.startsWith('Coach Kim changed from Going to Maybe: Practice '))).toBe(true);
+  });
+
+  it("doesn't tell the admin who answered for the coach, nor the coach", async () => {
+    expect(await tell('kim', null, 'not_going', 'coach')).toEqual(['olive']);
+    const [key] = await sends('playerNotGoing');
+    expect(await centerFor(key)).toEqual(['olive']);
+  });
+
+  it("carries the coach's note, and follows up once on one added just after", async () => {
+    await db().collection(Collections.rsvpNotes).doc('y1_olive').set({
+      eventId: 'y1', groupId: Y, participantType: 'member', participantId: 'olive', note: 'Out of town',
+      updatedBy: 'olive', updatedAt: Timestamp.now(), eventStartAt: Timestamp.now(),
+    });
+    expect(await tell('olive', null, 'not_going')).toEqual(['coach', 'kim']);
+    const [first] = await sends('playerNotGoing');
+    expect(await body(first, 'kim')).toMatch(/^Coach Olive can't go: Practice (today|tomorrow) at \d+:\d\d [AP]M · "Out of town"$/);
+
+    // Kim says Can't go, and a moment later says why.
+    const answeredAt = Timestamp.fromMillis(Date.now() - 20_000);
+    const out = own('kim', 'not_going', 'kim', answeredAt);
+    await db().collection(Collections.rsvps).doc('y1_kim').set(out);
+    expect((await alertCoachesOfNotGoing('y1_kim', undefined, out)).sort()).toEqual(['coach', 'olive']);
+    const added = {
+      eventId: 'y1', groupId: Y, participantType: 'member', participantId: 'kim', note: 'Work trip',
+      updatedBy: 'kim', updatedAt: Timestamp.now(), eventStartAt: Timestamp.now(),
+    };
+    expect((await alertCoachesOfNote('y1_kim', undefined, added)).sort()).toEqual(['coach', 'olive']);
+    const followUp = `y1_kim_out_${answeredAt.toMillis()}_note`;
+    expect(await body(followUp, 'olive')).toMatch(/^Coach Kim's note: "Work trip" · Practice (today|tomorrow) at /);
+    expect(await centerFor(followUp)).toEqual(['coach', 'olive']);
+    // Once is enough.
+    expect(await alertCoachesOfNote('y1_kim', added, { ...added, note: 'Back Sunday' })).toEqual([]);
+  });
+
+  it("tells nobody while the team hasn't turned it on, or of anyone's own answer but a coach's", async () => {
+    // An admin who isn't a coach, a parent, and someone here for nobody.
+    expect(await tell('coach', null, 'not_going')).toEqual([]);
+    expect(await tell('maria', 'going', 'not_going')).toEqual([]);
+    expect(await tell('aunt', null, 'not_going')).toEqual([]);
+    // A coach who is one of the team's players answers on the player's row.
+    await db().collection(Collections.players).doc('kimp').set({ groupId: Y, displayName: 'Kim Park', status: 'active' });
+    await db().collection(Collections.playerGuardians).doc('kimp_kim').set({ groupId: Y, playerId: 'kimp', uid: 'kim', relation: 'self' });
+    expect(await tell('kim', null, 'not_going')).toEqual([]);
+    // Until that player is on the roster, they're asked as a coach.
+    await db().collection(Collections.players).doc('kimp').update({ status: 'pending' });
+    expect(await tell('kim', null, 'not_going')).toEqual(['coach', 'olive']);
+    await db().collection(Collections.notifyLog).doc((await sends('playerNotGoing'))[0]).delete();
+    // Un-marked: not a coach's answer any more.
+    await member('kim').update({ coach: false });
+    expect(await tell('kim', null, 'not_going')).toEqual([]);
+    await member('kim').update({ coach: true });
+    // Off: nobody's.
+    await group().update({ coachesRsvp: false });
+    expect(await tell('kim', null, 'not_going')).toEqual([]);
+    expect(await tell('olive', 'going', 'not_going')).toEqual([]);
+    // A basic group's members answer for themselves, and tell nobody.
+    await group().update({ coachesRsvp: true, kind: 'group' });
+    expect(await tell('kim', null, 'not_going')).toEqual([]);
+    expect(await sends('playerNotGoing')).toEqual([]);
+  });
+
+  it("an answer from before the team asked its coaches isn't what it changed from", async () => {
+    const old = Timestamp.fromMillis(SINCE.toMillis() - 30 * DAY);
+    // Going long ago, hidden since: today's Can't go reads as a first answer.
+    expect(await alertCoachesOfNotGoing('y1_kim', own('kim', 'going', 'kim', old), own('kim', 'not_going'))).toHaveLength(2);
+    const [key] = await sends('playerNotGoing');
+    expect(await body(key, 'olive')).toMatch(/^Coach Kim can't go: Practice /);
+    // And an old Going to Maybe is a first Maybe, which tells nobody.
+    expect(await alertCoachesOfNotGoing('y1_olive', own('olive', 'going', 'olive', old), own('olive', 'maybe'))).toEqual([]);
+  });
+
+  it('goes by the same window as a player\'s, and not once the event started or was canceled', async () => {
+    await event('y1', 30 * HOUR);
+    expect(await tell('kim', null, 'not_going')).toEqual([]);
+    await group().update({ notGoingAlertHours: 48 });
+    expect(await tell('kim', null, 'not_going')).toEqual(['coach', 'olive']);
+    await event('y1', -HOUR);
+    expect(await tell('olive', null, 'not_going')).toEqual([]);
+    await event('y1', 6 * HOUR, { canceledAt: Timestamp.now() });
+    expect(await tell('olive', null, 'not_going')).toEqual([]);
+  });
+
+  it("stops a coach's reminders once they say Can't go, and not for a player of theirs who is going (PLAYER-7)", async () => {
+    // Kim is Ava's parent too; Olive has no player.
+    await db().collection(Collections.playerGuardians).doc('ava_kim').set({ groupId: Y, playerId: 'ava', uid: 'kim' });
+    const due = { location: null, reminderOffsets: [60], nextReminderAt: Timestamp.fromMillis(Date.now() - 1000) };
+    await event('y1', 30 * 60_000, due);
+    await answerAs('y1', 'kim', 'not_going');
+    await answerAs('y1', 'olive', 'not_going');
+    await rsvp('y1', 'ava', 'going', 'player', Y);
+    await runTick();
+    const [first] = await sends('eventReminder');
+    // Olive hears nothing. Kim hears for Ava, named for her; Dan too.
+    expect(await centerFor(first)).toEqual(['aunt', 'coach', 'dan', 'kim', 'maria']);
+    expect(await body(first, 'kim')).toMatch(/^Ava: Practice (today|tomorrow) at [\d:]+ [AP]M$/);
+    expect(await body(first, 'coach')).toMatch(/^Reminder: Practice /);
+
+    // Ava can't go either: Kim hears nothing more. Olive is going after all, and hears.
+    await event('y2', 30 * 60_000, due);
+    await answerAs('y2', 'kim', 'not_going');
+    await answerAs('y2', 'olive', 'going');
+    await rsvp('y2', 'ava', 'not_going', 'player', Y);
+    await runTick();
+    const second = (await sends('eventReminder')).find((k) => k.startsWith('y2_'))!;
+    expect(await centerFor(second)).toEqual(['aunt', 'coach', 'maria', 'olive']);
+    expect(await body(second, 'olive')).toMatch(/^Reminder: Practice /);
+
+    // A coach going with a player who can't: the coach hears plainly.
+    await event('y3', 30 * 60_000, due);
+    await answerAs('y3', 'kim', 'going');
+    await rsvp('y3', 'ava', 'not_going', 'player', Y);
+    await runTick();
+    const third = (await sends('eventReminder')).find((k) => k.startsWith('y3_'))!;
+    expect(await centerFor(third)).toContain('kim');
+    expect(await body(third, 'kim')).toMatch(/^Reminder: Practice /);
+  });
+
+  it("doesn't tell a coach who said Can't go of a move, and tells one whose answer is hidden", async () => {
+    await writeEvent('y5', oneOff(3 * DAY, { groupId: Y, createdBy: 'coach' }));
+    await answerAs('y5', 'olive', 'not_going');
+    // Kim's is from before the team asked its coaches: no answer.
+    await answerAs('y5', 'kim', 'not_going', Timestamp.fromMillis(SINCE.toMillis() - DAY));
+    // The admin's own old answer was never a coach's.
+    await answerAs('y5', 'coach', 'not_going');
+    const at = Date.now();
+    const move = async (stepMs: number, updatedMs: number) => {
+      const data = (await eventData('y5'))!;
+      await writeEvent('y5', {
+        ...data,
+        startAt: Timestamp.fromMillis(ms(data.startAt) + stepMs),
+        endAt: Timestamp.fromMillis(ms(data.endAt) + stepMs),
+        updatedAt: Timestamp.fromMillis(updatedMs),
+      });
+    };
+    await move(HOUR, at);
+    const [first] = await sends('eventChanged');
+    const told = await centerFor(first);
+    expect(told).not.toContain('olive');
+    expect(told).toContain('kim');
+    expect(told).toContain('coach');
+    expect(told).toContain('aunt');
+    // Off: Olive's answer is hidden, so she hears of the next move.
+    await group().update({ coachesRsvp: false });
+    await move(HOUR, at + 1000);
+    const changes = await sends('eventChanged');
+    expect(changes).toHaveLength(2);
+    expect(await centerFor(changes.find((k) => k !== first)!)).toContain('olive');
+  });
+
+  it("a reminder for whoever hasn't RSVP'd goes to the coaches with no answer too (SCHED-8)", async () => {
+    const remind = (uid: string, eventId: string) =>
+      repostEvent.run(call(uid, { eventId, audience: 'unanswered' }) as unknown as Parameters<typeof repostEvent.run>[0]);
+    // Kim is Ava's parent too.
+    await db().collection(Collections.playerGuardians).doc('ava_kim').set({ groupId: Y, playerId: 'ava', uid: 'kim' });
+    await writeEvent('y6', oneOff(3 * DAY, { groupId: Y, createdBy: 'coach' }));
+    await rsvp('y6', 'emma', 'going', 'player', Y);
+    await rsvp('y6', 'liam', 'going', 'player', Y);
+    const { messageId } = await remind('coach', 'y6');
+    const key = `y6_repost_${messageId}`;
+    // Olive for herself; Kim for herself and Ava; Dan for Ava. Not Maria,
+    // whose players answered, the aunt, or the admin, who isn't a coach.
+    expect(await centerFor(key)).toEqual(['dan', 'kim', 'olive']);
+    expect(await body(key, 'olive')).toMatch(/^You haven't RSVP'd yet: Practice on /);
+    expect(await body(key, 'kim')).toMatch(/^You and Ava haven't RSVP'd yet: Practice on /);
+    expect(await body(key, 'dan')).toMatch(/^Ava hasn't RSVP'd yet: Practice on /);
+
+    // Off: the players' people alone, as before.
+    await group().update({ coachesRsvp: false });
+    await writeEvent('y7', oneOff(3 * DAY, { groupId: Y, createdBy: 'coach' }));
+    const off = await remind('coach', 'y7');
+    expect(await centerFor(`y7_repost_${off.messageId}`)).toEqual(['dan', 'kim', 'maria']);
+    expect(await body(`y7_repost_${off.messageId}`, 'kim')).toMatch(/^Ava hasn't RSVP'd yet: Practice on /);
+  });
+
+  it("counts a coach's answer with the staff, apart from the players, as before", async () => {
+    await answerAs('y1', 'kim', 'going');
+    await rsvp('y1', 'emma', 'going', 'player', Y);
+    await recountEventRsvps('y1');
+    const e = (await eventData('y1'))!;
+    expect(e.rsvpCounts).toMatchObject({ going: 1, maybe: 0, notGoing: 0 });
+    expect(e.staffCounts).toMatchObject({ going: 1, maybe: 0, notGoing: 0 });
+  });
+});
+
 describe('reminders on the tick (SCHED-8)', () => {
   const runTick = () => tick.run({ scheduleTime: new Date().toISOString() } as Parameters<typeof tick.run>[0]);
 

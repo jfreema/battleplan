@@ -44,6 +44,11 @@ abstract interface class GroupRepository {
   /// server then hides, or shows again, the reminders that hid themselves.
   Future<void> setHidePastReminders(GroupId id, {required bool on});
 
+  /// Turns Coaches RSVP too on or off (#199). Admins only, on a team. The
+  /// first time it's turned on, the time is saved with it; turning it off
+  /// hides the coaches' answers and keeps them.
+  Future<void> setCoachesRsvp(GroupId id, {required bool on});
+
   /// Sets how close to an event's start a player's Can't go tells the
   /// team's coaches and admins (#197): one of `notGoingAlertHourChoices`
   /// (hours; 0 is any time before the start). Admins only.

@@ -108,9 +108,12 @@ describe('a full team (STORE-4)', () => {
   it('still edits messages and answers RSVPs: nothing else turns off', async () => {
     await assertSucceeds(as('alice').doc('messages/full_m').update({ text: 'Edited', editedAt: now() }));
     const startAt = firebase.firestore.Timestamp.fromDate(new Date('2030-05-01T17:00:00Z'));
-    await env.withSecurityRulesDisabled((ctx) =>
-      ctx.firestore().doc('events/e1').set({ groupId: 'full', rsvpEnabled: true, startAt }),
-    );
+    // Bob coaches a team whose coaches RSVP too (#199), so he has an answer of his own.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('events/e1').set({ groupId: 'full', rsvpEnabled: true, startAt });
+      await ctx.firestore().doc('groups/full').update({ coachesRsvp: true });
+      await ctx.firestore().doc('groupMembers/full_bob').update({ coach: true });
+    });
     await assertSucceeds(as('bob').doc('rsvps/e1_bob').set({
       eventId: 'e1', groupId: 'full', participantType: 'member', participantId: 'bob', participantName: 'Bob',
       eventStartAt: startAt, status: 'going', respondedBy: 'bob', updatedAt: now(),

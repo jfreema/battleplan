@@ -209,6 +209,20 @@ abstract class Group with _$Group {
     /// start. 24 until the admins pick another.
     @Default(Limits.notGoingAlertHoursDefault) int notGoingAlertHours,
 
+    /// Coaches RSVP too (#199, TEAM-5): each of the team's coaches has
+    /// their own Going, Maybe or Can't go on every event, counted apart
+    /// from the players. Off until the admins turn it on; only a team has
+    /// it ([asksCoaches]).
+    @Default(false) bool coachesRsvp,
+
+    /// When Coaches RSVP too was first turned on, kept through off and on
+    /// again. A coach's own answer counts only when given since then, so
+    /// the ones adults gave before RSVPs were players only stay hidden
+    /// (PLAYER-6), and turning it back on finds the coaches' answers as
+    /// they were. Null until it's turned on, and while that write is on
+    /// its way to the server.
+    DateTime? coachesRsvpSince,
+
     /// When the newest message ever hidden in the chat was sent (#190),
     /// kept by the server, so an unread count leaves hidden ones out only
     /// when one may be unread (CHAT-9). Null until one is hidden.
@@ -251,6 +265,10 @@ abstract class Group with _$Group {
 
   /// It has a roster of players, with guardians and Plays: a team.
   bool get hasPlayers => kind == GroupKind.team;
+
+  /// Its coaches answer for themselves on its events (#199): a team that
+  /// turned Coaches RSVP too on. In a basic group everyone already does.
+  bool get asksCoaches => hasPlayers && coachesRsvp;
 
   /// In a direct conversation, the person who isn't [me].
   String? otherThan(String? me) => uids.where((u) => u != me).firstOrNull;

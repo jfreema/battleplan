@@ -145,6 +145,9 @@ export const UpdateGroupInput = z
       .number()
       .refine((h) => (NOT_GOING_ALERT_HOURS as readonly number[]).includes(h))
       .optional(),
+    // Coaches RSVP too on or off (#199), as the rules check it; the server
+    // keeps when it was first turned on.
+    coachesRsvp: z.boolean().optional(),
     photoPath: StoragePath,
     backgroundPath: StoragePath,
   })

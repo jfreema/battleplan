@@ -101,15 +101,18 @@ bool canAnswerNow(Event event, Group group, Membership? me, DateTime now) =>
     (!event.deadlinePassedAt(now) || me.isAdmin);
 
 /// The people the signed-in person answers for (PLAYER-6). On a team
-/// ([isTeam]), only players: the active players they're linked to, their
-/// own player first (marked [Participant.isMe]), then the ones they're a
-/// guardian of. Coaches and other adults have no answer of their own. In a
-/// group, which has no players, only themselves.
+/// ([isTeam]): the active players they're linked to, their own player first
+/// (marked [Participant.isMe]), then the ones they're a guardian of; and
+/// then themselves, when they're one of its coaches and the team turned
+/// Coaches RSVP too on ([coachesRsvp], #199; [answersAsCoach]). Other
+/// adults have no answer of their own. In a group, which has no players,
+/// only themselves.
 List<Participant> participantsFor({
   required Membership me,
   required bool isTeam,
   List<Player> players = const [],
   List<GuardianLink> links = const [],
+  bool coachesRsvp = false,
 }) {
   if (!isTeam) {
     return [
@@ -136,6 +139,14 @@ List<Participant> participantsFor({
     for (final p in myPlayers)
       if (!p.isPending)
         playerParticipant(p).copyWith(isMe: mySelf.contains(p.id)),
+    // A coach's own row comes last, after the players they're here for.
+    if (answersAsCoach(
+      me,
+      coachesRsvp: coachesRsvp,
+      players: players,
+      links: links,
+    ))
+      coachParticipant(me),
   ];
 }
 
@@ -148,15 +159,49 @@ Participant playerParticipant(Player p) => Participant(
   label: p.eventLabel,
 );
 
+/// A coach as someone to answer for (#199): themselves, as a member.
+Participant coachParticipant(Membership m) => Participant(
+  type: ParticipantType.member,
+  id: m.uid.value,
+  name: m.displayName,
+  isCoach: true,
+);
+
+/// Whether [m] has their own answer as a coach on a team (#199, PLAYER-6):
+/// the team turned Coaches RSVP too on ([coachesRsvp]), they're one of its
+/// coaches (marked Coach by its admins; the owner coaches until someone
+/// says otherwise, TEAM-3), and they aren't one of its active players
+/// themselves. A coach who plays answers once, on their player's row, and
+/// counts as a player. Being an admin isn't being a coach.
+bool answersAsCoach(
+  Membership m, {
+  required bool coachesRsvp,
+  Iterable<Player> players = const [],
+  Iterable<GuardianLink> links = const [],
+}) =>
+    coachesRsvp &&
+    m.isCoach &&
+    !links.any(
+      (l) =>
+          l.uid == m.uid &&
+          l.isSelf &&
+          players.any((p) => p.id == l.playerId && !p.isPending),
+    );
+
 /// Everyone who can be answered for on an event (SCHED-4, PLAYER-6). On
-/// a team ([isTeam]), the active players, in `main`; members' own answers,
-/// as from before RSVPs were players only, are hidden. In a group,
-/// everyone in `staff`, each answering for themselves. "No reply" lists
-/// those without an answer.
-({List<Participant> main, List<Participant> staff}) eventParticipants(
+/// a team ([isTeam]), the active players, in `main`, and, when it turned
+/// Coaches RSVP too on ([coachesRsvp], #199), its coaches who answer for
+/// themselves in `coaches` ([answersAsCoach]), who are counted apart;
+/// other members' own answers, as from before RSVPs were players only, are
+/// hidden. In a group, everyone in `staff`, each answering for themselves.
+/// "No reply" lists those without an answer.
+({List<Participant> main, List<Participant> staff, List<Participant> coaches})
+eventParticipants(
   List<Membership> roster,
   List<Player> players, {
   required bool isTeam,
+  List<GuardianLink> links = const [],
+  bool coachesRsvp = false,
 }) {
   if (!isTeam) {
     return (
@@ -169,6 +214,7 @@ Participant playerParticipant(Player p) => Participant(
             name: m.displayName,
           ),
       ],
+      coaches: const [],
     );
   }
   return (
@@ -177,7 +223,78 @@ Participant playerParticipant(Player p) => Participant(
         if (!p.isPending) playerParticipant(p),
     ],
     staff: const [],
+    coaches: [
+      for (final m in roster)
+        if (answersAsCoach(
+          m,
+          coachesRsvp: coachesRsvp,
+          players: players,
+          links: links,
+        ))
+          coachParticipant(m),
+    ],
   );
+}
+
+/// The answers on a team's or group's events that count (#199, PLAYER-6):
+/// every player's, and in a group (not [isTeam]) everyone's. On a team a
+/// member's own answer is a coach's, so none count until the team turns
+/// Coaches RSVP too on ([coachesRsvp]), and then only the ones given since
+/// it first did ([since], `Group.coachesRsvpSince`): what adults answered
+/// before RSVPs were players only stays hidden, and so does everything
+/// while it's off. An answer still on its way to the server has no time
+/// yet and counts. Whose answer it is, a coach's today or not, is for
+/// whoever reads them ([eventParticipants], [participantsFor]).
+List<Rsvp> countedAnswers(
+  Iterable<Rsvp> rsvps, {
+  required bool isTeam,
+  required bool coachesRsvp,
+  DateTime? since,
+}) {
+  if (!isTeam) return rsvps.toList();
+  return [
+    for (final r in rsvps)
+      if (r.participantType == ParticipantType.player ||
+          (coachesRsvp &&
+              (since == null ||
+                  r.updatedAt == null ||
+                  !r.updatedAt!.isBefore(since))))
+        r,
+  ];
+}
+
+/// [countedAnswers] for [group].
+List<Rsvp> countedAnswersOn(Group group, Iterable<Rsvp> rsvps) =>
+    countedAnswers(
+      rsvps,
+      isTeam: group.hasPlayers,
+      coachesRsvp: group.coachesRsvp,
+      since: group.coachesRsvpSince,
+    );
+
+/// The notes on a team's or group's answers that show (#198), as
+/// [countedAnswers] has the answers: every player's, and in a group (not
+/// [isTeam]) everyone's. On a team a member's own note shows only for a
+/// coach who answers for themselves today ([coaches], by uid; none while
+/// Coaches RSVP too is off, #199), and only one written since the team
+/// first turned it on ([since]): a note left on an adult's answer from
+/// before RSVPs were players only stays hidden with that answer.
+List<RsvpNote> countedNotes(
+  Iterable<RsvpNote> notes, {
+  required bool isTeam,
+  Set<String> coaches = const {},
+  DateTime? since,
+}) {
+  if (!isTeam) return notes.toList();
+  return [
+    for (final n in notes)
+      if (n.participantType == ParticipantType.player ||
+          (coaches.contains(n.participantId) &&
+              (since == null ||
+                  n.updatedAt == null ||
+                  !n.updatedAt!.isBefore(since))))
+        n,
+  ];
 }
 
 /// The answer [participantId] gave, if any.
@@ -185,19 +302,30 @@ Rsvp? answerOf(Iterable<Rsvp> rsvps, String participantId) =>
     rsvps.where((r) => r.participantId == participantId).firstOrNull;
 
 /// Who can answer an event (`total`): on a team ([isTeam]), its active
-/// players; in a group, its members. And how many of them haven't yet
-/// (`open`), going by its [rsvps] (SCHED-8).
-({int open, int total}) unansweredOf(
+/// players, and its coaches when they RSVP too ([coachesRsvp], #199); in a
+/// group, its members. And how many haven't yet, going by its [rsvps]
+/// (SCHED-8): the players or members in `open`, the coaches in `coaches`.
+({int open, int coaches, int total}) unansweredOf(
   Iterable<Rsvp> rsvps,
   List<Membership> roster,
   List<Player> players, {
   required bool isTeam,
+  List<GuardianLink> links = const [],
+  bool coachesRsvp = false,
 }) {
-  final everyone = eventParticipants(roster, players, isTeam: isTeam);
+  final everyone = eventParticipants(
+    roster,
+    players,
+    isTeam: isTeam,
+    links: links,
+    coachesRsvp: coachesRsvp,
+  );
   final counted = isTeam ? everyone.main : everyone.staff;
+  bool open(Participant p) => answerOf(rsvps, p.id) == null;
   return (
-    open: counted.where((p) => answerOf(rsvps, p.id) == null).length,
-    total: counted.length,
+    open: counted.where(open).length,
+    coaches: everyone.coaches.where(open).length,
+    total: counted.length + everyone.coaches.length,
   );
 }
 

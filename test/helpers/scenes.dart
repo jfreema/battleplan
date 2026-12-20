@@ -801,6 +801,7 @@ Future<void> pumpTeam(
   EmojiRepository? emojis,
   List<String> recentEmojis = const [],
   List<Membership>? members,
+  List<Rsvp> answers = const [],
   List<Override> overrides = const [],
 }) async {
   // The team's people: the scene's four, unless a scene brings its own
@@ -813,6 +814,8 @@ Future<void> pumpTeam(
       _rsvp('mia', 'Mia Kim', RsvpStatus.going),
       _rsvp('leo', 'Leo Rivera', RsvpStatus.maybe),
       _rsvp('ava', 'Ava Park', RsvpStatus.notGoing),
+      // A scene's own, beside the players': a coach's (#199).
+      ...answers,
     ])
     ..notes.add(_note('mia', 'Bringing snacks'));
   final polls =
@@ -1286,6 +1289,54 @@ Future<void> pumpEventDetails(
   await tester.pumpAndSettle();
 }
 
+/// An event's page on a team whose coaches RSVP too (#199), for a coach
+/// who is also a player's parent: Noah's question, then their own, "Are
+/// you coaching?", which Coach Lee answered Going. Sam Rivera, a parent
+/// the admins marked Coach, hasn't answered.
+Future<void> pumpEventCoaches(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpTeam(
+    tester,
+    scheme: scheme,
+    team: sceneTeam.copyWith(
+      coachesRsvp: true,
+      coachesRsvpSince: DateTime.utc(2030, 9),
+    ),
+    members: [
+      for (final m in sceneMembers)
+        if (m.uid.value == 'sam') m.copyWith(coach: true) else m,
+    ],
+    answers: const [
+      Rsvp(
+        eventId: EventId('e1'),
+        groupId: _team,
+        participantType: ParticipantType.member,
+        participantId: 'coach',
+        participantName: 'Coach Lee',
+        status: RsvpStatus.going,
+      ),
+    ],
+  );
+  await tester.tap(find.text('Schedule'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('vs. Eagles').first);
+  await tester.pumpAndSettle();
+}
+
+/// The foot of the same page (#199): the players' count with the coaches'
+/// under it, who's going, and the COACHES list, with RSVP for a coach
+/// beside its label.
+Future<void> pumpEventCoachesList(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpEventCoaches(tester, scheme: scheme);
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+  await tester.pumpAndSettle();
+}
+
 /// The Cancel event question on an event's page (SCHED-7, #171): the
 /// note, Notify team and Post to chat.
 Future<void> pumpEventCancel(
@@ -1396,8 +1447,8 @@ const wideSize = Size(1280, 800);
 /// icon, the chat and schedule of a parent who hasn't picked their player
 /// yet, the wide rail layout, the theme editor, the dues tags (#176), ranked
 /// choice polls and their ranking sheet (#178), a canceled event's card in
-/// the chat (#196), and the coach's whiteboard on a baseball and a
-/// volleyball team.
+/// the chat (#196), an event's page where coaches RSVP too (#199), and the
+/// coach's whiteboard on a baseball and a volleyball team.
 final Map<
   String,
   Future<void> Function(WidgetTester, {required TeamScheme scheme})
@@ -1405,6 +1456,9 @@ final Map<
 goldenScreens = {
   ...mainScreens,
   'event_cancel': pumpEventCancel,
+  // Coaches RSVP too (#199): a coach's own question, and the COACHES list.
+  'event_coaches': pumpEventCoaches,
+  'event_coaches_list': pumpEventCoachesList,
   'welcome': (tester, {required scheme}) => pumpApp(
     tester,
     auth: FakeAuthRepository(user: coach),

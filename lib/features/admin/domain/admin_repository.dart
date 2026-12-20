@@ -65,6 +65,7 @@ abstract interface class AdminRepository {
     bool? ledgerEnabled,
     bool? hidePastReminders,
     int? notGoingAlertHours,
+    bool? coachesRsvp,
     String? photoPath,
   });
 

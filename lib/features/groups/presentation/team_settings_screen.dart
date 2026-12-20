@@ -871,6 +871,28 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                           setSettings(s.copyWith(membersCanSeePeople: v)),
                     ),
                   ]),
+                  // Coaches RSVP too (#199): each coach gets their own
+                  // answer on every event, counted apart from the players.
+                  // Off until an admin turns it on, and off only hides the
+                  // coaches' answers. Its own field on the team, as dues
+                  // are; a group has no coaches to ask, since everyone
+                  // there already answers for themselves.
+                  if (group.hasPlayers) ...[
+                    gap,
+                    switchCard(l10n.rsvpsSection, [
+                      switchRow(
+                        title: l10n.coachesRsvp,
+                        subtitle: l10n.coachesRsvpHelp,
+                        value: group.coachesRsvp,
+                        onChanged: (on) => unawaited(
+                          _save(
+                            () => repo.setCoachesRsvp(group.id, on: on),
+                            announce: false,
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ],
                   gap,
                   // Dues and the ledger, on or off for the whole team
                   // (TEAM-17). Each is its own field on the team, and off

@@ -519,23 +519,59 @@ export interface AudienceInput {
   mode: 'change' | 'reminder' | 'unanswered';
   /** A basic group (kind 'group'), where everyone answers for themselves; unset, a team. */
   group?: boolean;
+  /**
+   * The team's coaches who answer for themselves ([askedCoaches], #199):
+   * unset or empty on a team that hasn't turned Coaches RSVP too on, and
+   * in a group.
+   */
+  askedCoaches?: ReadonlySet<string>;
+}
+
+/** Whether a team asks its coaches to RSVP (#199, `groups.coachesRsvp`): only a team does, never a basic group. */
+export function asksCoaches(group: DocumentData | undefined): boolean {
+  return group?.coachesRsvp === true && (group.kind ?? 'team') === 'team';
+}
+
+/**
+ * The coaches who answer for themselves on a team that turned Coaches
+ * RSVP too on (#199, PLAYER-6): each member marked Coach ([coach], as the
+ * app's Membership.isCoach decides it), unless they're one of its active
+ * players themselves (a 'self' link to a player in [activePlayers]), who
+ * answer once, on the player's row, and count as a player.
+ */
+export function askedCoaches(
+  members: { uid: string; coach: boolean }[],
+  links: { uid: string; playerId: string; relation?: string }[],
+  activePlayers: { has(id: string): boolean },
+): Set<string> {
+  const players = new Set(links.filter((l) => l.relation === 'self' && activePlayers.has(l.playerId)).map((l) => l.uid));
+  return new Set(members.filter((m) => m.coach && !players.has(m.uid)).map((m) => m.uid));
 }
 
 /**
  * The answers that decide who hears about an event (PLAYER-7), by
  * participant ID. On a team (any kind but 'group'; a missing kind is a
- * team) only players have answers, so members' own answers, as from
- * before RSVPs were players only, are left out (PLAYER-6). In a group,
- * everyone answers for themselves.
+ * team) players have answers, and so do its coaches once it turns Coaches
+ * RSVP too on ([coaches]: who they are, and when it was first turned on,
+ * #199): a coach's own answer counts when it was given since then
+ * ([updatedMs]; one with no time yet counts). Every other member's own
+ * answer, as from before RSVPs were players only, is left out (PLAYER-6),
+ * and all of them while it's off. In a group, everyone answers for
+ * themselves.
  */
 export function statusesOf(
-  rsvps: { participantId: string; participantType: string; status: string }[],
+  rsvps: { participantId: string; participantType: string; status: string; updatedMs?: number }[],
   kind: string | undefined,
+  coaches?: { uids: ReadonlySet<string>; sinceMs: number },
 ): Map<string, string> {
   const team = kind !== 'group';
-  return new Map(
-    rsvps.filter((r) => !team || r.participantType === 'player').map((r) => [r.participantId, r.status]),
-  );
+  const counts = (r: (typeof rsvps)[number]) =>
+    !team ||
+    r.participantType === 'player' ||
+    (r.participantType === 'member' &&
+      coaches?.uids.has(r.participantId) === true &&
+      (r.updatedMs || Infinity) >= coaches.sinceMs);
+  return new Map(rsvps.filter(counts).map((r) => [r.participantId, r.status]));
 }
 
 /**
@@ -549,11 +585,18 @@ export function statusesOf(
  * going hear nothing, unless they're coaches. 'change' and 'reminder'
  * pick the same people.
  *
+ * On a team whose coaches RSVP too ([AudienceInput.askedCoaches], #199),
+ * a coach's own answer is in [statuses], so one who said Not going stops
+ * hearing for themselves. They still hear for each player of theirs who
+ * didn't, named for the player (the owner, 2026-12-19).
+ *
  * 'unanswered' (SCHED-8) picks only whoever hasn't RSVP'd. On a team,
  * that's the members linked to players with no answer, named the same
- * way, and nobody for themselves, since only players answer there
- * (PLAYER-6): coaches and unlinked members hear nothing. In a group,
- * it's the members with no answer of their own.
+ * way, and the coaches who answer for themselves and haven't ("You", or
+ * "You and Emma" beside a player of theirs with no answer). Nobody else
+ * for themselves, since only players and those coaches answer there
+ * (PLAYER-6): other coaches and unlinked members hear nothing. In a
+ * group, it's the members with no answer of their own.
  */
 export function audienceOf(a: AudienceInput): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -573,8 +616,11 @@ export function audienceOf(a: AudienceInput): Map<string, string[]> {
       .filter((l) => !l.self)
       .map((l) => a.playerNames.get(l.playerId)!)
       .sort((x, y) => x.localeCompare(y));
-    if (names.length) out.set(m.uid, self ? ['You', ...names] : names);
-    else if (self) out.set(m.uid, []);
+    // Still to answer for themselves: the player, or a coach who RSVPs
+    // too and hasn't (#199).
+    const own = self || (unanswered && a.askedCoaches?.has(m.uid) === true && counts(m.uid));
+    if (names.length) out.set(m.uid, own ? ['You', ...names] : names);
+    else if (own) out.set(m.uid, []);
     else if (counts(m.uid) && (unanswered ? a.group === true : m.coach || !links.length)) out.set(m.uid, []);
   }
   return out;
@@ -597,38 +643,54 @@ export async function eventAudience(
     db()
       .collection(Collections.rsvps)
       .where('eventId', '==', eventId)
-      .select('participantId', 'participantType', 'status')
+      .select('participantId', 'participantType', 'status', 'updatedAt')
       .get(),
     db().collection(Collections.playerGuardians).where('groupId', '==', groupId).select('uid', 'playerId', 'relation').get(),
     db().collection(Collections.players).where('groupId', '==', groupId).select('displayName', 'status').get(),
   ]);
+  const memberList = members.docs.map((d) => ({
+    uid: String(d.get('uid')),
+    coach: isCoach(d.data()),
+  }));
+  const linkList = links.docs.map((d) => ({
+    uid: String(d.get('uid')),
+    playerId: String(d.get('playerId')),
+    relation: d.get('relation') === 'self' ? 'self' : 'guardian',
+  }));
+  const playerNames = new Map(
+    players.docs
+      .filter((d) => d.get('status') !== 'pending')
+      .map((d) => [d.id, firstName(String(d.get('displayName') ?? ''))]),
+  );
+  // The coaches with their own answer, where the team asks them (#199).
+  const coaches = asksCoaches(group.data()) ? askedCoaches(memberList, linkList, playerNames) : new Set<string>();
   return audienceOf({
     mode,
     group: group.get('kind') === 'group',
-    members: members.docs.map((d) => ({
-      uid: String(d.get('uid')),
-      // Set by the team's admins; unset, the owner coaches (TEAM-3).
-      coach: typeof d.get('coach') === 'boolean' ? d.get('coach') === true : d.get('role') === 'owner',
-    })),
+    members: memberList,
+    askedCoaches: coaches,
     statuses: statusesOf(
       rsvps.docs.map((d) => ({
         participantId: String(d.get('participantId')),
         participantType: String(d.get('participantType')),
         status: String(d.get('status')),
+        updatedMs: msOf(d.get('updatedAt')),
       })),
       group.get('kind') as string | undefined,
+      { uids: coaches, sinceMs: msOf(group.get('coachesRsvpSince')) },
     ),
-    links: links.docs.map((d) => ({
-      uid: String(d.get('uid')),
-      playerId: String(d.get('playerId')),
-      relation: d.get('relation') === 'self' ? 'self' : 'guardian',
-    })),
-    playerNames: new Map(
-      players.docs
-        .filter((d) => d.get('status') !== 'pending')
-        .map((d) => [d.id, firstName(String(d.get('displayName') ?? ''))]),
-    ),
+    links: linkList,
+    playerNames,
   });
+}
+
+/**
+ * Whether a membership is one of the team's coaches (TEAM-3), as the app's
+ * Membership.isCoach decides it: marked Coach by its admins, and until
+ * someone says otherwise the owner coaches.
+ */
+export function isCoach(member: { role?: unknown; coach?: unknown }): boolean {
+  return typeof member.coach === 'boolean' ? member.coach : member.role === 'owner';
 }
 
 /** Where an event's notifications go (NOTIF-6). */
@@ -696,13 +758,15 @@ export interface NotGoingChange {
  * somebody had no status and marked not going that would still be
  * something coaches would want more immediate notifications of"). So does
  * a player who went from Going to Maybe. Nothing else: not a first Maybe,
- * an answer cleared or changed back toward Going, a note alone, or a
- * member's own answer (coaches and others, and everyone in a group), which
- * isn't a player's.
+ * an answer cleared or changed back toward Going, or a note alone. A
+ * member's own answer reads the same way, but tells them only when it's a
+ * coach's on a team whose coaches RSVP too (#199), which
+ * [alertCoachesOfNotGoing] decides: anyone else's, and everyone's in a
+ * group, tells nobody.
  */
 export function notGoingChange(before: DocumentData | undefined, after: DocumentData | undefined): NotGoingChange | null {
-  if (!after || after.participantType !== 'player') return null;
-  const was: unknown = before?.participantType === 'player' ? before.status : undefined;
+  if (!after || (after.participantType !== 'player' && after.participantType !== 'member')) return null;
+  const was: unknown = before && before.participantType === after.participantType ? before.status : undefined;
   if (after.status === 'not_going' && was !== 'not_going') {
     return { from: was === 'going' || was === 'maybe' ? was : null, to: 'not_going' };
   }
@@ -767,6 +831,35 @@ export function noteFollowUpBody(playerName: string, note: string, e: EventView,
 }
 
 /**
+ * A coach as the coaches' lines name them (#199): "Coach Sam Rivera", so
+ * nobody takes them for a player. A name that already starts with Coach
+ * ("Coach Lee") is left as it is.
+ */
+export function coachName(name: unknown): string {
+  const who = typeof name === 'string' ? name.trim() : '';
+  if (!who) return 'A coach';
+  return /^coach\b/i.test(who) ? who : `Coach ${who}`;
+}
+
+/**
+ * Whether [uid] is one of [groupId]'s active players themselves (a 'self'
+ * link, PLAYER-3): a coach who plays answers on the player's row, so
+ * their own answer isn't a coach's (#199, [askedCoaches]).
+ */
+async function playsOn(groupId: string, uid: string): Promise<boolean> {
+  const links = await db()
+    .collection(Collections.playerGuardians)
+    .where('groupId', '==', groupId)
+    .where('uid', '==', uid)
+    .select('playerId', 'relation')
+    .get();
+  const own = links.docs.filter((d) => d.get('relation') === 'self').map((d) => String(d.get('playerId')));
+  if (!own.length) return false;
+  const players = await db().getAll(...own.map((id) => db().collection(Collections.players).doc(id)));
+  return players.some((p) => p.exists && p.get('groupId') === groupId && p.get('status') !== 'pending');
+}
+
+/**
  * Whether a membership is one of the team's coaches or admins, who hear
  * when a player can't go (#197): its owner and admins, and the members its
  * admins made coaches (TEAM-3). The owner, who coaches until someone says
@@ -786,6 +879,13 @@ export function coachOrAdmin(member: { role?: unknown; coach?: unknown }): boole
  * It's about the player, so it names nobody else and has no actor: a coach
  * who blocked the parent still hears. Each can turn it off for themselves
  * (the playerNotGoing switch, NOTIF-4).
+ *
+ * On a team whose coaches RSVP too (#199), a coach's own late Can't go
+ * tells the other coaches and admins the same way, inside the same
+ * window: "Coach Sam Rivera can't go: …". Not the coach, whoever gave the
+ * answer. Only for a coach who answers for themselves ([askedCoaches]);
+ * what they answered before the team asked its coaches isn't what it
+ * "changed from". Any other member's own answer tells nobody.
  *
  * One notification per answer: the key is the RSVP's ID and the time it
  * was written, so a trigger that runs twice tells them once, and a second
@@ -816,6 +916,9 @@ export async function alertCoachesOfNotGoing(
     if (!event.exists || !group.exists || event.get('groupId') !== groupId) return null;
     // A restore under way writes answers as they were (#162): old news.
     if (restoreWrite(undefined, group.data()) || restoreWrite(undefined, event.data())) return null;
+    // A member's own answer is a coach's, where the team asks them (#199).
+    const coach = after.participantType === 'member';
+    if (coach && !asksCoaches(group.data())) return null;
     const view = eventView(event.data()!);
     if (!inNotGoingAlertWindow(view, answeredMs, notGoingAlertHoursOf(group.data()))) return null;
     // One from before #198 may still be on the answer, on its way over.
@@ -825,18 +928,32 @@ export async function alertCoachesOfNotGoing(
       .where('groupId', '==', groupId)
       .select('uid', 'role', 'coach')
       .get();
+    const exclude = typeof after.respondedBy === 'string' && after.respondedBy ? [after.respondedBy] : [];
+    let told: NotGoingChange | null = change;
+    let who = String(after.participantName ?? '');
+    if (coach) {
+      const uid = String(after.participantId ?? '');
+      const theirs = members.docs.find((d) => d.get('uid') === uid);
+      if (!theirs || !isCoach(theirs.data()) || (await playsOn(groupId, uid))) return null;
+      // An answer from before the team asked its coaches was hidden: this one is their first.
+      if (before && msOf(before.updatedAt) < msOf(group.get('coachesRsvpSince'))) told = notGoingChange(undefined, after);
+      if (!told) return null;
+      who = coachName(who);
+      // The coach knows; it's for the others.
+      exclude.push(uid);
+    }
     const uids = members.docs.filter((d) => coachOrAdmin(d.data())).map((d) => String(d.get('uid')));
     if (!uids.length) return null;
     return {
       kind: 'playerNotGoing',
       groupId,
       recipients: { uids },
-      exclude: typeof after.respondedBy === 'string' && after.respondedBy ? [after.respondedBy] : [],
+      exclude,
       actor: null,
       target: { type: 'event', id: eventId },
       route: eventRoute(groupId, eventId),
       params: { title: view.title },
-      body: notGoingBody(String(after.participantName ?? ''), change, view, answeredMs, noteText),
+      body: notGoingBody(who, told, view, answeredMs, noteText),
       dedupeKey: notGoingAlertKey(rsvpDocId, answeredMs),
       teamName: String(group.get('name') ?? ''),
     };
@@ -864,7 +981,9 @@ export function noteTextOf(v: unknown): string {
  * it rode along on the alert), it has words that changed, it was saved
  * within 10 minutes (a restore's old notes are left alone), and the event
  * hasn't started or been canceled. Once for each alert: a second edit isn't
- * pushed, and the event's page has the latest. Not to whoever wrote it.
+ * pushed, and the event's page has the latest. Not to whoever wrote it. A
+ * coach's note on their own answer (#199) follows its alert the same way,
+ * named as the alert named them, and isn't sent to that coach.
  * Returns who the push was for.
  */
 export async function alertCoachesOfNote(
@@ -879,7 +998,9 @@ export async function alertCoachesOfNote(
   if (nowMs - notedMs > NOTIFY_GIVE_UP_MS) return [];
   const eventId = typeof after.eventId === 'string' ? after.eventId : '';
   const groupId = typeof after.groupId === 'string' ? after.groupId : '';
-  if (!eventId || !groupId || after.participantType !== 'player') return [];
+  // A player's, or a coach's own: only an answer that was alerted has a marker to follow.
+  const coach = after.participantType === 'member';
+  if (!eventId || !groupId || (after.participantType !== 'player' && !coach)) return [];
   return trySend(async () => {
     const answer = await db().collection(Collections.rsvps).doc(noteDocId).get();
     if (!answer.exists) return null;
@@ -902,16 +1023,20 @@ export async function alertCoachesOfNote(
       .get();
     const uids = members.docs.filter((d) => coachOrAdmin(d.data())).map((d) => String(d.get('uid')));
     if (!uids.length) return null;
+    const name = answer.get('participantName');
     return {
       kind: 'playerNotGoing',
       groupId,
       recipients: { uids },
-      exclude: typeof after.updatedBy === 'string' && after.updatedBy ? [after.updatedBy] : [],
+      exclude: [
+        ...(typeof after.updatedBy === 'string' && after.updatedBy ? [after.updatedBy] : []),
+        ...(coach ? [String(after.participantId ?? '')] : []),
+      ],
       actor: null,
       target: { type: 'event', id: eventId },
       route: eventRoute(groupId, eventId),
       params: { title: view.title },
-      body: noteFollowUpBody(String(answer.get('participantName') ?? ''), text, view, notedMs),
+      body: noteFollowUpBody(coach ? coachName(name) : String(name ?? ''), text, view, notedMs),
       dedupeKey: `${alertKey}_note`,
       teamName: String(group.get('name') ?? ''),
     };

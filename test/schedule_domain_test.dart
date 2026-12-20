@@ -1427,16 +1427,19 @@ void main() {
       // On a team: Liam hasn't; pending Noah isn't counted (PLAYER-4).
       expect(unansweredOf(rsvps, roster, players, isTeam: true), (
         open: 1,
+        coaches: 0,
         total: 2,
       ));
       // In a group: Coach and Sam haven't.
       expect(unansweredOf(rsvps, roster, const [], isTeam: false), (
         open: 2,
+        coaches: 0,
         total: 3,
       ));
       // A team with no players has nobody to answer.
       expect(unansweredOf(rsvps, roster, const [], isTeam: true), (
         open: 0,
+        coaches: 0,
         total: 0,
       ));
     });
@@ -1567,6 +1570,352 @@ void main() {
       final self = participantsFor(me: member('sam'), isTeam: false);
       expect(self.single.id, 'sam');
       expect(self.single.isPlayer, isFalse);
+    });
+  });
+
+  // Coaches RSVP too (#199; the owner, 2026-12-19: "do #199"): a team's
+  // setting, off to start. With it on, everyone marked Coach has their own
+  // answer on every event, counted apart from the players.
+  group('coaches RSVP too (#199)', () {
+    final l10n = AppLocalizationsEn();
+    Membership m(String uid, {MemberRole role = MemberRole.member}) =>
+        Membership(
+          groupId: const GroupId('a'),
+          uid: UserId(uid),
+          role: role,
+          displayName: uid,
+        );
+    const players = [
+      Player(id: PlayerId('p1'), groupId: GroupId('a'), displayName: 'Luke D'),
+      Player(id: PlayerId('p2'), groupId: GroupId('a'), displayName: 'Ann L'),
+      Player(
+        id: PlayerId('p3'),
+        groupId: GroupId('a'),
+        displayName: 'Kit P',
+        status: PlayerStatus.pending,
+      ),
+    ];
+    GuardianLink link(String uid, String player, {bool self = false}) =>
+        GuardianLink(
+          playerId: PlayerId(player),
+          groupId: const GroupId('a'),
+          uid: UserId(uid),
+          relation: self ? PlayerRelation.self : PlayerRelation.guardian,
+        );
+    // Pat owns the team, so coaches until someone says otherwise; Lee is
+    // marked Coach and is Luke's parent; Ann is marked Coach and plays; Kit
+    // is marked Coach and has asked to be a player; Adi is an admin who
+    // isn't a coach; Sam is a parent.
+    final roster = [
+      m('pat', role: MemberRole.owner),
+      m('lee').copyWith(coach: true),
+      m('ann').copyWith(coach: true),
+      m('kit').copyWith(coach: true),
+      m('adi', role: MemberRole.admin),
+      m('sam'),
+    ];
+    final links = [
+      link('lee', 'p1'),
+      link('ann', 'p2', self: true),
+      link('kit', 'p3', self: true),
+      link('sam', 'p1'),
+    ];
+    final on = DateTime.utc(2026, 12, 19, 18);
+    Rsvp answer(
+      String id, {
+      bool member = true,
+      DateTime? at,
+      RsvpStatus status = RsvpStatus.going,
+    }) => Rsvp(
+      eventId: const EventId('e1'),
+      groupId: const GroupId('a'),
+      participantType: member ? ParticipantType.member : ParticipantType.player,
+      participantId: id,
+      participantName: id,
+      status: status,
+      updatedAt: at,
+    );
+
+    test('who answers as a coach: everyone marked Coach and the owner, not '
+        'other admins, and not a coach who plays', () {
+      bool asks(String uid, {bool setting = true}) => answersAsCoach(
+        roster.firstWhere((x) => x.uid.value == uid),
+        coachesRsvp: setting,
+        players: players,
+        links: links,
+      );
+      expect(asks('pat'), isTrue);
+      expect(asks('lee'), isTrue);
+      // Ann plays: she answers once, on her player's row.
+      expect(asks('ann'), isFalse);
+      // Kit's player isn't on the team yet, so Kit is still asked as a
+      // coach.
+      expect(asks('kit'), isTrue);
+      expect(asks('adi'), isFalse);
+      expect(asks('sam'), isFalse);
+      // An owner un-marked as coach isn't asked.
+      expect(
+        answersAsCoach(
+          m('pat', role: MemberRole.owner).copyWith(coach: false),
+          coachesRsvp: true,
+        ),
+        isFalse,
+      );
+      // Off, nobody is.
+      for (final x in roster) {
+        expect(asks(x.uid.value, setting: false), isFalse);
+      }
+    });
+
+    test('an event lists its coaches apart from its players, in the '
+        "roster's order, and only with the setting on", () {
+      final off = eventParticipants(
+        roster,
+        players,
+        isTeam: true,
+        links: links,
+      );
+      expect(off.main.map((p) => p.id), ['p1', 'p2']);
+      expect(off.coaches, isEmpty);
+      final shown = eventParticipants(
+        roster,
+        players,
+        isTeam: true,
+        links: links,
+        coachesRsvp: true,
+      );
+      expect(shown.main.map((p) => p.id), ['p1', 'p2']);
+      expect(shown.staff, isEmpty);
+      expect(shown.coaches.map((p) => p.id), ['pat', 'lee', 'kit']);
+      expect(
+        shown.coaches.every((p) => p.isCoach && !p.isPlayer && !p.isMe),
+        isTrue,
+      );
+      // A group has no coaches to ask, whatever the field says.
+      final group = eventParticipants(
+        roster,
+        const [],
+        isTeam: false,
+        coachesRsvp: true,
+      );
+      expect(group.coaches, isEmpty);
+      expect(group.staff, hasLength(roster.length));
+      expect(group.staff.any((p) => p.isCoach), isFalse);
+    });
+
+    test('a coach answers for themselves after their players; a coach who '
+        'plays only on their own row', () {
+      List<Participant> mine(String uid, {bool setting = true}) =>
+          participantsFor(
+            me: roster.firstWhere((x) => x.uid.value == uid),
+            isTeam: true,
+            players: players,
+            links: links,
+            coachesRsvp: setting,
+          );
+      // A coach with no player: just themselves.
+      expect(mine('pat').map((p) => (p.id, p.isCoach)), [('pat', true)]);
+      // A parent who coaches: their player, then themselves.
+      expect(mine('lee').map((p) => (p.id, p.isCoach)), [
+        ('p1', false),
+        ('lee', true),
+      ]);
+      // A coach who plays: their own player's row, and nothing more.
+      expect(mine('ann').map((p) => (p.id, p.isMe, p.isCoach)), [
+        ('p2', true, false),
+      ]);
+      // Someone waiting to be a player has no player row yet.
+      expect(mine('kit').map((p) => (p.id, p.isCoach)), [('kit', true)]);
+      // An admin who isn't a coach, and a parent: as before.
+      expect(mine('adi'), isEmpty);
+      expect(mine('sam').map((p) => p.id), ['p1']);
+      // Off: nobody has a row of their own.
+      expect(mine('pat', setting: false), isEmpty);
+      expect(mine('lee', setting: false).map((p) => p.id), ['p1']);
+      // In a group everyone answers for themselves, and not as a coach.
+      final self = participantsFor(
+        me: roster.first,
+        isTeam: false,
+        coachesRsvp: true,
+      );
+      expect(self.single.id, 'pat');
+      expect(self.single.isCoach, isFalse);
+    });
+
+    test("a member's own answer on a team counts only with the setting on, "
+        'and only from since it was first turned on', () {
+      final before = on.subtract(const Duration(days: 40));
+      final all = [
+        answer('p1', member: false, at: before),
+        answer('pat', at: on.add(const Duration(hours: 1))),
+        // From before RSVPs were players only: stays hidden.
+        answer('lee', at: before),
+        // Still on its way to the server: no time yet.
+        answer('kit'),
+        // Given the moment it was turned on.
+        answer('sam', at: on),
+      ];
+      List<String> ids(List<Rsvp> rsvps) => [
+        for (final r in rsvps) r.participantId,
+      ];
+      expect(
+        ids(countedAnswers(all, isTeam: true, coachesRsvp: false, since: on)),
+        ['p1'],
+      );
+      expect(
+        ids(countedAnswers(all, isTeam: true, coachesRsvp: true, since: on)),
+        ['p1', 'pat', 'kit', 'sam'],
+      );
+      // On with no time kept (the write hasn't come back): every one.
+      expect(ids(countedAnswers(all, isTeam: true, coachesRsvp: true)), [
+        'p1',
+        'pat',
+        'lee',
+        'kit',
+        'sam',
+      ]);
+      // A group's answers are everyone's, as they were.
+      expect(
+        countedAnswers(all, isTeam: false, coachesRsvp: false),
+        hasLength(all.length),
+      );
+      // For a team as it is.
+      const team = Group(
+        id: GroupId('a'),
+        name: 'Thunder',
+        sport: Sport.soccer,
+        memberCount: 6,
+      );
+      expect(ids(countedAnswersOn(team, all)), ['p1']);
+      expect(team.asksCoaches, isFalse);
+      final asking = team.copyWith(coachesRsvp: true, coachesRsvpSince: on);
+      expect(asking.asksCoaches, isTrue);
+      expect(ids(countedAnswersOn(asking, all)), ['p1', 'pat', 'kit', 'sam']);
+      // Turned off again: hidden, with the time kept for when it's back.
+      final hidden = asking.copyWith(coachesRsvp: false);
+      expect(ids(countedAnswersOn(hidden, all)), ['p1']);
+      // A group never asks its coaches.
+      final basic = asking.copyWith(kind: GroupKind.group);
+      expect(basic.asksCoaches, isFalse);
+      expect(countedAnswersOn(basic, all), hasLength(all.length));
+    });
+
+    test("a coach's note shows as their answer does", () {
+      RsvpNote note(String id, {bool member = true, DateTime? at}) => RsvpNote(
+        eventId: const EventId('e1'),
+        groupId: const GroupId('a'),
+        participantType: member
+            ? ParticipantType.member
+            : ParticipantType.player,
+        participantId: id,
+        note: 'Out of town',
+        updatedAt: at,
+      );
+      final notes = [
+        note('p1', member: false),
+        note('pat', at: on.add(const Duration(minutes: 5))),
+        note('lee', at: on.subtract(const Duration(days: 40))),
+        note('kit'),
+        // Not a coach who's asked.
+        note('sam', at: on.add(const Duration(minutes: 5))),
+      ];
+      List<String> ids(List<RsvpNote> all) => [
+        for (final n in all) n.participantId,
+      ];
+      const asked = {'pat', 'lee', 'kit'};
+      expect(ids(countedNotes(notes, isTeam: true)), ['p1']);
+      expect(
+        ids(countedNotes(notes, isTeam: true, coaches: asked, since: on)),
+        ['p1', 'pat', 'kit'],
+      );
+      expect(ids(countedNotes(notes, isTeam: true, coaches: asked)), [
+        'p1',
+        'pat',
+        'lee',
+        'kit',
+      ]);
+      expect(countedNotes(notes, isTeam: false), hasLength(notes.length));
+    });
+
+    test("who hasn't answered counts the coaches apart (SCHED-8)", () {
+      final rsvps = [answer('p1', member: false), answer('lee')];
+      expect(
+        unansweredOf(
+          rsvps,
+          roster,
+          players,
+          isTeam: true,
+          links: links,
+          coachesRsvp: true,
+        ),
+        // Ann L hasn't; Pat and Kit haven't; two players and three coaches.
+        (open: 1, coaches: 2, total: 5),
+      );
+      // Off: the players, as before.
+      expect(unansweredOf(rsvps, roster, players, isTeam: true, links: links), (
+        open: 1,
+        coaches: 0,
+        total: 2,
+      ));
+      // A team with no players yet still asks its coaches.
+      expect(
+        unansweredOf(
+          const [],
+          roster,
+          const [],
+          isTeam: true,
+          coachesRsvp: true,
+        ),
+        // With no players, Ann and Kit are asked as coaches too.
+        (open: 0, coaches: 4, total: 4),
+      );
+    });
+
+    test('a coach is asked "Are you coaching?", and with their players on '
+        'one card, about them all', () {
+      final coach = coachParticipant(
+        m('lee').copyWith(displayName: 'Lee Tran'),
+      );
+      const luke = Participant(
+        type: ParticipantType.player,
+        id: 'p1',
+        name: 'Luke Dunphy',
+      );
+      const ann = Participant(
+        type: ParticipantType.player,
+        id: 'p2',
+        name: 'Ann Lee',
+      );
+      expect(coach.isCoach, isTrue);
+      expect(coach.isPlayer, isFalse);
+      expect(coach.name, 'Lee Tran');
+      expect(rsvpHeading(l10n, [coach]), 'Are you coaching?');
+      expect(rsvpHeading(l10n, [luke, coach]), 'Are you and Luke going?');
+      expect(
+        rsvpHeading(l10n, [luke, ann, coach]),
+        'Are you and your players going?',
+      );
+      // On a card's rows the coach is You.
+      expect(cardRsvpLabel(l10n, coach), 'You');
+      expect(cardRsvpLabel(l10n, luke), 'Luke');
+      expect(rsvpRowLabel(l10n, coach, 2), 'You');
+      // The count under the players' on the event's page.
+      expect(l10n.rsvpCoachesGoing(2, 3), '2 of 3 coaches going');
+      expect(l10n.rsvpCoachesGoing(0, 1), '0 of 1 coach going');
+      // Who a reminder would notify.
+      expect(
+        l10n.eventRepostUnansweredBoth(3, 1),
+        "3 players and 1 coach haven't answered",
+      );
+      expect(
+        l10n.eventRepostUnansweredBoth(1, 2),
+        "1 player and 2 coaches haven't answered",
+      );
+      expect(l10n.eventRepostUnansweredCoaches(1), "1 coach hasn't answered");
+      expect(
+        l10n.eventRepostUnansweredCoaches(2),
+        "2 coaches haven't answered",
+      );
     });
   });
 

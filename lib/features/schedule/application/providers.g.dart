@@ -1231,15 +1231,17 @@ final class EventRsvpsFamily extends $Family
 }
 
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
-/// players they're linked to, as the player or a guardian; in a basic
-/// group (TEAM-14), only themselves ([participantsFor]).
+/// players they're linked to, as the player or a guardian, and themselves
+/// when they coach it and its coaches RSVP too (#199); in a basic group
+/// (TEAM-14), only themselves ([participantsFor]).
 
 @ProviderFor(myParticipants)
 final myParticipantsProvider = MyParticipantsFamily._();
 
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
-/// players they're linked to, as the player or a guardian; in a basic
-/// group (TEAM-14), only themselves ([participantsFor]).
+/// players they're linked to, as the player or a guardian, and themselves
+/// when they coach it and its coaches RSVP too (#199); in a basic group
+/// (TEAM-14), only themselves ([participantsFor]).
 
 final class MyParticipantsProvider
     extends
@@ -1250,8 +1252,9 @@ final class MyParticipantsProvider
         >
     with $Provider<List<Participant>> {
   /// The people the signed-in person answers for (PLAYER-6): on a team, the
-  /// players they're linked to, as the player or a guardian; in a basic
-  /// group (TEAM-14), only themselves ([participantsFor]).
+  /// players they're linked to, as the player or a guardian, and themselves
+  /// when they coach it and its coaches RSVP too (#199); in a basic group
+  /// (TEAM-14), only themselves ([participantsFor]).
   MyParticipantsProvider._({
     required MyParticipantsFamily super.from,
     required GroupId super.argument,
@@ -1304,11 +1307,12 @@ final class MyParticipantsProvider
   }
 }
 
-String _$myParticipantsHash() => r'2c195ce432cfa740d6e9b005864b911d00baab9f';
+String _$myParticipantsHash() => r'd4fb64be4f70a1dcf9e5e845f63b62951b3d4d44';
 
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
-/// players they're linked to, as the player or a guardian; in a basic
-/// group (TEAM-14), only themselves ([participantsFor]).
+/// players they're linked to, as the player or a guardian, and themselves
+/// when they coach it and its coaches RSVP too (#199); in a basic group
+/// (TEAM-14), only themselves ([participantsFor]).
 
 final class MyParticipantsFamily extends $Family
     with $FunctionalFamilyOverride<List<Participant>, GroupId> {
@@ -1322,8 +1326,9 @@ final class MyParticipantsFamily extends $Family
       );
 
   /// The people the signed-in person answers for (PLAYER-6): on a team, the
-  /// players they're linked to, as the player or a guardian; in a basic
-  /// group (TEAM-14), only themselves ([participantsFor]).
+  /// players they're linked to, as the player or a guardian, and themselves
+  /// when they coach it and its coaches RSVP too (#199); in a basic group
+  /// (TEAM-14), only themselves ([participantsFor]).
 
   MyParticipantsProvider call(GroupId groupId) =>
       MyParticipantsProvider._(argument: groupId, from: this);
@@ -1500,7 +1505,7 @@ final class MyRsvpsProvider
   }
 }
 
-String _$myRsvpsHash() => r'0c42fd3f9cc548678f3ad166edf22c416ea91671';
+String _$myRsvpsHash() => r'151daa91fa80c687c46226be3902a82902edc0cd';
 
 /// My answers (and my players') on a team's events starting in
 /// [from, until), by event ID then participant ID (ARCH §6.2 "My RSVPs").
@@ -1531,6 +1536,102 @@ final class MyRsvpsFamily extends $Family
 
   @override
   String toString() => r'myRsvpsProvider';
+}
+
+/// The coaches who answer for themselves on [groupId]'s events (#199), by
+/// uid ([answersAsCoach]): nobody unless it's a team that turned Coaches
+/// RSVP too on, and then the roster is read only where this is watched.
+
+@ProviderFor(coachesWhoAnswer)
+final coachesWhoAnswerProvider = CoachesWhoAnswerFamily._();
+
+/// The coaches who answer for themselves on [groupId]'s events (#199), by
+/// uid ([answersAsCoach]): nobody unless it's a team that turned Coaches
+/// RSVP too on, and then the roster is read only where this is watched.
+
+final class CoachesWhoAnswerProvider
+    extends $FunctionalProvider<Set<String>, Set<String>, Set<String>>
+    with $Provider<Set<String>> {
+  /// The coaches who answer for themselves on [groupId]'s events (#199), by
+  /// uid ([answersAsCoach]): nobody unless it's a team that turned Coaches
+  /// RSVP too on, and then the roster is read only where this is watched.
+  CoachesWhoAnswerProvider._({
+    required CoachesWhoAnswerFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'coachesWhoAnswerProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$coachesWhoAnswerHash();
+
+  @override
+  String toString() {
+    return r'coachesWhoAnswerProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<Set<String>> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  Set<String> create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return coachesWhoAnswer(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Set<String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Set<String>>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CoachesWhoAnswerProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$coachesWhoAnswerHash() => r'd4a9cd6258b0c0eaa8987f5819d3e72d3ee08401';
+
+/// The coaches who answer for themselves on [groupId]'s events (#199), by
+/// uid ([answersAsCoach]): nobody unless it's a team that turned Coaches
+/// RSVP too on, and then the roster is read only where this is watched.
+
+final class CoachesWhoAnswerFamily extends $Family
+    with $FunctionalFamilyOverride<Set<String>, GroupId> {
+  CoachesWhoAnswerFamily._()
+    : super(
+        retry: null,
+        name: r'coachesWhoAnswerProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The coaches who answer for themselves on [groupId]'s events (#199), by
+  /// uid ([answersAsCoach]): nobody unless it's a team that turned Coaches
+  /// RSVP too on, and then the roster is read only where this is watched.
+
+  CoachesWhoAnswerProvider call(GroupId groupId) =>
+      CoachesWhoAnswerProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'coachesWhoAnswerProvider';
 }
 
 /// Whether I read every note on [groupId]'s answers (#198), as the rules
@@ -1631,14 +1732,16 @@ final class ReadsAllRsvpNotesFamily extends $Family
 
 /// The notes I may read on an event's answers, live, by participant ID
 /// (#198, SCHED-4): every one for the team's admins and coaches, else my
-/// own and my players'.
+/// own and my players'. Only the ones on answers that count
+/// ([countedNotes]).
 
 @ProviderFor(eventRsvpNotes)
 final eventRsvpNotesProvider = EventRsvpNotesFamily._();
 
 /// The notes I may read on an event's answers, live, by participant ID
 /// (#198, SCHED-4): every one for the team's admins and coaches, else my
-/// own and my players'.
+/// own and my players'. Only the ones on answers that count
+/// ([countedNotes]).
 
 final class EventRsvpNotesProvider
     extends
@@ -1652,7 +1755,8 @@ final class EventRsvpNotesProvider
         $StreamProvider<Map<String, RsvpNote>> {
   /// The notes I may read on an event's answers, live, by participant ID
   /// (#198, SCHED-4): every one for the team's admins and coaches, else my
-  /// own and my players'.
+  /// own and my players'. Only the ones on answers that count
+  /// ([countedNotes]).
   EventRsvpNotesProvider._({
     required EventRsvpNotesFamily super.from,
     required (GroupId, EventId) super.argument,
@@ -1697,11 +1801,12 @@ final class EventRsvpNotesProvider
   }
 }
 
-String _$eventRsvpNotesHash() => r'5ccb2b606a33a588a57d8294bdc72f5061eb36d6';
+String _$eventRsvpNotesHash() => r'a24075b9d9f9b55ad47032b72d0a9156af9dd374';
 
 /// The notes I may read on an event's answers, live, by participant ID
 /// (#198, SCHED-4): every one for the team's admins and coaches, else my
-/// own and my players'.
+/// own and my players'. Only the ones on answers that count
+/// ([countedNotes]).
 
 final class EventRsvpNotesFamily extends $Family
     with
@@ -1720,7 +1825,8 @@ final class EventRsvpNotesFamily extends $Family
 
   /// The notes I may read on an event's answers, live, by participant ID
   /// (#198, SCHED-4): every one for the team's admins and coaches, else my
-  /// own and my players'.
+  /// own and my players'. Only the ones on answers that count
+  /// ([countedNotes]).
 
   EventRsvpNotesProvider call(GroupId groupId, EventId eventId) =>
       EventRsvpNotesProvider._(argument: (groupId, eventId), from: this);
@@ -1730,13 +1836,15 @@ final class EventRsvpNotesFamily extends $Family
 }
 
 /// How many notes I may read on each of a team's events starting in
-/// [from, until), by event ID, for the schedule's cards (#198).
+/// [from, until), by event ID, for the schedule's cards (#198): the ones
+/// the event's page shows ([countedNotes]).
 
 @ProviderFor(rsvpNoteCounts)
 final rsvpNoteCountsProvider = RsvpNoteCountsFamily._();
 
 /// How many notes I may read on each of a team's events starting in
-/// [from, until), by event ID, for the schedule's cards (#198).
+/// [from, until), by event ID, for the schedule's cards (#198): the ones
+/// the event's page shows ([countedNotes]).
 
 final class RsvpNoteCountsProvider
     extends
@@ -1747,7 +1855,8 @@ final class RsvpNoteCountsProvider
         >
     with $FutureModifier<Map<String, int>>, $StreamProvider<Map<String, int>> {
   /// How many notes I may read on each of a team's events starting in
-  /// [from, until), by event ID, for the schedule's cards (#198).
+  /// [from, until), by event ID, for the schedule's cards (#198): the ones
+  /// the event's page shows ([countedNotes]).
   RsvpNoteCountsProvider._({
     required RsvpNoteCountsFamily super.from,
     required (GroupId, {DateTime? from, DateTime? until}) super.argument,
@@ -1798,10 +1907,11 @@ final class RsvpNoteCountsProvider
   }
 }
 
-String _$rsvpNoteCountsHash() => r'28c29551724de87e5bba43b2a70c3fea2915eb01';
+String _$rsvpNoteCountsHash() => r'0a0dc58705c7e3e74d7af0b6a37902e84b4a16d2';
 
 /// How many notes I may read on each of a team's events starting in
-/// [from, until), by event ID, for the schedule's cards (#198).
+/// [from, until), by event ID, for the schedule's cards (#198): the ones
+/// the event's page shows ([countedNotes]).
 
 final class RsvpNoteCountsFamily extends $Family
     with
@@ -1819,7 +1929,8 @@ final class RsvpNoteCountsFamily extends $Family
       );
 
   /// How many notes I may read on each of a team's events starting in
-  /// [from, until), by event ID, for the schedule's cards (#198).
+  /// [from, until), by event ID, for the schedule's cards (#198): the ones
+  /// the event's page shows ([countedNotes]).
 
   RsvpNoteCountsProvider call(
     GroupId groupId, {

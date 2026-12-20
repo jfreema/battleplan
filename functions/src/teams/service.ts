@@ -464,6 +464,8 @@ export interface GroupEdit {
   hidePastReminders?: boolean;
   /** How close to an event's start a player's Can't go tells the coaches and admins (#197), in hours; 0 is any time. */
   notGoingAlertHours?: number;
+  /** Coaches RSVP too turned on or off (#199), on a team. */
+  coachesRsvp?: boolean;
   photoPath?: string | null;
   backgroundPath?: string | null;
 }
@@ -499,12 +501,18 @@ export async function updateGroupProfile(
       'ledgerEnabled',
       'hidePastReminders',
       'notGoingAlertHours',
+      'coachesRsvp',
     ] as const) {
       if (edit[key] !== undefined) after[key] = edit[key];
     }
     // A basic group has no sport (TEAM-14).
     if (group.get('kind') === 'group' && after.sport !== undefined && after.sport !== group.get('sport')) {
       throw new HttpsError('failed-precondition', 'no-sport');
+    }
+    // Only a team's coaches are asked (#199), as the rules have it: in a
+    // basic group everyone already answers for themselves.
+    if (after.coachesRsvp !== undefined && (group.get('kind') ?? 'team') !== 'team') {
+      throw new HttpsError('failed-precondition', 'not-a-team');
     }
     if (edit.settings) {
       after.settings = { ...((group.get('settings') as Record<string, unknown> | undefined) ?? {}), ...edit.settings };
@@ -520,6 +528,11 @@ export async function updateGroupProfile(
     tx.update(ref, {
       ...after,
       ...(edit.name !== undefined ? { nameLower: edit.name.toLowerCase() } : {}),
+      // The first time Coaches RSVP too is turned on, when (#199): a
+      // coach's answer counts from then, through off and on again.
+      ...(after.coachesRsvp === true && group.get('coachesRsvpSince') == null
+        ? { coachesRsvpSince: FieldValue.serverTimestamp() }
+        : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { before, after };

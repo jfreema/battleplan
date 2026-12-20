@@ -240,6 +240,34 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setCoachesRsvp(GroupId id, {required bool on}) async {
+    final ref = _db.collection(Collections.groups).doc(id.value);
+    try {
+      // Top-level too, for the same reason (#199). The first time it's
+      // turned on, the time goes with it (coachesRsvpSince), which the
+      // rules let be set once: a coach's answer counts from then on, and
+      // turning it off and on again keeps the answers given in between.
+      // Read in the same transaction, so two admins turning it on at once
+      // don't both try to set it.
+      await _db.runTransaction<void>((tx) async {
+        final since = (await tx.get(ref)).data()?['coachesRsvpSince'];
+        tx.update(ref, {
+          'coachesRsvp': on,
+          if (on && since == null)
+            'coachesRsvpSince': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        'unavailable' => Offline(e.code),
+        _ => UnknownFailure(e.code),
+      };
+    }
+  }
+
+  @override
   Future<void> setNotGoingAlertHours(GroupId id, int hours) async {
     try {
       // Top-level too, for the same reason (#197). The server reads it as
@@ -856,6 +884,10 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
       final num h when notGoingAlertHourChoices.contains(h) => h.toInt(),
       _ => Limits.notGoingAlertHoursDefault,
     },
+    // Missing, or anything but true, is off, as the server and the rules
+    // read it (#199).
+    coachesRsvp: d['coachesRsvp'] == true,
+    coachesRsvpSince: _date(d['coachesRsvpSince']),
     lastHiddenAt: _date(d['lastHiddenAt']),
   );
 }

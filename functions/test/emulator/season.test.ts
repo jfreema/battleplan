@@ -331,6 +331,28 @@ describe('starting a new season (TEAM-16)', () => {
     expect((await byTeam(Collections.playerGuardians, groupId)).map((l) => l.get('uid')).sort()).toEqual(['gia', 'lee']);
   });
 
+  it('carries Coaches RSVP too when the old team has it on, on from the new season\'s first day (#199)', async () => {
+    // Off, or never set: the new season starts without it, and without a time.
+    const plain = (await groups().doc((await start()).groupId).get()).data()!;
+    expect(plain).not.toHaveProperty('coachesRsvp');
+    expect(plain).not.toHaveProperty('coachesRsvpSince');
+    const longAgo = Timestamp.fromMillis(Date.now() - 90 * 86_400_000);
+    // Each start archives the old team; it's opened again for the next.
+    await groups().doc('fall').update({ archivedAt: null, status: 'active', coachesRsvp: false, coachesRsvpSince: longAgo });
+    const off = (await groups().doc((await start({ name: 'Thunder Summer' })).groupId).get()).data()!;
+    expect(off).not.toHaveProperty('coachesRsvp');
+    expect(off).not.toHaveProperty('coachesRsvpSince');
+    // On: copied, with its own time, since its events are new.
+    await groups().doc('fall').update({ archivedAt: null, status: 'active', coachesRsvp: true });
+    const before = Date.now();
+    const made = (await groups().doc((await start({ name: 'Thunder Winter' })).groupId).get()).data()!;
+    expect(made.coachesRsvp).toBe(true);
+    expect(made.coachesRsvpSince).toBeInstanceOf(Timestamp);
+    expect((made.coachesRsvpSince as Timestamp).toMillis()).toBeGreaterThanOrEqual(before - 5000);
+    // The old team keeps its own.
+    expect(((await groups().doc('fall').get()).get('coachesRsvpSince') as Timestamp).toMillis()).toBe(longAgo.toMillis());
+  });
+
   it('a group brings no players or plays, even when asked (TEAM-14)', async () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),
@@ -349,6 +371,9 @@ describe('starting a new season (TEAM-16)', () => {
     expect(made).not.toHaveProperty('ledgerEnabled');
     expect(made).not.toHaveProperty('hidePastReminders');
     expect(made).not.toHaveProperty('notGoingAlertHours');
+    // Nor Coaches RSVP too, which a group never has (#199).
+    expect(made).not.toHaveProperty('coachesRsvp');
+    expect(made).not.toHaveProperty('coachesRsvpSince');
     expect(await byTeam(Collections.players, groupId)).toHaveLength(0);
     expect(await byTeam(Collections.plays, groupId)).toHaveLength(0);
     // Its parents are just members.

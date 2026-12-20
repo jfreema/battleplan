@@ -254,6 +254,8 @@ export async function copyTeamForSeason(
       ...(typeof old.hidePastReminders === 'boolean' ? { hidePastReminders: old.hidePastReminders } : {}),
       // How close to an event a player's Can't go tells the coaches, as the admins picked it (#197), if they did.
       ...(typeof old.notGoingAlertHours === 'number' ? { notGoingAlertHours: old.notGoingAlertHours } : {}),
+      // Coaches RSVP too, when the old team has it on (#199): on from the new season's first day.
+      ...(old.coachesRsvp === true ? { coachesRsvp: true, coachesRsvpSince: FieldValue.serverTimestamp() } : {}),
       memberCount: uids.size,
       playerCount: comingPlayers.length,
       lastMessageAt: null,

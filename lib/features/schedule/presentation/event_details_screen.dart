@@ -323,6 +323,7 @@ Future<void> _repostToChat(
     audience = await _askReminderAudience(
       context,
       unanswered: tally?.open,
+      coaches: tally?.coaches ?? 0,
       isTeam: group.hasPlayers,
     );
   } else {
@@ -357,8 +358,13 @@ Future<void> _repostToChat(
 }
 
 /// Who can answer [event] and how many haven't ([unansweredOf]), once its
-/// answers, roster, and players are in; null before.
-({int open, int total})? _unanswered(WidgetRef ref, Event event, Group group) {
+/// answers, roster, and players are in; null before. On a team whose
+/// coaches RSVP too (#199), the coaches with no answer are counted apart.
+({int open, int coaches, int total})? _unanswered(
+  WidgetRef ref,
+  Event event,
+  Group group,
+) {
   final isTeam = group.hasPlayers;
   final rsvps = ref.read(eventRsvpsProvider(group.id, event.id)).value;
   final roster = ref.read(rosterProvider(group.id)).value;
@@ -366,21 +372,33 @@ Future<void> _repostToChat(
       ? ref.read(playersProvider(group.id)).value
       : const <Player>[];
   if (rsvps == null || roster == null || players == null) return null;
-  return unansweredOf(rsvps, roster, players, isTeam: isTeam);
+  return unansweredOf(
+    countedAnswersOn(group, rsvps),
+    roster,
+    players,
+    isTeam: isTeam,
+    links: group.asksCoaches
+        ? ref.read(guardianLinksProvider(group.id)).value ?? const []
+        : const [],
+    coachesRsvp: group.asksCoaches,
+  );
 }
 
 /// Who a reminder posted in the chat notifies (SCHED-8, #161): "Only
 /// people who haven't RSVP'd", picked first, under it how many
 /// [unanswered] there are (players on a team, [isTeam], people in a
-/// group), or "Everyone except Can't go". With everyone answered, the
-/// first is off and the second picked. Null when canceled.
+/// group), or "Everyone except Can't go". On a team whose coaches RSVP
+/// too (#199), the [coaches] with no answer are among them and are said
+/// too: "3 players and 1 coach haven't answered". With everyone answered,
+/// the first is off and the second picked. Null when canceled.
 Future<ReminderAudience?> _askReminderAudience(
   BuildContext context, {
   required int? unanswered,
   required bool isTeam,
+  int coaches = 0,
 }) {
   final l10n = AppLocalizations.of(context);
-  final allAnswered = unanswered == 0;
+  final allAnswered = unanswered == 0 && coaches == 0;
   var audience = allAnswered
       ? ReminderAudience.everyone
       : ReminderAudience.unanswered;
@@ -408,7 +426,13 @@ Future<ReminderAudience?> _askReminderAudience(
                       title: Text(l10n.eventRepostUnanswered),
                       subtitle: switch (unanswered) {
                         null => null,
-                        0 => Text(l10n.eventRepostAllAnswered),
+                        0 when coaches == 0 => Text(
+                          l10n.eventRepostAllAnswered,
+                        ),
+                        0 => Text(l10n.eventRepostUnansweredCoaches(coaches)),
+                        final n when coaches > 0 => Text(
+                          l10n.eventRepostUnansweredBoth(n, coaches),
+                        ),
                         final n when isTeam => Text(
                           l10n.eventRepostUnansweredPlayers(n),
                         ),
@@ -1118,11 +1142,16 @@ class _RsvpSection extends ConsumerWidget {
 
     final now = DateTime.now();
     final zone = ref.watch(viewerTimeZoneProvider).value ?? event.timeZone;
-    final rsvps =
-        ref.watch(eventRsvpsProvider(group.id, event.id)).value ?? const [];
+    // The answers that count: on a team, the players', and its coaches'
+    // own once it turns Coaches RSVP too on (#199, [countedAnswers]).
+    final rsvps = countedAnswersOn(
+      group,
+      ref.watch(eventRsvpsProvider(group.id, event.id)).value ?? const [],
+    );
     final roster = ref.watch(rosterProvider(group.id)).value ?? const [];
-    // On a team only players have answers; in a group, which has no
-    // players, everyone answers for themselves (PLAYER-6, TEAM-14).
+    // On a team players have answers, and its coaches when they RSVP too;
+    // in a group, which has no players, everyone answers for themselves
+    // (PLAYER-6, TEAM-14).
     final isTeam = group.hasPlayers;
     final playersAsync = isTeam ? ref.watch(playersProvider(group.id)) : null;
     final linksAsync = isTeam
@@ -1147,8 +1176,24 @@ class _RsvpSection extends ConsumerWidget {
         (me?.isAdmin ?? false) ||
         (ref.watch(authUserProvider).value?.isSuperAdmin ?? false);
     final allowMaybe = group.settings.allowMaybe;
-    final everyone = eventParticipants(roster, players, isTeam: isTeam);
+    final everyone = eventParticipants(
+      roster,
+      players,
+      isTeam: isTeam,
+      links: links,
+      coachesRsvp: group.asksCoaches,
+    );
     final activePlayers = everyone.main.length;
+    // The coaches who answer for themselves (#199), counted and listed
+    // apart from the players.
+    final coaches = everyone.coaches;
+    // Who I answer for: my players, each on a row, and me as a coach, asked
+    // on my own ("Are you coaching?").
+    final myPlayers = [
+      for (final p in mine)
+        if (!p.isCoach) p,
+    ];
+    final meAsCoach = mine.where((p) => p.isCoach).firstOrNull;
     // Someone on a team with nobody to answer for, as every "Who are you
     // here for?" prompt tests it ([myPlayerPickProvider]): told who they're
     // waiting on, or, on a team with players, given the next step
@@ -1160,9 +1205,13 @@ class _RsvpSection extends ConsumerWidget {
     final pointToWho = pick.unlinked && activePlayers > 0 && !event.isCanceled;
     // A team with no players takes no answers yet: its admins are told how
     // to start (PLAYER-6). Others, and everyone on an archived team, see no
-    // section, unless their claim waits (spec 6.3).
+    // section, unless their claim waits (spec 6.3) or its coaches answer
+    // for themselves (#199).
     final noPlayers = isTeam && activePlayers == 0;
-    if (noPlayers && !waiting && (!isAdmin || group.isArchived)) {
+    if (noPlayers &&
+        coaches.isEmpty &&
+        !waiting &&
+        (!isAdmin || group.isArchived)) {
       return const SizedBox.shrink();
     }
     final addPlayers =
@@ -1173,7 +1222,7 @@ class _RsvpSection extends ConsumerWidget {
         isAdmin &&
         event.takesRsvps &&
         !group.isArchived &&
-        (!isTeam || activePlayers > 0);
+        (!isTeam || activePlayers > 0 || coaches.isNotEmpty);
     VoidCallback? setFor(Participant p) => canSet
         ? () => unawaited(_setRsvpFor(context, ref, event, group, p))
         : null;
@@ -1194,6 +1243,19 @@ class _RsvpSection extends ConsumerWidget {
       final s = answerOf(rsvps, p.id)?.status;
       tally[s] = (tally[s] ?? 0) + 1;
     }
+    final coachesGoing = coaches
+        .where((p) => answerOf(rsvps, p.id)?.status == RsvpStatus.going)
+        .length;
+    // The notes I may read (#198): everyone's for admins and coaches, my
+    // own people's for the rest.
+    final notes =
+        ref.watch(eventRsvpNotesProvider(group.id, event.id)).value ??
+        const <String, RsvpNote>{};
+    final countLine = theme.textTheme.bodyMedium?.copyWith(
+      fontSize: 14,
+      height: 19 / 14,
+      color: c.textMutedOnPage,
+    );
     final asking = !event.isCanceled && mine.isNotEmpty;
     // Nothing would sit under the heading, like for an admin who answers
     // for nobody (spec 6.3): no section, and Who's going comes first.
@@ -1205,23 +1267,31 @@ class _RsvpSection extends ConsumerWidget {
         !event.isCanceled &&
         event.rsvpDeadline == null;
 
+    // A question over answer buttons: 14 above it (SPEC §7.3).
+    Widget question(String text) => Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 10),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontSize: 23,
+            height: 28 / 23,
+          ),
+        ),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Only when there's a section. My players are asked about first;
+        // a coach with none is asked "Are you coaching?" here.
         if (!bare)
-          Padding(
-            // 14 above the heading (SPEC §7.3), only when there's a section.
-            padding: const EdgeInsets.only(top: 14, bottom: 10),
-            child: Semantics(
-              header: true,
-              child: Text(
-                asking ? rsvpHeading(l10n, mine) : l10n.eventRsvpTitle,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 23,
-                  height: 28 / 23,
-                ),
-              ),
-            ),
+          question(
+            asking
+                ? rsvpHeading(l10n, myPlayers.isEmpty ? mine : myPlayers)
+                : l10n.eventRsvpTitle,
           ),
         if (addPlayers)
           padded(
@@ -1251,7 +1321,13 @@ class _RsvpSection extends ConsumerWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: Space.sm,
               children: [
-                Text(l10n.rsvpPlayersOnly, style: muted),
+                Text(
+                  // Coaches have their own where the team asks them (#199).
+                  group.asksCoaches
+                      ? l10n.rsvpPlayersAndCoachesOnly
+                      : l10n.rsvpPlayersOnly,
+                  style: muted,
+                ),
                 TextButton(
                   onPressed: () => openPlayerPick(context, group.id),
                   child: Text(l10n.whoAreYouHereFor),
@@ -1292,20 +1368,34 @@ class _RsvpSection extends ConsumerWidget {
         // Canceled events take no answers (SCHED-7). Each player I answer
         // for has their own row, with no all-players shortcut (PLAYER-11).
         if (!event.isCanceled)
-          for (final p in mine)
+          for (final p in myPlayers)
             padded(
               RsvpButtons(
                 event: event,
                 participant: p,
                 answer: answerOf(rsvps, p.id),
                 // One person is named by the heading ("Is Noah going?").
-                label: mine.length > 1
-                    ? rsvpRowLabel(l10n, p, mine.length)
+                label: myPlayers.length > 1
+                    ? rsvpRowLabel(l10n, p, myPlayers.length)
                     : null,
                 enabled: open,
                 allowMaybe: allowMaybe,
               ),
             ),
+        // A coach's own answer (#199), asked apart from their players':
+        // "Is Luke going?", then "Are you coaching?".
+        if (meAsCoach case final p? when !event.isCanceled) ...[
+          if (myPlayers.isNotEmpty) question(l10n.eventAreYouCoaching),
+          padded(
+            RsvpButtons(
+              event: event,
+              participant: p,
+              answer: answerOf(rsvps, p.id),
+              enabled: open,
+              allowMaybe: allowMaybe,
+            ),
+          ),
+        ],
         // Who's going: the counts, then the people by answer; nothing on a
         // team with no players yet.
         if (counted.isNotEmpty) ...[
@@ -1421,22 +1511,20 @@ class _RsvpSection extends ConsumerWidget {
                     tally[RsvpStatus.going] ?? 0,
                     group.memberCount,
                   ),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
-              height: 19 / 14,
-              color: c.textMutedOnPage,
-            ),
+            style: countLine,
           ),
+          // The coaches, counted apart (#199): "2 of 3 coaches going".
+          if (coaches.isNotEmpty)
+            Text(
+              l10n.rsvpCoachesGoing(coachesGoing, coaches.length),
+              style: countLine,
+            ),
         ],
         // The tiles say the counts; the groups below say who.
         _AttendeeGroups(
           people: counted,
           rsvps: rsvps,
-          // The notes I may read (#198): everyone's for admins and
-          // coaches, my own people's for the rest.
-          notes:
-              ref.watch(eventRsvpNotesProvider(group.id, event.id)).value ??
-              const {},
+          notes: notes,
           allowMaybe: allowMaybe,
           nameOf: nameOf,
           selfOf: selfOf,
@@ -1447,6 +1535,30 @@ class _RsvpSection extends ConsumerWidget {
           },
           onTap: setFor,
         ),
+        // The coaches who answer for themselves (#199), each with their
+        // answer, under the players and apart from them.
+        if (coaches.isNotEmpty)
+          _CoachList(
+            coaches: coaches,
+            rsvps: rsvps,
+            notes: notes,
+            // With no players above it, their count sits here.
+            going: counted.isEmpty ? coachesGoing : null,
+            nameOf: nameOf,
+            colorOf: (p) => memberOf(p.id)?.avatarColor,
+            onTap: setFor,
+            onSetForSomeone: canSet
+                ? () => unawaited(
+                    _setRsvpForSomeone(
+                      context,
+                      ref,
+                      event,
+                      group,
+                      coaches: true,
+                    ),
+                  )
+                : null,
+          ),
       ],
     );
   }
@@ -1998,6 +2110,112 @@ class _AttendeeGroups extends StatelessWidget {
   }
 }
 
+/// The coaches who answer for themselves on a team's event (#199, SCHED-4),
+/// under the players and apart from them: a COACHES label, then a row for
+/// each coach with their answer's mark, or "No reply". Admins tap a row to
+/// set that coach's answer, or RSVP for a coach beside the label to pick
+/// one, as RSVP for a player sits beside Who's going.
+class _CoachList extends StatelessWidget {
+  const new({
+    required this.coaches,
+    required this.rsvps,
+    required this.notes,
+    required this.nameOf,
+    required this.colorOf,
+    this.going,
+    this.onTap,
+    this.onSetForSomeone,
+  });
+
+  final List<Participant> coaches;
+  final List<Rsvp> rsvps;
+
+  /// The notes on their answers I may read, by participant ID (#198).
+  final Map<String, RsvpNote> notes;
+  final String Function(String uid) nameOf;
+
+  /// A coach's picked icon color, if any.
+  final AvatarColor? Function(Participant) colorOf;
+
+  /// How many are going, said under the label where no players' count is
+  /// above to say it ("1 of 2 coaches going"); null where one is.
+  final int? going;
+
+  /// Admins: what tapping a coach does (set their answer), or null.
+  final VoidCallback? Function(Participant)? onTap;
+
+  /// Admins: RSVP for a coach, or null when they can't.
+  final VoidCallback? onSetForSomeone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = GumdropColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            top: onSetForSomeone == null ? 14 : 6,
+            bottom: onSetForSomeone == null ? 6 : 0,
+          ),
+          // Side by side while both fit; with large text or a small phone
+          // the button goes under the label (#74).
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _GroupLabel(
+                text: l10n.rosterCoaches,
+                // The quiet color of "No reply": it names who, not an answer.
+                color: c.roles.palette.text == c.ink
+                    ? CampPalette.titleFill
+                    : c.roles.palette.text,
+                tight: true,
+              ),
+              if (onSetForSomeone != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: onSetForSomeone,
+                  icon: const Icon(AppIcons.roster, size: 20),
+                  label: Text(l10n.eventRsvpForCoach),
+                ),
+            ],
+          ),
+        ),
+        if (going case final n?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              l10n.rsvpCoachesGoing(n, coaches.length),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 14,
+                height: 19 / 14,
+                color: c.textMutedOnPage,
+              ),
+            ),
+          ),
+        for (final (i, p) in coaches.indexed)
+          _AttendeeRow(
+            participant: p,
+            rsvp: answerOf(rsvps, p.id),
+            note: notes[p.id]?.note ?? '',
+            color: colorOf(p),
+            answeredBy: switch (answerOf(rsvps, p.id)) {
+              // An admin answered for them ("Answered by Dana K.").
+              final r? when r.respondedBy.isNotEmpty && r.respondedBy != p.id =>
+                l10n.eventAnsweredBy(nameOf(r.respondedBy)),
+              _ => null,
+            },
+            noReply: l10n.rsvpNoReply,
+            onTap: onTap?.call(p),
+            index: i,
+          ),
+      ],
+    );
+  }
+}
+
 /// One person on the event (SPEC §7.3): their icon, name and number, their
 /// note on a small line of its own when I may read it (#198), who
 /// answered, and the answer's mark on the right. Admins tap it to set the
@@ -2010,6 +2228,7 @@ class _AttendeeRow extends StatelessWidget {
     required this.answeredBy,
     required this.onTap,
     this.color,
+    this.noReply,
     this.index = 0,
   });
 
@@ -2023,6 +2242,11 @@ class _AttendeeRow extends StatelessWidget {
   final String note;
   final String? answeredBy;
   final VoidCallback? onTap;
+
+  /// "No reply", said where the answer's mark would be, in a list that
+  /// isn't grouped by answer (the coaches', #199); null in one that is,
+  /// whose label already says it.
+  final String? noReply;
 
   /// Their picked icon color; null keeps the one picked from their ID.
   final AvatarColor? color;
@@ -2127,6 +2351,15 @@ class _AttendeeRow extends StatelessWidget {
                     ),
                   ),
                 ),
+              ] else if (noReply case final text?) ...[
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(
+                    text,
+                    style: body(14, AppFonts.reading, c.textMutedOnPage),
+                  ),
+                ),
               ],
             ],
           ),
@@ -2140,10 +2373,14 @@ class _AttendeeRow extends StatelessWidget {
 /// plain face's small capitals (Team Shirt, #104) in [color] on an ink
 /// block with corners of 8 (#98), with a dot in [color], turned -1.2°.
 class _GroupLabel extends StatelessWidget {
-  const new({required this.text, required this.color});
+  const new({required this.text, required this.color, this.tight = false});
 
   final String text;
   final Color color;
+
+  /// Only as wide as its block, for a row it shares with a button (the
+  /// coaches', #199); else it takes the row, with the block at its start.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -2153,6 +2390,7 @@ class _GroupLabel extends StatelessWidget {
       header: true,
       child: Align(
         alignment: AlignmentDirectional.centerStart,
+        widthFactor: tight ? 1 : null,
         child: Transform.rotate(
           angle: -1.2 * 3.141592653589793 / 180,
           child: Container(
@@ -2211,34 +2449,50 @@ class _BallChainPainter extends CustomPainter {
   bool shouldRepaint(_BallChainPainter old) => old.color != color;
 }
 
-/// Admins: pick someone, then their answer (SCHED-4).
+/// Admins: pick someone, then their answer (SCHED-4). On a team it's a
+/// player, or with [coaches] one of the coaches who answer for themselves
+/// ("RSVP for a coach", #199).
 Future<void> _setRsvpForSomeone(
   BuildContext context,
   WidgetRef ref,
   Event event,
-  Group group,
-) async {
+  Group group, {
+  bool coaches = false,
+}) async {
   final l10n = AppLocalizations.of(context);
   final roster = ref.read(rosterProvider(group.id)).value ?? const [];
   final players = group.hasPlayers
       ? ref.read(playersProvider(group.id)).value ?? const <Player>[]
       : const <Player>[];
-  // Admins set a player's answer on a team, anyone's in a group (SCHED-4,
-  // PLAYER-6).
+  // Admins set a player's answer on a team, or a coach's when coaches
+  // RSVP too, and anyone's in a group (SCHED-4, PLAYER-6).
   final isTeam = group.hasPlayers;
-  final everyone = eventParticipants(roster, players, isTeam: isTeam);
+  final everyone = eventParticipants(
+    roster,
+    players,
+    isTeam: isTeam,
+    links: group.asksCoaches
+        ? ref.read(guardianLinksProvider(group.id)).value ?? const []
+        : const [],
+    coachesRsvp: group.asksCoaches,
+  );
+  final title = coaches
+      ? l10n.eventRsvpForCoach
+      : isTeam
+      ? l10n.eventRsvpForPlayer
+      : l10n.eventSetRsvpFor;
   final picked = await showAdaptiveSheet<Participant>(
     context,
     builder: (context) => ListView(
       shrinkWrap: true,
       children: [
         ListTile(
-          title: Text(
-            isTeam ? l10n.eventRsvpForPlayer : l10n.eventSetRsvpFor,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          title: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
-        for (final p in [...everyone.main, ...everyone.staff])
+        for (final p
+            in coaches
+                ? everyone.coaches
+                : [...everyone.main, ...everyone.staff])
           ListTile(
             title: Text(p.shownName),
             onTap: () => Navigator.of(context).pop(p),

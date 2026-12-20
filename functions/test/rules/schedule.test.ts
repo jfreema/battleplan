@@ -61,9 +61,12 @@ const stored = (groupId: string, rsvpFor: string | null, extra: object = {}) => 
   ...extra,
 });
 
-// teamA: alice owner, bob member who is the player jared ('self').
-// teamY (an old doc still saying teamType 'youth'): carol admin, dan
-// guardian of emma, frank member who proposed the pending player pend.
+// teamA: alice owner, bob member who is the player jared ('self') and is
+// marked Coach; its coaches RSVP too (#199), so alice (the owner coaches
+// until someone says otherwise) and bob each have their own answer. teamY
+// (an old doc still saying teamType 'youth') has the setting off: carol
+// admin, dan guardian of emma, frank member who proposed the pending
+// player pend, hank a coach who isn't an admin.
 // teamB: gina. Events: eA (by bob, an old one with rsvpFor 'members') and
 // eS (a series event) on teamA, eY on teamY (new: no rsvpFor), eGone
 // (canceled) on teamA.
@@ -73,12 +76,18 @@ async function seed(settings: object = {}) {
     const s = { membersCanCreateEvents: false, membersCanCreatePolls: true, membersCanUploadDocs: true, ...settings };
     for (const g of ['teamA', 'teamY', 'teamB']) {
       const kind = g === 'teamY' ? { teamType: 'youth' } : { kind: 'team' };
-      await db.doc(`groups/${g}`).set({ name: g, nameLower: g, ...kind, settings: s, storageBytes: 0, storageQuotaBytes: 100 });
+      // Coaches RSVP too (#199) is on for teamA alone.
+      const coaches = g === 'teamA' ? { coachesRsvp: true, coachesRsvpSince: ts('2026-12-01T00:00:00Z') } : {};
+      await db.doc(`groups/${g}`).set({
+        name: g, nameLower: g, ...kind, ...coaches, settings: s, storageBytes: 0, storageQuotaBytes: 100,
+      });
     }
     const member = (g: string, uid: string, role: string) =>
       db.doc(`groupMembers/${g}_${uid}`).set({ groupId: g, uid, role, displayName: uid, photoPath: null });
     await member('teamA', 'alice', 'owner');
-    await member('teamA', 'bob', 'member');
+    await db.doc('groupMembers/teamA_bob').set({
+      groupId: 'teamA', uid: 'bob', role: 'member', coach: true, displayName: 'bob', photoPath: null,
+    });
     await member('teamY', 'carol', 'admin');
     await member('teamY', 'dan', 'member');
     await member('teamY', 'frank', 'member');
@@ -120,6 +129,11 @@ afterAll(async () => {
 
 const archive = (g: string) =>
   env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`groups/${g}`).update({ archivedAt: ts('2026-10-01T00:00:00Z') }));
+/** Turns Coaches RSVP too on or off for [g], as an admin's switch does (#199). */
+const coachesRsvp = (g: string, on: boolean) =>
+  env.withSecurityRulesDisabled((ctx) =>
+    ctx.firestore().doc(`groups/${g}`).update({ coachesRsvp: on, coachesRsvpSince: ts('2026-12-01T00:00:00Z') }),
+  );
 const allowMembers = () =>
   env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ 'settings.membersCanCreateEvents': true }));
 
@@ -566,23 +580,95 @@ describe('RSVPs (SCHED-5, PLAYER-6, Q14)', () => {
     );
   });
 
-  it('lets adults answer for themselves and admins for anyone', async () => {
+  it('lets a coach answer for themselves and an admin for a coach, where coaches RSVP too (#199)', async () => {
     await assertSucceeds(answer('bob', 'eA', 'member', 'bob'));
     await assertSucceeds(answer('alice', 'eA', 'member', 'bob', { status: 'not_going' }));
+    // The owner coaches until someone says otherwise (TEAM-3).
+    await assertSucceeds(answer('alice', 'eA', 'member', 'alice'));
     await assertFails(answer('bob', 'eA', 'member', 'alice'));
+  });
+
+  it("on a team a member's own answer is a coach's: nobody has one while Coaches RSVP too is off (#199, PLAYER-6)", async () => {
+    // teamY never turned it on: not its coach, its admin, a guardian or anyone else.
+    await assertFails(answer('hank', 'eY', 'member', 'hank'));
+    await assertFails(answer('carol', 'eY', 'member', 'carol'));
+    await assertFails(answer('carol', 'eY', 'member', 'hank'));
+    await assertFails(answer('dan', 'eY', 'member', 'dan'));
+    await assertFails(answer('frank', 'eY', 'member', 'frank'));
+    // Nor a super admin for them.
+    const sam = env.authenticatedContext('sam', { superAdmin: true }).firestore();
+    const forHank = () =>
+      sam.doc('rsvps/eY_hank').set({
+        eventId: 'eY', groupId: 'teamY', participantType: 'member', participantId: 'hank', participantName: 'hank',
+        eventStartAt: ts(START), status: 'going', note: '', guests: 0, respondedBy: 'sam', updatedAt: now(),
+      });
+    await assertFails(forHank());
+    // Players' answers are as they were.
+    await assertSucceeds(answer('dan', 'eY', 'player', 'emma'));
+
+    // On: the coach, an admin for the coach, and a super admin for the coach.
+    await coachesRsvp('teamY', true);
+    await assertSucceeds(answer('hank', 'eY', 'member', 'hank'));
+    await assertSucceeds(answer('carol', 'eY', 'member', 'hank', { status: 'maybe' }));
+    await assertSucceeds(forHank());
+    // Being an admin isn't being a coach, and nobody else has an answer.
+    await assertFails(answer('carol', 'eY', 'member', 'carol'));
+    await assertFails(answer('dan', 'eY', 'member', 'dan'));
+    await assertFails(answer('frank', 'eY', 'member', 'frank'));
+    await assertFails(answer('carol', 'eY', 'member', 'dan'));
+    // One coach can't answer for another.
+    await assertFails(answer('hank', 'eY', 'member', 'carol'));
+    await assertFails(answer('dan', 'eY', 'member', 'hank'));
+    // An admin marked Coach has one.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groupMembers/teamY_carol').update({ coach: true }));
+    await assertSucceeds(answer('carol', 'eY', 'member', 'carol'));
+  });
+
+  it('hides, and never deletes, when the team turns it off or a coach is un-marked (#199)', async () => {
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob'));
+    await assertSucceeds(answer('alice', 'eA', 'member', 'alice'));
+    // Off: no new answers, changes or clears, even by an admin; the answers stay to be read.
+    await coachesRsvp('teamA', false);
+    await assertFails(answer('bob', 'eA', 'member', 'bob', { status: 'not_going' }));
+    await assertFails(answer('alice', 'eA', 'member', 'bob', { status: 'not_going' }));
+    await assertFails(as('bob').doc('rsvps/eA_bob').delete());
+    await assertFails(as('alice').doc('rsvps/eA_bob').delete());
+    await assertSucceeds(as('bob').doc('rsvps/eA_bob').get());
+    // A player's row is untouched by it.
+    await assertSucceeds(answer('bob', 'eA', 'player', 'jared'));
+    // On again: as before.
+    await coachesRsvp('teamA', true);
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'not_going' }));
+    // Un-marked: bob has no answer of his own, and an admin can't give him one.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groupMembers/teamA_bob').update({ coach: false }));
+    await assertFails(answer('bob', 'eA', 'member', 'bob'));
+    await assertFails(answer('alice', 'eA', 'member', 'bob'));
+    await assertFails(as('bob').doc('rsvps/eA_bob').delete());
+    // An owner un-marked as coach isn't asked either.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groupMembers/teamA_alice').update({ coach: false }));
+    await assertFails(answer('alice', 'eA', 'member', 'alice', { status: 'maybe' }));
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groupMembers/teamA_alice').update({ coach: true }));
+    await assertSucceeds(answer('alice', 'eA', 'member', 'alice', { status: 'maybe' }));
   });
 
   it('players on every team: their guardians and admins answer, other members don\'t', async () => {
     await assertSucceeds(answer('dan', 'eY', 'player', 'emma'));
     await assertSucceeds(answer('carol', 'eY', 'player', 'emma', { status: 'maybe' }));
-    await assertSucceeds(answer('carol', 'eY', 'member', 'carol'));
     await assertFails(answer('frank', 'eY', 'player', 'emma'));
+    // A coach who isn't an admin doesn't answer for a player.
+    await assertFails(answer('hank', 'eY', 'player', 'emma'));
   });
 
-  it('lets any member answer for themselves, linked or not (SCHED-5)', async () => {
-    await assertSucceeds(answer('dan', 'eY', 'member', 'dan'));
-    await assertSucceeds(answer('frank', 'eY', 'member', 'frank'));
+  it('refuses a build from before RSVPs were players only: no adult answers for themselves on a team (task 349)', async () => {
+    // Linked to a player or not, with Coaches RSVP too off (teamY) or on (teamA).
+    await assertFails(answer('dan', 'eY', 'member', 'dan'));
+    await assertFails(answer('frank', 'eY', 'member', 'frank'));
     await assertFails(answer('frank', 'eY', 'member', 'dan'));
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groupMembers/teamA_pat').set({ groupId: 'teamA', uid: 'pat', role: 'member', displayName: 'pat', photoPath: null }),
+    );
+    await assertFails(answer('pat', 'eA', 'member', 'pat'));
+    await assertFails(answer('alice', 'eA', 'member', 'pat'));
   });
 
   it("lets a member who is the player answer on the player's row, on an old 'members' event too", async () => {
@@ -750,6 +836,33 @@ describe('notes on answers (#198, SCHED-5)', () => {
     await assertFails(write('gina', 'eY', 'player', 'emma'));
     await assertFails(write('bob', 'eA', 'member', 'alice'));
     await assertFails(write('carol', 'eY', 'player', 'pend'));
+  });
+
+  it("takes a coach's own note as their answer goes: only where coaches RSVP too (#199)", async () => {
+    // teamY has it off: its coach has no answer of their own, so no note.
+    await assertFails(write('hank', 'eY', 'member', 'hank'));
+    await assertFails(write('carol', 'eY', 'member', 'hank'));
+    await coachesRsvp('teamY', true);
+    await assertSucceeds(write('hank', 'eY', 'member', 'hank'));
+    await assertSucceeds(write('carol', 'eY', 'member', 'hank', { note: 'Out of town' }));
+    // Not an admin who isn't a coach, nor a parent.
+    await assertFails(write('carol', 'eY', 'member', 'carol'));
+    await assertFails(write('dan', 'eY', 'member', 'dan'));
+    // Read by the coach, the admins and super admins; not by a parent.
+    await assertSucceeds(as('hank').doc('rsvpNotes/eY_hank').get());
+    await assertSucceeds(as('carol').doc('rsvpNotes/eY_hank').get());
+    await assertSucceeds(sam().doc('rsvpNotes/eY_hank').get());
+    await assertFails(as('dan').doc('rsvpNotes/eY_hank').get());
+    await assertFails(as('frank').doc('rsvpNotes/eY_hank').get());
+    // Off again: kept as it is, hidden with the answer.
+    await coachesRsvp('teamY', false);
+    await assertFails(write('hank', 'eY', 'member', 'hank', { note: 'Back in town' }));
+    await assertFails(as('hank').doc('rsvpNotes/eY_hank').delete());
+    await assertFails(as('carol').doc('rsvpNotes/eY_hank').delete());
+    await assertSucceeds(as('hank').doc('rsvpNotes/eY_hank').get());
+    // On: the coach removes it.
+    await coachesRsvp('teamY', true);
+    await assertSucceeds(as('hank').doc('rsvpNotes/eY_hank').delete());
   });
 
   it('takes 1 to 60 characters, and only its own fields', async () => {

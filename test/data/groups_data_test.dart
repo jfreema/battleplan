@@ -394,6 +394,71 @@ void main() {
       );
     });
 
+    test('Coaches RSVP too is its own field, off until the admins turn it '
+        'on, with the time it was first turned on kept (#199)', () async {
+      await db.doc('groups/g1').set({'name': 'Thunder', 'kind': 'team'});
+      final repo = FirestoreGroupRepository(db, functions, storage);
+      var team = (await repo.watchGroup(_g).first)!;
+      expect(team.coachesRsvp, isFalse);
+      expect(team.coachesRsvpSince, isNull);
+      expect(team.asksCoaches, isFalse);
+
+      await repo.setCoachesRsvp(_g, on: true);
+      var d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['coachesRsvp'], isTrue);
+      expect(d['coachesRsvpSince'], isA<Timestamp>());
+      expect(d['updatedAt'], isA<Timestamp>());
+      // Outside settings, which older apps overwrite whole.
+      expect(
+        (d['settings'] as Map?)?.containsKey('coachesRsvp'),
+        isNot(isTrue),
+      );
+      team = (await repo.watchGroup(_g).first)!;
+      expect(team.coachesRsvp, isTrue);
+      expect(team.asksCoaches, isTrue);
+      final first = team.coachesRsvpSince;
+      expect(first, isNotNull);
+
+      // Off keeps the time, and on again doesn't move it, so the answers
+      // the coaches gave in between come back.
+      await db.doc('groups/g1').update({
+        'coachesRsvpSince': Timestamp.fromDate(DateTime.utc(2026, 12, 1, 18)),
+      });
+      await repo.setCoachesRsvp(_g, on: false);
+      d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['coachesRsvp'], isFalse);
+      expect(
+        (d['coachesRsvpSince'] as Timestamp).toDate().toUtc(),
+        DateTime.utc(2026, 12, 1, 18),
+      );
+      team = (await repo.watchGroup(_g).first)!;
+      expect(team.asksCoaches, isFalse);
+      await repo.setCoachesRsvp(_g, on: true);
+      d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['coachesRsvp'], isTrue);
+      team = (await repo.watchGroup(_g).first)!;
+      expect(team.coachesRsvp, isTrue);
+      expect(
+        team.coachesRsvpSince!.isAtSameMomentAs(DateTime.utc(2026, 12, 1, 18)),
+        isTrue,
+      );
+      // Anything but true reads as off, and a group never asks.
+      for (final bad in <Object?>['true', 1, null]) {
+        expect(
+          groupFromFirestore('x', {'coachesRsvp': bad}).coachesRsvp,
+          isFalse,
+          reason: '$bad',
+        );
+      }
+      expect(
+        groupFromFirestore('x', const {
+          'kind': 'group',
+          'coachesRsvp': true,
+        }).asksCoaches,
+        isFalse,
+      );
+    });
+
     test('maps write refusals to failures', () async {
       for (final (code, type) in [
         ('permission-denied', isA<PermissionDenied>()),
@@ -422,6 +487,12 @@ void main() {
           await expectLater(repo.setNotGoingAlertHours(_g, 12), throwsA(type));
           await expectLater(repo.uploadLogo(_g, Uint8List(1)), throwsA(type));
         }
+        // Coaches RSVP too (#199) reads the team in a transaction, which
+        // is refused or fails as a whole.
+        whenCalling(Invocation.method(#get, null))
+            .on(db.doc('groups/g1'))
+            .thenThrow(_fs(code));
+        await expectLater(repo.setCoachesRsvp(_g, on: true), throwsA(type));
       }
     });
 

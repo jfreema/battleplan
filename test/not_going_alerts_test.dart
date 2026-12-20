@@ -61,8 +61,9 @@ void main() {
       expect(
         find.text(
           "Coaches and admins are notified when a player says Can't go, or "
-          "changes Going to Maybe, this close to the event's start. Each of "
-          'them can turn theirs off in Notification settings.',
+          "changes Going to Maybe, this close to the event's start; a coach "
+          'too, when coaches RSVP. Each of them can turn theirs off in '
+          'Notification settings.',
         ),
         findsOneWidget,
       );
@@ -147,7 +148,8 @@ void main() {
       expect(
         find.text(
           "On teams you coach or manage, when a player says Can't go, or "
-          'changes Going to Maybe, close to an event.',
+          'changes Going to Maybe, close to an event. A coach too, on teams '
+          'where coaches RSVP.',
         ),
         findsOneWidget,
       );

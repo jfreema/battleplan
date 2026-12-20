@@ -248,8 +248,9 @@ Stream<List<Rsvp>> eventRsvps(Ref ref, GroupId groupId, EventId eventId) =>
     ref.watch(rsvpRepositoryProvider).watchForEvent(groupId, eventId);
 
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
-/// players they're linked to, as the player or a guardian; in a basic
-/// group (TEAM-14), only themselves ([participantsFor]).
+/// players they're linked to, as the player or a guardian, and themselves
+/// when they coach it and its coaches RSVP too (#199); in a basic group
+/// (TEAM-14), only themselves ([participantsFor]).
 @riverpod
 List<Participant> myParticipants(Ref ref, GroupId groupId) {
   final me = ref.watch(myMembershipProvider(groupId));
@@ -258,11 +259,22 @@ List<Participant> myParticipants(Ref ref, GroupId groupId) {
       false) {
     return participantsFor(me: me, isTeam: false);
   }
+  final players = ref.watch(playersProvider(groupId));
+  final links = ref.watch(guardianLinksProvider(groupId));
   return participantsFor(
     me: me,
     isTeam: true,
-    players: ref.watch(playersProvider(groupId)).value ?? const [],
-    links: ref.watch(guardianLinksProvider(groupId)).value ?? const [],
+    players: players.value ?? const [],
+    links: links.value ?? const [],
+    // A coach's own row waits for the players and links: one who is a
+    // player answers on that row, and mustn't be offered both for a moment.
+    coachesRsvp:
+        !players.isLoading &&
+        !links.isLoading &&
+        (ref.watch(
+              groupProvider(groupId).select((g) => g.value?.asksCoaches),
+            ) ??
+            false),
   );
 }
 
@@ -290,16 +302,82 @@ Stream<Map<String, Map<String, Rsvp>>> myRsvps(
   final ids = [
     for (final p in ref.watch(myParticipantsProvider(groupId))) p.id,
   ];
+  // A coach's own answers count from when the team turned Coaches RSVP too
+  // on (#199): what they answered before RSVPs were players only stays
+  // hidden ([countedAnswers]). Only that part of the team is watched, so a
+  // chat message doesn't read the answers again.
+  final team = ref.watch(
+    groupProvider(groupId).select(
+      (g) => switch (g.value) {
+        final g? => (
+          isTeam: g.hasPlayers,
+          coachesRsvp: g.coachesRsvp,
+          since: g.coachesRsvpSince,
+        ),
+        null => null,
+      },
+    ),
+  );
   return ref
       .watch(rsvpRepositoryProvider)
       .watchMine(groupId, ids, from: from, until: until)
       .map((list) {
         final byEvent = <String, Map<String, Rsvp>>{};
-        for (final r in list) {
+        final counted = team == null
+            ? list
+            : countedAnswers(
+                list,
+                isTeam: team.isTeam,
+                coachesRsvp: team.coachesRsvp,
+                since: team.since,
+              );
+        for (final r in counted) {
           (byEvent[r.eventId.value] ??= {})[r.participantId] = r;
         }
         return byEvent;
       });
+}
+
+/// The coaches who answer for themselves on [groupId]'s events (#199), by
+/// uid ([answersAsCoach]): nobody unless it's a team that turned Coaches
+/// RSVP too on, and then the roster is read only where this is watched.
+@riverpod
+Set<String> coachesWhoAnswer(Ref ref, GroupId groupId) {
+  final asks =
+      ref.watch(groupProvider(groupId).select((g) => g.value?.asksCoaches)) ??
+      false;
+  if (!asks) return const {};
+  final players = ref.watch(playersProvider(groupId)).value ?? const [];
+  final links = ref.watch(guardianLinksProvider(groupId)).value ?? const [];
+  final roster = ref.watch(rosterProvider(groupId)).value ?? const [];
+  return {
+    for (final m in roster)
+      if (answersAsCoach(m, coachesRsvp: true, players: players, links: links))
+        m.uid.value,
+  };
+}
+
+/// What decides which of [groupId]'s notes show ([countedNotes]): whether
+/// it's a team, its coaches who answer for themselves, and since when.
+/// Null until the team is in.
+({bool isTeam, Set<String> coaches, DateTime? since})? _noteRule(
+  Ref ref,
+  GroupId groupId,
+) {
+  final team = ref.watch(
+    groupProvider(groupId).select(
+      (g) => switch (g.value) {
+        final g? => (isTeam: g.hasPlayers, since: g.coachesRsvpSince),
+        null => null,
+      },
+    ),
+  );
+  if (team == null) return null;
+  return (
+    isTeam: team.isTeam,
+    coaches: ref.watch(coachesWhoAnswerProvider(groupId)),
+    since: team.since,
+  );
 }
 
 /// Whether I read every note on [groupId]'s answers (#198), as the rules
@@ -325,45 +403,74 @@ List<String>? _myNoteIds(Ref ref, GroupId groupId) {
 
 /// The notes I may read on an event's answers, live, by participant ID
 /// (#198, SCHED-4): every one for the team's admins and coaches, else my
-/// own and my players'.
+/// own and my players'. Only the ones on answers that count
+/// ([countedNotes]).
 @riverpod
 Stream<Map<String, RsvpNote>> eventRsvpNotes(
   Ref ref,
   GroupId groupId,
   EventId eventId,
-) => ref
-    .watch(rsvpRepositoryProvider)
-    .watchNotesForEvent(
-      groupId,
-      eventId,
-      participantIds: _myNoteIds(ref, groupId),
-    )
-    .map((list) => {for (final n in list) n.participantId: n});
+) {
+  final rule = _noteRule(ref, groupId);
+  return ref
+      .watch(rsvpRepositoryProvider)
+      .watchNotesForEvent(
+        groupId,
+        eventId,
+        participantIds: _myNoteIds(ref, groupId),
+      )
+      .map(
+        (list) => {
+          for (final n
+              in rule == null
+                  ? list
+                  : countedNotes(
+                      list,
+                      isTeam: rule.isTeam,
+                      coaches: rule.coaches,
+                      since: rule.since,
+                    ))
+            n.participantId: n,
+        },
+      );
+}
 
 /// How many notes I may read on each of a team's events starting in
-/// [from, until), by event ID, for the schedule's cards (#198).
+/// [from, until), by event ID, for the schedule's cards (#198): the ones
+/// the event's page shows ([countedNotes]).
 @riverpod
 Stream<Map<String, int>> rsvpNoteCounts(
   Ref ref,
   GroupId groupId, {
   DateTime? from,
   DateTime? until,
-}) => ref
-    .watch(rsvpRepositoryProvider)
-    .watchNotes(
-      groupId,
-      participantIds: _myNoteIds(ref, groupId),
-      from: from,
-      until: until,
-    )
-    .map((list) {
-      final counts = <String, int>{};
-      for (final n in list) {
-        if (n.note.isEmpty) continue;
-        counts[n.eventId.value] = (counts[n.eventId.value] ?? 0) + 1;
-      }
-      return counts;
-    });
+}) {
+  final rule = _noteRule(ref, groupId);
+  return ref
+      .watch(rsvpRepositoryProvider)
+      .watchNotes(
+        groupId,
+        participantIds: _myNoteIds(ref, groupId),
+        from: from,
+        until: until,
+      )
+      .map((list) {
+        final counts = <String, int>{};
+        final counted = rule == null
+            ? list
+            : countedNotes(
+                list,
+                isTeam: rule.isTeam,
+                coaches: rule.coaches,
+                since: rule.since,
+              );
+        for (final n in counted) {
+          if (n.note.isEmpty) continue;
+          counts[n.eventId.value] = (counts[n.eventId.value] ?? 0) + 1;
+        }
+        return counts;
+      });
+}
 
 /// Whether [e] belongs in Upcoming for a viewer in [zone] at [now]: timed
 /// events from the start of today; all-day events through their last day,

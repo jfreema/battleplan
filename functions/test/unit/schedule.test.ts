@@ -22,7 +22,10 @@ import { followingRule, normalizeTemplate, SaveSeriesInput, withWebsite } from '
 import { isWebsite, websiteOf } from '../../src/schedule/website.js';
 import { hasGameFields } from '../../src/schedule/event_type.js';
 import {
+  askedCoaches,
+  asksCoaches,
   audienceOf,
+  coachName,
   coachOrAdmin,
   cancelCardId,
   cancelNoteOf,
@@ -36,6 +39,7 @@ import {
   eventNeedsFollowUp,
   eventView,
   inNotGoingAlertWindow,
+  isCoach,
   locationLabel,
   notGoingAlertHoursOf,
   notGoingBody,
@@ -669,11 +673,19 @@ describe("coaches hear when a player can't go (#197)", () => {
     expect(notGoingChange(undefined, undefined)).toBeNull();
   });
 
-  it("leaves out members' own answers: coaches and others on a team, everyone in a group", () => {
+  it("reads a member's own answer the same way, for a coach where coaches RSVP too (#199), and no other kind", () => {
+    // Whether it tells anyone is the alert's to decide: only a coach's, on
+    // a team that asks its coaches.
     const own = (status: string) => ({ participantType: 'member', participantId: 'coach', status });
-    expect(notGoingChange(own('going'), own('not_going'))).toBeNull();
-    expect(notGoingChange(undefined, own('not_going'))).toBeNull();
-    expect(notGoingChange(own('going'), own('maybe'))).toBeNull();
+    expect(notGoingChange(own('going'), own('not_going'))).toEqual({ from: 'going', to: 'not_going' });
+    expect(notGoingChange(undefined, own('not_going'))).toEqual({ from: null, to: 'not_going' });
+    expect(notGoingChange(own('going'), own('maybe'))).toEqual({ from: 'going', to: 'maybe' });
+    expect(notGoingChange(undefined, own('maybe'))).toBeNull();
+    expect(notGoingChange(own('not_going'), own('going'))).toBeNull();
+    // An answer of another kind under the same ID isn't what it changed from.
+    expect(notGoingChange(player('going'), { ...own('not_going'), participantId: 'sam' })).toEqual({ from: null, to: 'not_going' });
+    const guest = (status: string) => ({ participantType: 'guest', participantId: 'x', status });
+    expect(notGoingChange(guest('going'), guest('not_going'))).toBeNull();
   });
 
   it("reads the team's window, 24 hours unless its admins picked one of the choices", () => {
@@ -1010,6 +1022,152 @@ describe('who hears about an event (SCHED-6, SCHED-8, PLAYER-7, Q14)', () => {
     expect(sorted(audienceOf({ ...input, group: true }))).toEqual({ dan: [], maria: [] });
     // On a team the same members hear nothing: only players answer there.
     expect(audienceOf(input).size).toBe(0);
+  });
+});
+
+describe('coaches RSVP too (#199)', () => {
+  // Pat owns the team; Lee is marked Coach and is Emma's parent; Ann is
+  // marked Coach and plays; Dana is an admin who isn't a coach; Sam is
+  // Liam's parent.
+  const members = [
+    { uid: 'pat', coach: true },
+    { uid: 'lee', coach: true },
+    { uid: 'ann', coach: true },
+    { uid: 'dana', coach: false },
+    { uid: 'sam', coach: false },
+  ];
+  const links = [
+    { uid: 'lee', playerId: 'emma' },
+    { uid: 'ann', playerId: 'annp', relation: 'self' },
+    { uid: 'sam', playerId: 'liam' },
+  ];
+  const playerNames = new Map([['emma', 'Emma'], ['liam', 'Liam'], ['annp', 'Ann']]);
+  const asked = askedCoaches(members, links, playerNames);
+  const sorted = (m: Map<string, string[]>) => Object.fromEntries([...m.entries()].sort());
+  const SINCE = Date.parse('2026-12-01T18:00:00Z');
+  const own = (uid: string, status: string, updatedMs?: number) => ({ participantId: uid, participantType: 'member', status, updatedMs });
+  const player = (id: string, status: string) => ({ participantId: id, participantType: 'player', status });
+
+  it('is a team setting: on only when it is true, and never in a basic group', () => {
+    expect(asksCoaches({ coachesRsvp: true, kind: 'team' })).toBe(true);
+    // An old team doc with no kind is a team.
+    expect(asksCoaches({ coachesRsvp: true })).toBe(true);
+    expect(asksCoaches({ coachesRsvp: true, kind: 'group' })).toBe(false);
+    expect(asksCoaches({ coachesRsvp: true, kind: 'direct' })).toBe(false);
+    for (const off of [false, undefined, null, 'true', 1]) expect(asksCoaches({ coachesRsvp: off, kind: 'team' })).toBe(false);
+    expect(asksCoaches({})).toBe(false);
+    expect(asksCoaches(undefined)).toBe(false);
+  });
+
+  it("a coach is whoever the admins marked Coach, and the owner until someone says otherwise, as the app's Membership.isCoach reads it", () => {
+    expect(isCoach({ role: 'member', coach: true })).toBe(true);
+    expect(isCoach({ role: 'owner' })).toBe(true);
+    expect(isCoach({ role: 'owner', coach: false })).toBe(false);
+    expect(isCoach({ role: 'admin' })).toBe(false);
+    expect(isCoach({ role: 'admin', coach: true })).toBe(true);
+    expect(isCoach({ role: 'member' })).toBe(false);
+    expect(isCoach({ role: 'member', coach: 'yes' })).toBe(false);
+    expect(isCoach({})).toBe(false);
+  });
+
+  it('asks every coach but one who plays, who answers on their player\'s row', () => {
+    expect([...asked].sort()).toEqual(['lee', 'pat']);
+    // A link to a player who isn't on the roster (pending or removed) doesn't make them a player.
+    expect([...askedCoaches(members, links, new Map([['emma', 'Emma']]))].sort()).toEqual(['ann', 'lee', 'pat']);
+    // A guardian's link never does.
+    expect(askedCoaches([{ uid: 'lee', coach: true }], [{ uid: 'lee', playerId: 'emma', relation: 'guardian' }], playerNames).has('lee')).toBe(true);
+    expect(askedCoaches([], links, playerNames).size).toBe(0);
+  });
+
+  it("counts a coach's own answer only from a coach who's asked, and only one given since the team turned it on", () => {
+    const rsvps = [
+      player('emma', 'going'),
+      own('pat', 'not_going', SINCE + 1000),
+      // From before RSVPs were players only: hidden.
+      own('lee', 'not_going', SINCE - 86_400_000),
+      // A coach who plays, an admin, and a parent: nobody asks them.
+      own('ann', 'not_going', SINCE + 1000),
+      own('dana', 'not_going', SINCE + 1000),
+      own('sam', 'not_going', SINCE + 1000),
+    ];
+    const coaches = { uids: asked, sinceMs: SINCE };
+    expect(sorted(new Map([...statusesOf(rsvps, 'team', coaches)].map(([k, v]) => [k, [v]])))).toEqual({
+      emma: ['going'],
+      pat: ['not_going'],
+    });
+    // Given the moment it was turned on, and one with no time yet, count.
+    expect(statusesOf([own('lee', 'maybe', SINCE)], 'team', coaches).get('lee')).toBe('maybe');
+    expect(statusesOf([own('lee', 'maybe')], 'team', coaches).get('lee')).toBe('maybe');
+    expect(statusesOf([own('lee', 'maybe', 0)], 'team', coaches).get('lee')).toBe('maybe');
+    // Off (no coaches passed), or nobody asked: players alone, as before.
+    expect([...statusesOf(rsvps, 'team').keys()]).toEqual(['emma']);
+    expect([...statusesOf(rsvps, 'team', { uids: new Set<string>(), sinceMs: 0 }).keys()]).toEqual(['emma']);
+    // A group is as it was, whatever is passed.
+    expect(statusesOf(rsvps, 'group', coaches).size).toBe(rsvps.length);
+  });
+
+  it("a coach's own Can't go stops that event's reminders and change notices for them, except for a player of theirs who isn't Can't go", () => {
+    const coaches = { uids: asked, sinceMs: SINCE };
+    const input = { members, links, playerNames, askedCoaches: asked };
+    for (const mode of ['change', 'reminder'] as const) {
+      // Pat can't go and has no player: nothing. Lee can't go, but Emma hasn't said: Lee hears, named for Emma.
+      const some = statusesOf([own('pat', 'not_going', SINCE + 1), own('lee', 'not_going', SINCE + 1)], 'team', coaches);
+      expect(sorted(audienceOf({ ...input, statuses: some, mode }))).toEqual({ ann: [], dana: [], lee: ['Emma'], sam: ['Liam'] });
+      // Emma is going: the same.
+      const going = statusesOf([own('lee', 'not_going', SINCE + 1), player('emma', 'going')], 'team', coaches);
+      expect(audienceOf({ ...input, statuses: going, mode }).get('lee')).toEqual(['Emma']);
+      // Emma can't go either: Lee hears nothing.
+      const neither = statusesOf([own('lee', 'not_going', SINCE + 1), player('emma', 'not_going')], 'team', coaches);
+      expect(audienceOf({ ...input, statuses: neither, mode }).has('lee')).toBe(false);
+      // Lee is going and Emma can't: Lee hears plainly, as a coach.
+      const coaching = statusesOf([own('lee', 'going', SINCE + 1), player('emma', 'not_going')], 'team', coaches);
+      expect(audienceOf({ ...input, statuses: coaching, mode }).get('lee')).toEqual([]);
+      // Maybe and no answer both still hear.
+      const maybe = statusesOf([own('pat', 'maybe', SINCE + 1)], 'team', coaches);
+      expect(audienceOf({ ...input, statuses: maybe, mode }).get('pat')).toEqual([]);
+      // With it off, a coach's old Can't go is no answer: they hear, as before.
+      const off = statusesOf([own('pat', 'not_going', SINCE + 1)], 'team');
+      expect(audienceOf({ members, links, playerNames, statuses: off, mode }).get('pat')).toEqual([]);
+    }
+  });
+
+  it("'unanswered' includes the coaches with no answer of their own, \"You\" beside a player of theirs", () => {
+    const coaches = { uids: asked, sinceMs: SINCE };
+    const input = { members, links, playerNames, askedCoaches: asked, mode: 'unanswered' as const };
+    // Nobody has answered: Pat for themselves, Lee for themselves and Emma, Ann for her own player, Sam for Liam.
+    expect(sorted(audienceOf({ ...input, statuses: new Map() }))).toEqual({ ann: [], lee: ['You', 'Emma'], pat: [], sam: ['Liam'] });
+    // Lee answered for themselves, not for Emma; Pat answered.
+    const some = statusesOf([own('lee', 'going', SINCE + 1), own('pat', 'not_going', SINCE + 1)], 'team', coaches);
+    expect(sorted(audienceOf({ ...input, statuses: some }))).toEqual({ ann: [], lee: ['Emma'], sam: ['Liam'] });
+    // Emma answered, Lee hasn't: Lee, for themselves.
+    const emma = statusesOf([player('emma', 'going')], 'team', coaches);
+    expect(audienceOf({ ...input, statuses: emma }).get('lee')).toEqual([]);
+    // An answer of Lee's from before the team asked is no answer.
+    const old = statusesOf([own('lee', 'going', SINCE - 1), player('emma', 'going')], 'team', coaches);
+    expect(audienceOf({ ...input, statuses: old }).get('lee')).toEqual([]);
+    // An admin who isn't a coach is never asked; with it off, no coach is.
+    expect(audienceOf({ ...input, statuses: new Map() }).has('dana')).toBe(false);
+    expect(sorted(audienceOf({ members, links, playerNames, statuses: new Map(), mode: 'unanswered' }))).toEqual({
+      ann: [],
+      lee: ['Emma'],
+      sam: ['Liam'],
+    });
+    // The wording they get.
+    const e = eventView({ title: 'Practice', startAt: { toMillis: () => SINCE }, timeZone: CHI });
+    expect(unansweredBody(e, SINCE - 3_600_000, ['You', 'Emma'])).toMatch(/^You and Emma haven't RSVP'd yet: Practice /);
+    expect(unansweredBody(e, SINCE - 3_600_000, [])).toMatch(/^You haven't RSVP'd yet: Practice /);
+  });
+
+  it('names a coach as one in the alert, and leaves a name that already says so', () => {
+    expect(coachName('Sam Rivera')).toBe('Coach Sam Rivera');
+    expect(coachName('  Sam Rivera ')).toBe('Coach Sam Rivera');
+    expect(coachName('Coach Lee')).toBe('Coach Lee');
+    expect(coachName('coach lee')).toBe('coach lee');
+    // Not a word that only starts with it.
+    expect(coachName('Coachman Dan')).toBe('Coach Coachman Dan');
+    expect(coachName('')).toBe('A coach');
+    expect(coachName(undefined)).toBe('A coach');
+    expect(coachName(7)).toBe('A coach');
   });
 });
 

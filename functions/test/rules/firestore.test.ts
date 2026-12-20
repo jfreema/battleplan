@@ -636,12 +636,24 @@ describe('one RSVP per event and participant', () => {
       updatedAt: now(),
     });
 
-  it('lets adult members answer for themselves only', async () => {
+  /** teamA's coaches RSVP too (#199), and bob is one of them. */
+  const bobCoaches = () =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('groups/teamA').update({ coachesRsvp: true, coachesRsvpSince: ts('2026-12-01T00:00:00Z') });
+      await ctx.firestore().doc('groupMembers/teamA_bob').update({ coach: true });
+    });
+
+  it('lets a coach answer for themselves only, where coaches RSVP too (#199)', async () => {
+    // Not until the team asks its coaches.
+    await assertFails(rsvp(as('bob'), 'eA', 'member', 'bob', 'bob', 'going'));
+    await bobCoaches();
     await assertSucceeds(rsvp(as('bob'), 'eA', 'member', 'bob', 'bob', 'going'));
     await assertFails(rsvp(as('bob'), 'eA', 'member', 'alice', 'bob', 'going'));
   });
 
-  it('lets admins answer for any member', async () => {
+  it('lets admins answer for a coach', async () => {
+    await assertFails(rsvp(as('alice'), 'eA', 'member', 'bob', 'alice', 'maybe'));
+    await bobCoaches();
     await assertSucceeds(rsvp(as('alice'), 'eA', 'member', 'bob', 'alice', 'maybe'));
   });
 
@@ -673,10 +685,21 @@ describe('one RSVP per event and participant', () => {
     }));
   });
 
-  it('lets every member RSVP for themselves next to the players, and admins for them (SCHED-5, Q14)', async () => {
-    await assertSucceeds(rsvp(as('carol'), 'eB', 'member', 'carol', 'carol', 'going'));
-    await assertSucceeds(rsvp(as('dan'), 'eB', 'member', 'dan', 'dan', 'going'));
-    await assertSucceeds(rsvp(as('carol'), 'eB', 'member', 'frank', 'carol', 'going'));
+  it('on a team only players have answers, and its coaches when they RSVP too (PLAYER-6, #199)', async () => {
+    // teamB never turned Coaches RSVP too on: no adult answers for themselves, and no admin for them.
+    await assertFails(rsvp(as('carol'), 'eB', 'member', 'carol', 'carol', 'going'));
+    await assertFails(rsvp(as('dan'), 'eB', 'member', 'dan', 'dan', 'going'));
+    await assertFails(rsvp(as('carol'), 'eB', 'member', 'frank', 'carol', 'going'));
+    await assertFails(rsvp(as('frank'), 'eB', 'member', 'dan', 'frank', 'going'));
+    // On, with frank marked Coach: frank, and carol for him; still not the others.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('groups/teamB').update({ coachesRsvp: true, coachesRsvpSince: ts('2026-12-01T00:00:00Z') });
+      await ctx.firestore().doc('groupMembers/teamB_frank').update({ coach: true });
+    });
+    await assertSucceeds(rsvp(as('frank'), 'eB', 'member', 'frank', 'frank', 'going'));
+    await assertSucceeds(rsvp(as('carol'), 'eB', 'member', 'frank', 'carol', 'maybe'));
+    await assertFails(rsvp(as('carol'), 'eB', 'member', 'carol', 'carol', 'going'));
+    await assertFails(rsvp(as('dan'), 'eB', 'member', 'dan', 'dan', 'going'));
     await assertFails(rsvp(as('frank'), 'eB', 'member', 'dan', 'frank', 'going'));
   });
 
@@ -693,6 +716,7 @@ describe('one RSVP per event and participant', () => {
   });
 
   it('closes RSVPs after the deadline, except for admins', async () => {
+    await bobCoaches();
     await assertFails(rsvp(as('bob'), 'eLate', 'member', 'bob', 'bob', 'going'));
     await assertSucceeds(rsvp(as('alice'), 'eLate', 'member', 'bob', 'alice', 'going'));
   });
@@ -912,6 +936,79 @@ describe("how close to an event a player's Can't go tells the coaches (#197)", (
       ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
     );
     await assertFails(set('alice', 'teamA', 12));
+  });
+});
+
+describe('Coaches RSVP too turned on or off (#199, TEAM-5)', () => {
+  const set = (uid: string, g: string, on: unknown, extra: object = {}) =>
+    as(uid).doc(`groups/${g}`).update({ coachesRsvp: on, updatedAt: now(), ...extra });
+  const sinceOf = async (g: string) => {
+    let at: unknown;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      at = (await ctx.firestore().doc(`groups/${g}`).get()).get('coachesRsvpSince');
+    });
+    return at as firebase.firestore.Timestamp | undefined;
+  };
+
+  it("lets a team's admins turn it on with the time it was first turned on, then off and on again with that time kept", async () => {
+    // On for the first time needs the time, as the write's own.
+    await assertFails(set('alice', 'teamA', true));
+    await assertFails(set('alice', 'teamA', true, { coachesRsvpSince: ts('2026-01-01T00:00:00Z') }));
+    await assertSucceeds(set('alice', 'teamA', true, { coachesRsvpSince: now() }));
+    const first = await sinceOf('teamA');
+    if (!first) throw new Error('coachesRsvpSince should be set');
+    // Off and on again: the time stays, and can't be moved or taken off.
+    await assertSucceeds(set('alice', 'teamA', false));
+    await assertSucceeds(set('alice', 'teamA', true));
+    await assertFails(set('alice', 'teamA', true, { coachesRsvpSince: now() }));
+    await assertFails(set('alice', 'teamA', false, { coachesRsvpSince: now() }));
+    await assertFails(as('alice').doc('groups/teamA').update({ coachesRsvpSince: now(), updatedAt: now() }));
+    await assertFails(
+      as('alice').doc('groups/teamA').update({ coachesRsvpSince: firebase.firestore.FieldValue.delete(), updatedAt: now() }),
+    );
+    const after = await sinceOf('teamA');
+    if (!after || !after.isEqual(first)) throw new Error('coachesRsvpSince should not move');
+    // Another team's admins, theirs (an old doc with no kind is a team).
+    await assertSucceeds(set('carol', 'teamB', true, { coachesRsvpSince: now() }));
+    // Other settings still save beside it.
+    await assertSucceeds(as('alice').doc('groups/teamA').update({ description: 'Spring', updatedAt: now() }));
+  });
+
+  it('takes off before it was ever on, with no time', async () => {
+    await assertSucceeds(set('alice', 'teamA', false));
+    // The time is only set as it's turned on.
+    await assertFails(set('alice', 'teamA', false, { coachesRsvpSince: now() }));
+    await assertFails(as('alice').doc('groups/teamA').update({ coachesRsvpSince: now(), updatedAt: now() }));
+  });
+
+  it('refuses members, other teams, and anything that is not true or false', async () => {
+    await assertFails(set('bob', 'teamA', true, { coachesRsvpSince: now() }));
+    await assertFails(set('dan', 'teamB', true, { coachesRsvpSince: now() }));
+    await assertFails(set('alice', 'teamB', true, { coachesRsvpSince: now() }));
+    for (const bad of ['true', 1, 0, null, [true], { on: true }]) {
+      await assertFails(set('alice', 'teamA', bad, { coachesRsvpSince: now() }));
+    }
+    // Not in settings, which older builds write whole.
+    await assertFails(as('alice').doc('groups/teamA').update({ 'settings.coachesRsvp': true, updatedAt: now() }));
+  });
+
+  it("isn't a basic group's: everyone there already answers for themselves (TEAM-14)", async () => {
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ kind: 'group', sport: 'other' }));
+    await assertFails(set('alice', 'teamA', true, { coachesRsvpSince: now() }));
+    await assertFails(set('alice', 'teamA', false));
+    await assertSucceeds(as('alice').doc('groups/teamA').update({ description: 'Readers', updatedAt: now() }));
+  });
+
+  it('leaves a super admin who is not an admin to adminUpdateGroup', async () => {
+    const root = env.authenticatedContext('zed', { superAdmin: true }).firestore();
+    await assertFails(root.doc('groups/teamA').update({ coachesRsvp: true, coachesRsvpSince: now(), updatedAt: now() }));
+  });
+
+  it('is read-only on an archived team', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groups/teamA').update({ archivedAt: ts('2026-05-01T00:00:00Z') }),
+    );
+    await assertFails(set('alice', 'teamA', true, { coachesRsvpSince: now() }));
   });
 });
 

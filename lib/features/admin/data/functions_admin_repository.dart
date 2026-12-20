@@ -310,6 +310,7 @@ class FunctionsAdminRepository implements AdminRepository {
     bool? ledgerEnabled,
     bool? hidePastReminders,
     int? notGoingAlertHours,
+    bool? coachesRsvp,
     String? photoPath,
   }) => _call('updateGroup', {
     'groupId': id.value,
@@ -349,6 +350,9 @@ class FunctionsAdminRepository implements AdminRepository {
     'hidePastReminders': ?hidePastReminders,
     // How close to an event a player's Can't go tells the coaches (#197).
     'notGoingAlertHours': ?notGoingAlertHours,
+    // Coaches RSVP too on or off (#199); the server keeps when it was
+    // first turned on.
+    'coachesRsvp': ?coachesRsvp,
     'photoPath': ?photoPath,
   });
 
