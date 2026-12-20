@@ -1062,6 +1062,13 @@ service cloud.firestore {
             || request.time < event.rsvpDeadline);
     }
 
+    // The note in rsvpNotes on answer [rsvpId] (#198), or '' when there's
+    // none.
+    function rsvpNoteNow(rsvpId) {
+      let path = /databases/$(database)/documents/rsvpNotes/$(rsvpId);
+      return exists(path) ? get(path).data.get('note', '') : '';
+    }
+
     function rsvpWriteOk(rsvpId) {
       let r = incoming();
       let g = r.groupId;
@@ -1086,8 +1093,18 @@ service cloud.firestore {
         // given before it was turned off may stay while the note changes.
         && (r.status != 'maybe' || settings(g).get('allowMaybe', true) == true
             || (request.method == 'update' && resource.data.status == 'maybe'))
-        // A note up to 200 characters; guest counts wait for v1.1 (SCHED-12).
-        && r.get('note', '') is string && r.get('note', '').size() <= 200
+        // No new note: a note is its own record since #198 (rsvpNotes,
+        // below), which only some of the team may read. An older app
+        // sends back the note it last read with every answer, so that one
+        // is taken and the answer still saves: the one saved here before
+        // then, as it is, or the note already in rsvpNotes (after the
+        // server moved it, or for Undo after a clear); the rsvps trigger
+        // moves it off the answer again. Only a new or changed note from
+        // an older app is refused. Guest counts wait for v1.1 (SCHED-12).
+        && r.get('note', '') is string
+        && (r.get('note', '') == ''
+            || (request.method == 'update' && r.get('note', '') == resource.data.get('note', ''))
+            || rsvpNoteNow(rsvpId) == r.get('note', ''))
         && r.get('guests', 0) == 0
         // The member's or player's name, at most a displayName long.
         && r.get('participantName', '') is string && r.get('participantName', '').size() <= 60
@@ -1097,6 +1114,60 @@ service cloud.firestore {
         && r.keys().hasOnly(['eventId', 'groupId', 'participantType', 'participantId',
             'participantName', 'eventStartAt', 'status', 'note', 'guests',
             'respondedBy', 'updatedAt']);
+    }
+
+    // A note on an answer (#198, SCHED-5): "Have to leave early", up to 60
+    // characters, one per event and participant under the answer's own ID,
+    // kept apart from the answer because every member reads answers. Only
+    // the person it's about, whoever answers for them (the member who is
+    // the player, and its guardians), the team's admins and coaches, and
+    // super admins read it. Whoever may give the answer writes it, under
+    // the same deadline; it stays when the answer is cleared or changed,
+    // until it's edited or removed.
+    match /rsvpNotes/{noteId} {
+      allow get: if rsvpNoteReader(resource.data);
+      // Rules are not filters: a list must say whose notes it wants (the
+      // participant, for the person or a guardian) unless it's an admin's
+      // or a coach's, which may list a team's.
+      allow list: if boundedQuery() && rsvpNoteReader(resource.data);
+      allow create, update: if rsvpNoteWriteOk(noteId)
+        && (request.method == 'create' || onlyChanges(['note', 'updatedBy', 'updatedAt', 'eventStartAt']));
+      // Removing it: whoever may clear the answer, while the event takes them.
+      allow delete: if rsvpClearOk(resource.data);
+    }
+
+    // Who reads the note [n]: super admins, the team's admins and coaches
+    // (TEAM-3: a member its admins marked Coach), and the member it's about
+    // or, for a player, the member who is the player and its guardians.
+    function rsvpNoteReader(n) {
+      let g = n.groupId;
+      return (superAdmin() && !isDirect(g))
+        || isAdmin(g)
+        || (isMember(g) && member(g).get('coach', false) == true)
+        || (isMember(g) && (n.participantId == uid() || isGuardian(n.participantId)));
+    }
+
+    function rsvpNoteWriteOk(noteId) {
+      let n = incoming();
+      let g = n.groupId;
+      let event = get(/databases/$(database)/documents/events/$(n.eventId)).data;
+      return (isMember(g) || superAdmin()) && active(g)
+        && noteId == n.eventId + '_' + n.participantId
+        && event.groupId == g
+        && event.rsvpEnabled == true
+        && event.get('canceledAt', null) == null
+        && n.participantType in ['member', 'player']
+        && (n.participantType == 'member' || !isGroupKind(g))
+        && rsvpWriterOk(g, n)
+        && (rsvpAdmin(g) || event.get('rsvpDeadline', null) == null
+            || request.time < event.rsvpDeadline)
+        // Some words, up to 60 characters (Limits.rsvpNoteMax); none is a delete.
+        && n.note is string && n.note.size() > 0 && n.note.size() <= 60
+        && n.updatedBy == uid()
+        && n.updatedAt == request.time
+        && n.eventStartAt == event.startAt
+        && n.keys().hasOnly(['eventId', 'groupId', 'participantType', 'participantId',
+            'note', 'updatedBy', 'updatedAt', 'eventStartAt']);
     }
 
     // Who answers for anyone on the team (§3): its admins, and super admins.

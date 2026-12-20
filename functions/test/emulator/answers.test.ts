@@ -72,6 +72,7 @@ async function game(id: string, extra: object = {}): Promise<void> {
   });
 }
 const rsvp = (eventId: string, playerId: string) => db().collection(Collections.rsvps).doc(`${eventId}_${playerId}`).get();
+const noteOn = (eventId: string, playerId: string) => db().collection(Collections.rsvpNotes).doc(`${eventId}_${playerId}`).get();
 /** The token in the email to [to]. */
 const tokenFor = (to: string) => {
   const email = outbox.find((e) => e.to === to);
@@ -256,13 +257,24 @@ describe('the answer page', () => {
       participantId: 'emma',
       participantName: 'Emma Ruiz',
       status: 'maybe',
-      note: 'Late from school',
+      note: '',
       guests: 0,
       respondedBy: 'maria',
     });
-    // Changed from the same link.
+    // The note is its own record (#198), which only some of the team read.
+    expect((await noteOn('game', 'emma')).data()).toMatchObject({
+      eventId: 'game',
+      groupId: G,
+      participantType: 'player',
+      participantId: 'emma',
+      note: 'Late from school',
+      updatedBy: 'maria',
+    });
+    // Changed from the same link; the same note isn't written again.
+    const noted = (await noteOn('game', 'emma')).updateTime;
     await answerPage(`/a/${token}`, 'POST', {}, { 'status-0': 'not_going', 'note-0': 'Late from school' });
     expect((await rsvp('game', 'emma')).get('status')).toBe('not_going');
+    expect((await noteOn('game', 'emma')).updateTime?.isEqual(noted!)).toBe(true);
     // Opened again, it shows the saved answer and note.
     const again = await answerPage(`/a/${token}`, 'GET', {}, {});
     expect(again.html).toContain('name="status-0" value="not_going" required checked');
@@ -297,14 +309,17 @@ describe('the answer page', () => {
     const sent = await answerPage(`/a/${token}`, 'POST', {}, { 'status-1': 'not_going', 'note-1': ' Sick ', 'note-0': '' });
     expect(sent.status).toBe(200);
     expect(sent.html).toContain('Thanks! Liam isn&#39;t going.');
-    expect((await rsvp('game', 'liam')).data()).toMatchObject({ status: 'not_going', note: 'Sick', respondedBy: 'maria' });
+    expect((await rsvp('game', 'liam')).data()).toMatchObject({ status: 'not_going', note: '', respondedBy: 'maria' });
+    expect((await noteOn('game', 'liam')).get('note')).toBe('Sick');
     expect((await rsvp('game', 'emma')).exists).toBe(false);
+    expect((await noteOn('game', 'emma')).exists).toBe(false);
 
     // Each with their own answer.
     const both = await answerPage(`/a/${token}`, 'POST', {}, { 'status-0': 'going', 'status-1': 'maybe', 'note-1': 'Sick' });
     expect(both.html).toContain('Thanks! Emma is going. Liam might go.');
     expect((await rsvp('game', 'emma')).get('status')).toBe('going');
-    expect((await rsvp('game', 'liam')).data()).toMatchObject({ status: 'maybe', note: 'Sick' });
+    expect((await rsvp('game', 'liam')).data()).toMatchObject({ status: 'maybe' });
+    expect((await noteOn('game', 'liam')).get('note')).toBe('Sick');
 
     // Opened again, each shows their own saved answer and note.
     const again = await answerPage(`/a/${token}`, 'GET', {}, {});
@@ -316,7 +331,28 @@ describe('the answer page', () => {
     const empty = await answerPage(`/a/${token}`, 'POST', {}, { 'note-0': 'x' });
     expect(empty.status).toBe(400);
     expect(empty.html).toContain('Pick an answer for at least one of them, then Send.');
+    expect((await noteOn('game', 'emma')).exists).toBe(false);
+
+    // Emptied, the note goes; the answer stays.
+    await answerPage(`/a/${token}`, 'POST', {}, { 'status-1': 'maybe', 'note-1': '' });
+    expect((await noteOn('game', 'liam')).exists).toBe(false);
+    expect((await rsvp('game', 'liam')).get('status')).toBe('maybe');
+  });
+
+  it('shows a note saved on the answer before #198, keeps it in its own record when sent, and cuts it to 60', async () => {
+    await send('coach');
+    const token = tokenFor('maria@example.com');
+    await db().collection(Collections.rsvps).doc('game_emma').set({
+      eventId: 'game', groupId: G, participantType: 'player', participantId: 'emma', participantName: 'Emma Ruiz',
+      status: 'going', note: 'Leaving at halftime', guests: 0, respondedBy: 'maria', updatedAt: Timestamp.fromMillis(NOW - HOUR),
+    });
+    const shown = await answerPage(`/a/${token}`, 'GET', {}, {});
+    expect(shown.html).toContain('>Leaving at halftime</textarea>');
+    await answerPage(`/a/${token}`, 'POST', {}, { 'status-0': 'maybe', 'note-0': 'Leaving at halftime' });
     expect((await rsvp('game', 'emma')).get('note')).toBe('');
+    expect((await noteOn('game', 'emma')).get('note')).toBe('Leaving at halftime');
+    await answerPage(`/a/${token}`, 'POST', {}, { 'status-0': 'maybe', 'note-0': 'x'.repeat(80) });
+    expect((await noteOn('game', 'emma')).get('note')).toBe('x'.repeat(60));
   });
 
   it('answers for a player who is the person', async () => {

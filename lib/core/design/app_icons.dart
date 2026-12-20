@@ -177,6 +177,10 @@ abstract final class AppIcons {
   static const IconData time = Symbols.schedule_rounded;
   static const IconData timeZone = Symbols.language_rounded;
   static const IconData notes = Symbols.notes_rounded;
+
+  /// A note on an answer (#198): under the person in Who's going, and on
+  /// the schedule's cards when there are notes to read.
+  static const IconData rsvpNote = Symbols.sticky_note_2_rounded;
   static const IconData duplicate = Symbols.content_copy_rounded;
   static const IconData cancelEvent = Symbols.event_busy_rounded;
   static const IconData rsvp = Symbols.how_to_reg_rounded;

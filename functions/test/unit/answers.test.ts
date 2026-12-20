@@ -112,7 +112,7 @@ describe('the answer page', () => {
     expect(html).toContain('name="status-0" value="going" required>');
     expect(html).toContain('value="maybe"');
     expect(html).toContain('>Note (optional)</label>');
-    expect(html).toContain('name="note-0" maxlength="200"');
+    expect(html).toContain('name="note-0" maxlength="60"');
     expect(html).toContain('>Send</button>');
     expect(html).toContain('Answering as Maria &lt;Ruiz&gt;.');
     expect(html).not.toContain('class="error"');
@@ -144,7 +144,7 @@ describe('the answer page', () => {
     expect(html).not.toMatch(/name="status-0" value="\w+" checked/);
     expect(html).toContain('>Your note (optional)</label>');
     expect(html).toContain('>Note for Emma (optional)</label>');
-    expect(html).toContain('name="note-1" maxlength="200" placeholder="Leaving at halftime">Late &lt;from&gt; school</textarea>');
+    expect(html).toContain('name="note-1" maxlength="60" placeholder="Leaving at halftime">Late &lt;from&gt; school</textarea>');
     expect(html).toContain('<p class="error" role="alert">Pick an answer for at least one of them, then Send.</p>');
   });
 

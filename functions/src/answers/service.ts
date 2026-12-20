@@ -11,7 +11,7 @@ import { bulkLimitOf, dailyEmailBudget, emailBudgetDocId } from '../email/budget
 import { sendEmail } from '../email/service.js';
 import { rsvpReminderEmail } from '../email/templates.js';
 import { appUrl, linkHost } from '../links/service.js';
-import { eventRoute, eventView, locationLabel, whenLabel } from '../schedule/service.js';
+import { eventRoute, eventView, locationLabel, noteTextOf, whenLabel } from '../schedule/service.js';
 import { db } from '../shared/admin.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId, rsvpId } from '../shared/ids.js';
@@ -426,16 +426,22 @@ export async function answerPage(
 
   const askedFor = (value: unknown): AnswerStatus | null =>
     typeof value === 'string' && (allowed as string[]).includes(value) ? (value as AnswerStatus) : null;
+  // Each player's saved answer, and their note (#198): its own record, or
+  // one still on the answer from before notes moved there.
+  const [saved, savedNotes] = await Promise.all([
+    db().getAll(...people.map((p) => db().collection(Collections.rsvps).doc(rsvpId(eventId, p.id)))),
+    db().getAll(...people.map((p) => db().collection(Collections.rsvpNotes).doc(rsvpId(eventId, p.id)))),
+  ]);
+  const savedNote = (i: number) => noteTextOf(savedNotes[i].get('note')) || noteTextOf(saved[i].get('note'));
   if (method !== 'POST') {
-    // Each player's saved answer and note, with the one tapped in the email
-    // picked for its player (`p`), or for the one player a link names.
-    const saved = await db().getAll(...people.map((p) => db().collection(Collections.rsvps).doc(rsvpId(eventId, p.id))));
+    // The answer tapped in the email is picked for its player (`p`), or for
+    // the one player a link names.
     const tapped = askedFor(query.s);
     const tappedAt = query.p === undefined ? null : typeof query.p === 'string' && /^\d+$/.test(query.p) ? Number(query.p) : -1;
     return showForm(
       people.map((p, i) => {
         const mine = tappedAt === null ? people.length === 1 : tappedAt === asked.indexOf(p);
-        return rowOf(p, (mine ? tapped : null) ?? askedFor(saved[i].get('status')), String(saved[i].get('note') ?? ''));
+        return rowOf(p, (mine ? tapped : null) ?? askedFor(saved[i].get('status')), savedNote(i));
       }),
     );
   }
@@ -469,10 +475,13 @@ export async function answerPage(
   } catch {
     return problem(429, 'Too many tries', 'Wait a bit and try again.', eventUrl, 'Open in BattlePlan');
   }
+  // Each answer, and its note in its own record (#198) when it changed, in
+  // one batch: a coach's alert for a late Can't go (#197) carries it.
   const batch = db().batch();
   for (const { player: p, status, note } of answers) {
     const player = checks[2 * asked.indexOf(p)];
-    batch.set(db().collection(Collections.rsvps).doc(rsvpId(eventId, p.id)), {
+    const id = rsvpId(eventId, p.id);
+    batch.set(db().collection(Collections.rsvps).doc(id), {
       eventId,
       groupId,
       participantType: 'player',
@@ -480,11 +489,28 @@ export async function answerPage(
       participantName: String(player.get('displayName') ?? p.name).slice(0, 60),
       eventStartAt: data.startAt,
       status,
-      note,
+      note: '',
       guests: 0,
       respondedBy: uid,
       updatedAt: FieldValue.serverTimestamp(),
     });
+    const noteRef = db().collection(Collections.rsvpNotes).doc(id);
+    const before = savedNote(people.indexOf(p));
+    if (!note) {
+      // Emptied: the note goes. One still on the answer goes with the write above.
+      if (before) batch.delete(noteRef);
+    } else if (note !== before || !savedNotes[people.indexOf(p)].exists) {
+      batch.set(noteRef, {
+        eventId,
+        groupId,
+        participantType: 'player',
+        participantId: p.id,
+        note,
+        updatedBy: uid,
+        updatedAt: FieldValue.serverTimestamp(),
+        eventStartAt: data.startAt,
+      });
+    }
   }
   await batch.commit();
   return {

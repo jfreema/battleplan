@@ -82,6 +82,10 @@ async function seed(settings: object = {}) {
     await member('teamY', 'carol', 'admin');
     await member('teamY', 'dan', 'member');
     await member('teamY', 'frank', 'member');
+    // A coach who isn't an admin (TEAM-3), who reads notes (#198).
+    await db.doc('groupMembers/teamY_hank').set({
+      groupId: 'teamY', uid: 'hank', role: 'member', coach: true, displayName: 'hank', photoPath: null,
+    });
     await member('teamB', 'gina', 'admin');
     await db.doc('players/emma').set({ groupId: 'teamY', displayName: 'Emma', displayNameLower: 'emma' });
     await db.doc('playerGuardians/emma_dan').set({ groupId: 'teamY', playerId: 'emma', uid: 'dan' });
@@ -505,10 +509,50 @@ describe('RSVPs (SCHED-5, PLAYER-6, Q14)', () => {
         ...extra,
       });
 
-  it('takes a note up to 200 characters', async () => {
-    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { note: 'x'.repeat(200) }));
-    await assertFails(answer('bob', 'eA', 'member', 'bob', { note: 'x'.repeat(201) }));
+  it('takes no note: notes are their own records since #198', async () => {
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { note: '' }));
+    await assertFails(answer('bob', 'eA', 'member', 'bob', { note: 'Leaving early' }));
     await assertFails(answer('bob', 'eA', 'member', 'bob', { note: 5 }));
+  });
+
+  it("keeps a note saved before #198 as it was while the answer changes, and won't take a new one", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('rsvps/eA_bob').set({
+        eventId: 'eA', groupId: 'teamA', participantType: 'member', participantId: 'bob', participantName: 'bob',
+        eventStartAt: ts(START), status: 'going', note: 'Old note', guests: 0, respondedBy: 'bob',
+        updatedAt: ts('2026-10-01T00:00:00Z'),
+      }),
+    );
+    // An older app sends it back with the new answer.
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'maybe', note: 'Old note' }));
+    await assertFails(answer('bob', 'eA', 'member', 'bob', { status: 'maybe', note: 'New note' }));
+    // Taking it off is fine; putting it back isn't.
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { note: '' }));
+    await assertFails(answer('bob', 'eA', 'member', 'bob', { note: 'Old note' }));
+  });
+
+  it('takes back from an older app the note already moved to rsvpNotes, so its answers still save (#198)', async () => {
+    // The server moved Bob's note: the answer has none, rsvpNotes has it.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('rsvps/eA_bob').set({
+        eventId: 'eA', groupId: 'teamA', participantType: 'member', participantId: 'bob', participantName: 'bob',
+        eventStartAt: ts(START), status: 'going', note: '', guests: 0, respondedBy: 'bob',
+        updatedAt: ts('2026-10-01T00:00:00Z'),
+      });
+      await ctx.firestore().doc('rsvpNotes/eA_bob').set({
+        eventId: 'eA', groupId: 'teamA', participantType: 'member', participantId: 'bob', note: 'Moved note',
+        updatedBy: 'bob', updatedAt: ts('2026-10-01T00:00:00Z'), eventStartAt: ts(START),
+      });
+    });
+    // An older app that read the note before it moved sends it back with an answer.
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'maybe', note: 'Moved note' }));
+    // Undo after a clear: the answer is made again with its note.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('rsvps/eA_bob').delete());
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { note: 'Moved note' }));
+    // A new or changed note from an older app is still refused.
+    await assertFails(answer('bob', 'eA', 'member', 'bob', { note: 'Something else' }));
+    // As is another participant's note.
+    await assertFails(answer('alice', 'eA', 'member', 'alice', { note: 'Moved note' }));
   });
 
   it('takes no guests yet (SCHED-12 is v1.1), and works without the field', async () => {
@@ -621,8 +665,8 @@ describe('RSVPs (SCHED-5, PLAYER-6, Q14)', () => {
   it('takes no new Maybe when the team turned Maybe off (TEAM-5, SCHED-5)', async () => {
     await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'maybe' }));
     await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ 'settings.allowMaybe': false }));
-    // One given before stays while the note changes; new ones are refused.
-    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'maybe', note: 'Late' }));
+    // One given before stays while it's written again; new ones are refused.
+    await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'maybe' }));
     await assertFails(answer('alice', 'eA', 'member', 'alice', { status: 'maybe' }));
     await assertSucceeds(answer('alice', 'eA', 'member', 'alice', { status: 'going' }));
     await assertSucceeds(answer('bob', 'eA', 'member', 'bob', { status: 'not_going' }));
@@ -663,5 +707,154 @@ describe('RSVPs (SCHED-5, PLAYER-6, Q14)', () => {
     await assertSucceeds(answer('alice', 'eA', 'member', 'bob', { status: 'maybe' }));
     await assertFails(answer('bob', 'eA', 'player', 'jared'));
     await assertFails(answer('alice', 'eA', 'player', 'jared'));
+  });
+});
+
+describe('notes on answers (#198, SCHED-5)', () => {
+  const sam = () => env.authenticatedContext('sam', { superAdmin: true }).firestore();
+  const noteDoc = (eventId: string, participantType: string, participantId: string, by: string, extra: object = {}) => ({
+    eventId,
+    groupId: eventId === 'eY' ? 'teamY' : 'teamA',
+    participantType,
+    participantId,
+    note: 'Have to leave early',
+    updatedBy: by,
+    updatedAt: now(),
+    eventStartAt: ts(START),
+    ...extra,
+  });
+  const write = (uid: string, eventId: string, participantType: string, participantId: string, extra: object = {}) =>
+    as(uid).doc(`rsvpNotes/${eventId}_${participantId}`).set(noteDoc(eventId, participantType, participantId, uid, extra));
+  /** emma's note on eY, written by her guardian dan. */
+  const seedEmma = () =>
+    env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('rsvpNotes/eY_emma').set({
+        ...noteDoc('eY', 'player', 'emma', 'dan'),
+        updatedAt: ts('2026-10-01T00:00:00Z'),
+      }),
+    );
+
+  it('lets whoever gives the answer write the note: the member, the player and guardians, admins', async () => {
+    await assertSucceeds(write('dan', 'eY', 'player', 'emma'));
+    await assertSucceeds(write('carol', 'eY', 'player', 'emma', { note: 'Out of town' }));
+    await assertSucceeds(write('bob', 'eA', 'member', 'bob'));
+    await assertSucceeds(write('bob', 'eA', 'player', 'jared'));
+    await assertSucceeds(write('alice', 'eA', 'member', 'bob'));
+    await assertSucceeds(sam().doc('rsvpNotes/eY_emma').set(noteDoc('eY', 'player', 'emma', 'sam')));
+  });
+
+  it("refuses everyone else: a coach who isn't an admin, other members, other teams", async () => {
+    await assertFails(write('hank', 'eY', 'player', 'emma'));
+    await assertFails(write('frank', 'eY', 'player', 'emma'));
+    await assertFails(write('frank', 'eY', 'member', 'dan'));
+    await assertFails(write('gina', 'eY', 'player', 'emma'));
+    await assertFails(write('bob', 'eA', 'member', 'alice'));
+    await assertFails(write('carol', 'eY', 'player', 'pend'));
+  });
+
+  it('takes 1 to 60 characters, and only its own fields', async () => {
+    await assertSucceeds(write('dan', 'eY', 'player', 'emma', { note: 'x'.repeat(60) }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { note: 'x'.repeat(61) }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { note: '' }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { note: 5 }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { status: 'going' }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { updatedBy: 'carol' }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { eventStartAt: ts('2030-06-02T23:00:00Z') }));
+    await assertFails(write('dan', 'eY', 'player', 'emma', { groupId: 'teamA' }));
+    await assertFails(as('dan').doc('rsvpNotes/eY_dan').set(noteDoc('eY', 'player', 'emma', 'dan')));
+    await assertFails(write('bob', 'eA', 'guest', 'bob'));
+  });
+
+  it('changes only the words, who wrote them, when, and the event time', async () => {
+    await seedEmma();
+    await assertSucceeds(write('dan', 'eY', 'player', 'emma', { note: 'Out of town' }));
+    await assertFails(
+      as('dan').doc('rsvpNotes/eY_emma').set({ ...noteDoc('eY', 'player', 'emma', 'dan'), participantType: 'member' }),
+    );
+  });
+
+  it('closes with the answers: after the deadline except for admins, on canceled events and archived teams', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('events/eY').update({ rsvpDeadline: ts('2026-01-01T00:00:00Z') }),
+    );
+    await assertFails(write('dan', 'eY', 'player', 'emma'));
+    await assertSucceeds(write('carol', 'eY', 'player', 'emma'));
+    await assertFails(write('alice', 'eGone', 'member', 'alice'));
+    await archive('teamA');
+    await assertFails(write('bob', 'eA', 'member', 'bob'));
+  });
+
+  it('takes no player notes in a basic group, where everyone answers for themselves (TEAM-14)', async () => {
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ kind: 'group' }));
+    await assertSucceeds(write('bob', 'eA', 'member', 'bob'));
+    await assertFails(write('bob', 'eA', 'player', 'jared'));
+  });
+
+  it('is read by the player, their guardians, the admins, the coaches and super admins only', async () => {
+    await seedEmma();
+    await assertSucceeds(as('dan').doc('rsvpNotes/eY_emma').get());
+    await assertSucceeds(as('carol').doc('rsvpNotes/eY_emma').get());
+    await assertSucceeds(as('hank').doc('rsvpNotes/eY_emma').get());
+    await assertSucceeds(sam().doc('rsvpNotes/eY_emma').get());
+    await assertFails(as('frank').doc('rsvpNotes/eY_emma').get());
+    await assertFails(as('gina').doc('rsvpNotes/eY_emma').get());
+    // A member's own, and the member who is the player.
+    await assertSucceeds(write('bob', 'eA', 'member', 'bob'));
+    await assertSucceeds(write('bob', 'eA', 'player', 'jared'));
+    await assertSucceeds(as('bob').doc('rsvpNotes/eA_bob').get());
+    await assertSucceeds(as('bob').doc('rsvpNotes/eA_jared').get());
+    await assertSucceeds(as('alice').doc('rsvpNotes/eA_jared').get());
+  });
+
+  it("lists a team's for its admins and coaches, and someone's own by participant", async () => {
+    await seedEmma();
+    const byEvent = (uid: string) =>
+      as(uid).collection('rsvpNotes').where('groupId', '==', 'teamY').where('eventId', '==', 'eY').limit(100).get();
+    await assertSucceeds(byEvent('carol'));
+    await assertSucceeds(byEvent('hank'));
+    await assertFails(byEvent('dan'));
+    await assertFails(byEvent('frank'));
+    await assertFails(as('carol').collection('rsvpNotes').where('groupId', '==', 'teamY').get());
+    const own = (uid: string, ids: string | string[]) =>
+      as(uid)
+        .collection('rsvpNotes')
+        .where('groupId', '==', 'teamY')
+        .where('participantId', Array.isArray(ids) ? 'in' : '==', ids)
+        .limit(100)
+        .get();
+    await assertSucceeds(own('dan', 'emma'));
+    await assertSucceeds(own('dan', 'dan'));
+    // A guardian's players and themselves in one list, as the app asks;
+    // one that isn't theirs spoils it.
+    await assertSucceeds(own('dan', ['emma', 'dan']));
+    await assertFails(own('dan', ['emma', 'frank']));
+    await assertFails(own('frank', ['emma']));
+    await assertFails(own('frank', 'emma'));
+    await assertFails(own('frank', 'dan'));
+    // A whole team's, by time, for the schedule's cards.
+    const window = (uid: string) =>
+      as(uid)
+        .collection('rsvpNotes')
+        .where('groupId', '==', 'teamY')
+        .where('eventStartAt', '>=', ts('2030-01-01T00:00:00Z'))
+        .orderBy('eventStartAt')
+        .limit(100)
+        .get();
+    await assertSucceeds(window('carol'));
+    await assertSucceeds(window('hank'));
+    await assertFails(window('dan'));
+  });
+
+  it('is removed by whoever may clear the answer, while the event takes answers', async () => {
+    await seedEmma();
+    await assertFails(as('frank').doc('rsvpNotes/eY_emma').delete());
+    await assertFails(as('hank').doc('rsvpNotes/eY_emma').delete());
+    await assertSucceeds(as('dan').doc('rsvpNotes/eY_emma').delete());
+    await seedEmma();
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('events/eY').update({ rsvpDeadline: ts('2026-01-01T00:00:00Z') }),
+    );
+    await assertFails(as('dan').doc('rsvpNotes/eY_emma').delete());
+    await assertSucceeds(as('carol').doc('rsvpNotes/eY_emma').delete());
   });
 });

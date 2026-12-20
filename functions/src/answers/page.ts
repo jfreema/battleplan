@@ -2,6 +2,7 @@
 // small HTML page in the website's look, no framework and no script. Pure
 // functions, so the wording can be tested without Firestore.
 import { escapeHtml } from '../email/service.js';
+import { Limits } from '../shared/constants.js';
 
 export type AnswerStatus = 'going' | 'maybe' | 'not_going';
 
@@ -121,7 +122,7 @@ export function answerFormPage(input: {
       return (
         `<fieldset><legend>${escapeHtml(questionOf(row.person))}</legend><div class="choices">${choices}</div>` +
         `<label class="note" for="note-${row.index}">${escapeHtml(noteLabel(row.person))}</label>` +
-        `<textarea id="note-${row.index}" name="note-${row.index}" maxlength="200" placeholder="Leaving at halftime">` +
+        `<textarea id="note-${row.index}" name="note-${row.index}" maxlength="${Limits.rsvpNoteMax}" placeholder="Leaving at halftime">` +
         `${escapeHtml(row.note)}</textarea></fieldset>`
       );
     })

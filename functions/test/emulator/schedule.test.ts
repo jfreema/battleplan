@@ -12,11 +12,16 @@ import { removePlayer } from '../../src/players/service.js';
 import { dateInZone, wallTimeToMs } from '../../src/schedule/recurrence.js';
 import { SaveSeriesInput, saveSeries } from '../../src/schedule/series.js';
 import {
+  alertCoachesOfNote,
   alertCoachesOfNotGoing,
+  deleteEventRsvps,
   eventView,
   followUpEventWrite,
   hideEndedReminders,
+  moveMemberRsvpsToPlayer,
+  moveOldRsvpNote,
   recountEventRsvps,
+  refreshRsvpStartTimes,
   sendDueReminders,
   settleNextReminder,
 } from '../../src/schedule/service.js';
@@ -1185,6 +1190,155 @@ describe("coaches hear when a player can't go (#197)", () => {
     // Yesterday's is over.
     await allDay(day(-1));
     expect(await tell('liam', null, 'not_going')).toEqual([]);
+  });
+});
+
+describe('notes on answers (#198)', () => {
+  const HOUR = 3_600_000;
+  const NAMES: Record<string, string> = { emma: 'Emma Ruiz', liam: 'Liam Ruiz', ava: 'Ava Lee' };
+  const answers = () => db().collection(Collections.rsvps);
+  const notes = () => db().collection(Collections.rsvpNotes);
+  /** A player's answer to y1 as the app writes it, given by [by] at [at]. */
+  const answer = (playerId: string, status: string, at = Timestamp.now(), by = 'maria') => ({
+    eventId: 'y1', groupId: Y, participantType: 'player', participantId: playerId, participantName: NAMES[playerId],
+    eventStartAt: Timestamp.now(), status, note: '', guests: 0, respondedBy: by, updatedAt: at,
+  });
+  /** A note on [playerId]'s answer to y1, written by [by] at [at]. */
+  const note = (playerId: string, text: string, at = Timestamp.now(), by = 'maria') => ({
+    eventId: 'y1', groupId: Y, participantType: 'player', participantId: playerId, note: text,
+    updatedBy: by, updatedAt: at, eventStartAt: Timestamp.now(),
+  });
+  const event = (inMs: number, extra: object = {}) =>
+    db().collection(Collections.events).doc('y1').set(oneOff(inMs, { groupId: Y, createdBy: 'coach', ...extra }));
+
+  beforeEach(async () => {
+    await person(Y, 'olive', 'owner');
+    await event(6 * HOUR);
+  });
+
+  it("carries the note on the coaches' alert when it's there with the late Can't go", async () => {
+    await notes().doc('y1_emma').set(note('emma', 'Out of town'));
+    const out = answer('emma', 'not_going');
+    await answers().doc('y1_emma').set(out);
+    expect((await alertCoachesOfNotGoing('y1_emma', answer('emma', 'going'), out)).sort()).toEqual(['coach', 'olive']);
+    const [key] = await sends('playerNotGoing');
+    expect(await body(key, 'olive')).toMatch(
+      /^Emma Ruiz changed from Going to Can't go: Practice (today|tomorrow) at \d+:\d\d [AP]M · "Out of town"$/,
+    );
+  });
+
+  it('tells the coaches once of a note added just after the answer they were told of', async () => {
+    const answeredAt = Timestamp.fromMillis(Date.now() - 20_000);
+    const out = answer('emma', 'not_going', answeredAt);
+    await answers().doc('y1_emma').set(out);
+    expect(await alertCoachesOfNotGoing('y1_emma', undefined, out)).toHaveLength(2);
+    const added = note('emma', 'Out of town');
+    expect((await alertCoachesOfNote('y1_emma', undefined, added)).sort()).toEqual(['coach', 'olive']);
+    const keys = (await sends('playerNotGoing')).sort();
+    expect(keys).toHaveLength(2);
+    const followUp = keys.find((k) => k.endsWith('_note'))!;
+    expect(followUp).toBe(`y1_emma_out_${answeredAt.toMillis()}_note`);
+    expect(await body(followUp, 'coach')).toMatch(/^Emma Ruiz's note: "Out of town" · Practice (today|tomorrow) at /);
+    // Edited again: once is enough; the event's page has the latest.
+    expect(await alertCoachesOfNote('y1_emma', added, note('emma', 'Back by 7'))).toEqual([]);
+    expect(await sends('playerNotGoing')).toHaveLength(2);
+  });
+
+  it("doesn't follow up without an alert, on the same words, a removed note, an old one, or after the start", async () => {
+    // Going: no alert went, so no note follows it.
+    await answers().doc('y1_liam').set(answer('liam', 'going', Timestamp.fromMillis(Date.now() - 20_000)));
+    expect(await alertCoachesOfNote('y1_liam', undefined, note('liam', 'Late'))).toEqual([]);
+    // Out, and told.
+    const out = answer('emma', 'not_going', Timestamp.fromMillis(Date.now() - 20_000));
+    await answers().doc('y1_emma').set(out);
+    await alertCoachesOfNotGoing('y1_emma', undefined, out);
+    const same = note('emma', 'Sick');
+    expect(await alertCoachesOfNote('y1_emma', same, { ...same, updatedAt: Timestamp.now() })).toEqual([]);
+    expect(await alertCoachesOfNote('y1_emma', same, undefined)).toEqual([]);
+    // Saved with the answer: the alert carried it.
+    expect(await alertCoachesOfNote('y1_emma', undefined, note('emma', 'Sick', out.updatedAt))).toEqual([]);
+    // A restore's note, written as it was long ago.
+    expect(await alertCoachesOfNote('y1_emma', undefined, note('emma', 'Sick', Timestamp.fromMillis(Date.now() - 11 * 60_000)))).toEqual([]);
+    // A member's own note.
+    expect(await alertCoachesOfNote('y1_maria', undefined, { ...note('emma', 'Sick'), participantType: 'member', participantId: 'maria' })).toEqual([]);
+    // Started, or canceled.
+    await event(-60_000);
+    expect(await alertCoachesOfNote('y1_emma', undefined, note('emma', 'Sick'))).toEqual([]);
+    await event(6 * HOUR, { canceledAt: Timestamp.now() });
+    expect(await alertCoachesOfNote('y1_emma', undefined, note('emma', 'Sick'))).toEqual([]);
+    expect((await sends('playerNotGoing')).filter((k) => k.endsWith('_note'))).toEqual([]);
+  });
+
+  it("doesn't tell the one who wrote the note", async () => {
+    const out = answer('emma', 'not_going', Timestamp.fromMillis(Date.now() - 20_000), 'coach');
+    await answers().doc('y1_emma').set(out);
+    await alertCoachesOfNotGoing('y1_emma', undefined, out);
+    expect(await alertCoachesOfNote('y1_emma', undefined, note('emma', 'Sick', Timestamp.now(), 'olive'))).toEqual(['coach']);
+  });
+
+  it("moves a note saved on the answer before #198 to its own record, and off the answer", async () => {
+    const at = Timestamp.fromMillis(Date.now() - DAY);
+    const old = { ...answer('emma', 'going', at), note: 'Leaving at halftime' };
+    await answers().doc('y1_emma').set(old);
+    expect(await moveOldRsvpNote('y1_emma', undefined, old)).toBe(true);
+    expect((await answers().doc('y1_emma').get()).get('note')).toBe('');
+    expect((await notes().doc('y1_emma').get()).data()).toMatchObject({
+      eventId: 'y1', groupId: Y, participantType: 'player', participantId: 'emma', note: 'Leaving at halftime',
+      updatedBy: 'maria', updatedAt: at,
+    });
+    // The write that took it off moves nothing.
+    expect(await moveOldRsvpNote('y1_emma', old, { ...old, note: '' })).toBe(false);
+  });
+
+  it('keeps a newer note, moves a cleared answer\'s note, and leaves a changed answer to its next write', async () => {
+    const old = { ...answer('liam', 'going'), note: 'Old words' };
+    await answers().doc('y1_liam').set(old);
+    await notes().doc('y1_liam').set(note('liam', 'Newer words'));
+    expect(await moveOldRsvpNote('y1_liam', undefined, old)).toBe(true);
+    expect((await notes().doc('y1_liam').get()).get('note')).toBe('Newer words');
+    expect((await answers().doc('y1_liam').get()).get('note')).toBe('');
+    // Cleared with its note still on it: the note stays (SCHED-5).
+    const gone = { ...answer('ava', 'maybe'), note: 'Maybe late' };
+    expect(await moveOldRsvpNote('y1_ava', gone, undefined)).toBe(true);
+    expect((await notes().doc('y1_ava').get()).get('note')).toBe('Maybe late');
+    // The answer changed again meanwhile: that write's trigger moves it.
+    await answers().doc('y1_emma').set({ ...answer('emma', 'going'), note: 'Other' });
+    expect(await moveOldRsvpNote('y1_emma', undefined, { ...answer('emma', 'going'), note: 'Stale' })).toBe(false);
+    expect((await notes().doc('y1_emma').get()).exists).toBe(false);
+  });
+
+  it('go with their event, their removed player, and follow a moved event', async () => {
+    await notes().doc('y1_emma').set(note('emma', 'Sick'));
+    await notes().doc('y1_liam').set(note('liam', 'Late'));
+    const moved = Timestamp.fromMillis(Date.now() + 2 * DAY);
+    await refreshRsvpStartTimes(new Map([['y1', moved]]));
+    expect(ms((await notes().doc('y1_emma').get()).get('eventStartAt'))).toBe(moved.toMillis());
+    await removePlayer(Y, 'emma');
+    expect((await notes().doc('y1_emma').get()).exists).toBe(false);
+    expect((await notes().doc('y1_liam').get()).exists).toBe(true);
+    await deleteEventRsvps(['y1']);
+    expect((await notes().doc('y1_liam').get()).exists).toBe(false);
+  });
+
+  it("moves a member's note to their player's row with their answer, unless the player has one", async () => {
+    const upcoming = Timestamp.fromMillis(Date.now() + DAY);
+    const own = (uid: string, eventId: string) => ({
+      eventId, groupId: Y, participantType: 'member', participantId: uid, participantName: uid, eventStartAt: upcoming,
+      status: 'going', note: '', guests: 0, respondedBy: uid, updatedAt: Timestamp.now(),
+    });
+    await db().collection(Collections.events).doc('y2').set(oneOff(DAY, { groupId: Y }));
+    await db().collection(Collections.events).doc('y3').set(oneOff(DAY, { groupId: Y }));
+    await answers().doc('y2_dan').set(own('dan', 'y2'));
+    await answers().doc('y3_dan').set(own('dan', 'y3'));
+    await notes().doc('y2_dan').set({ ...note('ava', 'Mine'), eventId: 'y2', participantType: 'member', participantId: 'dan' });
+    await notes().doc('y3_dan').set({ ...note('ava', 'Mine too'), eventId: 'y3', participantType: 'member', participantId: 'dan' });
+    await answers().doc('y3_ava').set({ ...answer('ava', 'maybe'), eventId: 'y3' });
+    await notes().doc('y3_ava').set({ ...note('ava', 'Theirs'), eventId: 'y3' });
+    await moveMemberRsvpsToPlayer(Y, 'dan', { id: 'ava', name: 'Ava Lee' });
+    expect((await notes().doc('y2_ava').get()).data()).toMatchObject({ note: 'Mine', participantType: 'player', participantId: 'ava' });
+    expect((await notes().doc('y3_ava').get()).get('note')).toBe('Theirs');
+    expect((await notes().doc('y2_dan').get()).exists).toBe(false);
+    expect((await notes().doc('y3_dan').get()).exists).toBe(false);
   });
 });
 

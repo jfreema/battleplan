@@ -160,6 +160,8 @@ const TABLE: Entry[] = [
   { file: F, subject: 'e.reminderOffsets', from: 'reminderOffsetsMinutes', values: () => constants.reminderOffsetsMinutes },
   { file: F, subject: 'homeAway', from: 'enums.homeAway', values: () => en('homeAway') },
   { file: F, subject: 'r.participantType', from: 'enums.participantType', values: () => en('participantType') },
+  // A note on an answer (#198) takes the answer's participant types.
+  { file: F, subject: 'n.participantType', from: 'enums.participantType', values: () => en('participantType') },
   { file: F, subject: 'r.status', from: 'enums.rsvpStatus', values: () => en('rsvpStatus') },
   { file: F, subject: 'a.kind', from: 'enums.assignmentKind', values: () => en('assignmentKind') },
 

@@ -302,6 +302,69 @@ Stream<Map<String, Map<String, Rsvp>>> myRsvps(
       });
 }
 
+/// Whether I read every note on [groupId]'s answers (#198), as the rules
+/// say: its admins and coaches (TEAM-3; the owner is an admin), and super
+/// admins. Everyone else reads only their own and their players'.
+@riverpod
+bool readsAllRsvpNotes(Ref ref, GroupId groupId) {
+  if (ref.watch(authUserProvider).value?.isSuperAdmin ?? false) return true;
+  final me = ref.watch(myMembershipProvider(groupId));
+  return me != null && (me.isAdmin || me.isCoach);
+}
+
+/// Whose notes I read on [groupId] when not all of them (#198): me, for my
+/// own answers, and the people I answer for. Null when I read every one.
+List<String>? _myNoteIds(Ref ref, GroupId groupId) {
+  if (ref.watch(readsAllRsvpNotesProvider(groupId))) return null;
+  final uid = ref.watch(authUserProvider).value?.uid;
+  return {
+    ?uid,
+    for (final p in ref.watch(myParticipantsProvider(groupId))) p.id,
+  }.toList();
+}
+
+/// The notes I may read on an event's answers, live, by participant ID
+/// (#198, SCHED-4): every one for the team's admins and coaches, else my
+/// own and my players'.
+@riverpod
+Stream<Map<String, RsvpNote>> eventRsvpNotes(
+  Ref ref,
+  GroupId groupId,
+  EventId eventId,
+) => ref
+    .watch(rsvpRepositoryProvider)
+    .watchNotesForEvent(
+      groupId,
+      eventId,
+      participantIds: _myNoteIds(ref, groupId),
+    )
+    .map((list) => {for (final n in list) n.participantId: n});
+
+/// How many notes I may read on each of a team's events starting in
+/// [from, until), by event ID, for the schedule's cards (#198).
+@riverpod
+Stream<Map<String, int>> rsvpNoteCounts(
+  Ref ref,
+  GroupId groupId, {
+  DateTime? from,
+  DateTime? until,
+}) => ref
+    .watch(rsvpRepositoryProvider)
+    .watchNotes(
+      groupId,
+      participantIds: _myNoteIds(ref, groupId),
+      from: from,
+      until: until,
+    )
+    .map((list) {
+      final counts = <String, int>{};
+      for (final n in list) {
+        if (n.note.isEmpty) continue;
+        counts[n.eventId.value] = (counts[n.eventId.value] ?? 0) + 1;
+      }
+      return counts;
+    });
+
 /// Whether [e] belongs in Upcoming for a viewer in [zone] at [now]: timed
 /// events from the start of today; all-day events through their last day,
 /// by their own dates, which never shift (SCHED-9). The rest is Past.

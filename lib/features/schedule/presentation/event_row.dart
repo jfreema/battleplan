@@ -1,3 +1,4 @@
+import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
@@ -35,6 +36,7 @@ class EventRow extends StatelessWidget {
     this.answers = const {},
     this.showTeam = false,
     this.playerCount = 0,
+    this.noteCount = 0,
     this.padding = listPadding,
     this.twinkle = false,
     super.key,
@@ -71,6 +73,10 @@ class EventRow extends StatelessWidget {
 
   /// The team's active players, for "7/12 going" (PLAYER-6).
   final int playerCount;
+
+  /// How many notes on its answers I may read (#198): a note icon and the
+  /// number after the counts, so a coach sees there's something to read.
+  final int noteCount;
 
   /// Around the card: [listPadding], or no gutter on Teams, whose own
   /// lines the cards up with the team cards (SCHED-2).
@@ -322,15 +328,36 @@ class EventRow extends StatelessWidget {
                                             ],
                                           ],
                                         ),
-                                        Text(
-                                          timeRange(l10n, event, viewerZone),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: muted.copyWith(
-                                            fontSize: 15,
-                                            height: 18 / 15,
-                                            color: card.textPrimary,
-                                          ),
+                                        // The time, then the note icon (#198)
+                                        // beside it where it fits whole, else
+                                        // on the next line: the icon never
+                                        // costs the time letters, or the card
+                                        // a line where there's room.
+                                        Wrap(
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          spacing: 10,
+                                          children: [
+                                            Text(
+                                              timeRange(
+                                                l10n,
+                                                event,
+                                                viewerZone,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: muted.copyWith(
+                                                fontSize: 15,
+                                                height: 18 / 15,
+                                                color: card.textPrimary,
+                                              ),
+                                            ),
+                                            if (noteCount > 0 && !canceled)
+                                              _NoteMark(
+                                                count: noteCount,
+                                                style: muted,
+                                              ),
+                                          ],
                                         ),
                                       ],
                                     ),
@@ -434,6 +461,33 @@ class EventRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The notes on a card's answers I may read (#198): the note icon and
+/// how many, in the card's muted words. Screen readers hear "2 notes".
+class _NoteMark extends StatelessWidget {
+  const new({required this.count, required this.style});
+
+  final int count;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: AppLocalizations.of(context).eventNoteCount(count),
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          AppIcons.rsvpNote,
+          size: MediaQuery.textScalerOf(context).scale(15),
+          color: style.color,
+        ),
+        const SizedBox(width: 3),
+        Text('$count', maxLines: 1, style: style),
+      ],
+    ),
+  );
 }
 
 /// The red "Canceled" badge (SCHED-7): a tag chip in the warning red,

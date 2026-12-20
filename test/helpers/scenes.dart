@@ -500,16 +500,23 @@ List<GuardianLink> get sceneLinks => const [
 
 /// A player's answer on the game: on a team, only players have answers
 /// (PLAYER-6).
-Rsvp _rsvp(String id, String name, RsvpStatus status, {String note = ''}) =>
-    Rsvp(
-      eventId: const EventId('e1'),
-      groupId: _team,
-      participantType: ParticipantType.player,
-      participantId: id,
-      participantName: name,
-      status: status,
-      note: note,
-    );
+Rsvp _rsvp(String id, String name, RsvpStatus status) => Rsvp(
+  eventId: const EventId('e1'),
+  groupId: _team,
+  participantType: ParticipantType.player,
+  participantId: id,
+  participantName: name,
+  status: status,
+);
+
+/// A note on a player's answer to the game (#198), which the coach reads.
+RsvpNote _note(String id, String note) => RsvpNote(
+  eventId: const EventId('e1'),
+  groupId: _team,
+  participantType: ParticipantType.player,
+  participantId: id,
+  note: note,
+);
 
 Message _msg(
   String id,
@@ -803,10 +810,11 @@ Future<void> pumpTeam(
   final rsvps = FakeRsvpRepository(eventRepo)
     ..rsvps.addAll([
       _rsvp('noah', 'Noah Lee', RsvpStatus.going),
-      _rsvp('mia', 'Mia Kim', RsvpStatus.going, note: 'Bringing snacks'),
+      _rsvp('mia', 'Mia Kim', RsvpStatus.going),
       _rsvp('leo', 'Leo Rivera', RsvpStatus.maybe),
       _rsvp('ava', 'Ava Park', RsvpStatus.notGoing),
-    ]);
+    ])
+    ..notes.add(_note('mia', 'Bringing snacks'));
   final polls =
       pollRepo ??
       (FakePollRepository()

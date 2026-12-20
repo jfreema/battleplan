@@ -734,13 +734,36 @@ const ANSWER_WORDS = { going: 'Going', maybe: 'Maybe', not_going: "Can't go" } a
  * "… from Going to Maybe: …". The day is as seen from [nowMs], in the
  * event's zone; an all-day event has no time.
  */
-export function notGoingBody(playerName: string, change: NotGoingChange, e: EventView, nowMs: number): string {
+export function notGoingBody(
+  playerName: string,
+  change: NotGoingChange,
+  e: EventView,
+  nowMs: number,
+  note = '',
+): string {
   const who = playerName.trim() || 'A player';
-  const time = e.allDay ? '' : ` at ${timeLabel(e.startMs, e.timeZone)}`;
-  const what = `${e.title} ${relativeDay(e, nowMs)}${time}`;
-  return change.from
+  const what = whatAndWhen(e, nowMs);
+  const line = change.from
     ? `${who} changed from ${ANSWER_WORDS[change.from]} to ${ANSWER_WORDS[change.to]}: ${what}`
     : `${who} can't go: ${what}`;
+  // The answer's note rides along (#198): "… at 6:00 PM · "Out of town"".
+  return note.trim() ? `${line} · "${note.trim()}"` : line;
+}
+
+/** "Practice today at 6:00 PM": the event as the coaches' lines name it, the day as seen from [nowMs]. */
+function whatAndWhen(e: EventView, nowMs: number): string {
+  const time = e.allDay ? '' : ` at ${timeLabel(e.startMs, e.timeZone)}`;
+  return `${e.title} ${relativeDay(e, nowMs)}${time}`;
+}
+
+/**
+ * The line the coaches get when a note follows the answer they were just
+ * told of (#198): "Sam Rivera's note: "Out of town" · Practice today at
+ * 6:00 PM".
+ */
+export function noteFollowUpBody(playerName: string, note: string, e: EventView, nowMs: number): string {
+  const who = playerName.trim() || 'A player';
+  return `${who}'s note: "${note.trim()}" · ${whatAndWhen(e, nowMs)}`;
 }
 
 /**
@@ -784,15 +807,19 @@ export async function alertCoachesOfNotGoing(
   const groupId = typeof after.groupId === 'string' ? after.groupId : '';
   if (!eventId || !groupId) return [];
   return trySend(async () => {
-    const [event, group] = await Promise.all([
+    const [event, group, note] = await Promise.all([
       db().collection(Collections.events).doc(eventId).get(),
       db().collection(Collections.groups).doc(groupId).get(),
+      // The answer's note (#198), saved with it or before it.
+      db().collection(Collections.rsvpNotes).doc(rsvpDocId).get(),
     ]);
     if (!event.exists || !group.exists || event.get('groupId') !== groupId) return null;
     // A restore under way writes answers as they were (#162): old news.
     if (restoreWrite(undefined, group.data()) || restoreWrite(undefined, event.data())) return null;
     const view = eventView(event.data()!);
     if (!inNotGoingAlertWindow(view, answeredMs, notGoingAlertHoursOf(group.data()))) return null;
+    // One from before #198 may still be on the answer, on its way over.
+    const noteText = noteTextOf(note.get('note')) || noteTextOf(after.note);
     const members = await db()
       .collection(Collections.groupMembers)
       .where('groupId', '==', groupId)
@@ -809,11 +836,130 @@ export async function alertCoachesOfNotGoing(
       target: { type: 'event', id: eventId },
       route: eventRoute(groupId, eventId),
       params: { title: view.title },
-      body: notGoingBody(String(after.participantName ?? ''), change, view, answeredMs),
-      dedupeKey: `${rsvpDocId}_out_${answeredMs}`,
+      body: notGoingBody(String(after.participantName ?? ''), change, view, answeredMs, noteText),
+      dedupeKey: notGoingAlertKey(rsvpDocId, answeredMs),
       teamName: String(group.get('name') ?? ''),
     };
   });
+}
+
+/** The dedupe key of the coaches' alert for the answer [rsvpDocId] saved at [answeredMs] (#197). */
+export function notGoingAlertKey(rsvpDocId: string, answeredMs: number): string {
+  return `${rsvpDocId}_out_${answeredMs}`;
+}
+
+// ---- Notes on answers (#198) ----------------------------------------------
+
+/** A note's words, trimmed, or '' when there are none. */
+export function noteTextOf(v: unknown): string {
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+/**
+ * rsvpNotes written → when the note follows an answer the coaches were
+ * just told of (#197), they're told of the note too (#198): someone taps
+ * Can't go, the alert goes at once, and a moment later they add "Out of
+ * town". It goes only when the answer's alert went out ([notGoingAlertKey]'s
+ * marker), the note is newer than the answer (one saved with it or before
+ * it rode along on the alert), it has words that changed, it was saved
+ * within 10 minutes (a restore's old notes are left alone), and the event
+ * hasn't started or been canceled. Once for each alert: a second edit isn't
+ * pushed, and the event's page has the latest. Not to whoever wrote it.
+ * Returns who the push was for.
+ */
+export async function alertCoachesOfNote(
+  noteDocId: string,
+  before: DocumentData | undefined,
+  after: DocumentData | undefined,
+  nowMs = Date.now(),
+): Promise<string[]> {
+  const text = noteTextOf(after?.note);
+  if (!after || !text || text === noteTextOf(before?.note)) return [];
+  const notedMs = msOf(after.updatedAt) || nowMs;
+  if (nowMs - notedMs > NOTIFY_GIVE_UP_MS) return [];
+  const eventId = typeof after.eventId === 'string' ? after.eventId : '';
+  const groupId = typeof after.groupId === 'string' ? after.groupId : '';
+  if (!eventId || !groupId || after.participantType !== 'player') return [];
+  return trySend(async () => {
+    const answer = await db().collection(Collections.rsvps).doc(noteDocId).get();
+    if (!answer.exists) return null;
+    const answeredMs = msOf(answer.get('updatedAt'));
+    // Saved with the answer, or before it: the alert carried it.
+    if (!answeredMs || notedMs <= answeredMs) return null;
+    const alertKey = notGoingAlertKey(noteDocId, answeredMs);
+    const [alerted, event, group] = await Promise.all([
+      db().collection(Collections.notifyLog).doc(alertKey).get(),
+      db().collection(Collections.events).doc(eventId).get(),
+      db().collection(Collections.groups).doc(groupId).get(),
+    ]);
+    if (!alerted.exists || !event.exists || !group.exists || event.get('groupId') !== groupId) return null;
+    const view = eventView(event.data()!);
+    if (view.canceled || (view.allDay ? startedBefore(view, notedMs) : view.startMs <= notedMs)) return null;
+    const members = await db()
+      .collection(Collections.groupMembers)
+      .where('groupId', '==', groupId)
+      .select('uid', 'role', 'coach')
+      .get();
+    const uids = members.docs.filter((d) => coachOrAdmin(d.data())).map((d) => String(d.get('uid')));
+    if (!uids.length) return null;
+    return {
+      kind: 'playerNotGoing',
+      groupId,
+      recipients: { uids },
+      exclude: typeof after.updatedBy === 'string' && after.updatedBy ? [after.updatedBy] : [],
+      actor: null,
+      target: { type: 'event', id: eventId },
+      route: eventRoute(groupId, eventId),
+      params: { title: view.title },
+      body: noteFollowUpBody(String(answer.get('participantName') ?? ''), text, view, notedMs),
+      dedupeKey: `${alertKey}_note`,
+      teamName: String(group.get('name') ?? ''),
+    };
+  });
+}
+
+/**
+ * rsvps written → a note saved on the answer before #198 moves to its own
+ * record (rsvpNotes, under the answer's ID), which only the person, whoever
+ * answers for them, and the team's admins and coaches read, and comes off
+ * the answer, which the whole team reads. A record already there (a newer
+ * note) wins and the old one is dropped. A cleared answer's note moves
+ * too, since a note stays when its answer is cleared. The nightly job
+ * moves the ones nobody touches ([moveOldRsvpNotes]). Returns whether it
+ * moved one.
+ */
+export async function moveOldRsvpNote(
+  rsvpDocId: string,
+  before: DocumentData | undefined,
+  after: DocumentData | undefined,
+): Promise<boolean> {
+  const source = after ?? before;
+  const text = noteTextOf(source?.note);
+  if (!source || !text) return false;
+  const answerRef = db().collection(Collections.rsvps).doc(rsvpDocId);
+  const noteRef = db().collection(Collections.rsvpNotes).doc(rsvpDocId);
+  return db().runTransaction(async (tx) => {
+    const [answer, note] = await Promise.all([tx.get(answerRef), tx.get(noteRef)]);
+    const current = answer.exists ? answer.data()! : after ? null : source;
+    if (!current || noteTextOf(current.note) !== text) return false;
+    if (!note.exists) tx.set(noteRef, rsvpNoteFrom(current, text));
+    if (answer.exists) tx.update(answerRef, { note: '' });
+    return true;
+  });
+}
+
+/** A record in rsvpNotes for the answer [r] and its note [text]. */
+export function rsvpNoteFrom(r: DocumentData, text: string): DocumentData {
+  return {
+    eventId: r.eventId,
+    groupId: r.groupId,
+    participantType: r.participantType,
+    participantId: r.participantId,
+    note: text,
+    updatedBy: typeof r.respondedBy === 'string' ? r.respondedBy : '',
+    updatedAt: r.updatedAt instanceof Timestamp ? r.updatedAt : FieldValue.serverTimestamp(),
+    eventStartAt: r.eventStartAt ?? null,
+  };
 }
 
 // ---- Event cards in chat (CHAT-11) ----------------------------------------
@@ -1130,13 +1276,14 @@ export function eventNeedsFollowUp(before: DocumentData | undefined, after: Docu
   return changedFields(before, after).some((k) => !QUIET_FIELDS.has(k));
 }
 
-/** Deletes an event's RSVPs (the event was deleted). */
+/** Deletes an event's RSVPs and their notes (#198) (the event was deleted). Returns how many answers went. */
 export async function deleteEventRsvps(eventIds: string[]): Promise<number> {
   let total = 0;
   for (const part of chunk(eventIds, 30)) {
     total += await forEachPage(db().collection(Collections.rsvps).where('eventId', 'in', part), (b, d) =>
       b.delete(d.ref),
     );
+    await forEachPage(db().collection(Collections.rsvpNotes).where('eventId', 'in', part), (b, d) => b.delete(d.ref));
   }
   return total;
 }
@@ -1151,15 +1298,17 @@ export async function countEventRsvps(eventIds: string[]): Promise<number> {
   return total;
 }
 
-/** Keeps rsvps.eventStartAt (cache ← events) in step with moved events. */
+/** Keeps rsvps.eventStartAt and rsvpNotes.eventStartAt (#198) (cache ← events) in step with moved events. */
 export async function refreshRsvpStartTimes(startAtById: Map<string, Timestamp>): Promise<void> {
   for (const part of chunk([...startAtById.keys()], 30)) {
-    const snap = await db().collection(Collections.rsvps).where('eventId', 'in', part).get();
-    const stale = snap.docs.filter((d) => !sameValue(d.get('eventStartAt'), startAtById.get(String(d.get('eventId')))));
-    for (const docs of chunk(stale, 400)) {
-      const batch = db().batch();
-      docs.forEach((d) => batch.update(d.ref, { eventStartAt: startAtById.get(String(d.get('eventId'))) }));
-      await batch.commit();
+    for (const collection of [Collections.rsvps, Collections.rsvpNotes]) {
+      const snap = await db().collection(collection).where('eventId', 'in', part).get();
+      const stale = snap.docs.filter((d) => !sameValue(d.get('eventStartAt'), startAtById.get(String(d.get('eventId')))));
+      for (const docs of chunk(stale, 400)) {
+        const batch = db().batch();
+        docs.forEach((d) => batch.update(d.ref, { eventStartAt: startAtById.get(String(d.get('eventId'))) }));
+        await batch.commit();
+      }
     }
   }
 }
@@ -1390,18 +1539,20 @@ async function dropFailingReminder(doc: FirebaseFirestore.QueryDocumentSnapshot,
 }
 
 /**
- * A participant's RSVPs for upcoming events go; past ones stay: a deleted
- * account (AUTH-10) or a removed player (PLAYER-2). The RSVP trigger then
- * recounts each event.
+ * A participant's RSVPs for upcoming events go, and their notes (#198);
+ * past ones stay: a deleted account (AUTH-10) or a removed player
+ * (PLAYER-2). The RSVP trigger then recounts each event.
  */
 export async function removeUpcomingRsvps(participantId: string): Promise<void> {
-  await forEachPage(
-    db()
-      .collection(Collections.rsvps)
-      .where('participantId', '==', participantId)
-      .where('eventStartAt', '>=', Timestamp.now()),
-    (b, d) => b.delete(d.ref),
-  );
+  for (const collection of [Collections.rsvps, Collections.rsvpNotes]) {
+    await forEachPage(
+      db()
+        .collection(collection)
+        .where('participantId', '==', participantId)
+        .where('eventStartAt', '>=', Timestamp.now()),
+      (b, d) => b.delete(d.ref),
+    );
+  }
 }
 
 /**
@@ -1428,8 +1579,16 @@ export async function moveMemberRsvpsToPlayer(
     if (answer.get('participantType') !== 'member') continue;
     const eventId = String(answer.get('eventId'));
     const playerRef = db().collection(Collections.rsvps).doc(rsvpId(eventId, player.id));
+    // The answer's note (#198) goes with it, unless the player has one.
+    const myNoteRef = db().collection(Collections.rsvpNotes).doc(answer.id);
+    const theirNoteRef = db().collection(Collections.rsvpNotes).doc(rsvpId(eventId, player.id));
     await db().runTransaction(async (tx) => {
-      const [mine, theirs] = await Promise.all([tx.get(answer.ref), tx.get(playerRef)]);
+      const [mine, theirs, myNote, theirNote] = await Promise.all([
+        tx.get(answer.ref),
+        tx.get(playerRef),
+        tx.get(myNoteRef),
+        tx.get(theirNoteRef),
+      ]);
       if (!mine.exists) return;
       if (!theirs.exists) {
         tx.set(playerRef, {
@@ -1439,8 +1598,12 @@ export async function moveMemberRsvpsToPlayer(
           participantName: player.name,
           updatedAt: FieldValue.serverTimestamp(),
         });
+        if (myNote.exists && !theirNote.exists) {
+          tx.set(theirNoteRef, { ...myNote.data(), participantType: 'player', participantId: player.id });
+        }
       }
       tx.delete(answer.ref);
+      if (myNote.exists) tx.delete(myNoteRef);
     });
     events.add(eventId);
   }

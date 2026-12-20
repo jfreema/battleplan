@@ -55,6 +55,8 @@ export const BACKUP_COLLECTIONS = [
   Collections.eventSeries,
   Collections.events,
   Collections.rsvps,
+  // Notes on answers (#198), after the answers they go with.
+  Collections.rsvpNotes,
   Collections.assignments,
   Collections.polls,
   Collections.pollVotes,

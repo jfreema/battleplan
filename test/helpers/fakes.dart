@@ -3473,9 +3473,100 @@ class FakeRsvpRepository implements RsvpRepository {
         participantId: answer.participant.id,
         participantName: answer.participant.name,
         status: answer.status,
-        note: answer.note,
         respondedBy: by.value,
         eventStartAt: event.startAt,
+      ),
+    );
+  }
+
+  /// Notes on answers (#198), in memory. The fake doesn't hold the rules:
+  /// [noteAsks] records whose notes each read asked for (null: everyone's),
+  /// so a test can check that the app asks only for what it may read.
+  final List<RsvpNote> notes = [];
+  final List<List<String>?> noteAsks = [];
+
+  /// Makes notes fail, as a lost connection does.
+  bool failNotes = false;
+
+  bool _noteFor(RsvpNote n, GroupId groupId, List<String>? ids) =>
+      n.groupId == groupId && (ids == null || ids.contains(n.participantId));
+
+  @override
+  Stream<List<RsvpNote>> watchNotesForEvent(
+    GroupId groupId,
+    EventId eventId, {
+    List<String>? participantIds,
+  }) {
+    noteAsks.add(participantIds);
+    return _live(
+      () => [
+        for (final n in notes)
+          if (n.eventId == eventId && _noteFor(n, groupId, participantIds)) n,
+      ],
+    );
+  }
+
+  @override
+  Stream<List<RsvpNote>> watchNotes(
+    GroupId groupId, {
+    List<String>? participantIds,
+    DateTime? from,
+    DateTime? until,
+  }) {
+    noteAsks.add(participantIds);
+    bool inWindow(RsvpNote n) {
+      final start = events.events[n.eventId.value]?.startAt;
+      if (start == null) return true;
+      return (from == null || !start.isBefore(from)) &&
+          (until == null || start.isBefore(until));
+    }
+
+    return _live(
+      () => [
+        for (final n in notes)
+          if (_noteFor(n, groupId, participantIds) && inWindow(n)) n,
+      ],
+    );
+  }
+
+  /// Adds a note as if someone wrote it earlier.
+  void putNote(RsvpNote n) {
+    notes
+      ..removeWhere(
+        (x) => x.eventId == n.eventId && x.participantId == n.participantId,
+      )
+      ..add(n);
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> setNote(
+    Event event,
+    Participant participant,
+    String note, {
+    required UserId by,
+  }) async {
+    final current = events.events[event.id.value];
+    if (refuse || current == null || current.isCanceled) {
+      throw const PermissionDenied('closed');
+    }
+    if (failNotes) throw const Offline('unavailable');
+    final text = note.trim();
+    if (text.isEmpty) {
+      notes.removeWhere(
+        (x) => x.eventId == event.id && x.participantId == participant.id,
+      );
+      _changes.add(null);
+      return;
+    }
+    putNote(
+      RsvpNote(
+        eventId: event.id,
+        groupId: event.groupId,
+        participantType: participant.type,
+        participantId: participant.id,
+        note: text,
+        updatedBy: by.value,
       ),
     );
   }

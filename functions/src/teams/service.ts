@@ -582,6 +582,8 @@ export const TEAM_COLLECTIONS = [
   // One vote per player (#96).
   Collections.pollPlayerVotes,
   Collections.rsvps,
+  // Notes on answers (#198).
+  Collections.rsvpNotes,
   Collections.assignments,
   // Dues and who paid them (DUES-1 to DUES-3).
   Collections.dueCharges,

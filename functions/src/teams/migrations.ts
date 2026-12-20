@@ -6,6 +6,7 @@ import { profilePhone } from '../accounts/service.js';
 import { audit } from '../audit/service.js';
 import { DELETED_USER_NAME, isNamelessJoinLine, joinedLine, rebuildLastMessagePreview } from '../chat/service.js';
 import { recomputeDuesUnpaid } from '../ledger/service.js';
+import { moveOldRsvpNote } from '../schedule/service.js';
 import { db } from '../shared/admin.js';
 import { Collections, Limits } from '../shared/constants.js';
 
@@ -379,4 +380,48 @@ export async function armOldReminderCards(now = new Date()): Promise<number | nu
   });
   logger.info('reminder_cards_armed', { cards: old.length });
   return old.length;
+}
+
+/**
+ * #198: notes on answers saved before notes became their own records move
+ * to `rsvpNotes`, under the answer's ID, which only the person, whoever
+ * answers for them, and the team's admins and coaches read, and come off
+ * the answer, which the whole team reads. A record already there (a newer
+ * note) wins, and the old note is dropped. Each answer moves in a
+ * transaction (moveOldRsvpNote, which the rsvps trigger also runs on any
+ * answer written meanwhile), so no note is ever in neither place. It runs
+ * once, recorded in `ops/migrations.rsvpNotesMoved`; one audit entry says
+ * how many. Returns how many notes it moved, or null when it had run
+ * before.
+ */
+export async function moveOldRsvpNotes(now = new Date()): Promise<number | null> {
+  if ((await migrations().get()).get('rsvpNotesMoved') != null) return null;
+  const claimed = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(migrations());
+    if (snap.get('rsvpNotesMoved') != null) return false;
+    tx.set(migrations(), { rsvpNotesMoved: { startedAt: Timestamp.fromDate(now) } }, { merge: true });
+    return true;
+  });
+  if (!claimed) return null;
+  // Answers with a note: '' sorts before every other string.
+  const answers = await db().collection(Collections.rsvps).where('note', '>', '').get();
+  let moved = 0;
+  for (const d of answers.docs) {
+    if (await moveOldRsvpNote(d.id, undefined, d.data())) moved++;
+  }
+  await migrations().set({ rsvpNotesMoved: { ranAt: Timestamp.fromDate(now), count: moved } }, { merge: true });
+  await audit({
+    actorId: SYSTEM_ACTOR,
+    action: 'rsvpNotesMoved',
+    targetType: 'platform',
+    targetId: 'rsvpNotesMoved',
+    after: {
+      notes: moved,
+      note:
+        `${moved} ${moved === 1 ? 'note' : 'notes'} on RSVPs moved where only the person, their guardians, ` +
+        "and the team's admins and coaches can read them (#198).",
+    },
+  });
+  logger.info('rsvp_notes_moved', { notes: moved });
+  return moved;
 }

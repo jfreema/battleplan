@@ -317,16 +317,14 @@ void main() {
       createdBy: 'coach',
     );
 
-    RsvpAnswer answer(String id, RsvpStatus status, {String note = ''}) =>
-        RsvpAnswer(
-          participant: Participant(
-            type: ParticipantType.member,
-            id: id,
-            name: 'P $id',
-          ),
-          status: status,
-          note: note,
-        );
+    RsvpAnswer answer(String id, RsvpStatus status) => RsvpAnswer(
+      participant: Participant(
+        type: ParticipantType.member,
+        id: id,
+        name: 'P $id',
+      ),
+      status: status,
+    );
 
     setUp(() {
       db = FakeFirebaseFirestore();
@@ -339,7 +337,7 @@ void main() {
         final e = event('e1', DateTime.utc(2026, 10, 20, 18));
         await repo.setRsvp(
           e,
-          answer('alex', RsvpStatus.maybe, note: ' late '),
+          answer('alex', RsvpStatus.maybe),
           by: const UserId('alex'),
         );
         await repo.setRsvp(
@@ -383,7 +381,7 @@ void main() {
       final e = event('e1', DateTime.utc(2026, 10, 20, 18));
       await repo.setRsvp(
         e,
-        answer('p1', RsvpStatus.going, note: ' late '),
+        answer('p1', RsvpStatus.going),
         by: const UserId('maria'),
       );
       await repo.setRsvp(
@@ -394,7 +392,7 @@ void main() {
       final p1 = (await db.doc('rsvps/e1_p1').get()).data()!;
       final p2 = (await db.doc('rsvps/e1_p2').get()).data()!;
       expect(p1['status'], 'going');
-      expect(p1['note'], 'late');
+      expect(p1.containsKey('note'), isFalse);
       expect(p2['status'], 'not_going');
       expect(p2['respondedBy'], 'maria');
       expect(p2['eventStartAt'], Timestamp.fromDate(e.startAt));
@@ -404,9 +402,136 @@ void main() {
         answer('p2', RsvpStatus.going),
         by: const UserId('maria'),
       );
-      expect((await db.doc('rsvps/e1_p1').get()).data()!['note'], 'late');
+      expect((await db.doc('rsvps/e1_p1').get()).data()!['status'], 'going');
       expect((await db.doc('rsvps/e1_p2').get()).data()!['status'], 'going');
       expect((await repo.watchForEvent(g, e.id).first).length, 2);
+    });
+
+    test(
+      'an answer is merged, so a note saved before #198 stays on it',
+      () async {
+        final e = event('e1', DateTime.utc(2026, 10, 20, 18));
+        await db.doc('rsvps/e1_alex').set({
+          'eventId': 'e1',
+          'groupId': 'g1',
+          'participantType': 'member',
+          'participantId': 'alex',
+          'status': 'maybe',
+          'note': 'Old note',
+        });
+        await repo.setRsvp(
+          e,
+          answer('alex', RsvpStatus.going),
+          by: const UserId('alex'),
+        );
+        final d = (await db.doc('rsvps/e1_alex').get()).data()!;
+        expect(d['status'], 'going');
+        // The server moves it to rsvpNotes; the app never blanks it.
+        expect(d['note'], 'Old note');
+      },
+    );
+
+    group('notes (#198)', () {
+      const p = Participant(
+        type: ParticipantType.player,
+        id: 'p1',
+        name: 'Mia',
+      );
+
+      test('saves a note in its own record, trimmed, and watches it', () async {
+        final e = event('e1', DateTime.utc(2026, 10, 20, 18));
+        await repo.setNote(e, p, '  Out of town ', by: const UserId('maria'));
+        final d = (await db.doc('rsvpNotes/e1_p1').get()).data()!;
+        expect(d['note'], 'Out of town');
+        expect(d['eventId'], 'e1');
+        expect(d['groupId'], 'g1');
+        expect(d['participantType'], 'player');
+        expect(d['participantId'], 'p1');
+        expect(d['updatedBy'], 'maria');
+        expect(d['eventStartAt'], Timestamp.fromDate(e.startAt));
+        expect(d.containsKey('updatedAt'), isTrue);
+
+        final all = await repo.watchNotesForEvent(g, e.id).first;
+        expect(all.single.note, 'Out of town');
+        expect(all.single.participantType, ParticipantType.player);
+        expect(all.single.updatedBy, 'maria');
+        // A parent reads only their own players' notes.
+        expect(
+          (await repo.watchNotesForEvent(g, e.id, participantIds: ['p1']).first)
+              .single
+              .participantId,
+          'p1',
+        );
+        expect(
+          await repo.watchNotesForEvent(g, e.id, participantIds: ['p2']).first,
+          isEmpty,
+        );
+        expect(
+          await repo.watchNotesForEvent(g, e.id, participantIds: []).first,
+          isEmpty,
+        );
+      });
+
+      test('an empty note deletes the record', () async {
+        final e = event('e1', DateTime.utc(2026, 10, 20, 18));
+        await repo.setNote(e, p, 'Leaving early', by: const UserId('maria'));
+        await repo.setNote(e, p, '   ', by: const UserId('maria'));
+        expect((await db.doc('rsvpNotes/e1_p1').get()).exists, isFalse);
+        // Deleting one that isn't there is fine.
+        await repo.setNote(e, p, '', by: const UserId('maria'));
+      });
+
+      test('watches notes over a time window, by participant', () async {
+        await repo.setNote(
+          event('e1', DateTime.utc(2026, 10, 20, 18)),
+          p,
+          'One',
+          by: const UserId('maria'),
+        );
+        await repo.setNote(
+          event('e2', DateTime.utc(2026, 11, 20, 18)),
+          p,
+          'Two',
+          by: const UserId('maria'),
+        );
+        final oct = await repo
+            .watchNotes(
+              g,
+              from: DateTime.utc(2026, 10),
+              until: DateTime.utc(2026, 11),
+            )
+            .first;
+        expect(oct.map((n) => n.note), ['One']);
+        expect((await repo.watchNotes(g).first).length, 2);
+        expect(await repo.watchNotes(g, participantIds: ['p9']).first, isEmpty);
+        expect(
+          (await repo.watchNotes(g, participantIds: ['p1']).first).length,
+          2,
+        );
+      });
+
+      test('maps a refused note to a failure', () async {
+        final db = FakeFirebaseFirestore();
+        whenCalling(Invocation.method(#set, null))
+            .on(db.doc('rsvpNotes/e1_p1'))
+            .thenThrow(_fs('permission-denied'));
+        await expectLater(
+          FirestoreRsvpRepository(db).setNote(
+            event('e1', DateTime.utc(2026)),
+            p,
+            'x',
+            by: const UserId('a'),
+          ),
+          throwsA(isA<PermissionDenied>()),
+        );
+      });
+
+      test('reads a sparse note with defaults', () {
+        final n = rsvpNoteFromFirestore(const {});
+        expect(n.note, '');
+        expect(n.participantType, ParticipantType.member);
+        expect(n.updatedAt, isNull);
+      });
     });
 
     test('reads past the first 100 of my answers', () async {

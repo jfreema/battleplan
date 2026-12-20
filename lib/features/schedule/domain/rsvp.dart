@@ -19,7 +19,6 @@ abstract class Rsvp with _$Rsvp {
     required String participantId,
     required String participantName,
     required RsvpStatus status,
-    @Default('') String note,
 
     /// Who gave the answer: "Answered by Maria" (PLAYER-6).
     @Default('') String respondedBy,
@@ -63,12 +62,39 @@ abstract class Participant with _$Participant {
   }
 }
 
-/// An answer about to be written (SCHED-4, SCHED-5).
+/// An answer about to be written (SCHED-4, SCHED-5). Its note is written
+/// on its own ([RsvpNote], #198).
 @freezed
 abstract class RsvpAnswer with _$RsvpAnswer {
   const factory({
     required Participant participant,
     required RsvpStatus status,
-    @Default('') String note,
   }) = _RsvpAnswer;
+}
+
+/// A note on an answer (`rsvpNotes/{eventId}_{participantId}`, #198,
+/// SCHED-5): "Have to leave early", up to [Limits.rsvpNoteMax] characters.
+/// It's kept apart from the answer, which everyone on the team reads: only
+/// the person it's about, whoever answers for them (the member who is the
+/// player, and its guardians), the team's admins and coaches, and super
+/// admins read it, as the rules say. It stays when the answer is cleared or
+/// changed, until it's edited or removed. No record means no note.
+@freezed
+abstract class RsvpNote with _$RsvpNote {
+  const factory({
+    required EventId eventId,
+    required GroupId groupId,
+    required ParticipantType participantType,
+
+    /// A uid for members, a player ID for players, as on the answer.
+    required String participantId,
+    required String note,
+
+    /// Who wrote it last.
+    @Default('') String updatedBy,
+    DateTime? updatedAt,
+
+    /// True until the server has it.
+    @Default(false) bool pending,
+  }) = _RsvpNote;
 }

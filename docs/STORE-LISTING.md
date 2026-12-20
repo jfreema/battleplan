@@ -47,10 +47,10 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.15** (ROADMAP task 607; made 2026-12-19, right after 1.5.14 (728, `77f0cce4`) was sent for review, so main carries the version being worked on. What people see since 1.5.14: nothing yet. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see. No emoji.)
+**What's New in 1.5.15** (ROADMAP task 607; made 2026-12-19, right after 1.5.14 (728, `77f0cce4`) was sent for review, so main carries the version being worked on. What people see since 1.5.14: notes on RSVPs that only coaches and admins see (608, #198). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see. No emoji.)
 
 ```
-(no lines yet)
+• Add a short note to an RSVP, like "Out of town", that only coaches and admins see
 ```
 
 **What's New in 1.5.14** (ROADMAP task 606; the owner, 2026-12-19, after Release iOS on `6112323c` stopped at its version check because Apple had approved 1.5.13: "release iOS workflow failed." What people see since 1.5.13 (722, `12c2657d`): coaches and admins hear when a player can't go close to an event, with a team setting for how close (602, #197), the smallest text is bigger and the date pennants, answer stamps and starbursts follow the phone's text size (603, #132), and admins and an announcement's author see who's seen an announcement or a pinned message and can remind the rest once (604, #50). Not in the notes: the Super Admin Panel's Email problems page and its notification (605, #39), which only super admins see. No emoji: App Store Connect refuses them. The description stays as 1.5.2's):

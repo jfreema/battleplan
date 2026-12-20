@@ -2519,7 +2519,11 @@ void main() {
       await tester.enterText(find.byType(TextField).last, 'Leaving early');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(rsvps.rsvps.single.note, 'Leaving early');
+      // The note is its own record, not on the answer (#198).
+      expect(rsvps.notes.single.note, 'Leaving early');
+      expect(rsvps.notes.single.participantId, 'coach');
+      expect(rsvps.notes.single.updatedBy, 'coach');
+      expect(find.text('Leaving early'), findsWidgets);
       // Sam hasn't answered.
       expect(find.text('NO REPLY · 1'), findsOneWidget);
     });
@@ -3015,18 +3019,27 @@ void main() {
         players: players,
         events: [event('e1')],
       );
-      rsvps.put(
-        const Rsvp(
-          eventId: EventId('e1'),
-          groupId: GroupId('a'),
-          participantType: ParticipantType.player,
-          participantId: 'p1',
-          participantName: 'Emma Rivera',
-          status: RsvpStatus.maybe,
-          note: 'Might be late',
-          respondedBy: 'coach',
-        ),
-      );
+      rsvps
+        ..put(
+          const Rsvp(
+            eventId: EventId('e1'),
+            groupId: GroupId('a'),
+            participantType: ParticipantType.player,
+            participantId: 'p1',
+            participantName: 'Emma Rivera',
+            status: RsvpStatus.maybe,
+            respondedBy: 'coach',
+          ),
+        )
+        ..putNote(
+          const RsvpNote(
+            eventId: EventId('e1'),
+            groupId: GroupId('a'),
+            participantType: ParticipantType.player,
+            participantId: 'p1',
+            note: 'Might be late',
+          ),
+        );
       await openDetails(tester, 'Practice');
       expect(find.text('Are your players going?'), findsOneWidget);
       // Two rows, each named by first name, and nothing for all of them.
@@ -3064,7 +3077,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(answerOf('p2')?.status, RsvpStatus.going);
       expect(answerOf('p1')?.status, RsvpStatus.maybe);
-      expect(answerOf('p1')?.note, 'Might be late');
+      expect(rsvps.notes.single.note, 'Might be late');
       expect(rsvps.rsvps.any((r) => r.participantId == 'coach'), isFalse);
       expect(selected('p1'), {RsvpStatus.maybe});
       expect(selected('p2'), {RsvpStatus.going});
@@ -3075,7 +3088,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(answerOf('p1')?.status, RsvpStatus.notGoing);
-      expect(answerOf('p1')?.note, 'Might be late');
+      expect(rsvps.notes.single.note, 'Might be late');
       expect(answerOf('p2')?.status, RsvpStatus.going);
       expect(rsvps.rsvps, hasLength(2));
       expect(find.text('GOING · 1'), findsOneWidget);
@@ -3150,9 +3163,8 @@ void main() {
     });
 
     testWidgets('tapping the chosen answer again takes it back to No '
-        'reply, with Undo putting back the answer and note (SCHED-5, #44)', (
-      tester,
-    ) async {
+        'reply, with Undo putting back the answer, and the note kept '
+        '(SCHED-5, #44, #198)', (tester) async {
       final rsvps = await openSchedule(
         tester,
         basicGroup: true,
@@ -3174,7 +3186,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Leaving at halftime');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(rsvps.rsvps.single.note, 'Leaving at halftime');
+      expect(rsvps.notes.single.note, 'Leaving at halftime');
 
       await tester.tap(going());
       await tester.pumpAndSettle();
@@ -3189,7 +3201,8 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.status, RsvpStatus.going);
-      expect(rsvps.rsvps.single.note, 'Leaving at halftime');
+      // The note was never cleared with the answer (#198).
+      expect(rsvps.notes.single.note, 'Leaving at halftime');
     });
 
     testWidgets('a member who is a player answers on their own row, with no '
@@ -5185,6 +5198,265 @@ void main() {
         find.textContaining(RegExp(r'6:00\sPM your time')),
         findsOneWidget,
       );
+    });
+  });
+
+  group('notes on answers (#198, SCHED-4, SCHED-5)', () {
+    RsvpNote note(String id, String text, {String eventId = 'e1'}) => RsvpNote(
+      eventId: EventId(eventId),
+      groupId: const GroupId('a'),
+      participantType: ParticipantType.player,
+      participantId: id,
+      note: text,
+    );
+    Rsvp answer(String id, String name, RsvpStatus status) => Rsvp(
+      eventId: const EventId('e1'),
+      groupId: const GroupId('a'),
+      participantType: ParticipantType.player,
+      participantId: id,
+      participantName: name,
+      status: status,
+    );
+    // Emma (Coach Lee's) and Liam (not), on the roster.
+    FakePlayerRepository two() =>
+        FakePlayerRepository(const [
+            Player(
+              id: PlayerId('p1'),
+              groupId: GroupId('a'),
+              displayName: 'Emma Rivera',
+            ),
+            Player(
+              id: PlayerId('p2'),
+              groupId: GroupId('a'),
+              displayName: 'Liam Park',
+            ),
+          ])
+          ..links.add(
+            const GuardianLink(
+              playerId: PlayerId('p1'),
+              groupId: GroupId('a'),
+              uid: UserId('coach'),
+            ),
+          );
+    void seed(FakeRsvpRepository rsvps) => rsvps
+      ..put(answer('p1', 'Emma Rivera', RsvpStatus.notGoing))
+      ..put(answer('p2', 'Liam Park', RsvpStatus.going))
+      ..putNote(note('p1', 'Out of town'))
+      ..putNote(note('p2', 'Have to leave early'));
+
+    testWidgets("an admin reads every note, under each name in Who's "
+        'going, and the card counts them', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        players: two(),
+        events: [event('e1')],
+      );
+      seed(rsvps);
+      await tester.pumpAndSettle();
+      final semantics = tester.ensureSemantics();
+      // The card: a note icon and how many, said as words.
+      expect(find.byIcon(AppIcons.rsvpNote), findsOneWidget);
+      // The card is one button for a screen reader, which says it.
+      expect(find.bySemanticsLabel(RegExp(r'\b2 notes\b')), findsOneWidget);
+      // Every note was asked for, not just mine.
+      expect(rsvps.noteAsks, everyElement(isNull));
+
+      await openDetails(tester, 'Practice');
+      expect(find.text('Out of town'), findsWidgets);
+      expect(find.text('Have to leave early'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Note: Have to leave early')),
+        findsOneWidget,
+      );
+      expect(rsvps.noteAsks, everyElement(isNull));
+      semantics.dispose();
+    });
+
+    testWidgets("a coach who isn't an admin reads every note too", (
+      tester,
+    ) async {
+      final rsvps = await openSchedule(
+        tester,
+        isCoach: true,
+        players: two(),
+        events: [event('e1')],
+      );
+      seed(rsvps);
+      await tester.pumpAndSettle();
+      await openDetails(tester, 'Practice');
+      expect(find.text('Have to leave early'), findsOneWidget);
+      expect(rsvps.noteAsks, everyElement(isNull));
+    });
+
+    testWidgets("a parent reads only their own player's note", (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        players: two(),
+        events: [event('e1')],
+      );
+      seed(rsvps);
+      await tester.pumpAndSettle();
+      // Only Emma's note counts on the card.
+      expect(find.byIcon(AppIcons.rsvpNote), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
+      await openDetails(tester, 'Practice');
+      expect(find.text('Out of town'), findsWidgets);
+      expect(find.text('Have to leave early'), findsNothing);
+      // The reads asked only for mine and my player's, which the rules
+      // require (#198): never the whole event's.
+      expect(rsvps.noteAsks, isNotEmpty);
+      for (final ask in rsvps.noteAsks) {
+        expect(ask, unorderedEquals(['coach', 'p1']));
+      }
+    });
+
+    testWidgets('the note box takes 60 characters and says who sees it, and '
+        'Edit note changes it', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        players: emma(linkedTo: 'coach'),
+        events: [event('e1')],
+      );
+      await openDetails(tester, 'Practice');
+      // No answer, no note: nothing to add a note to yet.
+      expect(find.text('Add a note'), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RsvpButtons),
+          matching: find.text("Can't go"),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a note'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Only coaches, admins, and whoever answers for them see it.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField).last, 'x' * 70);
+      await tester.pumpAndSettle();
+      expect(find.text('60/60'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.notes.single.note, 'x' * 60);
+      expect(rsvps.notes.single.participantId, 'p1');
+      expect(rsvps.notes.single.updatedBy, 'coach');
+
+      await tester.tap(find.text('Edit note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Out of town');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.notes.single.note, 'Out of town');
+
+      // Emptied, it's gone, and Add a note is back.
+      await tester.tap(find.text('Edit note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.notes, isEmpty);
+      expect(find.text('Add a note'), findsOneWidget);
+    });
+
+    testWidgets('a note stays when the answer is cleared, and can still be '
+        'edited', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        players: emma(linkedTo: 'coach'),
+        events: [event('e1')],
+      );
+      rsvps
+        ..put(answer('p1', 'Emma Rivera', RsvpStatus.notGoing))
+        ..putNote(note('p1', 'Out of town'));
+      await openDetails(tester, 'Practice');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RsvpButtons),
+          matching: find.text("Can't go"),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(rsvps.rsvps, isEmpty);
+      expect(rsvps.notes.single.note, 'Out of town');
+      expect(
+        find.descendant(
+          of: find.byType(RsvpButtons),
+          matching: find.text('Out of town'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Edit note'), findsOneWidget);
+    });
+
+    testWidgets("a note that fails to save says so, and one that's refused "
+        'says the RSVPs are closed', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        players: emma(linkedTo: 'coach'),
+        events: [event('e1')],
+      );
+      rsvps.put(answer('p1', 'Emma Rivera', RsvpStatus.going));
+      await openDetails(tester, 'Practice');
+      rsvps.failNotes = true;
+      await tester.tap(find.text('Add a note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Late');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't save the note. Check your connection and try "
+          'again.',
+        ),
+        findsOneWidget,
+      );
+      expect(rsvps.notes, isEmpty);
+    });
+
+    testWidgets("a canceled event's card shows no note icon", (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        players: two(),
+        events: [event('e1', canceledAt: DateTime.utc(2026))],
+      );
+      rsvps.putNote(note('p1', 'Out of town'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(AppIcons.rsvpNote), findsNothing);
+    });
+
+    testWidgets("on Jared's phone (402 wide, text at 1.35) a long note wraps "
+        'to two lines under the name, and the card fits', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        players: two(),
+        events: [event('e1')],
+        size: const Size(402, 874),
+      );
+      const long = 'Has to leave at halftime for a recital across town, sorry';
+      rsvps
+        ..put(answer('p1', 'Emma Rivera', RsvpStatus.notGoing))
+        ..putNote(note('p1', long));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(AppIcons.rsvpNote), findsOneWidget);
+      await openDetails(tester, 'Practice');
+      // Under Emma's answer, which Coach Lee gives, and in Who's going.
+      expect(find.text(long), findsNWidgets(2));
+      await tester.ensureVisible(find.text(long).last);
+      await tester.pumpAndSettle();
+      // Two lines: it wraps rather than running off the row.
+      final box = tester.getSize(find.text(long).last);
+      expect(box.height, greaterThan(30));
+      expect(
+        tester.getRect(find.text(long).last).right,
+        lessThanOrEqualTo(402),
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 }

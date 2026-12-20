@@ -50,6 +50,7 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   ['eventSeries', 's1', 'groupId', 'teamA'],
   ['events', 'e1', 'groupId', 'teamA'],
   ['rsvps', 'e1_alice', 'groupId', 'teamA'],
+  ['rsvpNotes', 'e1_alice', 'groupId', 'teamA'],
   ['assignments', 'as1', 'groupId', 'teamA'],
   ['dues', 'du1', 'groupId', 'teamA'],
   ['dueCharges', 'du1_emma', 'groupId', 'teamA'],
@@ -135,6 +136,10 @@ async function seed(group: object = {}) {
       createdBy: 'bob', createdAt: ts('2026-10-01T00:00:00Z'), updatedAt: ts('2026-10-01T00:00:00Z'),
     });
     await db.doc('rsvps/e1_alice').set({ groupId: 'teamA', eventId: 'e1', participantType: 'member', participantId: 'alice', status: 'going' });
+    await db.doc('rsvpNotes/e1_alice').set({
+      groupId: 'teamA', eventId: 'e1', participantType: 'member', participantId: 'alice', note: 'Leaving early',
+      updatedBy: 'alice', eventStartAt: ts(START),
+    });
     await db.doc('assignments/as1').set({
       groupId: 'teamA', eventId: 'e1', kind: 'snacks', label: null, assigneeUid: null, assignedBy: null,
       createdBy: 'alice', createdAt: ts('2026-10-01T00:00:00Z'), updatedAt: ts('2026-10-01T00:00:00Z'),

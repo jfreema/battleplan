@@ -742,6 +742,19 @@ class ScheduleEventRow extends ConsumerWidget {
             )
             .value?[event.id.value] ??
         const {};
+    // The notes on its answers I may read (#198), from the same window.
+    final noteCounts = event.takesRsvps
+        ? ref
+              .watch(
+                rsvpNoteCountsProvider(
+                  g,
+                  from: rsvpRange.from,
+                  until: rsvpRange.until,
+                ),
+              )
+              .value
+        : null;
+    final notes = noteCounts?[event.id.value] ?? 0;
     // Signed-out moments while the app tears down show nothing.
     if (ref.watch(authUserProvider).value == null) {
       return const SizedBox.shrink();
@@ -790,6 +803,7 @@ class ScheduleEventRow extends ConsumerWidget {
       answers: answers,
       showTeam: showTeam,
       playerCount: players,
+      noteCount: notes,
       padding: padding,
       twinkle: first,
       hint: hint,

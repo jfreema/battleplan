@@ -1533,6 +1533,307 @@ final class MyRsvpsFamily extends $Family
   String toString() => r'myRsvpsProvider';
 }
 
+/// Whether I read every note on [groupId]'s answers (#198), as the rules
+/// say: its admins and coaches (TEAM-3; the owner is an admin), and super
+/// admins. Everyone else reads only their own and their players'.
+
+@ProviderFor(readsAllRsvpNotes)
+final readsAllRsvpNotesProvider = ReadsAllRsvpNotesFamily._();
+
+/// Whether I read every note on [groupId]'s answers (#198), as the rules
+/// say: its admins and coaches (TEAM-3; the owner is an admin), and super
+/// admins. Everyone else reads only their own and their players'.
+
+final class ReadsAllRsvpNotesProvider
+    extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether I read every note on [groupId]'s answers (#198), as the rules
+  /// say: its admins and coaches (TEAM-3; the owner is an admin), and super
+  /// admins. Everyone else reads only their own and their players'.
+  ReadsAllRsvpNotesProvider._({
+    required ReadsAllRsvpNotesFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'readsAllRsvpNotesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$readsAllRsvpNotesHash();
+
+  @override
+  String toString() {
+    return r'readsAllRsvpNotesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return readsAllRsvpNotes(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ReadsAllRsvpNotesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$readsAllRsvpNotesHash() => r'13949affbb66adabaf471d49df8b58abffdffd24';
+
+/// Whether I read every note on [groupId]'s answers (#198), as the rules
+/// say: its admins and coaches (TEAM-3; the owner is an admin), and super
+/// admins. Everyone else reads only their own and their players'.
+
+final class ReadsAllRsvpNotesFamily extends $Family
+    with $FunctionalFamilyOverride<bool, GroupId> {
+  ReadsAllRsvpNotesFamily._()
+    : super(
+        retry: null,
+        name: r'readsAllRsvpNotesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether I read every note on [groupId]'s answers (#198), as the rules
+  /// say: its admins and coaches (TEAM-3; the owner is an admin), and super
+  /// admins. Everyone else reads only their own and their players'.
+
+  ReadsAllRsvpNotesProvider call(GroupId groupId) =>
+      ReadsAllRsvpNotesProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'readsAllRsvpNotesProvider';
+}
+
+/// The notes I may read on an event's answers, live, by participant ID
+/// (#198, SCHED-4): every one for the team's admins and coaches, else my
+/// own and my players'.
+
+@ProviderFor(eventRsvpNotes)
+final eventRsvpNotesProvider = EventRsvpNotesFamily._();
+
+/// The notes I may read on an event's answers, live, by participant ID
+/// (#198, SCHED-4): every one for the team's admins and coaches, else my
+/// own and my players'.
+
+final class EventRsvpNotesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, RsvpNote>>,
+          Map<String, RsvpNote>,
+          Stream<Map<String, RsvpNote>>
+        >
+    with
+        $FutureModifier<Map<String, RsvpNote>>,
+        $StreamProvider<Map<String, RsvpNote>> {
+  /// The notes I may read on an event's answers, live, by participant ID
+  /// (#198, SCHED-4): every one for the team's admins and coaches, else my
+  /// own and my players'.
+  EventRsvpNotesProvider._({
+    required EventRsvpNotesFamily super.from,
+    required (GroupId, EventId) super.argument,
+  }) : super(
+         retry: null,
+         name: r'eventRsvpNotesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$eventRsvpNotesHash();
+
+  @override
+  String toString() {
+    return r'eventRsvpNotesProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<Map<String, RsvpNote>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<Map<String, RsvpNote>> create(Ref ref) {
+    final argument = this.argument as (GroupId, EventId);
+    return eventRsvpNotes(ref, argument.$1, argument.$2);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is EventRsvpNotesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$eventRsvpNotesHash() => r'5ccb2b606a33a588a57d8294bdc72f5061eb36d6';
+
+/// The notes I may read on an event's answers, live, by participant ID
+/// (#198, SCHED-4): every one for the team's admins and coaches, else my
+/// own and my players'.
+
+final class EventRsvpNotesFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          Stream<Map<String, RsvpNote>>,
+          (GroupId, EventId)
+        > {
+  EventRsvpNotesFamily._()
+    : super(
+        retry: null,
+        name: r'eventRsvpNotesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The notes I may read on an event's answers, live, by participant ID
+  /// (#198, SCHED-4): every one for the team's admins and coaches, else my
+  /// own and my players'.
+
+  EventRsvpNotesProvider call(GroupId groupId, EventId eventId) =>
+      EventRsvpNotesProvider._(argument: (groupId, eventId), from: this);
+
+  @override
+  String toString() => r'eventRsvpNotesProvider';
+}
+
+/// How many notes I may read on each of a team's events starting in
+/// [from, until), by event ID, for the schedule's cards (#198).
+
+@ProviderFor(rsvpNoteCounts)
+final rsvpNoteCountsProvider = RsvpNoteCountsFamily._();
+
+/// How many notes I may read on each of a team's events starting in
+/// [from, until), by event ID, for the schedule's cards (#198).
+
+final class RsvpNoteCountsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, int>>,
+          Map<String, int>,
+          Stream<Map<String, int>>
+        >
+    with $FutureModifier<Map<String, int>>, $StreamProvider<Map<String, int>> {
+  /// How many notes I may read on each of a team's events starting in
+  /// [from, until), by event ID, for the schedule's cards (#198).
+  RsvpNoteCountsProvider._({
+    required RsvpNoteCountsFamily super.from,
+    required (GroupId, {DateTime? from, DateTime? until}) super.argument,
+  }) : super(
+         retry: null,
+         name: r'rsvpNoteCountsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$rsvpNoteCountsHash();
+
+  @override
+  String toString() {
+    return r'rsvpNoteCountsProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<Map<String, int>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<Map<String, int>> create(Ref ref) {
+    final argument =
+        this.argument as (GroupId, {DateTime? from, DateTime? until});
+    return rsvpNoteCounts(
+      ref,
+      argument.$1,
+      from: argument.from,
+      until: argument.until,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is RsvpNoteCountsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$rsvpNoteCountsHash() => r'28c29551724de87e5bba43b2a70c3fea2915eb01';
+
+/// How many notes I may read on each of a team's events starting in
+/// [from, until), by event ID, for the schedule's cards (#198).
+
+final class RsvpNoteCountsFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          Stream<Map<String, int>>,
+          (GroupId, {DateTime? from, DateTime? until})
+        > {
+  RsvpNoteCountsFamily._()
+    : super(
+        retry: null,
+        name: r'rsvpNoteCountsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// How many notes I may read on each of a team's events starting in
+  /// [from, until), by event ID, for the schedule's cards (#198).
+
+  RsvpNoteCountsProvider call(
+    GroupId groupId, {
+    DateTime? from,
+    DateTime? until,
+  }) => RsvpNoteCountsProvider._(
+    argument: (groupId, from: from, until: until),
+    from: this,
+  );
+
+  @override
+  String toString() => r'rsvpNoteCountsProvider';
+}
+
 /// One team's Upcoming (from the start of today) or Past (before it, newest
 /// first): the first [limit] live (50, or fewer for Your schedule on Teams,
 /// [yourScheduleLive]), then pages of 50 (ARCH §5.3). All-day events go by

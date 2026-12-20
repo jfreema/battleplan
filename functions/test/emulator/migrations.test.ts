@@ -4,7 +4,8 @@
 // one-time move of shared contacts off memberships (#45), and the
 // one-time naming of "Someone joined" lines (#101), the one-time
 // filling of profile phones from shared ones (#157), and the one-time
-// time to hide for reminder cards posted before #190. Run with:
+// time to hide for reminder cards posted before #190, and the one-time
+// move of notes on answers to their own records (#198). Run with:
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import {
   REMINDERS_OFF_BEFORE,
   armOldReminderCards,
   fillProfilePhones,
+  moveOldRsvpNotes,
   moveSharedContacts,
   nameOldJoinLines,
   turnOffOldReminderDefaults,
@@ -268,5 +270,45 @@ describe('reminder cards posted before #190 get a time to hide', () => {
     await card('later');
     expect(await armOldReminderCards()).toBeNull();
     expect(await hideAtOf('later')).toBeUndefined();
+  });
+});
+
+describe('notes on answers move to their own records (#198)', () => {
+  const answers = () => db().collection(Collections.rsvps);
+  const notes = () => db().collection(Collections.rsvpNotes);
+  const answer = (id: string, note: string, extra: object = {}) =>
+    answers()
+      .doc(`e1_${id}`)
+      .set({
+        eventId: 'e1', groupId: 'old', participantType: 'player', participantId: id, participantName: id,
+        eventStartAt: after(30), status: 'going', note, guests: 0, respondedBy: 'pat', updatedAt: before(1), ...extra,
+      });
+  beforeEach(async () => {
+    await answer('emma', 'Leaving at halftime');
+    await answer('liam', 'x'.repeat(150));
+    await answer('ava', '');
+    await answer('noah', 'Old words');
+    // A newer note, saved since, wins.
+    await notes().doc('e1_noah').set({ eventId: 'e1', groupId: 'old', participantType: 'player', participantId: 'noah', note: 'New words' });
+  });
+
+  it('moves each note, whole, keeps a newer one, and takes them off the answers, once, with one audit entry', async () => {
+    expect(await moveOldRsvpNotes(new Date('2026-12-20T08:00:00Z'))).toBe(3);
+    for (const id of ['emma', 'liam', 'ava', 'noah']) expect((await answers().doc(`e1_${id}`).get()).get('note')).toBe('');
+    expect((await notes().doc('e1_emma').get()).data()).toMatchObject({
+      eventId: 'e1', groupId: 'old', participantType: 'player', participantId: 'emma', note: 'Leaving at halftime',
+      updatedBy: 'pat', updatedAt: before(1), eventStartAt: after(30),
+    });
+    expect((await notes().doc('e1_liam').get()).get('note')).toBe('x'.repeat(150));
+    expect((await notes().doc('e1_ava').get()).exists).toBe(false);
+    expect((await notes().doc('e1_noah').get()).get('note')).toBe('New words');
+    expect((await marker()).rsvpNotesMoved).toMatchObject({ count: 3 });
+    const entries = await db().collection(Collections.auditLogs).where('action', '==', 'rsvpNotesMoved').get();
+    expect(entries.size).toBe(1);
+    expect(entries.docs[0].get('after')).toMatchObject({ notes: 3 });
+    // A second night does nothing.
+    await answer('later', 'Late');
+    expect(await moveOldRsvpNotes()).toBeNull();
+    expect((await notes().doc('e1_later').get()).exists).toBe(false);
   });
 });

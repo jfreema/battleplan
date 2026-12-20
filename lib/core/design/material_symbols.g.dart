@@ -292,6 +292,8 @@ abstract final class Symbols {
       IconData(0xea2f, fontFamily: 'MaterialSymbolsRounded');
   static const IconData sports_volleyball_rounded =
       IconData(0xea31, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData sticky_note_2_rounded =
+      IconData(0xf1fc, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData stop_rounded =
       IconData(0xe047, fontFamily: 'MaterialSymbolsRounded');
   static const IconData storage_rounded =

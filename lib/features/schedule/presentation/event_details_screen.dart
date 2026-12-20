@@ -1432,6 +1432,11 @@ class _RsvpSection extends ConsumerWidget {
         _AttendeeGroups(
           people: counted,
           rsvps: rsvps,
+          // The notes I may read (#198): everyone's for admins and
+          // coaches, my own people's for the rest.
+          notes:
+              ref.watch(eventRsvpNotesProvider(group.id, event.id)).value ??
+              const {},
           allowMaybe: allowMaybe,
           nameOf: nameOf,
           selfOf: selfOf,
@@ -1448,7 +1453,11 @@ class _RsvpSection extends ConsumerWidget {
 }
 
 /// Big Going / Maybe / Not going buttons for one person, with an optional
-/// note ("Leaving at halftime") on the event's page (SCHED-5). Everywhere
+/// note ("Leaving at halftime") on the event's page (SCHED-5, #198): Add a
+/// note once there's an answer, then the note under the buttons with Edit
+/// note. The note is its own record, which only the person, whoever answers
+/// for them, and the team's admins and coaches read, and it stays when the
+/// answer is cleared or changed, until it's edited. Everywhere
 /// they show (the event's page, the chat's event card, the schedule list,
 /// and Your schedule) tapping the chosen answer again clears it, back to
 /// "No reply", followed by "Answer cleared · Undo", so a double tap that
@@ -1488,9 +1497,17 @@ class RsvpButtons extends ConsumerWidget {
       if (allowMaybe || current == RsvpStatus.maybe) RsvpStatus.maybe,
       RsvpStatus.notGoing,
     ];
+    // The chat card's buttons have no note (SPEC §5.4).
+    final note = compact
+        ? ''
+        : ref
+                  .watch(eventRsvpNotesProvider(event.groupId, event.id))
+                  .value?[participant.id]
+                  ?.note ??
+              '';
     void pick(RsvpStatus s) {
       Haptics.selection();
-      unawaited(_answer(context, ref, s, answer?.note ?? ''));
+      unawaited(_answer(context, ref, s));
     }
 
     final onChanged = enabled ? pick : null;
@@ -1539,20 +1556,16 @@ class RsvpButtons extends ConsumerWidget {
           onChanged: onChanged,
           onCleared: onCleared,
         ),
-        if (!compact && (answer?.note.isNotEmpty ?? false))
+        if (note.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Space.xs),
-            child: Text(
-              '"${answer!.note}"',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
-                color: GumdropColors.of(context).textOnPage,
-              ),
-            ),
+            child: RsvpNoteLine(note: note, size: 15),
           ),
-        // Add a note under the answer. There's no separate Clear link:
-        // tapping the chosen answer again clears it, as everywhere (#44).
-        if (!compact && enabled && current != null)
+        // Add a note once there's an answer, and edit one that's there,
+        // answered or not (#198: it stays when the answer is cleared).
+        // There's no separate Clear link: tapping the chosen answer again
+        // clears it, as everywhere (#44).
+        if (!compact && enabled && (current != null || note.isNotEmpty))
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Align(
@@ -1562,12 +1575,10 @@ class RsvpButtons extends ConsumerWidget {
                   minimumSize: const Size(48, 48),
                   padding: EdgeInsets.zero,
                 ),
-                onPressed: () => unawaited(_editNote(context, ref, current)),
+                onPressed: () => unawaited(_editNote(context, ref, note)),
                 icon: const Icon(AppIcons.edit, size: 18),
                 label: Text(
-                  answer?.note.isNotEmpty ?? false
-                      ? l10n.eventEditNote
-                      : l10n.eventAddNote,
+                  note.isNotEmpty ? l10n.eventEditNote : l10n.eventAddNote,
                 ),
               ),
             ),
@@ -1580,25 +1591,103 @@ class RsvpButtons extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     RsvpStatus status,
-    String note,
   ) => setRsvpWithFeedback(
     context,
     ref,
     event,
-    RsvpAnswer(participant: participant, status: status, note: note),
+    RsvpAnswer(participant: participant, status: status),
   );
 
   Future<void> _editNote(
     BuildContext context,
     WidgetRef ref,
-    RsvpStatus status,
+    String current,
   ) async {
     final note = await showCardDialog<String>(
       context: context,
-      builder: (_) => _NoteDialog(initial: answer?.note ?? ''),
+      builder: (_) => _NoteDialog(initial: current),
     );
-    if (note == null || !context.mounted) return;
-    await _answer(context, ref, status, note);
+    if (note == null || note.trim() == current || !context.mounted) return;
+    await setNoteWithFeedback(context, ref, event, participant, note);
+  }
+}
+
+/// A note on an answer (#198) as it shows under the person: the note icon,
+/// then its words in [size], two lines at most. Screen readers hear "Note:
+/// Have to leave early".
+class RsvpNoteLine extends StatelessWidget {
+  const new({required this.note, this.size = 15, super.key});
+
+  final String note;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    final style = TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: size,
+      height: (size + 5) / size,
+      fontWeight: AppFonts.reading,
+      color: c.textOnPage,
+    );
+    return Semantics(
+      label: AppLocalizations.of(context).eventNoteLabel(note),
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            // The icon on the first line's middle.
+            padding: EdgeInsets.only(
+              top: MediaQuery.textScalerOf(context).scale(size + 5) / 2 - 8,
+            ),
+            child: Icon(AppIcons.rsvpNote, size: 16, color: c.textMutedOnPage),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              note,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Writes [participant]'s note on [event] (#198), or removes it when it's
+/// empty, and says so if it's refused or fails.
+Future<void> setNoteWithFeedback(
+  BuildContext context,
+  WidgetRef ref,
+  Event event,
+  Participant participant,
+  String note,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final uid = ref.read(authUserProvider).value?.uid;
+  if (uid == null) return;
+  try {
+    await ref
+        .read(rsvpRepositoryProvider)
+        .setNote(event, participant, note, by: UserId(uid));
+  } on AppFailure catch (e) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            e is PermissionDenied
+                ? l10n.eventRsvpRefused
+                : l10n.eventNoteFailed,
+          ),
+        ),
+      );
   }
 }
 
@@ -1626,8 +1715,8 @@ Future<void> setRsvpWithFeedback(
 }
 
 /// Clears [participant]'s answer (SCHED-5) and says so: "Answer cleared"
-/// with Undo, which writes [previous] (its answer and note) back (#44), or
-/// why it was refused or failed.
+/// with Undo, which writes [previous]'s answer back (#44), or why it was
+/// refused or failed. Its note stays (#198).
 ///
 /// The repository, the uid, the messenger, and the words are taken before
 /// anything is awaited: once the answer is gone its buttons may rebuild or
@@ -1671,11 +1760,8 @@ Future<void> clearRsvpWithFeedback(
               messenger,
               l10n,
               event,
-              RsvpAnswer(
-                participant: participant,
-                status: previous.status,
-                note: previous.note,
-              ),
+              // Its note was never taken off (#198).
+              RsvpAnswer(participant: participant, status: previous.status),
               UserId(uid),
             ),
           ),
@@ -1824,6 +1910,7 @@ class _AttendeeGroups extends StatelessWidget {
   const new({
     required this.people,
     required this.rsvps,
+    required this.notes,
     required this.allowMaybe,
     required this.nameOf,
     required this.selfOf,
@@ -1833,6 +1920,9 @@ class _AttendeeGroups extends StatelessWidget {
 
   final List<Participant> people;
   final List<Rsvp> rsvps;
+
+  /// The notes on their answers I may read, by participant ID (#198).
+  final Map<String, RsvpNote> notes;
   final bool allowMaybe;
   final String Function(String uid) nameOf;
 
@@ -1888,6 +1978,7 @@ class _AttendeeGroups extends StatelessWidget {
               _AttendeeRow(
                 participant: p,
                 rsvp: r,
+                note: notes[p.id]?.note ?? '',
                 color: colorOf(p),
                 answeredBy: _answeredBy(l10n, p, r),
                 onTap: onTap?.call(p),
@@ -1907,13 +1998,15 @@ class _AttendeeGroups extends StatelessWidget {
   }
 }
 
-/// One person on the event (SPEC §7.3): their icon, name and number, a
-/// note in quotes, who answered, and the answer's mark on the right.
-/// Admins tap it to set the answer (SCHED-4).
+/// One person on the event (SPEC §7.3): their icon, name and number, their
+/// note on a small line of its own when I may read it (#198), who
+/// answered, and the answer's mark on the right. Admins tap it to set the
+/// answer (SCHED-4).
 class _AttendeeRow extends StatelessWidget {
   const new({
     required this.participant,
     required this.rsvp,
+    required this.note,
     required this.answeredBy,
     required this.onTap,
     this.color,
@@ -1925,6 +2018,9 @@ class _AttendeeRow extends StatelessWidget {
 
   final Participant participant;
   final Rsvp? rsvp;
+
+  /// Their note, or '' (#198).
+  final String note;
   final String? answeredBy;
   final VoidCallback? onTap;
 
@@ -1935,7 +2031,6 @@ class _AttendeeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
     final s = rsvp?.status;
-    final note = rsvp?.note ?? '';
     final full = participant.shownName;
     final hash = full.lastIndexOf(' #');
     final name = hash > 0 ? full.substring(0, hash) : full;
@@ -1992,11 +2087,9 @@ class _AttendeeRow extends StatelessWidget {
                         style: body(17, AppFonts.reading, c.textOnPage),
                       ),
                       if (note.isNotEmpty)
-                        Text(
-                          '"$note"',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: body(15, AppFonts.reading, c.textOnPage),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: RsvpNoteLine(note: note, size: 14),
                         ),
                       if (answeredBy case final by?)
                         Text(
@@ -2191,21 +2284,19 @@ Future<void> _setRsvpFor(
     ),
   );
   if (status == null || !context.mounted) return;
-  final rsvps =
-      ref.read(eventRsvpsProvider(group.id, event.id)).value ?? const [];
+  // Their note stays as it is (#198).
   await setRsvpWithFeedback(
     context,
     ref,
     event,
-    RsvpAnswer(
-      participant: p,
-      status: status,
-      note: answerOf(rsvps, p.id)?.note ?? '',
-    ),
+    RsvpAnswer(participant: p, status: status),
   );
 }
 
-/// The optional note on an answer ("Leaving at halftime", SCHED-4).
+/// The optional note on an answer ("Leaving at halftime", SCHED-4, #198):
+/// up to [Limits.rsvpNoteMax] characters, with who sees it under the
+/// field. Saved empty, the note goes. A note from before #198 can be
+/// longer: Save waits until it's short enough.
 class _NoteDialog extends StatefulWidget {
   const new({required this.initial});
 
@@ -2232,18 +2323,28 @@ class _NoteDialogState extends State<_NoteDialog> {
       content: TextField(
         controller: _text,
         autofocus: true,
+        // A longer one from before #198 is cut to fit at its first edit.
         maxLength: Limits.rsvpNoteMax,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: l10n.eventNoteHint),
+        decoration: InputDecoration(
+          hintText: l10n.eventNoteHint,
+          helperText: l10n.eventNoteWho,
+          helperMaxLines: 3,
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_text.text),
-          child: Text(l10n.save),
+        ListenableBuilder(
+          listenable: _text,
+          builder: (context, _) => FilledButton(
+            onPressed: _text.text.trim().length > Limits.rsvpNoteMax
+                ? null
+                : () => Navigator.of(context).pop(_text.text.trim()),
+            child: Text(l10n.save),
+          ),
         ),
       ],
     );

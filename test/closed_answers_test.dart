@@ -283,10 +283,12 @@ void main() {
       );
       expect(find.bySemanticsLabel('Going. RSVPs are closed.'), findsOneWidget);
       expect(find.bySemanticsLabel('Maybe. RSVPs are closed.'), findsOneWidget);
-      // Under Mia's tag, and in Who's going.
-      expect(find.text('"Bringing snacks"'), findsNWidgets(2));
-      // No Add a note or Clear.
+      // Under Mia's tag, and in Who's going: her parent reads her note
+      // (#198).
+      expect(find.text('Bringing snacks'), findsNWidgets(2));
+      // No Add a note, Edit note or Clear.
       expect(find.text('Add a note'), findsNothing);
+      expect(find.text('Edit note'), findsNothing);
       handle.dispose();
     });
 

@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 mixin _$Rsvp {
 
  EventId get eventId; GroupId get groupId; ParticipantType get participantType;/// A uid for members, a player ID for players.
- String get participantId; String get participantName; RsvpStatus get status; String get note;/// Who gave the answer: "Answered by Maria" (PLAYER-6).
+ String get participantId; String get participantName; RsvpStatus get status;/// Who gave the answer: "Answered by Maria" (PLAYER-6).
  String get respondedBy; DateTime? get eventStartAt; DateTime? get updatedAt;/// True until the server has it (SCHED-5 works offline).
  bool get pending;
 /// Create a copy of Rsvp
@@ -30,20 +30,20 @@ $RsvpCopyWith<Rsvp> get copyWith => _$RsvpCopyWithImpl<Rsvp>(this as Rsvp, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as Rsvp;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Rsvp&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.participantType, _this.participantType) || other.participantType == _this.participantType)&&(identical(other.participantId, _this.participantId) || other.participantId == _this.participantId)&&(identical(other.participantName, _this.participantName) || other.participantName == _this.participantName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.respondedBy, _this.respondedBy) || other.respondedBy == _this.respondedBy)&&(identical(other.eventStartAt, _this.eventStartAt) || other.eventStartAt == _this.eventStartAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.pending, _this.pending) || other.pending == _this.pending));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Rsvp&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.participantType, _this.participantType) || other.participantType == _this.participantType)&&(identical(other.participantId, _this.participantId) || other.participantId == _this.participantId)&&(identical(other.participantName, _this.participantName) || other.participantName == _this.participantName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.respondedBy, _this.respondedBy) || other.respondedBy == _this.respondedBy)&&(identical(other.eventStartAt, _this.eventStartAt) || other.eventStartAt == _this.eventStartAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.pending, _this.pending) || other.pending == _this.pending));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Rsvp;
-  return Object.hash(runtimeType,_this.eventId,_this.groupId,_this.participantType,_this.participantId,_this.participantName,_this.status,_this.note,_this.respondedBy,_this.eventStartAt,_this.updatedAt,_this.pending);
+  return Object.hash(runtimeType,_this.eventId,_this.groupId,_this.participantType,_this.participantId,_this.participantName,_this.status,_this.respondedBy,_this.eventStartAt,_this.updatedAt,_this.pending);
 }
 
 @override
 String toString() {
   final _this = this as Rsvp;
-  return 'Rsvp(eventId: ${_this.eventId}, groupId: ${_this.groupId}, participantType: ${_this.participantType}, participantId: ${_this.participantId}, participantName: ${_this.participantName}, status: ${_this.status}, note: ${_this.note}, respondedBy: ${_this.respondedBy}, eventStartAt: ${_this.eventStartAt}, updatedAt: ${_this.updatedAt}, pending: ${_this.pending})';
+  return 'Rsvp(eventId: ${_this.eventId}, groupId: ${_this.groupId}, participantType: ${_this.participantType}, participantId: ${_this.participantId}, participantName: ${_this.participantName}, status: ${_this.status}, respondedBy: ${_this.respondedBy}, eventStartAt: ${_this.eventStartAt}, updatedAt: ${_this.updatedAt}, pending: ${_this.pending})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $RsvpCopyWith<$Res>  {
   factory $RsvpCopyWith(Rsvp value, $Res Function(Rsvp) _then) = _$RsvpCopyWithImpl;
 @useResult
 $Res call({
- EventId eventId, GroupId groupId, ParticipantType participantType, String participantId, String participantName, RsvpStatus status, String note, String respondedBy, DateTime? eventStartAt, DateTime? updatedAt, bool pending
+ EventId eventId, GroupId groupId, ParticipantType participantType, String participantId, String participantName, RsvpStatus status, String respondedBy, DateTime? eventStartAt, DateTime? updatedAt, bool pending
 });
 
 
@@ -71,7 +71,7 @@ class _$RsvpCopyWithImpl<$Res>
 
 /// Create a copy of Rsvp
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? eventId = null,Object? groupId = null,Object? participantType = null,Object? participantId = null,Object? participantName = null,Object? status = null,Object? note = null,Object? respondedBy = null,Object? eventStartAt = freezed,Object? updatedAt = freezed,Object? pending = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? eventId = null,Object? groupId = null,Object? participantType = null,Object? participantId = null,Object? participantName = null,Object? status = null,Object? respondedBy = null,Object? eventStartAt = freezed,Object? updatedAt = freezed,Object? pending = null,}) {
   return _then(Rsvp(
 eventId: null == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
 as EventId,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -79,8 +79,7 @@ as GroupId,participantType: null == participantType ? _self.participantType : pa
 as ParticipantType,participantId: null == participantId ? _self.participantId : participantId // ignore: cast_nullable_to_non_nullable
 as String,participantName: null == participantName ? _self.participantName : participantName // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as RsvpStatus,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String,respondedBy: null == respondedBy ? _self.respondedBy : respondedBy // ignore: cast_nullable_to_non_nullable
+as RsvpStatus,respondedBy: null == respondedBy ? _self.respondedBy : respondedBy // ignore: cast_nullable_to_non_nullable
 as String,eventStartAt: freezed == eventStartAt ? _self.eventStartAt : eventStartAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
@@ -169,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String participantName,  RsvpStatus status,  String note,  String respondedBy,  DateTime? eventStartAt,  DateTime? updatedAt,  bool pending)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String participantName,  RsvpStatus status,  String respondedBy,  DateTime? eventStartAt,  DateTime? updatedAt,  bool pending)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Rsvp() when $default != null:
-return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.participantName,_that.status,_that.note,_that.respondedBy,_that.eventStartAt,_that.updatedAt,_that.pending);case _:
+return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.participantName,_that.status,_that.respondedBy,_that.eventStartAt,_that.updatedAt,_that.pending);case _:
   return orElse();
 
 }
@@ -190,10 +189,10 @@ return $default(_that.eventId,_that.groupId,_that.participantType,_that.particip
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String participantName,  RsvpStatus status,  String note,  String respondedBy,  DateTime? eventStartAt,  DateTime? updatedAt,  bool pending)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String participantName,  RsvpStatus status,  String respondedBy,  DateTime? eventStartAt,  DateTime? updatedAt,  bool pending)  $default,) {final _that = this;
 switch (_that) {
 case _Rsvp():
-return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.participantName,_that.status,_that.note,_that.respondedBy,_that.eventStartAt,_that.updatedAt,_that.pending);case _:
+return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.participantName,_that.status,_that.respondedBy,_that.eventStartAt,_that.updatedAt,_that.pending);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -210,10 +209,10 @@ return $default(_that.eventId,_that.groupId,_that.participantType,_that.particip
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String participantName,  RsvpStatus status,  String note,  String respondedBy,  DateTime? eventStartAt,  DateTime? updatedAt,  bool pending)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String participantName,  RsvpStatus status,  String respondedBy,  DateTime? eventStartAt,  DateTime? updatedAt,  bool pending)?  $default,) {final _that = this;
 switch (_that) {
 case _Rsvp() when $default != null:
-return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.participantName,_that.status,_that.note,_that.respondedBy,_that.eventStartAt,_that.updatedAt,_that.pending);case _:
+return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.participantName,_that.status,_that.respondedBy,_that.eventStartAt,_that.updatedAt,_that.pending);case _:
   return null;
 
 }
@@ -225,7 +224,7 @@ return $default(_that.eventId,_that.groupId,_that.participantType,_that.particip
 
 
 class _Rsvp implements Rsvp {
-  const _Rsvp({required this.eventId, required this.groupId, required this.participantType, required this.participantId, required this.participantName, required this.status, this.note = '', this.respondedBy = '', this.eventStartAt, this.updatedAt, this.pending = false});
+  const _Rsvp({required this.eventId, required this.groupId, required this.participantType, required this.participantId, required this.participantName, required this.status, this.respondedBy = '', this.eventStartAt, this.updatedAt, this.pending = false});
   
 
 @override final  EventId eventId;
@@ -235,7 +234,6 @@ class _Rsvp implements Rsvp {
 @override final  String participantId;
 @override final  String participantName;
 @override final  RsvpStatus status;
-@override@JsonKey() final  String note;
 /// Who gave the answer: "Answered by Maria" (PLAYER-6).
 @override@JsonKey() final  String respondedBy;
 @override final  DateTime? eventStartAt;
@@ -253,18 +251,18 @@ _$RsvpCopyWith<_Rsvp> get copyWith => __$RsvpCopyWithImpl<_Rsvp>(this, _$identit
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Rsvp&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.participantType, participantType) || other.participantType == participantType)&&(identical(other.participantId, participantId) || other.participantId == participantId)&&(identical(other.participantName, participantName) || other.participantName == participantName)&&(identical(other.status, status) || other.status == status)&&(identical(other.note, note) || other.note == note)&&(identical(other.respondedBy, respondedBy) || other.respondedBy == respondedBy)&&(identical(other.eventStartAt, eventStartAt) || other.eventStartAt == eventStartAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.pending, pending) || other.pending == pending));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Rsvp&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.participantType, participantType) || other.participantType == participantType)&&(identical(other.participantId, participantId) || other.participantId == participantId)&&(identical(other.participantName, participantName) || other.participantName == participantName)&&(identical(other.status, status) || other.status == status)&&(identical(other.respondedBy, respondedBy) || other.respondedBy == respondedBy)&&(identical(other.eventStartAt, eventStartAt) || other.eventStartAt == eventStartAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.pending, pending) || other.pending == pending));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,eventId,groupId,participantType,participantId,participantName,status,note,respondedBy,eventStartAt,updatedAt,pending);
+    return Object.hash(runtimeType,eventId,groupId,participantType,participantId,participantName,status,respondedBy,eventStartAt,updatedAt,pending);
 }
 
 @override
 String toString() {
-    return 'Rsvp(eventId: $eventId, groupId: $groupId, participantType: $participantType, participantId: $participantId, participantName: $participantName, status: $status, note: $note, respondedBy: $respondedBy, eventStartAt: $eventStartAt, updatedAt: $updatedAt, pending: $pending)';
+    return 'Rsvp(eventId: $eventId, groupId: $groupId, participantType: $participantType, participantId: $participantId, participantName: $participantName, status: $status, respondedBy: $respondedBy, eventStartAt: $eventStartAt, updatedAt: $updatedAt, pending: $pending)';
 }
 
 
@@ -275,7 +273,7 @@ abstract mixin class _$RsvpCopyWith<$Res> implements $RsvpCopyWith<$Res> {
   factory _$RsvpCopyWith(_Rsvp value, $Res Function(_Rsvp) _then) = __$RsvpCopyWithImpl;
 @override @useResult
 $Res call({
- EventId eventId, GroupId groupId, ParticipantType participantType, String participantId, String participantName, RsvpStatus status, String note, String respondedBy, DateTime? eventStartAt, DateTime? updatedAt, bool pending
+ EventId eventId, GroupId groupId, ParticipantType participantType, String participantId, String participantName, RsvpStatus status, String respondedBy, DateTime? eventStartAt, DateTime? updatedAt, bool pending
 });
 
 
@@ -292,7 +290,7 @@ class __$RsvpCopyWithImpl<$Res>
 
 /// Create a copy of Rsvp
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? eventId = null,Object? groupId = null,Object? participantType = null,Object? participantId = null,Object? participantName = null,Object? status = null,Object? note = null,Object? respondedBy = null,Object? eventStartAt = freezed,Object? updatedAt = freezed,Object? pending = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? eventId = null,Object? groupId = null,Object? participantType = null,Object? participantId = null,Object? participantName = null,Object? status = null,Object? respondedBy = null,Object? eventStartAt = freezed,Object? updatedAt = freezed,Object? pending = null,}) {
   return _then(_Rsvp(
 eventId: null == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
 as EventId,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -300,8 +298,7 @@ as GroupId,participantType: null == participantType ? _self.participantType : pa
 as ParticipantType,participantId: null == participantId ? _self.participantId : participantId // ignore: cast_nullable_to_non_nullable
 as String,participantName: null == participantName ? _self.participantName : participantName // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as RsvpStatus,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String,respondedBy: null == respondedBy ? _self.respondedBy : respondedBy // ignore: cast_nullable_to_non_nullable
+as RsvpStatus,respondedBy: null == respondedBy ? _self.respondedBy : respondedBy // ignore: cast_nullable_to_non_nullable
 as String,eventStartAt: freezed == eventStartAt ? _self.eventStartAt : eventStartAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
@@ -597,7 +594,7 @@ as bool,
 /// @nodoc
 mixin _$RsvpAnswer {
 
- Participant get participant; RsvpStatus get status; String get note;
+ Participant get participant; RsvpStatus get status;
 /// Create a copy of RsvpAnswer
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -609,20 +606,20 @@ $RsvpAnswerCopyWith<RsvpAnswer> get copyWith => _$RsvpAnswerCopyWithImpl<RsvpAns
 @override
 bool operator ==(Object other) {
   final _this = this as RsvpAnswer;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RsvpAnswer&&(identical(other.participant, _this.participant) || other.participant == _this.participant)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.note, _this.note) || other.note == _this.note));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RsvpAnswer&&(identical(other.participant, _this.participant) || other.participant == _this.participant)&&(identical(other.status, _this.status) || other.status == _this.status));
 }
 
 
 @override
 int get hashCode {
   final _this = this as RsvpAnswer;
-  return Object.hash(runtimeType,_this.participant,_this.status,_this.note);
+  return Object.hash(runtimeType,_this.participant,_this.status);
 }
 
 @override
 String toString() {
   final _this = this as RsvpAnswer;
-  return 'RsvpAnswer(participant: ${_this.participant}, status: ${_this.status}, note: ${_this.note})';
+  return 'RsvpAnswer(participant: ${_this.participant}, status: ${_this.status})';
 }
 
 
@@ -633,7 +630,7 @@ abstract mixin class $RsvpAnswerCopyWith<$Res>  {
   factory $RsvpAnswerCopyWith(RsvpAnswer value, $Res Function(RsvpAnswer) _then) = _$RsvpAnswerCopyWithImpl;
 @useResult
 $Res call({
- Participant participant, RsvpStatus status, String note
+ Participant participant, RsvpStatus status
 });
 
 
@@ -650,12 +647,11 @@ class _$RsvpAnswerCopyWithImpl<$Res>
 
 /// Create a copy of RsvpAnswer
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? participant = null,Object? status = null,Object? note = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? participant = null,Object? status = null,}) {
   return _then(RsvpAnswer(
 participant: null == participant ? _self.participant : participant // ignore: cast_nullable_to_non_nullable
 as Participant,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as RsvpStatus,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String,
+as RsvpStatus,
   ));
 }
 /// Create a copy of RsvpAnswer
@@ -749,10 +745,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Participant participant,  RsvpStatus status,  String note)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Participant participant,  RsvpStatus status)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RsvpAnswer() when $default != null:
-return $default(_that.participant,_that.status,_that.note);case _:
+return $default(_that.participant,_that.status);case _:
   return orElse();
 
 }
@@ -770,10 +766,10 @@ return $default(_that.participant,_that.status,_that.note);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Participant participant,  RsvpStatus status,  String note)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Participant participant,  RsvpStatus status)  $default,) {final _that = this;
 switch (_that) {
 case _RsvpAnswer():
-return $default(_that.participant,_that.status,_that.note);case _:
+return $default(_that.participant,_that.status);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -790,10 +786,10 @@ return $default(_that.participant,_that.status,_that.note);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Participant participant,  RsvpStatus status,  String note)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Participant participant,  RsvpStatus status)?  $default,) {final _that = this;
 switch (_that) {
 case _RsvpAnswer() when $default != null:
-return $default(_that.participant,_that.status,_that.note);case _:
+return $default(_that.participant,_that.status);case _:
   return null;
 
 }
@@ -805,12 +801,11 @@ return $default(_that.participant,_that.status,_that.note);case _:
 
 
 class _RsvpAnswer implements RsvpAnswer {
-  const _RsvpAnswer({required this.participant, required this.status, this.note = ''});
+  const _RsvpAnswer({required this.participant, required this.status});
   
 
 @override final  Participant participant;
 @override final  RsvpStatus status;
-@override@JsonKey() final  String note;
 
 /// Create a copy of RsvpAnswer
 /// with the given fields replaced by the non-null parameter values.
@@ -822,18 +817,18 @@ _$RsvpAnswerCopyWith<_RsvpAnswer> get copyWith => __$RsvpAnswerCopyWithImpl<_Rsv
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RsvpAnswer&&(identical(other.participant, participant) || other.participant == participant)&&(identical(other.status, status) || other.status == status)&&(identical(other.note, note) || other.note == note));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RsvpAnswer&&(identical(other.participant, participant) || other.participant == participant)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,participant,status,note);
+    return Object.hash(runtimeType,participant,status);
 }
 
 @override
 String toString() {
-    return 'RsvpAnswer(participant: $participant, status: $status, note: $note)';
+    return 'RsvpAnswer(participant: $participant, status: $status)';
 }
 
 
@@ -844,7 +839,7 @@ abstract mixin class _$RsvpAnswerCopyWith<$Res> implements $RsvpAnswerCopyWith<$
   factory _$RsvpAnswerCopyWith(_RsvpAnswer value, $Res Function(_RsvpAnswer) _then) = __$RsvpAnswerCopyWithImpl;
 @override @useResult
 $Res call({
- Participant participant, RsvpStatus status, String note
+ Participant participant, RsvpStatus status
 });
 
 
@@ -861,12 +856,11 @@ class __$RsvpAnswerCopyWithImpl<$Res>
 
 /// Create a copy of RsvpAnswer
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? participant = null,Object? status = null,Object? note = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? participant = null,Object? status = null,}) {
   return _then(_RsvpAnswer(
 participant: null == participant ? _self.participant : participant // ignore: cast_nullable_to_non_nullable
 as Participant,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as RsvpStatus,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String,
+as RsvpStatus,
   ));
 }
 
@@ -880,6 +874,297 @@ $ParticipantCopyWith<$Res> get participant {
     return _then(_self.copyWith(participant: value));
   });
 }
+}
+
+/// @nodoc
+mixin _$RsvpNote {
+
+ EventId get eventId; GroupId get groupId; ParticipantType get participantType;/// A uid for members, a player ID for players, as on the answer.
+ String get participantId; String get note;/// Who wrote it last.
+ String get updatedBy; DateTime? get updatedAt;/// True until the server has it.
+ bool get pending;
+/// Create a copy of RsvpNote
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RsvpNoteCopyWith<RsvpNote> get copyWith => _$RsvpNoteCopyWithImpl<RsvpNote>(this as RsvpNote, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RsvpNote;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RsvpNote&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.participantType, _this.participantType) || other.participantType == _this.participantType)&&(identical(other.participantId, _this.participantId) || other.participantId == _this.participantId)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.updatedBy, _this.updatedBy) || other.updatedBy == _this.updatedBy)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.pending, _this.pending) || other.pending == _this.pending));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as RsvpNote;
+  return Object.hash(runtimeType,_this.eventId,_this.groupId,_this.participantType,_this.participantId,_this.note,_this.updatedBy,_this.updatedAt,_this.pending);
+}
+
+@override
+String toString() {
+  final _this = this as RsvpNote;
+  return 'RsvpNote(eventId: ${_this.eventId}, groupId: ${_this.groupId}, participantType: ${_this.participantType}, participantId: ${_this.participantId}, note: ${_this.note}, updatedBy: ${_this.updatedBy}, updatedAt: ${_this.updatedAt}, pending: ${_this.pending})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RsvpNoteCopyWith<$Res>  {
+  factory $RsvpNoteCopyWith(RsvpNote value, $Res Function(RsvpNote) _then) = _$RsvpNoteCopyWithImpl;
+@useResult
+$Res call({
+ EventId eventId, GroupId groupId, ParticipantType participantType, String participantId, String note, String updatedBy, DateTime? updatedAt, bool pending
+});
+
+
+
+
+}
+/// @nodoc
+class _$RsvpNoteCopyWithImpl<$Res>
+    implements $RsvpNoteCopyWith<$Res> {
+  _$RsvpNoteCopyWithImpl(this._self, this._then);
+
+  final RsvpNote _self;
+  final $Res Function(RsvpNote) _then;
+
+/// Create a copy of RsvpNote
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? eventId = null,Object? groupId = null,Object? participantType = null,Object? participantId = null,Object? note = null,Object? updatedBy = null,Object? updatedAt = freezed,Object? pending = null,}) {
+  return _then(RsvpNote(
+eventId: null == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
+as EventId,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as GroupId,participantType: null == participantType ? _self.participantType : participantType // ignore: cast_nullable_to_non_nullable
+as ParticipantType,participantId: null == participantId ? _self.participantId : participantId // ignore: cast_nullable_to_non_nullable
+as String,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String,updatedBy: null == updatedBy ? _self.updatedBy : updatedBy // ignore: cast_nullable_to_non_nullable
+as String,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [RsvpNote].
+extension RsvpNotePatterns on RsvpNote {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _RsvpNote value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _RsvpNote() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _RsvpNote value)  $default,){
+final _that = this;
+switch (_that) {
+case _RsvpNote():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _RsvpNote value)?  $default,){
+final _that = this;
+switch (_that) {
+case _RsvpNote() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String note,  String updatedBy,  DateTime? updatedAt,  bool pending)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _RsvpNote() when $default != null:
+return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.note,_that.updatedBy,_that.updatedAt,_that.pending);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String note,  String updatedBy,  DateTime? updatedAt,  bool pending)  $default,) {final _that = this;
+switch (_that) {
+case _RsvpNote():
+return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.note,_that.updatedBy,_that.updatedAt,_that.pending);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EventId eventId,  GroupId groupId,  ParticipantType participantType,  String participantId,  String note,  String updatedBy,  DateTime? updatedAt,  bool pending)?  $default,) {final _that = this;
+switch (_that) {
+case _RsvpNote() when $default != null:
+return $default(_that.eventId,_that.groupId,_that.participantType,_that.participantId,_that.note,_that.updatedBy,_that.updatedAt,_that.pending);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _RsvpNote implements RsvpNote {
+  const _RsvpNote({required this.eventId, required this.groupId, required this.participantType, required this.participantId, required this.note, this.updatedBy = '', this.updatedAt, this.pending = false});
+  
+
+@override final  EventId eventId;
+@override final  GroupId groupId;
+@override final  ParticipantType participantType;
+/// A uid for members, a player ID for players, as on the answer.
+@override final  String participantId;
+@override final  String note;
+/// Who wrote it last.
+@override@JsonKey() final  String updatedBy;
+@override final  DateTime? updatedAt;
+/// True until the server has it.
+@override@JsonKey() final  bool pending;
+
+/// Create a copy of RsvpNote
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RsvpNoteCopyWith<_RsvpNote> get copyWith => __$RsvpNoteCopyWithImpl<_RsvpNote>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RsvpNote&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.participantType, participantType) || other.participantType == participantType)&&(identical(other.participantId, participantId) || other.participantId == participantId)&&(identical(other.note, note) || other.note == note)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.pending, pending) || other.pending == pending));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,eventId,groupId,participantType,participantId,note,updatedBy,updatedAt,pending);
+}
+
+@override
+String toString() {
+    return 'RsvpNote(eventId: $eventId, groupId: $groupId, participantType: $participantType, participantId: $participantId, note: $note, updatedBy: $updatedBy, updatedAt: $updatedAt, pending: $pending)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RsvpNoteCopyWith<$Res> implements $RsvpNoteCopyWith<$Res> {
+  factory _$RsvpNoteCopyWith(_RsvpNote value, $Res Function(_RsvpNote) _then) = __$RsvpNoteCopyWithImpl;
+@override @useResult
+$Res call({
+ EventId eventId, GroupId groupId, ParticipantType participantType, String participantId, String note, String updatedBy, DateTime? updatedAt, bool pending
+});
+
+
+
+
+}
+/// @nodoc
+class __$RsvpNoteCopyWithImpl<$Res>
+    implements _$RsvpNoteCopyWith<$Res> {
+  __$RsvpNoteCopyWithImpl(this._self, this._then);
+
+  final _RsvpNote _self;
+  final $Res Function(_RsvpNote) _then;
+
+/// Create a copy of RsvpNote
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? eventId = null,Object? groupId = null,Object? participantType = null,Object? participantId = null,Object? note = null,Object? updatedBy = null,Object? updatedAt = freezed,Object? pending = null,}) {
+  return _then(_RsvpNote(
+eventId: null == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
+as EventId,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as GroupId,participantType: null == participantType ? _self.participantType : participantType // ignore: cast_nullable_to_non_nullable
+as ParticipantType,participantId: null == participantId ? _self.participantId : participantId // ignore: cast_nullable_to_non_nullable
+as String,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String,updatedBy: null == updatedBy ? _self.updatedBy : updatedBy // ignore: cast_nullable_to_non_nullable
+as String,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
 }
 
 // dart format on

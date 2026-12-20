@@ -10,6 +10,7 @@ import {
   armOldReminderCards,
   fillDuesUnpaid,
   fillProfilePhones,
+  moveOldRsvpNotes,
   moveSharedContacts,
   nameOldJoinLines,
   turnOffOldReminderDefaults,
@@ -44,7 +45,8 @@ const STEPS: CleanupSteps = {
   // #48: old teams' default reminders off; #45: shared contacts off
   // memberships; #101: "Someone joined" lines named; #157: shared phones
   // on profiles; DUES-6: unpaid dues on the Ledger; #190: old reminder
-  // cards get a time to hide. Each is a no-op after
+  // cards get a time to hide; #198: notes on answers to their own
+  // records. Each is a no-op after
   // its first night, and one failing doesn't stop the next.
   runMigrations: async () => {
     let changed = 0;
@@ -55,6 +57,7 @@ const STEPS: CleanupSteps = {
       async () => (await fillProfilePhones()) ?? 0,
       async () => (await fillDuesUnpaid()) ?? 0,
       async () => (await armOldReminderCards()) ?? 0,
+      async () => (await moveOldRsvpNotes()) ?? 0,
     ];
     for (const run of runs) {
       try {

@@ -39,6 +39,8 @@ import {
   locationLabel,
   notGoingAlertHoursOf,
   notGoingBody,
+  noteFollowUpBody,
+  noteTextOf,
   notGoingChange,
   startedBefore,
   nextReminderAtMs,
@@ -736,6 +738,24 @@ describe("coaches hear when a player can't go (#197)", () => {
     expect(notGoingBody('Sam Rivera', { from: 'going', to: 'maybe' }, e, sixBefore)).toBe(
       'Sam Rivera changed from Going to Maybe: Practice today at 6:00 PM',
     );
+  });
+
+  it("carries the answer's note, trimmed, and words a note that follows (#198)", () => {
+    const e = view();
+    const sixBefore = start - 6 * HOUR;
+    expect(notGoingBody('Sam Rivera', { from: 'going', to: 'not_going' }, e, sixBefore, '  Out of town ')).toBe(
+      'Sam Rivera changed from Going to Can\'t go: Practice today at 6:00 PM · "Out of town"',
+    );
+    expect(notGoingBody('Sam Rivera', { from: null, to: 'not_going' }, e, sixBefore, '   ')).toBe(
+      "Sam Rivera can't go: Practice today at 6:00 PM",
+    );
+    expect(noteFollowUpBody('Sam Rivera', ' Out of town ', e, sixBefore)).toBe(
+      'Sam Rivera\'s note: "Out of town" · Practice today at 6:00 PM',
+    );
+    expect(noteFollowUpBody('', 'Sick', e, start - 20 * HOUR)).toBe('A player\'s note: "Sick" · Practice tomorrow at 6:00 PM');
+    expect(noteTextOf('  Late ')).toBe('Late');
+    expect(noteTextOf(undefined)).toBe('');
+    expect(noteTextOf(5)).toBe('');
   });
 
   it("says the day as it is from when the answer was given, in the event's zone", () => {
