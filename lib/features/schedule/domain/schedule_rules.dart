@@ -150,6 +150,24 @@ List<Participant> participantsFor({
   ];
 }
 
+/// The rows a card has for [mine], the people I answer for (#199; the
+/// owner, 2026-12-20, of a chat's event card that still had his row after
+/// he'd said Going: "i wanted that line missing if the coach already
+/// answered"): everyone, less my own row as a coach once I've answered.
+/// The schedule's cards, Your schedule and the chat's event card ask a
+/// coach only until there's an answer; the answer then shows, and
+/// changes, on the event's page. A player's row stays, with its answer
+/// picked. [answers] is my answers on the event by participant ID, null
+/// until they've arrived: a coach's row waits for them, so one that's
+/// been answered never shows for a moment and goes.
+List<Participant> cardParticipants(
+  List<Participant> mine,
+  Map<String, Rsvp>? answers,
+) => [
+  for (final p in mine)
+    if (!p.isCoach || (answers != null && answers[p.id] == null)) p,
+];
+
 /// A player as someone to answer for (PLAYER-6), shown in an event's
 /// lists with their last name's initial, "Emma R. #7" (#173).
 Participant playerParticipant(Player p) => Participant(

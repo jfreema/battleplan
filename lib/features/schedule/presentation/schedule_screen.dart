@@ -735,13 +735,13 @@ class ScheduleEventRow extends ConsumerWidget {
     final players = (group?.hasPlayers ?? true)
         ? ref.watch(playersProvider(g)).value?.length ?? 0
         : 0;
-    final answers =
-        ref
-            .watch(
-              myRsvpsProvider(g, from: rsvpRange.from, until: rsvpRange.until),
-            )
-            .value?[event.id.value] ??
-        const {};
+    final mine = ref
+        .watch(myRsvpsProvider(g, from: rsvpRange.from, until: rsvpRange.until))
+        .value;
+    final answers = mine?[event.id.value] ?? const {};
+    // The rows under the card: a coach's own is there only until they've
+    // answered (#199). The stamp still goes by everyone I answer for.
+    final rows = cardParticipants(participants, mine == null ? null : answers);
     // The notes on its answers I may read (#198), from the same window.
     final noteCounts = event.takesRsvps
         ? ref
@@ -809,11 +809,11 @@ class ScheduleEventRow extends ConsumerWidget {
       hint: hint,
       onTap: () =>
           openEvent(context, event, from: openedFrom ?? l10n.tabSchedule),
-      answerButtons: upcoming
+      answerButtons: upcoming && rows.isNotEmpty
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final p in participants)
+                for (final p in rows)
                   RsvpButtons(
                     event: event,
                     participant: p,

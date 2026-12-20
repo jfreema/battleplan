@@ -19,6 +19,7 @@ import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:battleplan/features/schedule/presentation/event_card.dart';
 import 'package:battleplan/features/schedule/presentation/event_details_screen.dart';
 import 'package:battleplan/features/schedule/presentation/next_up.dart';
+import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -682,10 +683,9 @@ void main() {
       createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
     );
 
-    testWidgets("a coach has their own row on the schedule's card, named "
-        'You beside their player, and the card counts the players alone', (
-      tester,
-    ) async {
+    testWidgets("a coach who hasn't answered has their own row on the "
+        "schedule's card, named You beside their player, and it's gone once "
+        'they answer', (tester) async {
       final rsvps = await _open(
         tester,
         me: 'lee',
@@ -707,8 +707,52 @@ void main() {
       final mine = rsvps.rsvps.firstWhere((r) => r.participantId == 'lee');
       expect(mine.participantType, ParticipantType.member);
       expect(mine.status, RsvpStatus.maybe);
-      // The row stays, with the answer picked, as a player's does.
-      expect(_row('lee'), findsOneWidget);
+      // Answered, the coach's row is gone (the owner, 2026-12-20: "i
+      // wanted that line missing if the coach already answered"); the
+      // player's stays.
+      expect(_row('lee'), findsNothing);
+      expect(_row('p2'), findsOneWidget);
+      // A player's row stays once it's answered, with the answer picked.
+      await tester.tap(_in(_row('p2'), 'Going'));
+      await tester.pumpAndSettle();
+      expect(_row('p2'), findsOneWidget);
+      // The event's page still has the coach's answer, to change.
+      await _openEvent(tester);
+      expect(find.text('Are you coaching?'), findsOneWidget);
+      expect(
+        tester.widget<RsvpButtons>(_row('lee')).answer?.status,
+        RsvpStatus.maybe,
+      );
+    });
+
+    testWidgets("a coach who's already answered has no row on the card: "
+        "with no player, no buttons at all, and the card's stamp has the "
+        'answer', (tester) async {
+      await _open(tester, me: 'pat', answers: [_answer('pat')]);
+      expect(find.byType(RsvpButtons), findsNothing);
+      expect(find.byType(AnswerStamp), findsOneWidget);
+      // Not told to pick a player in the row's place.
+      expect(find.textContaining('Pick your player'), findsNothing);
+      // Still asked on the event's page, with the answer picked.
+      await _openEvent(tester);
+      expect(find.text('Are you coaching?'), findsOneWidget);
+      expect(
+        tester.widget<RsvpButtons>(_row('pat')).answer?.status,
+        RsvpStatus.going,
+      );
+    });
+
+    testWidgets("an answer that doesn't count leaves the row: one from "
+        'before the team asked its coaches', (tester) async {
+      await _open(
+        tester,
+        me: 'pat',
+        answers: [
+          _answer('pat', at: _since.subtract(const Duration(days: 30))),
+        ],
+      );
+      expect(_in(_row('pat'), 'You?'), findsOneWidget);
+      expect(tester.widget<RsvpButtons>(_row('pat')).answer, isNull);
     });
 
     testWidgets("with it off the card has the player's row alone, and a "
@@ -740,12 +784,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.participantId, 'pat');
       expect(rsvps.rsvps.single.participantType, ParticipantType.member);
+      // Answered, the question and the row are gone from the card.
+      expect(_in(onCard, 'Are you coaching?'), findsNothing);
+      expect(
+        find.descendant(of: onCard, matching: find.byType(RsvpButtons)),
+        findsNothing,
+      );
       // No count of coaches on the card.
       expect(
         find.descendant(
           of: onCard,
           matching: find.textContaining('coaches', findRichText: true),
         ),
+        findsNothing,
+      );
+    });
+
+    testWidgets("a card posted after a coach answered doesn't ask them "
+        'again', (tester) async {
+      await _open(
+        tester,
+        me: 'pat',
+        tab: false,
+        answers: [_answer('pat')],
+        messages: FakeMessageRepository([card()]),
+      );
+      final onCard = find.byType(EventCard);
+      expect(onCard, findsOneWidget);
+      expect(_in(onCard, 'Are you coaching?'), findsNothing);
+      expect(
+        find.descendant(of: onCard, matching: find.byType(RsvpButtons)),
         findsNothing,
       );
     });
@@ -770,6 +838,15 @@ void main() {
         _in(find.descendant(of: onCard, matching: _row('lee')), 'You?'),
         findsOneWidget,
       );
+      // Once the coach has answered, the card asks about the player alone.
+      await tester.tap(
+        _in(find.descendant(of: onCard, matching: _row('lee')), 'Going'),
+      );
+      await tester.pumpAndSettle();
+      expect(_in(onCard, 'Are you and Luke going?'), findsNothing);
+      expect(_in(onCard, 'Is Luke going?'), findsOneWidget);
+      expect(find.descendant(of: onCard, matching: _row('lee')), findsNothing);
+      expect(find.descendant(of: onCard, matching: _row('p2')), findsOneWidget);
     });
 
     testWidgets("Next up at the top of the chat takes a coach's answer", (
@@ -782,6 +859,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.participantId, 'pat');
       expect(rsvps.rsvps.single.participantType, ParticipantType.member);
+      // Its buttons give way to the answer as a small tag, as a player's
+      // do.
+      expect(_in(strip, "Can't go"), findsNothing);
+      expect(_in(strip, 'Going'), findsOneWidget);
     });
   });
 

@@ -492,16 +492,23 @@ class _CardRsvps extends ConsumerWidget {
     final now = DateTime.now();
     final open =
         !event.startedBefore(now) && canAnswerNow(event, group, me, now);
-    final mine = open
+    final everyone = open
         ? ref.watch(myParticipantsProvider(groupId))
         : const <Participant>[];
     // My answers from today on, one listener for every card in the chat.
-    final mineAnswered = mine.isEmpty
+    final mineAnswered = everyone.isEmpty
         ? null
         : ref
               .watch(myRsvpsProvider(groupId, from: startOfDay(zone, now)))
               .value;
     final answers = mineAnswered?[event.id.value] ?? const <String, Rsvp>{};
+    // A coach is asked here only until they've answered (#199): after
+    // that their row and its question are gone, and the event's page has
+    // the answer.
+    final mine = cardParticipants(
+      everyone,
+      mineAnswered == null ? null : answers,
+    );
     final allowMaybe = group.settings.allowMaybe;
     // How many haven't answered, which only a reminder's card says
     // (SCHED-8), so only it counts the players. A basic group's members
