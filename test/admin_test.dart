@@ -1189,10 +1189,15 @@ void main() {
         admin: people(),
         size: const Size(390, 844),
       );
-      // Each row's name leads its title (the tags wrap after it, #52).
+      // Each row's name leads the words in its title, after the picture
+      // (the tags wrap after it, #52).
       List<String> names() => [
         for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
-          ((tile.title! as Wrap).children.first as Text).data!,
+          ((((tile.title! as Row).children.last as Expanded).child as Wrap)
+                      .children
+                      .first
+                  as Text)
+              .data!,
       ];
       expect(find.text('Sort by'), findsOneWidget);
       expect(find.text('Descending'), findsOneWidget);

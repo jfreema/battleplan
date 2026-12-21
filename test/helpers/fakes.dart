@@ -4716,7 +4716,12 @@ class FakeAdminRepository implements AdminRepository {
   Future<void> sendPasswordReset(UserId uid) => _act('reset ${uid.value}');
 
   @override
-  Future<void> deleteUser(UserId uid) => _act('deleteUser ${uid.value}');
+  Future<void> deleteUser(UserId uid) async {
+    await _act('deleteUser ${uid.value}');
+    // Gone from the list, as the server's delete takes the account away.
+    users.removeWhere((u) => u.uid == uid);
+    userDetails.remove(uid.value);
+  }
 
   @override
   Future<void> setSuperAdmin(UserId uid, {required bool superAdmin}) async {

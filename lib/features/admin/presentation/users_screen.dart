@@ -2,22 +2,28 @@ import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
+import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/play_test.dart';
+import 'package:battleplan/features/admin/presentation/admin_bulk.dart';
 import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/admin/presentation/teams_screen.dart';
+import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +40,15 @@ import 'package:material_ui/material_ui.dart';
 /// and each name always in view, columns resized by dragging a heading's
 /// edge, and Columns to show or hide them, with how each person signs in
 /// and their user ID to add.
+///
+/// Each person has a checkbox, as each team has (the owner, 2026-12-21:
+/// "add checkboxes next to usernames in the super admin users page.
+/// similar to how it was done for teams."). Once one is checked, a bar over
+/// the list says how many and acts on them all, as the teams list's does
+/// (#203): Disable, Enable, Add tag, Remove tag, Copy emails, and Delete,
+/// each asking first where it takes something away. Select all checks
+/// everyone loaded. Searching or filtering clears the checks, so an action
+/// never reaches someone who isn't on the screen.
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -44,6 +59,48 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
 class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   AdminUserQuery _query = const AdminUserQuery();
   Timer? _debounce;
+
+  /// The checked people, by uid, as their rows were when checked.
+  final Map<UserId, AdminUserRow> _selected = {};
+
+  /// A new search or filter, which clears the checks; a new sort keeps
+  /// them, as it shows the same people.
+  void _filter(AdminUserQuery query) => setState(() {
+    _query = query;
+    _selected.clear();
+  });
+
+  void _toggle(AdminUserRow u, {required bool on}) => setState(() {
+    if (on) {
+      _selected[u.uid] = u;
+    } else {
+      _selected.remove(u.uid);
+    }
+  });
+
+  /// Checks everyone loaded, or with them all checked, no one.
+  void _toggleAll(List<AdminUserRow> rows) => setState(() {
+    if (rows.every((u) => _selected.containsKey(u.uid))) {
+      _selected.clear();
+    } else {
+      for (final u in rows) {
+        _selected[u.uid] = u;
+      }
+    }
+  });
+
+  /// After a bulk action: the checks cleared, and the list, tags and
+  /// totals read again, with the changed people's pages.
+  void _done(Iterable<UserId> uids) {
+    setState(_selected.clear);
+    for (final uid in uids) {
+      ref.invalidate(adminUserProvider(uid));
+    }
+    ref
+      ..invalidate(adminUsersProvider)
+      ..invalidate(adminTagsProvider(AdminTagKind.user))
+      ..invalidate(adminTotalsProvider);
+  }
 
   @override
   void dispose() {
@@ -63,7 +120,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   void _search(String text) {
     _debounce?.cancel();
     _debounce = Timer(searchDelay, () {
-      if (mounted) setState(() => _query = _query.copyWith(query: text));
+      if (mounted) _filter(_query.copyWith(query: text));
     });
   }
 
@@ -125,7 +182,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             onChanged: _search,
             onSubmitted: (v) {
               _debounce?.cancel();
-              setState(() => _query = _query.copyWith(query: v));
+              _filter(_query.copyWith(query: v));
             },
           ),
         ),
@@ -136,16 +193,14 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ChoiceChip(
                 label: Text(_filterLabel(l10n, f)),
                 selected: _query.filter == f,
-                onSelected: (_) =>
-                    setState(() => _query = _query.copyWith(filter: f)),
+                onSelected: (_) => _filter(_query.copyWith(filter: f)),
               ),
           ],
         ),
         AdminTagFilter(
           kind: AdminTagKind.user,
           value: _query.tag,
-          onChanged: (tag) =>
-              setState(() => _query = _query.copyWith(tag: tag)),
+          onChanged: (tag) => _filter(_query.copyWith(tag: tag)),
         ),
         if (wide)
           AdminColumnsButton(table: usersTable, columns: columns)
@@ -161,6 +216,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     );
 
     final list = users.value;
+    // The bar over the list, once there's someone in it.
+    Widget? bulkBar(List<AdminUserRow> rows) => rows.isEmpty
+        ? null
+        : _UserBulkBar(
+            selected: [..._selected.values],
+            allSelected: rows.every((u) => _selected.containsKey(u.uid)),
+            onToggleAll: () => _toggleAll(rows),
+            onClear: () => setState(_selected.clear),
+            onDone: _done,
+          );
     return AdminScaffold(
       section: AdminSection.users,
       title: l10n.adminUsers,
@@ -184,6 +249,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               header: [
                 controls,
                 const SizedBox(height: Space.lg),
+                ?bulkBar(list?.items ?? const []),
               ],
               table: switch (users) {
                 AsyncValue(:final AdminList<AdminUserRow> value)
@@ -195,6 +261,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     columns: columns,
                     rows: value.items,
                     onOpen: open,
+                    checks: AdminGridChecks(
+                      isChecked: (u) => _selected.containsKey(u.uid),
+                      onChanged: _toggle,
+                      onAll: () => _toggleAll(value.items),
+                      label: (u) => l10n.adminSelectUser(u.displayName),
+                    ),
                   ),
                 AsyncError() => LoadError(
                   onRetry: () => ref.invalidate(adminUsersProvider(_query)),
@@ -224,8 +296,14 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   AsyncValue(:final AdminList<AdminUserRow> value) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      ?bulkBar(value.items),
                       for (final u in value.items)
-                        _UserTile(user: u, onTap: () => open(u)),
+                        _UserTile(
+                          user: u,
+                          onTap: () => open(u),
+                          selected: _selected.containsKey(u.uid),
+                          onToggle: (on) => _toggle(u, on: on),
+                        ),
                       if (!value.reachedEnd)
                         LoadMoreButton(
                           loading: value.loadingMore,
@@ -383,29 +461,57 @@ List<AdminGridColumn<AdminUserRow>> _columns(
   ];
 }
 
+/// Phones: a person as a list row, with their checkbox first, as a
+/// team's row has, and their picture beside their name.
 class _UserTile extends StatelessWidget {
-  const new({required this.user, required this.onTap});
+  const new({
+    required this.user,
+    required this.onTap,
+    required this.selected,
+    required this.onToggle,
+  });
 
   final AdminUserRow user;
   final VoidCallback onTap;
+  final bool selected;
+  final ValueChanged<bool> onToggle;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Avatar(name: user.displayName, colorKey: user.uid.value),
-      // The name, then the super admin mark and the Play test tag beside
-      // it, or under it when there's no room (large text, #52).
-      title: Wrap(
-        spacing: Space.xs,
-        runSpacing: Space.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      selected: selected,
+      leading: Checkbox(
+        value: selected,
+        semanticLabel: l10n.adminSelectUser(user.displayName),
+        onChanged: (on) => onToggle(on ?? false),
+      ),
+      title: Row(
         children: [
-          Text(user.displayName),
-          if (user.superAdmin)
-            Icon(AppIcons.admin, size: 18, semanticLabel: l10n.adminSuperAdmin),
-          if (likelyPlayTestAccount(user.email)) const PlayTestTag(),
+          // Smaller than it was as the row's lead, so the name keeps its
+          // room beside the checkbox.
+          Avatar(name: user.displayName, colorKey: user.uid.value, size: 24),
+          const SizedBox(width: Space.sm),
+          // The name, then the super admin mark and the Play test tag
+          // beside it, or under it when there's no room (large text, #52).
+          Expanded(
+            child: Wrap(
+              spacing: Space.xs,
+              runSpacing: Space.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(user.displayName),
+                if (user.superAdmin)
+                  Icon(
+                    AppIcons.admin,
+                    size: 18,
+                    semanticLabel: l10n.adminSuperAdmin,
+                  ),
+                if (likelyPlayTestAccount(user.email)) const PlayTestTag(),
+              ],
+            ),
+          ),
         ],
       ),
       // The email, and the app they opened last (#169).
@@ -422,6 +528,242 @@ class _UserTile extends StatelessWidget {
       ),
       trailing: UserStatusChip(status: user.status),
       onTap: onTap,
+    );
+  }
+}
+
+/// The bar over the list: Select all, and once someone is checked, how
+/// many, and what to do with them all, as the teams list's bar (#203).
+/// Disable, Enable and Delete go through them one at a time under a
+/// progress dialog, with the op each person's own page uses, then say how
+/// it went and who, if anyone, it didn't work for. Your own account is left
+/// out of Disable and Delete, which the server refuses for it.
+class _UserBulkBar extends ConsumerWidget {
+  const new({
+    required this.selected,
+    required this.allSelected,
+    required this.onToggleAll,
+    required this.onClear,
+    required this.onDone,
+  });
+
+  final List<AdminUserRow> selected;
+  final bool allSelected;
+  final VoidCallback onToggleAll;
+  final VoidCallback onClear;
+
+  /// After an action, with the people it went through.
+  final ValueChanged<List<UserId>> onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final repo = ref.read(adminRepositoryProvider);
+    final me = ref.watch(authUserProvider).value?.uid;
+    final uids = [for (final u in selected) u.uid];
+    final count = selected.length;
+    final isMe = selected.any((u) => u.uid.value == me);
+
+    /// The checked people [pick] keeps. When that's nobody, says why:
+    /// [none], or [self] when your own account was all that was checked.
+    List<AdminUserRow>? only(
+      bool Function(AdminUserRow) pick,
+      String none, {
+      String? self,
+    }) {
+      final rows = selected.where(pick).toList();
+      if (rows.isNotEmpty) return rows;
+      showAppSnackBar(context, isMe && count == 1 ? self ?? none : none);
+      return null;
+    }
+
+    /// Whether [u] is someone else: you're left out of Disable and Delete,
+    /// which the server refuses for your own account.
+    bool notMe(AdminUserRow u) => u.uid.value != me;
+
+    /// Runs [action] on each of [rows], then says how it went with [done]
+    /// for the ones that worked, and that you were left out, if you were.
+    Future<void> each(
+      List<AdminUserRow> rows,
+      Future<void> Function(AdminUserRow) action,
+      String Function(int) done, {
+      bool leftMeOut = false,
+    }) async {
+      final worked = await runAdminEach(context, rows, action);
+      if (!context.mounted) return;
+      reportAdminEach(
+        context,
+        items: rows,
+        worked: worked,
+        name: (u) => u.displayName,
+        done: done,
+        extra: leftMeOut ? l10n.adminSelfLeftOut : null,
+      );
+      onDone(uids);
+    }
+
+    Future<void> disable({required bool disabled}) async {
+      // Only those it changes: an account already disabled isn't disabled
+      // again (it'd be audited again), nor an enabled one enabled. You
+      // can't disable yourself, and you're enabled already.
+      final rows = only(
+        (u) => notMe(u) && (u.status == UserStatus.disabled) != disabled,
+        disabled ? l10n.adminNoneToDisable : l10n.adminNoneToEnable,
+        self: disabled ? l10n.adminSelfOnly : null,
+      );
+      if (rows == null) return;
+      final ok = await showConfirmDialog(
+        context,
+        title: disabled
+            ? l10n.adminDisableUsersTitle(rows.length)
+            : l10n.adminEnableUsersTitle(rows.length),
+        message: disabled ? l10n.adminDisableBody : null,
+        confirmLabel: disabled ? l10n.adminDisable : l10n.adminEnable,
+        cancelLabel: l10n.cancel,
+        destructive: disabled,
+      );
+      if (!ok || !context.mounted) return;
+      await each(
+        rows,
+        (u) => repo.setUserDisabled(u.uid, disabled: disabled),
+        disabled ? l10n.adminUsersDisabled : l10n.adminUsersEnabled,
+        leftMeOut: disabled && isMe,
+      );
+    }
+
+    Future<void> delete() async {
+      final rows = only(notMe, l10n.adminSelfOnly);
+      if (rows == null) return;
+      // As the teams' Delete, typed to confirm (ADMIN-3).
+      final confirmed = await confirmByTyping(
+        context,
+        title: l10n.adminDeleteUsersTitle(rows.length),
+        message: l10n.adminDeleteUsersBody,
+        expected: l10n.adminDeleteWord,
+        confirmLabel: l10n.adminBulkDelete,
+      );
+      if (!confirmed || !context.mounted) return;
+      await each(
+        rows,
+        (u) => repo.deleteUser(u.uid),
+        l10n.adminUsersDeleted,
+        leftMeOut: isMe,
+      );
+    }
+
+    Future<void> editTag({String? add, String? remove}) async {
+      var changed = 0;
+      final ok = await runAdminAction(context, () async {
+        for (final batch in adminBatches(uids)) {
+          changed += await repo.editTags(
+            AdminTagKind.user,
+            [for (final uid in batch) uid.value],
+            add: [?add],
+            remove: [?remove],
+          );
+        }
+      });
+      if (!context.mounted) return;
+      if (ok) {
+        showAppSnackBar(
+          context,
+          add != null
+              ? l10n.adminTagAdded(changed)
+              : l10n.adminTagRemoved(changed),
+        );
+      }
+      onDone(uids);
+    }
+
+    Future<void> addTag() async {
+      final tag = await askTag(context, kind: AdminTagKind.user, count: count);
+      if (tag == null || !context.mounted) return;
+      await editTag(add: tag);
+    }
+
+    Future<void> removeTag() async {
+      // The tags the checked people have, A to Z, each once.
+      final tags = <String, String>{
+        for (final u in selected)
+          for (final tag in u.tags) tag.toLowerCase(): tag,
+      };
+      if (tags.isEmpty) {
+        showAppSnackBar(context, l10n.adminNoTagsToRemove);
+        return;
+      }
+      final keys = tags.keys.toList()..sort();
+      final tag = await askTagToRemove(
+        context,
+        tags: [for (final k in keys) tags[k]!],
+        count: count,
+      );
+      if (tag == null || !context.mounted) return;
+      await editTag(remove: tag);
+    }
+
+    Future<void> copyEmails() async {
+      // Each address once, as it was first seen, from the rows: nothing
+      // to ask the server.
+      final byKey = <String, String>{};
+      for (final u in selected) {
+        if (u.email case final e? when e.isNotEmpty) {
+          byKey.putIfAbsent(e.toLowerCase(), () => e);
+        }
+      }
+      final emails = byKey.values.toList();
+      final missing = selected.where((u) => u.email?.isEmpty ?? true).length;
+      if (emails.isNotEmpty) {
+        await Clipboard.setData(ClipboardData(text: emails.join(', ')));
+      }
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        [
+          l10n.adminEmailsCopied(emails.length),
+          if (missing > 0) l10n.adminPeopleNoEmail(missing),
+        ].join(' '),
+      );
+    }
+
+    final danger = GumdropColors.of(context).card.cherry.text;
+    return AdminBulkBar(
+      count: count,
+      allSelected: allSelected,
+      onToggleAll: onToggleAll,
+      onClear: onClear,
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () => unawaited(disable(disabled: true)),
+          icon: const Icon(AppIcons.block),
+          label: Text(l10n.adminDisable),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(disable(disabled: false)),
+          icon: const Icon(AppIcons.check),
+          label: Text(l10n.adminEnable),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(addTag()),
+          icon: const Icon(AppIcons.tag),
+          label: Text(l10n.adminAddTag),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(removeTag()),
+          icon: const Icon(AppIcons.close),
+          label: Text(l10n.adminRemoveTag),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(copyEmails()),
+          icon: const Icon(AppIcons.copy),
+          label: Text(l10n.adminCopyEmails),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: danger),
+          onPressed: () => unawaited(delete()),
+          icon: const Icon(AppIcons.delete),
+          label: Text(l10n.adminBulkDelete),
+        ),
+      ],
     );
   }
 }

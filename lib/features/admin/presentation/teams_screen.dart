@@ -5,7 +5,6 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
-import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
@@ -14,6 +13,7 @@ import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/presentation/admin_bulk.dart';
 import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
@@ -564,9 +564,9 @@ class _BulkBar extends ConsumerWidget {
       Future<void> Function(AdminTeamRow) action,
       String Function(int) done,
     ) async {
-      final worked = await _runEach(context, selected, action);
+      final worked = await runAdminEach(context, selected, action);
       if (!context.mounted) return;
-      _report(context, l10n, selected, worked, done);
+      _report(context, selected, worked, done);
       onDone(ids);
     }
 
@@ -601,14 +601,14 @@ class _BulkBar extends ConsumerWidget {
       );
       if (!confirmed || !context.mounted) return;
       // Each without its own email; then one for them all (ADMIN-9).
-      final worked = await _runEach(
+      final worked = await runAdminEach(
         context,
         selected,
         (t) => repo.deleteGroup(t.id, t.name, alert: false),
       );
       if (worked.isNotEmpty) {
         try {
-          for (final batch in _batches(worked)) {
+          for (final batch in adminBatches([for (final t in worked) t.id])) {
             await repo.alertTeamsDeleted(batch);
           }
         } on AppFailure {
@@ -616,7 +616,7 @@ class _BulkBar extends ConsumerWidget {
         }
       }
       if (!context.mounted) return;
-      _report(context, l10n, selected, worked, l10n.adminTeamsDeleted);
+      _report(context, selected, worked, l10n.adminTeamsDeleted);
       onDone(ids);
     }
 
@@ -625,7 +625,7 @@ class _BulkBar extends ConsumerWidget {
       if (tag == null || !context.mounted) return;
       var changed = 0;
       final ok = await runAdminAction(context, () async {
-        for (final batch in _batches(ids)) {
+        for (final batch in adminBatches(ids)) {
           changed += await repo.editTags(
             AdminTagKind.team,
             [for (final id in batch) id.value],
@@ -657,7 +657,7 @@ class _BulkBar extends ConsumerWidget {
       if (tag == null || !context.mounted) return;
       var changed = 0;
       final ok = await runAdminAction(context, () async {
-        for (final batch in _batches(ids)) {
+        for (final batch in adminBatches(ids)) {
           changed += await repo.editTags(
             AdminTagKind.team,
             [for (final id in batch) id.value],
@@ -673,7 +673,7 @@ class _BulkBar extends ConsumerWidget {
     Future<void> copyEmails() async {
       final owners = <AdminOwnerEmail>[];
       final ok = await runAdminAction(context, () async {
-        for (final batch in _batches(ids)) {
+        for (final batch in adminBatches(ids)) {
           owners.addAll(await repo.ownerEmails(batch));
         }
       });
@@ -697,151 +697,59 @@ class _BulkBar extends ConsumerWidget {
     }
 
     final danger = GumdropColors.of(context).card.cherry.text;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.sm),
-      child: Wrap(
-        spacing: Space.sm,
-        runSpacing: Space.sm,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          TextButton.icon(
-            onPressed: onToggleAll,
-            icon: Icon(allSelected ? AppIcons.close : AppIcons.check),
-            label: Text(
-              allSelected ? l10n.adminClearSelection : l10n.adminSelectAll,
-            ),
-          ),
-          if (count > 0) ...[
-            Text(
-              l10n.adminSelectedCount(count),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(archive(hidden: true)),
-              icon: const Icon(AppIcons.archive),
-              label: Text(l10n.adminBulkArchive),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(archive(hidden: false)),
-              icon: const Icon(AppIcons.unarchive),
-              label: Text(l10n.adminBulkRestore),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(addTag()),
-              icon: const Icon(AppIcons.tag),
-              label: Text(l10n.adminAddTag),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(removeTag()),
-              icon: const Icon(AppIcons.close),
-              label: Text(l10n.adminRemoveTag),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(copyEmails()),
-              icon: const Icon(AppIcons.copy),
-              label: Text(l10n.adminCopyOwnerEmails),
-            ),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: danger),
-              onPressed: () => unawaited(delete()),
-              icon: const Icon(AppIcons.delete),
-              label: Text(l10n.adminBulkDelete),
-            ),
-            if (!allSelected)
-              TextButton(
-                onPressed: onClear,
-                child: Text(l10n.adminClearSelection),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// [ids] in batches the server takes in one call (#203).
-Iterable<List<GroupId>> _batches(List<GroupId> ids) sync* {
-  for (var i = 0; i < ids.length; i += adminTagTargetsMax) {
-    yield ids.sublist(
-      i,
-      i + adminTagTargetsMax > ids.length ? ids.length : i + adminTagTargetsMax,
-    );
-  }
-}
-
-/// Runs [action] on each of [teams] in turn under a dialog that counts
-/// them off, and returns the ids of those it worked for. One that fails
-/// doesn't stop the rest.
-Future<List<GroupId>> _runEach(
-  BuildContext context,
-  List<AdminTeamRow> teams,
-  Future<void> Function(AdminTeamRow) action,
-) async {
-  final progress = ValueNotifier<int>(0);
-  final worked = <GroupId>[];
-  // showDialog puts the dialog on the root navigator.
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final dialog = showCardDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        content: ValueListenableBuilder<int>(
-          valueListenable: progress,
-          builder: (context, done, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LinearProgressIndicator(
-                value: teams.isEmpty ? null : done / teams.length,
-              ),
-              const SizedBox(height: Space.md),
-              Text(
-                AppLocalizations.of(context).adminWorking(done, teams.length),
-              ),
-            ],
-          ),
+    return AdminBulkBar(
+      count: count,
+      allSelected: allSelected,
+      onToggleAll: onToggleAll,
+      onClear: onClear,
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () => unawaited(archive(hidden: true)),
+          icon: const Icon(AppIcons.archive),
+          label: Text(l10n.adminBulkArchive),
         ),
-      ),
-    ),
-  );
-  try {
-    for (final t in teams) {
-      try {
-        await action(t);
-        worked.add(t.id);
-      } on AppFailure {
-        // Named in the report afterward.
-      }
-      progress.value++;
-    }
-  } finally {
-    navigator.pop();
-    await dialog;
-    progress.dispose();
+        OutlinedButton.icon(
+          onPressed: () => unawaited(archive(hidden: false)),
+          icon: const Icon(AppIcons.unarchive),
+          label: Text(l10n.adminBulkRestore),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(addTag()),
+          icon: const Icon(AppIcons.tag),
+          label: Text(l10n.adminAddTag),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(removeTag()),
+          icon: const Icon(AppIcons.close),
+          label: Text(l10n.adminRemoveTag),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(copyEmails()),
+          icon: const Icon(AppIcons.copy),
+          label: Text(l10n.adminCopyOwnerEmails),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: danger),
+          onPressed: () => unawaited(delete()),
+          icon: const Icon(AppIcons.delete),
+          label: Text(l10n.adminBulkDelete),
+        ),
+      ],
+    );
   }
-  return worked;
 }
 
-/// Says how a bulk action went: [done] with how many worked, then the
-/// names of any that didn't.
+/// Says how a bulk action on [teams] went (#203): [done] with how many
+/// worked, then the names of any that didn't.
 void _report(
   BuildContext context,
-  AppLocalizations l10n,
   List<AdminTeamRow> teams,
-  List<GroupId> worked,
+  List<AdminTeamRow> worked,
   String Function(int) done,
-) {
-  final failed = [
-    for (final t in teams)
-      if (!worked.contains(t.id)) t.name,
-  ];
-  showAppSnackBar(
-    context,
-    [
-      if (worked.isNotEmpty) done(worked.length),
-      if (failed.isNotEmpty)
-        l10n.adminTeamsFailed(failed.length, failed.join(', ')),
-    ].join(' '),
-  );
-}
+) => reportAdminEach(
+  context,
+  items: teams,
+  worked: worked,
+  name: (t) => t.name,
+  done: done,
+);
