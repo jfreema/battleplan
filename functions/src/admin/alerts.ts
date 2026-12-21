@@ -5,7 +5,7 @@
 import { logger } from 'firebase-functions/v2';
 import { likelyPlayTestAccount } from '../accounts/play_test.js';
 import { emailSuperAdmins } from '../email/super_admins.js';
-import { newAccountEmail, teamCreatedEmail, teamDeletedEmail } from '../email/templates.js';
+import { newAccountEmail, teamCreatedEmail, teamDeletedEmail, teamsDeletedEmail } from '../email/templates.js';
 import type { Email } from '../email/service.js';
 import { appUrl } from '../links/service.js';
 import { db } from '../shared/admin.js';
@@ -87,5 +87,26 @@ export async function alertTeamDeleted(team: {
       { name: team.name, memberCount: team.memberCount, actorName, bySuperAdmin: team.bySuperAdmin },
       appUrl(`/admin/audit?group=${team.groupId}`),
     ),
+  );
+}
+
+/**
+ * Teams a super admin deleted together from the panel's list (#203,
+ * ADMIN-2): one email for all of them, sent after the last, in place of one
+ * per team, which each delete then skips (deleteGroup's `alert: false`).
+ */
+export async function alertTeamsDeleted(input: {
+  teams: { name: string; memberCount: number }[];
+  actorUid: string;
+}): Promise<void> {
+  if (input.teams.length === 0) return;
+  const actor = await db()
+    .collection(Collections.users)
+    .doc(input.actorUid)
+    .get()
+    .catch(() => null);
+  const actorName = (actor?.get('displayName') as string | undefined) || 'Someone';
+  await alert('teamsDeleted', (to) =>
+    teamsDeletedEmail(to, { teams: input.teams, actorName }, appUrl('/admin/audit')),
   );
 }

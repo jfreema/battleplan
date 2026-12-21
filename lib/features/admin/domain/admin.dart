@@ -20,6 +20,16 @@ const int reportNoteMax = Limits.reportNoteMax;
 /// The most rows one admin list call returns (ADMIN-2, ADMIN-4, ADMIN-5).
 const int adminPageSize = 50;
 
+/// The longest tag a super admin can put on a team or a person (#203).
+const int adminTagLengthMax = Limits.adminTagLengthMax;
+
+/// The most tags one team or person can have (#203).
+const int adminTagsPerItemMax = Limits.adminTagsPerItemMax;
+
+/// The most teams one call of a bulk action takes (#203): more are sent
+/// in batches of this many.
+const int adminTagTargetsMax = Limits.adminTagTargetsMax;
+
 /// The most rows one page of Email problems reads (ADMIN-14).
 const int emailFailurePageSize = Limits.emailFailurePageSize;
 
@@ -113,17 +123,54 @@ enum AdminTeamSort {
   activity,
   storage,
   status,
-  created;
+  created,
 
-  /// Which way a column sorts when first picked: A to Z for text and
-  /// status, newest or largest first otherwise.
+  /// The team's tags (#203), A to Z, with untagged teams last.
+  tags;
+
+  /// Which way a column sorts when first picked: A to Z for text,
+  /// status and tags, newest or largest first otherwise.
   bool get ascendingFirst =>
-      this == name || this == sport || this == owner || this == status;
+      this == name ||
+      this == sport ||
+      this == owner ||
+      this == status ||
+      this == tags;
 }
 
-/// A team's state in the admin panel (ADMIN-2). Suspended wins over
-/// archived, as the server decides it.
-enum TeamStatus { active, archived, suspended }
+/// A team's state in the admin panel (ADMIN-2), as the server decides it:
+/// hidden wins over suspended, which wins over archived.
+///
+/// [archived] is the owner's archive (TEAM-9): read-only, still on its
+/// people's Teams, which the panel calls Read-only. [hidden] is the
+/// panel's own Archive (#203, ADMIN-17): gone for everyone on the team,
+/// as if deleted, until a super admin restores it. The server's names are
+/// `archived` and `hidden`.
+///
+/// In the order the panel's filter lists them.
+enum TeamStatus { active, hidden, archived, suspended }
+
+/// A tag in use (#203), with how many teams or people have it.
+@freezed
+abstract class AdminTag with _$AdminTag {
+  const factory({required String tag, @Default(0) int count}) = _AdminTag;
+}
+
+/// Whose tags (#203): teams' or people's.
+enum AdminTagKind { team, user }
+
+/// A team's owner and their email (#203), for Copy owners' emails.
+@freezed
+abstract class AdminOwnerEmail with _$AdminOwnerEmail {
+  const factory({
+    required GroupId groupId,
+    @Default('') String name,
+    @Default('') String ownerName,
+
+    /// Null when the owner has no email the server knows.
+    String? email,
+  }) = _AdminOwnerEmail;
+}
 
 /// The teams list's search, sort, and filter (ADMIN-2).
 @freezed
@@ -136,6 +183,9 @@ abstract class AdminTeamQuery with _$AdminTeamQuery {
 
     /// Null shows every status.
     TeamStatus? status,
+
+    /// Only teams with this tag (#203); null shows every team.
+    String? tag,
   }) = _AdminTeamQuery;
 }
 
@@ -158,6 +208,9 @@ abstract class AdminTeamRow with _$AdminTeamRow {
     /// The team's plan (#201), which decides whether a special edition
     /// color scheme can be turned on for it.
     @Default(TeamPlan.free) TeamPlan plan,
+
+    /// A super admin's tags on the team (#203), A to Z.
+    @Default(<String>[]) List<String> tags,
   }) = _AdminTeamRow;
 }
 
@@ -210,8 +263,15 @@ abstract class AdminTeamDetail with _$AdminTeamDetail {
   const factory({
     required GroupId id,
     @Default('') String ownerName,
+
+    /// The owner's email (#203): their profile's, else their sign-in's;
+    /// null when there's none.
+    String? ownerEmail,
     @Default(TeamStatus.active) TeamStatus status,
     DateTime? createdAt,
+
+    /// A super admin's tags on the team (#203), A to Z.
+    @Default(<String>[]) List<String> tags,
 
     /// Everyone on the team, with their roles.
     @Default(<Membership>[]) List<Membership> members,
@@ -245,10 +305,13 @@ enum AdminUserSort {
 
   /// The app they opened last (#169): Android, iOS, then Web, and each by
   /// version and build.
-  app;
+  app,
 
-  /// Which way a column sorts when first picked: A to Z for text, status
-  /// and the app, newest first for dates.
+  /// Their tags (#203), A to Z, with untagged people last.
+  tags;
+
+  /// Which way a column sorts when first picked: A to Z for text, status,
+  /// the app and tags, newest first for dates.
   bool get ascendingFirst => this != joined && this != lastActive;
 }
 
@@ -262,6 +325,9 @@ abstract class AdminUserQuery with _$AdminUserQuery {
     AdminUserFilter? filter,
     @Default(AdminUserSort.joined) AdminUserSort sort,
     @Default(false) bool ascending,
+
+    /// Only people with this tag (#203); null shows everyone.
+    String? tag,
   }) = _AdminUserQuery;
 }
 
@@ -279,6 +345,9 @@ abstract class AdminUserRow with _$AdminUserRow {
 
     /// The app they opened last (#169); null until an app has said.
     AdminAppSeen? app,
+
+    /// A super admin's tags on them (#203), A to Z.
+    @Default(<String>[]) List<String> tags,
   }) = _AdminUserRow;
 }
 

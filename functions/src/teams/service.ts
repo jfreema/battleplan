@@ -34,7 +34,7 @@ import {
 import { groupMemberId } from '../shared/ids.js';
 import { teamCountOf, teamMembershipsOf, type Role } from '../shared/roles.js';
 import { leaveDirectChats, updateDirectPeople } from './direct.js';
-import { teamStatus } from './status.js';
+import { hiddenMarkOf, isHidden, teamStatus } from './status.js';
 
 interface MemberRow {
   uid: string;
@@ -99,10 +99,10 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
         await deleteDuesAdmin(groupId, heir);
         await hideReportsAbout(groupId, heir);
       } else {
-        const suspended = (await groupRef.get()).get('suspendedAt') != null;
+        const team = (await groupRef.get()).data();
         await groupRef.update({
           archivedAt: FieldValue.serverTimestamp(),
-          status: suspended ? 'suspended' : 'archived',
+          status: teamStatus({ archivedAt: true, suspendedAt: team?.suspendedAt, hiddenAt: team?.hiddenAt }),
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
@@ -593,7 +593,11 @@ export async function setGroupArchived(
     const was = group.get('archivedAt') as FirebaseFirestore.Timestamp | null | undefined;
     tx.update(ref, {
       archivedAt: archived ? (was ?? FieldValue.serverTimestamp()) : null,
-      status: teamStatus({ archivedAt: archived || null, suspendedAt: group.get('suspendedAt') }),
+      status: teamStatus({
+        archivedAt: archived || null,
+        suspendedAt: group.get('suspendedAt'),
+        hiddenAt: group.get('hiddenAt'),
+      }),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { archived: was != null, archivedAt: was ? was.toDate().toISOString() : null };
@@ -723,11 +727,77 @@ export async function setGroupSuspended(groupId: string, suspended: boolean): Pr
     if (!group.exists) throw new HttpsError('not-found', 'No such team.');
     tx.update(ref, {
       suspendedAt: suspended ? FieldValue.serverTimestamp() : null,
-      status: teamStatus({ archivedAt: group.get('archivedAt'), suspendedAt: suspended || null }),
+      status: teamStatus({
+        archivedAt: group.get('archivedAt'),
+        suspendedAt: suspended || null,
+        hiddenAt: group.get('hiddenAt'),
+      }),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return group.get('suspendedAt') != null;
   });
+}
+
+/**
+ * Archives a team from the Super Admin Panel, or restores it (#203,
+ * ADMIN-3): `hiddenAt` and `hiddenBy` on the team, and `teamHidden` on each
+ * membership. While it's set the rules' isMember fails for everyone on it
+ * (like a suspension), the server takes nothing from them
+ * (requireOpenTeam's `team-hidden`), and their apps leave the team out
+ * everywhere, from the membership's mark, as if it were deleted. Nothing in
+ * it is changed or deleted, and only super admins see it, in the panel.
+ * Restoring takes both marks off, so it's back as it was: read-only if its
+ * owner had archived it, suspended if it was. Archiving one that's already
+ * archived keeps when and by whom. Returns whether it was hidden before,
+ * and since when (ISO 8601), for the audit log (ADMIN-6).
+ */
+export async function setGroupHidden(
+  groupId: string,
+  hidden: boolean,
+  actorUid: string,
+): Promise<{ hidden: boolean; hiddenAt: string | null }> {
+  const ref = db().collection(Collections.groups).doc(groupId);
+  const before = await db().runTransaction(async (tx) => {
+    const group = await tx.get(ref);
+    if (!group.exists) throw new HttpsError('not-found', 'No such team.');
+    const was = group.get('hiddenAt') as FirebaseFirestore.Timestamp | null | undefined;
+    if (hidden !== (was != null)) {
+      tx.update(ref, {
+        hiddenAt: hidden ? FieldValue.serverTimestamp() : null,
+        hiddenBy: hidden ? actorUid : null,
+        status: teamStatus({
+          archivedAt: group.get('archivedAt'),
+          suspendedAt: group.get('suspendedAt'),
+          hiddenAt: hidden || null,
+        }),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { hidden: was != null, hiddenAt: was ? was.toDate().toISOString() : null };
+  });
+  // The team first, so its people lose it at once; then the marks, which
+  // a retry finishes when this is cut short.
+  await syncHiddenMarks(groupId);
+  return before;
+}
+
+/**
+ * Makes every membership of [groupId] carry `teamHidden` exactly when the
+ * team is hidden (#203): set on each one while it is, deleted from each
+ * once it isn't. Only the memberships that differ are written, so it's
+ * safe to run again; restoring a backup runs it too.
+ */
+export async function syncHiddenMarks(groupId: string): Promise<number> {
+  const group = await db().collection(Collections.groups).doc(groupId).get();
+  if (!group.exists) return 0;
+  const hidden = isHidden(group.data());
+  let changed = 0;
+  await forEachPage(db().collection(Collections.groupMembers).where('groupId', '==', groupId), (b, d) => {
+    if ((d.get('teamHidden') === true) === hidden) return;
+    b.update(d.ref, { teamHidden: hidden ? true : FieldValue.delete() });
+    changed++;
+  });
+  return changed;
 }
 
 /**
@@ -813,6 +883,8 @@ export async function deleteGroupData(groupId: string): Promise<void> {
     forEachPage(db().collection(collection).where('groupId', '==', groupId), (b, d) => b.delete(d.ref));
   for (const collection of TEAM_COLLECTIONS) await deleteAll(collection);
   await storage().bucket().deleteFiles({ prefix: `groups/${groupId}/` });
+  // A super admin's tags on the team (#203), kept apart from it.
+  await db().collection(Collections.teamTags).doc(groupId).delete();
   // Memberships last: they're how the owner can try again.
   await deleteAll(Collections.groupMembers);
   await db().collection(Collections.groups).doc(groupId).delete();
@@ -970,6 +1042,7 @@ export async function addMembersByEmail(
         joinedAt: now,
         addedBy: actor.uid,
         pending: user.provisioned,
+        ...hiddenMarkOf(group.data()),
       });
       addedUids.push(user.uid);
       const person = { name: user.displayName, email: entry.email.trim().toLowerCase() };

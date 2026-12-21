@@ -96,6 +96,8 @@ abstract final class Symbols {
       IconData(0xe877, fontFamily: 'MaterialSymbolsRounded');
   static const IconData download_rounded =
       IconData(0xf090, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData edit_off_rounded =
+      IconData(0xe950, fontFamily: 'MaterialSymbolsRounded');
   static const IconData edit_rounded =
       IconData(0xf097, fontFamily: 'MaterialSymbolsRounded');
   static const IconData edit_square_rounded =
@@ -256,6 +258,8 @@ abstract final class Symbols {
       IconData(0xebd0, fontFamily: 'MaterialSymbolsRounded');
   static const IconData search_rounded =
       IconData(0xef7a, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData sell_rounded =
+      IconData(0xf05b, fontFamily: 'MaterialSymbolsRounded');
   static const IconData send_rounded =
       IconData(0xe163, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData settings_backup_restore_rounded =

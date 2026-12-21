@@ -27,6 +27,7 @@ import {
   type AnswerStatus,
   type EventLines,
 } from './page.js';
+import { closedToMembers } from '../teams/status.js';
 
 const STATUSES: readonly AnswerStatus[] = ['going', 'maybe', 'not_going'];
 
@@ -366,7 +367,9 @@ export async function answerPage(
     db().collection(Collections.groups).doc(groupId),
     db().collection(Collections.users).doc(uid),
   );
-  if (!event.exists || !team.exists || team.get('archivedAt') != null || team.get('suspendedAt') != null) {
+  // A team closed to its people (suspended, or archived by a super admin,
+  // #203) takes no answers, as a read-only one doesn't.
+  if (!event.exists || !team.exists || team.get('archivedAt') != null || closedToMembers(team.data())) {
     return problem(410, "This event isn't taking answers", 'Open BattlePlan to see your schedule.');
   }
   if (!user.exists || user.get('status') === 'disabled') {

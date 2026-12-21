@@ -418,7 +418,9 @@ void main() {
         '/admin/teams/a',
         user: boss,
         admin: admin,
-        size: wide,
+        // Tall enough for the section under the cards, Actions' Make
+        // read-only (#203) among them.
+        size: const Size(1280, 1600),
       );
       await failsThenLoads(tester, fails, inline: true);
     });

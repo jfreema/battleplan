@@ -13,6 +13,7 @@ import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/play_test.dart';
+import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/admin/presentation/users_screen.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -27,8 +28,9 @@ import 'package:material_ui/material_ui.dart';
 /// methods, teams and roles, joined date, last active, and each phone or
 /// browser they've opened the app on with its version (#169), with every
 /// action: edit name, add to a team, password reset, sign out everywhere,
-/// disable or enable, super admin, and delete. Each one that takes
-/// something away asks first (ADMIN-8). Nobody sees or sets a password.
+/// disable or enable, super admin, and delete; and their tags (#203).
+/// Each one that takes something away asks first (ADMIN-8). Nobody sees or
+/// sets a password.
 class AdminUserScreen extends ConsumerWidget {
   const new({required this.uid, super.key});
 
@@ -62,6 +64,13 @@ class AdminUserScreen extends ConsumerWidget {
           children: [
             _Profile(detail: value),
             _Actions(detail: value, onChanged: () => _refresh(ref)),
+            // A super admin's tags on them (#203).
+            AdminTagsCard(
+              kind: AdminTagKind.user,
+              id: uid.value,
+              tags: value.user.tags,
+              onChanged: () => _refresh(ref),
+            ),
             _Teams(detail: value),
             _Apps(detail: value),
           ],

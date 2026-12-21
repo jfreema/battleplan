@@ -237,6 +237,11 @@ describe('only super admins (ADMIN-8)', () => {
     ['setSpecialScheme', { groupId: 'thunder', scheme: 'uglysweatergreen' }],
     ['listSpecialTeams', {}],
     ['setPlan', { groupId: 'thunder', plan: 'premium' }],
+    ['setGroupHidden', { groupId: 'thunder', hidden: true }],
+    ['alertTeamsDeleted', { groupIds: ['thunder'] }],
+    ['ownerEmails', { groupIds: ['thunder'] }],
+    ['listTags', { kind: 'team' }],
+    ['editTags', { kind: 'team', ids: ['thunder'], add: ['test'] }],
   ];
 
   it('lists every op', () => {
@@ -268,6 +273,8 @@ describe('only super admins (ADMIN-8)', () => {
     expect((await groups().doc('thunder').get()).get('suspendedAt')).toBeNull();
     expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('specialScheme');
     expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('plan');
+    expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('hiddenAt');
+    expect((await db().collection(Collections.teamTags).get()).size).toBe(0);
     expect((await auth().getUser('sam')).disabled).toBe(false);
     expect(mail.sent).toEqual([]);
     expect(rc.reads).toBe(0);
@@ -579,6 +586,208 @@ describe('team detail and actions (ADMIN-3)', () => {
     const [exists] = await storage().bucket().file('groups/thunder/avatar/a.jpg').exists();
     expect(exists).toBe(false);
     expect((await audits('deleteGroup'))[0]).toMatchObject({ before: { name: 'Thunder', memberCount: 3 } });
+  });
+});
+
+describe('archiving a team from the panel (#203, ADMIN-17)', () => {
+  const hide = (hidden: boolean, groupId = 'thunder') => asRoot(adminOp('setGroupHidden'), { groupId, hidden });
+  const marks = async (groupId: string) =>
+    (await db().collection(Collections.groupMembers).where('groupId', '==', groupId).get()).docs
+      .map((d) => `${d.get('uid')}:${d.get('teamHidden') === true}`)
+      .sort();
+
+  it("hides it from everyone on it, keeping all of it, and restores it as it was", async () => {
+    await hide(true);
+    const g = (await groups().doc('thunder').get()).data()!;
+    expect(g.hiddenAt).toBeInstanceOf(Timestamp);
+    expect(g.hiddenBy).toBe('root');
+    expect(g.status).toBe('hidden');
+    expect(g.name).toBe('Thunder');
+    expect(await marks('thunder')).toEqual(['lee:true', 'pat:true', 'sam:true']);
+    // Another team's people are untouched.
+    expect(await marks('hawks')).toEqual(['sam:false']);
+    expect(await audits('hideGroup')).toEqual([
+      expect.objectContaining({ actorId: 'root', groupId: 'thunder', before: { hidden: false, hiddenAt: null }, after: { hidden: true } }),
+    ]);
+
+    await hide(false);
+    const back = (await groups().doc('thunder').get()).data()!;
+    expect(back.hiddenAt).toBeNull();
+    expect(back.hiddenBy).toBeNull();
+    expect(back.status).toBe('active');
+    expect(await marks('thunder')).toEqual(['lee:false', 'pat:false', 'sam:false']);
+    const [entry] = await audits('unhideGroup');
+    expect(entry.before).toMatchObject({ hidden: true, hiddenAt: expect.any(String) });
+  });
+
+  it('writes and audits nothing for an archive that is already so, keeping when and by whom', async () => {
+    await hide(true);
+    const first = (await groups().doc('thunder').get()).get('hiddenAt') as Timestamp;
+    await hide(true);
+    expect(((await groups().doc('thunder').get()).get('hiddenAt') as Timestamp).isEqual(first)).toBe(true);
+    expect(await audits('hideGroup')).toHaveLength(1);
+    await hide(false, 'hawks');
+    expect(await audits('unhideGroup')).toEqual([]);
+  });
+
+  it("puts a read-only team back as read-only, and a suspended one as suspended", async () => {
+    await hide(true, 'hawks');
+    expect((await groups().doc('hawks').get()).get('status')).toBe('hidden');
+    await hide(false, 'hawks');
+    expect((await groups().doc('hawks').get()).get('status')).toBe('archived');
+    await asRoot(adminOp('setGroupSuspended'), { groupId: 'thunder', suspended: true });
+    await hide(true);
+    expect((await groups().doc('thunder').get()).get('status')).toBe('hidden');
+    // Lifting the suspension while it's archived leaves it archived.
+    await asRoot(adminOp('setGroupSuspended'), { groupId: 'thunder', suspended: false });
+    expect((await groups().doc('thunder').get()).get('status')).toBe('hidden');
+    await hide(false);
+    expect((await groups().doc('thunder').get()).get('status')).toBe('active');
+  });
+
+  it('marks someone a super admin adds while it is archived, so they do not see it either', async () => {
+    await person('kim', 'Kim Park');
+    await hide(true);
+    await asRoot(adminOp('updateUser'), { uid: 'kim', addToGroup: { groupId: 'thunder', role: 'member' } });
+    expect((await db().collection(Collections.groupMembers).doc('thunder_kim').get()).get('teamHidden')).toBe(true);
+  });
+
+  it('lists archived teams under their own filter, and finds them by name', async () => {
+    await hide(true);
+    type Page = { rows: { id: string; status: string }[] };
+    expect((await asRoot<Page>(adminOp('listTeams'), { status: 'hidden' })).rows.map((r) => r.id)).toEqual(['thunder']);
+    expect((await asRoot<Page>(adminOp('listTeams'), { status: 'active' })).rows.map((r) => r.id)).toEqual([]);
+    expect((await asRoot<Page>(adminOp('listTeams'), { query: 'thun' })).rows).toEqual([
+      expect.objectContaining({ id: 'thunder', status: 'hidden' }),
+    ]);
+    const detail = await asRoot<{ team: { status: string } }>(adminOp('getTeam'), { groupId: 'thunder' });
+    expect(detail.team.status).toBe('hidden');
+    // A person's page lists it with its status.
+    const sam = await asRoot<{ teams: { groupId: string; status: string }[] }>(adminOp('getUser'), { uid: 'sam' });
+    expect(sam.teams.find((t) => t.groupId === 'thunder')?.status).toBe('hidden');
+  });
+
+  it('refuses a direct conversation and a team that does not exist', async () => {
+    await groups().doc('dm').set({ kind: 'direct', uids: ['pat', 'sam'], name: '' });
+    await expect(hide(true, 'dm')).rejects.toMatchObject({ code: 'not-found' });
+    await expect(hide(true, 'nope')).rejects.toMatchObject({ code: 'not-found' });
+    expect(await audits('hideGroup')).toEqual([]);
+  });
+});
+
+describe("tags and owners' emails (#203, ADMIN-18)", () => {
+  const edit = (kind: string, ids: string[], add: string[] = [], remove: string[] = []) =>
+    asRoot<{ changed: number }>(adminOp('editTags'), { kind, ids, add, remove });
+  const tagDoc = async (collection: string, id: string) => (await db().collection(collection).doc(id).get()).data();
+
+  it('puts tags on teams and takes them off, audited for each team that changed', async () => {
+    expect(await edit('team', ['thunder', 'hawks'], ['School'])).toEqual({ changed: 2 });
+    expect(await tagDoc(Collections.teamTags, 'thunder')).toMatchObject({ tags: ['School'], keys: ['school'], updatedBy: 'root' });
+    // Case aside, it's already on: nothing changes or is audited.
+    expect(await edit('team', ['thunder'], ['school'])).toEqual({ changed: 0 });
+    expect(await edit('team', ['thunder'], ['test'])).toEqual({ changed: 1 });
+    expect((await tagDoc(Collections.teamTags, 'thunder'))!.tags).toEqual(['School', 'test']);
+    const entries = await audits('setTags');
+    expect(entries).toHaveLength(3);
+    expect(entries[2]).toMatchObject({ targetType: 'group', targetId: 'thunder', groupId: 'thunder', before: { tags: ['School'] }, after: { tags: ['School', 'test'] } });
+    // The team itself is untouched.
+    expect((await groups().doc('thunder').get()).data()).not.toHaveProperty('tags');
+    // Taking the last one off deletes its document.
+    expect(await edit('team', ['hawks'], [], ['SCHOOL'])).toEqual({ changed: 1 });
+    expect(await tagDoc(Collections.teamTags, 'hawks')).toBeUndefined();
+  });
+
+  it('refuses more than the most tags, and a team or person that does not exist, writing nothing', async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    await edit('team', ['thunder'], ten);
+    await expect(edit('team', ['thunder'], ['one more'])).rejects.toMatchObject({ code: 'failed-precondition', message: 'too-many-tags' });
+    await expect(edit('team', ['hawks', 'nope'], ['x'])).rejects.toMatchObject({ code: 'not-found' });
+    await expect(edit('user', ['sam', 'nobody'], ['x'])).rejects.toMatchObject({ code: 'not-found' });
+    await groups().doc('dm').set({ kind: 'direct', uids: ['pat', 'sam'], name: '' });
+    await expect(edit('team', ['dm'], ['x'])).rejects.toMatchObject({ code: 'not-found' });
+    expect(await tagDoc(Collections.teamTags, 'hawks')).toBeUndefined();
+    expect(await tagDoc(Collections.userTags, 'sam')).toBeUndefined();
+    expect(await audits('setTags')).toHaveLength(1);
+  });
+
+  it('lists the tags in use with how many have each, and filters and sorts the lists by them', async () => {
+    await team('bears', 'Bears', { ownerId: 'pat', createdAt: ago(10) });
+    await edit('team', ['thunder', 'hawks'], ['school']);
+    await edit('team', ['bears'], ['Beta']);
+    expect((await asRoot<{ rows: unknown[] }>(adminOp('listTags'), { kind: 'team' })).rows).toEqual([
+      { tag: 'Beta', count: 1 },
+      { tag: 'school', count: 2 },
+    ]);
+    type Page = { rows: { id: string; tags: string[] }[]; nextCursor: string | null };
+    const list = (data: object) => asRoot<Page>(adminOp('listTeams'), data);
+    expect((await list({ tag: 'School' })).rows.map((r) => r.id).sort()).toEqual(['hawks', 'thunder']);
+    expect((await list({ tag: 'school', status: 'archived' })).rows.map((r) => r.id)).toEqual(['hawks']);
+    expect((await list({ tag: 'school', query: 'thu' })).rows.map((r) => r.id)).toEqual(['thunder']);
+    expect((await list({ tag: 'nothing' })).rows).toEqual([]);
+    const sorted = await list({ sort: 'tags', direction: 'asc' });
+    expect(sorted.rows.map((r) => r.id)).toEqual(['bears', 'hawks', 'thunder']);
+    expect(sorted.rows[0].tags).toEqual(['Beta']);
+    // Untagged last.
+    await team('zulu', 'Zulu');
+    expect((await list({ sort: 'tags', direction: 'desc' })).rows.map((r) => r.id).at(-1)).toBe('zulu');
+    // Every row carries its tags, newest first too.
+    expect((await list({})).rows.find((r) => r.id === 'thunder')?.tags).toEqual(['school']);
+  });
+
+  it("tags people too, and filters, sorts and shows them on their page", async () => {
+    expect(await edit('user', ['sam', 'lee'], ['coach'])).toEqual({ changed: 2 });
+    await edit('user', ['pat'], ['Alpha']);
+    expect((await audits('setTags'))[0]).toMatchObject({ targetType: 'user', groupId: null });
+    type Page = { rows: { uid: string; tags: string[] }[] };
+    const list = (data: object) => asRoot<Page>(adminOp('listUsers'), data);
+    expect((await list({ tag: 'Coach' })).rows.map((r) => r.uid).sort()).toEqual(['lee', 'sam']);
+    expect((await list({ tag: 'coach', filter: 'added' })).rows.map((r) => r.uid)).toEqual(['lee']);
+    expect((await list({ tag: 'coach', query: 'sam' })).rows.map((r) => r.uid)).toEqual(['sam']);
+    expect((await list({ sort: 'tags', direction: 'asc' })).rows.map((r) => r.uid)).toEqual(['pat', 'lee', 'sam', 'root']);
+    expect((await asRoot<{ tags: string[] }>(adminOp('getUser'), { uid: 'sam' })).tags).toEqual(['coach']);
+    expect((await asRoot<{ rows: unknown[] }>(adminOp('listTags'), { kind: 'user' })).rows).toEqual([
+      { tag: 'Alpha', count: 1 },
+      { tag: 'coach', count: 2 },
+    ]);
+  });
+
+  it("gives a team's page its owner's email and tags, from the profile, else the sign-in", async () => {
+    await edit('team', ['thunder'], ['test']);
+    type Detail = { ownerEmail: string | null; tags: string[] };
+    expect(await asRoot<Detail>(adminOp('getTeam'), { groupId: 'thunder' })).toMatchObject({ ownerEmail: 'pat@example.com', tags: ['test'] });
+    await users().doc('pat').update({ email: FieldValue.delete() });
+    expect((await asRoot<Detail>(adminOp('getTeam'), { groupId: 'thunder' })).ownerEmail).toBe('pat@example.com');
+    await auth().deleteUser('pat');
+    expect((await asRoot<Detail>(adminOp('getTeam'), { groupId: 'thunder' })).ownerEmail).toBeNull();
+  });
+
+  it("copies the owners' emails of the teams asked for, leaving out direct conversations", async () => {
+    await groups().doc('dm').set({ kind: 'direct', uids: ['pat', 'sam'], name: '' });
+    const { rows } = await asRoot<{ rows: unknown[] }>(adminOp('ownerEmails'), { groupIds: ['thunder', 'hawks', 'dm', 'nope'] });
+    expect(rows).toEqual([
+      { groupId: 'thunder', name: 'Thunder', ownerName: 'Pat Owner', email: 'pat@example.com' },
+      { groupId: 'hawks', name: 'Hawks U14', ownerName: 'Sam Rivera', email: 'sam@example.com' },
+    ]);
+  });
+
+  it("deletes a team's tags with the team, and a person's with their account", async () => {
+    await edit('team', ['thunder'], ['test']);
+    await edit('user', ['lee'], ['test']);
+    await asRoot(adminOp('deleteGroup'), { groupId: 'thunder', confirmName: 'Thunder' });
+    expect(await tagDoc(Collections.teamTags, 'thunder')).toBeUndefined();
+    await asRoot(adminOp('deleteUser'), { uid: 'lee' });
+    expect(await tagDoc(Collections.userTags, 'lee')).toBeUndefined();
+  });
+});
+
+describe('deleting several teams (#203)', () => {
+  it('skips the email for each when asked, and still deletes and audits it', async () => {
+    await asRoot(adminOp('deleteGroup'), { groupId: 'thunder', confirmName: 'Thunder', alert: false });
+    expect((await groups().doc('thunder').get()).exists).toBe(false);
+    expect(await audits('deleteGroup')).toHaveLength(1);
+    expect(mail.sent.filter((m) => m.subject.startsWith('Team deleted'))).toEqual([]);
+    await asRoot(adminOp('deleteGroup'), { groupId: 'hawks', confirmName: 'Hawks U14' });
+    expect(mail.sent.filter((m) => m.subject.startsWith('Team deleted'))).toHaveLength(1);
   });
 });
 

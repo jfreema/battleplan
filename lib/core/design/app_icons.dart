@@ -159,6 +159,13 @@ abstract final class AppIcons {
   static const IconData archive = Symbols.archive_rounded;
   static const IconData unarchive = Symbols.unarchive_rounded;
 
+  /// Making a team read-only from the Super Admin Panel (TEAM-9), and
+  /// undoing it (#203): the panel's Archive hides a team instead.
+  static const IconData readOnly = Symbols.edit_off_rounded;
+
+  /// A super admin's tags on teams and people (#203).
+  static const IconData tag = Symbols.sell_rounded;
+
   /// Start a new season (TEAM-16): a calendar going round again.
   static const IconData newSeason = Symbols.event_repeat_rounded;
   static const IconData key = Symbols.key_rounded;

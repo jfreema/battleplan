@@ -917,11 +917,554 @@ as int,
 }
 
 /// @nodoc
+mixin _$AdminTag {
+
+ String get tag; int get count;
+/// Create a copy of AdminTag
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AdminTagCopyWith<AdminTag> get copyWith => _$AdminTagCopyWithImpl<AdminTag>(this as AdminTag, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AdminTag;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTag&&(identical(other.tag, _this.tag) || other.tag == _this.tag)&&(identical(other.count, _this.count) || other.count == _this.count));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as AdminTag;
+  return Object.hash(runtimeType,_this.tag,_this.count);
+}
+
+@override
+String toString() {
+  final _this = this as AdminTag;
+  return 'AdminTag(tag: ${_this.tag}, count: ${_this.count})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AdminTagCopyWith<$Res>  {
+  factory $AdminTagCopyWith(AdminTag value, $Res Function(AdminTag) _then) = _$AdminTagCopyWithImpl;
+@useResult
+$Res call({
+ String tag, int count
+});
+
+
+
+
+}
+/// @nodoc
+class _$AdminTagCopyWithImpl<$Res>
+    implements $AdminTagCopyWith<$Res> {
+  _$AdminTagCopyWithImpl(this._self, this._then);
+
+  final AdminTag _self;
+  final $Res Function(AdminTag) _then;
+
+/// Create a copy of AdminTag
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? tag = null,Object? count = null,}) {
+  return _then(AdminTag(
+tag: null == tag ? _self.tag : tag // ignore: cast_nullable_to_non_nullable
+as String,count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AdminTag].
+extension AdminTagPatterns on AdminTag {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _AdminTag value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _AdminTag() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _AdminTag value)  $default,){
+final _that = this;
+switch (_that) {
+case _AdminTag():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _AdminTag value)?  $default,){
+final _that = this;
+switch (_that) {
+case _AdminTag() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String tag,  int count)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _AdminTag() when $default != null:
+return $default(_that.tag,_that.count);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String tag,  int count)  $default,) {final _that = this;
+switch (_that) {
+case _AdminTag():
+return $default(_that.tag,_that.count);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String tag,  int count)?  $default,) {final _that = this;
+switch (_that) {
+case _AdminTag() when $default != null:
+return $default(_that.tag,_that.count);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _AdminTag implements AdminTag {
+  const _AdminTag({required this.tag, this.count = 0});
+  
+
+@override final  String tag;
+@override@JsonKey() final  int count;
+
+/// Create a copy of AdminTag
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AdminTagCopyWith<_AdminTag> get copyWith => __$AdminTagCopyWithImpl<_AdminTag>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTag&&(identical(other.tag, tag) || other.tag == tag)&&(identical(other.count, count) || other.count == count));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,tag,count);
+}
+
+@override
+String toString() {
+    return 'AdminTag(tag: $tag, count: $count)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AdminTagCopyWith<$Res> implements $AdminTagCopyWith<$Res> {
+  factory _$AdminTagCopyWith(_AdminTag value, $Res Function(_AdminTag) _then) = __$AdminTagCopyWithImpl;
+@override @useResult
+$Res call({
+ String tag, int count
+});
+
+
+
+
+}
+/// @nodoc
+class __$AdminTagCopyWithImpl<$Res>
+    implements _$AdminTagCopyWith<$Res> {
+  __$AdminTagCopyWithImpl(this._self, this._then);
+
+  final _AdminTag _self;
+  final $Res Function(_AdminTag) _then;
+
+/// Create a copy of AdminTag
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? tag = null,Object? count = null,}) {
+  return _then(_AdminTag(
+tag: null == tag ? _self.tag : tag // ignore: cast_nullable_to_non_nullable
+as String,count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$AdminOwnerEmail {
+
+ GroupId get groupId; String get name; String get ownerName;/// Null when the owner has no email the server knows.
+ String? get email;
+/// Create a copy of AdminOwnerEmail
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AdminOwnerEmailCopyWith<AdminOwnerEmail> get copyWith => _$AdminOwnerEmailCopyWithImpl<AdminOwnerEmail>(this as AdminOwnerEmail, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AdminOwnerEmail;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminOwnerEmail&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.email, _this.email) || other.email == _this.email));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as AdminOwnerEmail;
+  return Object.hash(runtimeType,_this.groupId,_this.name,_this.ownerName,_this.email);
+}
+
+@override
+String toString() {
+  final _this = this as AdminOwnerEmail;
+  return 'AdminOwnerEmail(groupId: ${_this.groupId}, name: ${_this.name}, ownerName: ${_this.ownerName}, email: ${_this.email})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AdminOwnerEmailCopyWith<$Res>  {
+  factory $AdminOwnerEmailCopyWith(AdminOwnerEmail value, $Res Function(AdminOwnerEmail) _then) = _$AdminOwnerEmailCopyWithImpl;
+@useResult
+$Res call({
+ GroupId groupId, String name, String ownerName, String? email
+});
+
+
+
+
+}
+/// @nodoc
+class _$AdminOwnerEmailCopyWithImpl<$Res>
+    implements $AdminOwnerEmailCopyWith<$Res> {
+  _$AdminOwnerEmailCopyWithImpl(this._self, this._then);
+
+  final AdminOwnerEmail _self;
+  final $Res Function(AdminOwnerEmail) _then;
+
+/// Create a copy of AdminOwnerEmail
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? groupId = null,Object? name = null,Object? ownerName = null,Object? email = freezed,}) {
+  return _then(AdminOwnerEmail(
+groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,ownerName: null == ownerName ? _self.ownerName : ownerName // ignore: cast_nullable_to_non_nullable
+as String,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AdminOwnerEmail].
+extension AdminOwnerEmailPatterns on AdminOwnerEmail {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _AdminOwnerEmail value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _AdminOwnerEmail() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _AdminOwnerEmail value)  $default,){
+final _that = this;
+switch (_that) {
+case _AdminOwnerEmail():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _AdminOwnerEmail value)?  $default,){
+final _that = this;
+switch (_that) {
+case _AdminOwnerEmail() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId groupId,  String name,  String ownerName,  String? email)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _AdminOwnerEmail() when $default != null:
+return $default(_that.groupId,_that.name,_that.ownerName,_that.email);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId groupId,  String name,  String ownerName,  String? email)  $default,) {final _that = this;
+switch (_that) {
+case _AdminOwnerEmail():
+return $default(_that.groupId,_that.name,_that.ownerName,_that.email);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId groupId,  String name,  String ownerName,  String? email)?  $default,) {final _that = this;
+switch (_that) {
+case _AdminOwnerEmail() when $default != null:
+return $default(_that.groupId,_that.name,_that.ownerName,_that.email);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _AdminOwnerEmail implements AdminOwnerEmail {
+  const _AdminOwnerEmail({required this.groupId, this.name = '', this.ownerName = '', this.email});
+  
+
+@override final  GroupId groupId;
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String ownerName;
+/// Null when the owner has no email the server knows.
+@override final  String? email;
+
+/// Create a copy of AdminOwnerEmail
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AdminOwnerEmailCopyWith<_AdminOwnerEmail> get copyWith => __$AdminOwnerEmailCopyWithImpl<_AdminOwnerEmail>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminOwnerEmail&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.name, name) || other.name == name)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.email, email) || other.email == email));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,groupId,name,ownerName,email);
+}
+
+@override
+String toString() {
+    return 'AdminOwnerEmail(groupId: $groupId, name: $name, ownerName: $ownerName, email: $email)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AdminOwnerEmailCopyWith<$Res> implements $AdminOwnerEmailCopyWith<$Res> {
+  factory _$AdminOwnerEmailCopyWith(_AdminOwnerEmail value, $Res Function(_AdminOwnerEmail) _then) = __$AdminOwnerEmailCopyWithImpl;
+@override @useResult
+$Res call({
+ GroupId groupId, String name, String ownerName, String? email
+});
+
+
+
+
+}
+/// @nodoc
+class __$AdminOwnerEmailCopyWithImpl<$Res>
+    implements _$AdminOwnerEmailCopyWith<$Res> {
+  __$AdminOwnerEmailCopyWithImpl(this._self, this._then);
+
+  final _AdminOwnerEmail _self;
+  final $Res Function(_AdminOwnerEmail) _then;
+
+/// Create a copy of AdminOwnerEmail
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? groupId = null,Object? name = null,Object? ownerName = null,Object? email = freezed,}) {
+  return _then(_AdminOwnerEmail(
+groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,ownerName: null == ownerName ? _self.ownerName : ownerName // ignore: cast_nullable_to_non_nullable
+as String,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$AdminTeamQuery {
 
 /// A name prefix; blank lists every team.
  String get query; AdminTeamSort get sort; bool get ascending;/// Null shows every status.
- TeamStatus? get status;
+ TeamStatus? get status;/// Only teams with this tag (#203); null shows every team.
+ String? get tag;
 /// Create a copy of AdminTeamQuery
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -933,20 +1476,20 @@ $AdminTeamQueryCopyWith<AdminTeamQuery> get copyWith => _$AdminTeamQueryCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as AdminTeamQuery;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamQuery&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&(identical(other.ascending, _this.ascending) || other.ascending == _this.ascending)&&(identical(other.status, _this.status) || other.status == _this.status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamQuery&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&(identical(other.ascending, _this.ascending) || other.ascending == _this.ascending)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.tag, _this.tag) || other.tag == _this.tag));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminTeamQuery;
-  return Object.hash(runtimeType,_this.query,_this.sort,_this.ascending,_this.status);
+  return Object.hash(runtimeType,_this.query,_this.sort,_this.ascending,_this.status,_this.tag);
 }
 
 @override
 String toString() {
   final _this = this as AdminTeamQuery;
-  return 'AdminTeamQuery(query: ${_this.query}, sort: ${_this.sort}, ascending: ${_this.ascending}, status: ${_this.status})';
+  return 'AdminTeamQuery(query: ${_this.query}, sort: ${_this.sort}, ascending: ${_this.ascending}, status: ${_this.status}, tag: ${_this.tag})';
 }
 
 
@@ -957,7 +1500,7 @@ abstract mixin class $AdminTeamQueryCopyWith<$Res>  {
   factory $AdminTeamQueryCopyWith(AdminTeamQuery value, $Res Function(AdminTeamQuery) _then) = _$AdminTeamQueryCopyWithImpl;
 @useResult
 $Res call({
- String query, AdminTeamSort sort, bool ascending, TeamStatus? status
+ String query, AdminTeamSort sort, bool ascending, TeamStatus? status, String? tag
 });
 
 
@@ -974,13 +1517,14 @@ class _$AdminTeamQueryCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamQuery
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? query = null,Object? sort = null,Object? ascending = null,Object? status = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? query = null,Object? sort = null,Object? ascending = null,Object? status = freezed,Object? tag = freezed,}) {
   return _then(AdminTeamQuery(
 query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as AdminTeamSort,ascending: null == ascending ? _self.ascending : ascending // ignore: cast_nullable_to_non_nullable
 as bool,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as TeamStatus?,
+as TeamStatus?,tag: freezed == tag ? _self.tag : tag // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -1065,10 +1609,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String query,  AdminTeamSort sort,  bool ascending,  TeamStatus? status)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String query,  AdminTeamSort sort,  bool ascending,  TeamStatus? status,  String? tag)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminTeamQuery() when $default != null:
-return $default(_that.query,_that.sort,_that.ascending,_that.status);case _:
+return $default(_that.query,_that.sort,_that.ascending,_that.status,_that.tag);case _:
   return orElse();
 
 }
@@ -1086,10 +1630,10 @@ return $default(_that.query,_that.sort,_that.ascending,_that.status);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String query,  AdminTeamSort sort,  bool ascending,  TeamStatus? status)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String query,  AdminTeamSort sort,  bool ascending,  TeamStatus? status,  String? tag)  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamQuery():
-return $default(_that.query,_that.sort,_that.ascending,_that.status);case _:
+return $default(_that.query,_that.sort,_that.ascending,_that.status,_that.tag);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1106,10 +1650,10 @@ return $default(_that.query,_that.sort,_that.ascending,_that.status);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String query,  AdminTeamSort sort,  bool ascending,  TeamStatus? status)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String query,  AdminTeamSort sort,  bool ascending,  TeamStatus? status,  String? tag)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamQuery() when $default != null:
-return $default(_that.query,_that.sort,_that.ascending,_that.status);case _:
+return $default(_that.query,_that.sort,_that.ascending,_that.status,_that.tag);case _:
   return null;
 
 }
@@ -1121,7 +1665,7 @@ return $default(_that.query,_that.sort,_that.ascending,_that.status);case _:
 
 
 class _AdminTeamQuery implements AdminTeamQuery {
-  const _AdminTeamQuery({this.query = '', this.sort = AdminTeamSort.created, this.ascending = false, this.status});
+  const _AdminTeamQuery({this.query = '', this.sort = AdminTeamSort.created, this.ascending = false, this.status, this.tag});
   
 
 /// A name prefix; blank lists every team.
@@ -1130,6 +1674,8 @@ class _AdminTeamQuery implements AdminTeamQuery {
 @override@JsonKey() final  bool ascending;
 /// Null shows every status.
 @override final  TeamStatus? status;
+/// Only teams with this tag (#203); null shows every team.
+@override final  String? tag;
 
 /// Create a copy of AdminTeamQuery
 /// with the given fields replaced by the non-null parameter values.
@@ -1141,18 +1687,18 @@ _$AdminTeamQueryCopyWith<_AdminTeamQuery> get copyWith => __$AdminTeamQueryCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamQuery&&(identical(other.query, query) || other.query == query)&&(identical(other.sort, sort) || other.sort == sort)&&(identical(other.ascending, ascending) || other.ascending == ascending)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamQuery&&(identical(other.query, query) || other.query == query)&&(identical(other.sort, sort) || other.sort == sort)&&(identical(other.ascending, ascending) || other.ascending == ascending)&&(identical(other.status, status) || other.status == status)&&(identical(other.tag, tag) || other.tag == tag));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,query,sort,ascending,status);
+    return Object.hash(runtimeType,query,sort,ascending,status,tag);
 }
 
 @override
 String toString() {
-    return 'AdminTeamQuery(query: $query, sort: $sort, ascending: $ascending, status: $status)';
+    return 'AdminTeamQuery(query: $query, sort: $sort, ascending: $ascending, status: $status, tag: $tag)';
 }
 
 
@@ -1163,7 +1709,7 @@ abstract mixin class _$AdminTeamQueryCopyWith<$Res> implements $AdminTeamQueryCo
   factory _$AdminTeamQueryCopyWith(_AdminTeamQuery value, $Res Function(_AdminTeamQuery) _then) = __$AdminTeamQueryCopyWithImpl;
 @override @useResult
 $Res call({
- String query, AdminTeamSort sort, bool ascending, TeamStatus? status
+ String query, AdminTeamSort sort, bool ascending, TeamStatus? status, String? tag
 });
 
 
@@ -1180,13 +1726,14 @@ class __$AdminTeamQueryCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamQuery
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? query = null,Object? sort = null,Object? ascending = null,Object? status = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? query = null,Object? sort = null,Object? ascending = null,Object? status = freezed,Object? tag = freezed,}) {
   return _then(_AdminTeamQuery(
 query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as AdminTeamSort,ascending: null == ascending ? _self.ascending : ascending // ignore: cast_nullable_to_non_nullable
 as bool,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as TeamStatus?,
+as TeamStatus?,tag: freezed == tag ? _self.tag : tag // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -1198,7 +1745,8 @@ mixin _$AdminTeamRow {
 
  GroupId get id; String get name; Sport get sport; String? get ownerId; String get ownerName; int get memberCount; DateTime? get lastMessageAt; int get storageBytes; int get storageQuotaBytes; TeamStatus get status; DateTime? get createdAt;/// The team's plan (#201), which decides whether a special edition
 /// color scheme can be turned on for it.
- TeamPlan get plan;
+ TeamPlan get plan;/// A super admin's tags on the team (#203), A to Z.
+ List<String> get tags;
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1210,20 +1758,20 @@ $AdminTeamRowCopyWith<AdminTeamRow> get copyWith => _$AdminTeamRowCopyWithImpl<A
 @override
 bool operator ==(Object other) {
   final _this = this as AdminTeamRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.sport, _this.sport) || other.sport == _this.sport)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.storageQuotaBytes, _this.storageQuotaBytes) || other.storageQuotaBytes == _this.storageQuotaBytes)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.plan, _this.plan) || other.plan == _this.plan));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.sport, _this.sport) || other.sport == _this.sport)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.storageQuotaBytes, _this.storageQuotaBytes) || other.storageQuotaBytes == _this.storageQuotaBytes)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.plan, _this.plan) || other.plan == _this.plan)&&const DeepCollectionEquality().equals(other.tags, _this.tags));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminTeamRow;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.sport,_this.ownerId,_this.ownerName,_this.memberCount,_this.lastMessageAt,_this.storageBytes,_this.storageQuotaBytes,_this.status,_this.createdAt,_this.plan);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.sport,_this.ownerId,_this.ownerName,_this.memberCount,_this.lastMessageAt,_this.storageBytes,_this.storageQuotaBytes,_this.status,_this.createdAt,_this.plan,const DeepCollectionEquality().hash(_this.tags));
 }
 
 @override
 String toString() {
   final _this = this as AdminTeamRow;
-  return 'AdminTeamRow(id: ${_this.id}, name: ${_this.name}, sport: ${_this.sport}, ownerId: ${_this.ownerId}, ownerName: ${_this.ownerName}, memberCount: ${_this.memberCount}, lastMessageAt: ${_this.lastMessageAt}, storageBytes: ${_this.storageBytes}, storageQuotaBytes: ${_this.storageQuotaBytes}, status: ${_this.status}, createdAt: ${_this.createdAt}, plan: ${_this.plan})';
+  return 'AdminTeamRow(id: ${_this.id}, name: ${_this.name}, sport: ${_this.sport}, ownerId: ${_this.ownerId}, ownerName: ${_this.ownerName}, memberCount: ${_this.memberCount}, lastMessageAt: ${_this.lastMessageAt}, storageBytes: ${_this.storageBytes}, storageQuotaBytes: ${_this.storageQuotaBytes}, status: ${_this.status}, createdAt: ${_this.createdAt}, plan: ${_this.plan}, tags: ${_this.tags})';
 }
 
 
@@ -1234,7 +1782,7 @@ abstract mixin class $AdminTeamRowCopyWith<$Res>  {
   factory $AdminTeamRowCopyWith(AdminTeamRow value, $Res Function(AdminTeamRow) _then) = _$AdminTeamRowCopyWithImpl;
 @useResult
 $Res call({
- GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan
+ GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan, List<String> tags
 });
 
 
@@ -1251,7 +1799,7 @@ class _$AdminTeamRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,Object? tags = null,}) {
   return _then(AdminTeamRow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1265,7 +1813,8 @@ as int,storageQuotaBytes: null == storageQuotaBytes ? _self.storageQuotaBytes : 
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as TeamStatus,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,plan: null == plan ? _self.plan : plan // ignore: cast_nullable_to_non_nullable
-as TeamPlan,
+as TeamPlan,tags: null == tags ? _self.tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 
@@ -1350,10 +1899,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminTeamRow() when $default != null:
-return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan);case _:
+return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags);case _:
   return orElse();
 
 }
@@ -1371,10 +1920,10 @@ return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags)  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamRow():
-return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan);case _:
+return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1391,10 +1940,10 @@ return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamRow() when $default != null:
-return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan);case _:
+return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags);case _:
   return null;
 
 }
@@ -1406,7 +1955,7 @@ return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_t
 
 
 class _AdminTeamRow implements AdminTeamRow {
-  const _AdminTeamRow({required this.id, required this.name, this.sport = Sport.other, this.ownerId, this.ownerName = '', this.memberCount = 0, this.lastMessageAt, this.storageBytes = 0, this.storageQuotaBytes = 0, this.status = TeamStatus.active, this.createdAt, this.plan = TeamPlan.free});
+  const _AdminTeamRow({required this.id, required this.name, this.sport = Sport.other, this.ownerId, this.ownerName = '', this.memberCount = 0, this.lastMessageAt, this.storageBytes = 0, this.storageQuotaBytes = 0, this.status = TeamStatus.active, this.createdAt, this.plan = TeamPlan.free,  List<String> tags = const <String>[]}): _tags = tags;
   
 
 @override final  GroupId id;
@@ -1423,6 +1972,15 @@ class _AdminTeamRow implements AdminTeamRow {
 /// The team's plan (#201), which decides whether a special edition
 /// color scheme can be turned on for it.
 @override@JsonKey() final  TeamPlan plan;
+/// A super admin's tags on the team (#203), A to Z.
+ final  List<String> _tags;
+/// A super admin's tags on the team (#203), A to Z.
+@override@JsonKey() List<String> get tags {
+  if (_tags is EqualUnmodifiableListView) return _tags;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tags);
+}
+
 
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
@@ -1434,18 +1992,18 @@ _$AdminTeamRowCopyWith<_AdminTeamRow> get copyWith => __$AdminTeamRowCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.sport, sport) || other.sport == sport)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.storageQuotaBytes, storageQuotaBytes) || other.storageQuotaBytes == storageQuotaBytes)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.plan, plan) || other.plan == plan));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.sport, sport) || other.sport == sport)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.storageQuotaBytes, storageQuotaBytes) || other.storageQuotaBytes == storageQuotaBytes)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.plan, plan) || other.plan == plan)&&const DeepCollectionEquality().equals(other.tags, _tags));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,sport,ownerId,ownerName,memberCount,lastMessageAt,storageBytes,storageQuotaBytes,status,createdAt,plan);
+    return Object.hash(runtimeType,id,name,sport,ownerId,ownerName,memberCount,lastMessageAt,storageBytes,storageQuotaBytes,status,createdAt,plan,const DeepCollectionEquality().hash(_tags));
 }
 
 @override
 String toString() {
-    return 'AdminTeamRow(id: $id, name: $name, sport: $sport, ownerId: $ownerId, ownerName: $ownerName, memberCount: $memberCount, lastMessageAt: $lastMessageAt, storageBytes: $storageBytes, storageQuotaBytes: $storageQuotaBytes, status: $status, createdAt: $createdAt, plan: $plan)';
+    return 'AdminTeamRow(id: $id, name: $name, sport: $sport, ownerId: $ownerId, ownerName: $ownerName, memberCount: $memberCount, lastMessageAt: $lastMessageAt, storageBytes: $storageBytes, storageQuotaBytes: $storageQuotaBytes, status: $status, createdAt: $createdAt, plan: $plan, tags: $tags)';
 }
 
 
@@ -1456,7 +2014,7 @@ abstract mixin class _$AdminTeamRowCopyWith<$Res> implements $AdminTeamRowCopyWi
   factory _$AdminTeamRowCopyWith(_AdminTeamRow value, $Res Function(_AdminTeamRow) _then) = __$AdminTeamRowCopyWithImpl;
 @override @useResult
 $Res call({
- GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan
+ GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan, List<String> tags
 });
 
 
@@ -1473,7 +2031,7 @@ class __$AdminTeamRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,Object? tags = null,}) {
   return _then(_AdminTeamRow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1487,7 +2045,8 @@ as int,storageQuotaBytes: null == storageQuotaBytes ? _self.storageQuotaBytes : 
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as TeamStatus,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,plan: null == plan ? _self.plan : plan // ignore: cast_nullable_to_non_nullable
-as TeamPlan,
+as TeamPlan,tags: null == tags ? _self._tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 
@@ -2330,7 +2889,10 @@ as DateTime?,
 /// @nodoc
 mixin _$AdminTeamDetail {
 
- GroupId get id; String get ownerName; TeamStatus get status; DateTime? get createdAt;/// Everyone on the team, with their roles.
+ GroupId get id; String get ownerName;/// The owner's email (#203): their profile's, else their sign-in's;
+/// null when there's none.
+ String? get ownerEmail; TeamStatus get status; DateTime? get createdAt;/// A super admin's tags on the team (#203), A to Z.
+ List<String> get tags;/// Everyone on the team, with their roles.
  List<Membership> get members;/// The players (active and pending) and their links, as the player or
 /// a guardian.
  List<Player> get players; List<GuardianLink> get guardians; List<AdminInvite> get invites;/// The latest messages, newest first, to review (ADMIN-3 Content).
@@ -2346,20 +2908,20 @@ $AdminTeamDetailCopyWith<AdminTeamDetail> get copyWith => _$AdminTeamDetailCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AdminTeamDetail;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamDetail&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.members, _this.members)&&const DeepCollectionEquality().equals(other.players, _this.players)&&const DeepCollectionEquality().equals(other.guardians, _this.guardians)&&const DeepCollectionEquality().equals(other.invites, _this.invites)&&const DeepCollectionEquality().equals(other.recentMessages, _this.recentMessages)&&(identical(other.eventCount, _this.eventCount) || other.eventCount == _this.eventCount)&&(identical(other.documentCount, _this.documentCount) || other.documentCount == _this.documentCount)&&(identical(other.pollCount, _this.pollCount) || other.pollCount == _this.pollCount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamDetail&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.ownerEmail, _this.ownerEmail) || other.ownerEmail == _this.ownerEmail)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.tags, _this.tags)&&const DeepCollectionEquality().equals(other.members, _this.members)&&const DeepCollectionEquality().equals(other.players, _this.players)&&const DeepCollectionEquality().equals(other.guardians, _this.guardians)&&const DeepCollectionEquality().equals(other.invites, _this.invites)&&const DeepCollectionEquality().equals(other.recentMessages, _this.recentMessages)&&(identical(other.eventCount, _this.eventCount) || other.eventCount == _this.eventCount)&&(identical(other.documentCount, _this.documentCount) || other.documentCount == _this.documentCount)&&(identical(other.pollCount, _this.pollCount) || other.pollCount == _this.pollCount));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminTeamDetail;
-  return Object.hash(runtimeType,_this.id,_this.ownerName,_this.status,_this.createdAt,const DeepCollectionEquality().hash(_this.members),const DeepCollectionEquality().hash(_this.players),const DeepCollectionEquality().hash(_this.guardians),const DeepCollectionEquality().hash(_this.invites),const DeepCollectionEquality().hash(_this.recentMessages),_this.eventCount,_this.documentCount,_this.pollCount);
+  return Object.hash(runtimeType,_this.id,_this.ownerName,_this.ownerEmail,_this.status,_this.createdAt,const DeepCollectionEquality().hash(_this.tags),const DeepCollectionEquality().hash(_this.members),const DeepCollectionEquality().hash(_this.players),const DeepCollectionEquality().hash(_this.guardians),const DeepCollectionEquality().hash(_this.invites),const DeepCollectionEquality().hash(_this.recentMessages),_this.eventCount,_this.documentCount,_this.pollCount);
 }
 
 @override
 String toString() {
   final _this = this as AdminTeamDetail;
-  return 'AdminTeamDetail(id: ${_this.id}, ownerName: ${_this.ownerName}, status: ${_this.status}, createdAt: ${_this.createdAt}, members: ${_this.members}, players: ${_this.players}, guardians: ${_this.guardians}, invites: ${_this.invites}, recentMessages: ${_this.recentMessages}, eventCount: ${_this.eventCount}, documentCount: ${_this.documentCount}, pollCount: ${_this.pollCount})';
+  return 'AdminTeamDetail(id: ${_this.id}, ownerName: ${_this.ownerName}, ownerEmail: ${_this.ownerEmail}, status: ${_this.status}, createdAt: ${_this.createdAt}, tags: ${_this.tags}, members: ${_this.members}, players: ${_this.players}, guardians: ${_this.guardians}, invites: ${_this.invites}, recentMessages: ${_this.recentMessages}, eventCount: ${_this.eventCount}, documentCount: ${_this.documentCount}, pollCount: ${_this.pollCount})';
 }
 
 
@@ -2370,7 +2932,7 @@ abstract mixin class $AdminTeamDetailCopyWith<$Res>  {
   factory $AdminTeamDetailCopyWith(AdminTeamDetail value, $Res Function(AdminTeamDetail) _then) = _$AdminTeamDetailCopyWithImpl;
 @useResult
 $Res call({
- GroupId id, String ownerName, TeamStatus status, DateTime? createdAt, List<Membership> members, List<Player> players, List<GuardianLink> guardians, List<AdminInvite> invites, List<AdminMessage> recentMessages, int eventCount, int documentCount, int pollCount
+ GroupId id, String ownerName, String? ownerEmail, TeamStatus status, DateTime? createdAt, List<String> tags, List<Membership> members, List<Player> players, List<GuardianLink> guardians, List<AdminInvite> invites, List<AdminMessage> recentMessages, int eventCount, int documentCount, int pollCount
 });
 
 
@@ -2387,13 +2949,15 @@ class _$AdminTeamDetailCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? ownerName = null,Object? status = null,Object? createdAt = freezed,Object? members = null,Object? players = null,Object? guardians = null,Object? invites = null,Object? recentMessages = null,Object? eventCount = null,Object? documentCount = null,Object? pollCount = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? ownerName = null,Object? ownerEmail = freezed,Object? status = null,Object? createdAt = freezed,Object? tags = null,Object? members = null,Object? players = null,Object? guardians = null,Object? invites = null,Object? recentMessages = null,Object? eventCount = null,Object? documentCount = null,Object? pollCount = null,}) {
   return _then(AdminTeamDetail(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GroupId,ownerName: null == ownerName ? _self.ownerName : ownerName // ignore: cast_nullable_to_non_nullable
-as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,ownerEmail: freezed == ownerEmail ? _self.ownerEmail : ownerEmail // ignore: cast_nullable_to_non_nullable
+as String?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as TeamStatus,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
+as DateTime?,tags: null == tags ? _self.tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
 as List<Membership>,players: null == players ? _self.players : players // ignore: cast_nullable_to_non_nullable
 as List<Player>,guardians: null == guardians ? _self.guardians : guardians // ignore: cast_nullable_to_non_nullable
 as List<GuardianLink>,invites: null == invites ? _self.invites : invites // ignore: cast_nullable_to_non_nullable
@@ -2486,10 +3050,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String ownerName,  TeamStatus status,  DateTime? createdAt,  List<Membership> members,  List<Player> players,  List<GuardianLink> guardians,  List<AdminInvite> invites,  List<AdminMessage> recentMessages,  int eventCount,  int documentCount,  int pollCount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String ownerName,  String? ownerEmail,  TeamStatus status,  DateTime? createdAt,  List<String> tags,  List<Membership> members,  List<Player> players,  List<GuardianLink> guardians,  List<AdminInvite> invites,  List<AdminMessage> recentMessages,  int eventCount,  int documentCount,  int pollCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminTeamDetail() when $default != null:
-return $default(_that.id,_that.ownerName,_that.status,_that.createdAt,_that.members,_that.players,_that.guardians,_that.invites,_that.recentMessages,_that.eventCount,_that.documentCount,_that.pollCount);case _:
+return $default(_that.id,_that.ownerName,_that.ownerEmail,_that.status,_that.createdAt,_that.tags,_that.members,_that.players,_that.guardians,_that.invites,_that.recentMessages,_that.eventCount,_that.documentCount,_that.pollCount);case _:
   return orElse();
 
 }
@@ -2507,10 +3071,10 @@ return $default(_that.id,_that.ownerName,_that.status,_that.createdAt,_that.memb
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String ownerName,  TeamStatus status,  DateTime? createdAt,  List<Membership> members,  List<Player> players,  List<GuardianLink> guardians,  List<AdminInvite> invites,  List<AdminMessage> recentMessages,  int eventCount,  int documentCount,  int pollCount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String ownerName,  String? ownerEmail,  TeamStatus status,  DateTime? createdAt,  List<String> tags,  List<Membership> members,  List<Player> players,  List<GuardianLink> guardians,  List<AdminInvite> invites,  List<AdminMessage> recentMessages,  int eventCount,  int documentCount,  int pollCount)  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamDetail():
-return $default(_that.id,_that.ownerName,_that.status,_that.createdAt,_that.members,_that.players,_that.guardians,_that.invites,_that.recentMessages,_that.eventCount,_that.documentCount,_that.pollCount);case _:
+return $default(_that.id,_that.ownerName,_that.ownerEmail,_that.status,_that.createdAt,_that.tags,_that.members,_that.players,_that.guardians,_that.invites,_that.recentMessages,_that.eventCount,_that.documentCount,_that.pollCount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2527,10 +3091,10 @@ return $default(_that.id,_that.ownerName,_that.status,_that.createdAt,_that.memb
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String ownerName,  TeamStatus status,  DateTime? createdAt,  List<Membership> members,  List<Player> players,  List<GuardianLink> guardians,  List<AdminInvite> invites,  List<AdminMessage> recentMessages,  int eventCount,  int documentCount,  int pollCount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String ownerName,  String? ownerEmail,  TeamStatus status,  DateTime? createdAt,  List<String> tags,  List<Membership> members,  List<Player> players,  List<GuardianLink> guardians,  List<AdminInvite> invites,  List<AdminMessage> recentMessages,  int eventCount,  int documentCount,  int pollCount)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamDetail() when $default != null:
-return $default(_that.id,_that.ownerName,_that.status,_that.createdAt,_that.members,_that.players,_that.guardians,_that.invites,_that.recentMessages,_that.eventCount,_that.documentCount,_that.pollCount);case _:
+return $default(_that.id,_that.ownerName,_that.ownerEmail,_that.status,_that.createdAt,_that.tags,_that.members,_that.players,_that.guardians,_that.invites,_that.recentMessages,_that.eventCount,_that.documentCount,_that.pollCount);case _:
   return null;
 
 }
@@ -2542,13 +3106,25 @@ return $default(_that.id,_that.ownerName,_that.status,_that.createdAt,_that.memb
 
 
 class _AdminTeamDetail implements AdminTeamDetail {
-  const _AdminTeamDetail({required this.id, this.ownerName = '', this.status = TeamStatus.active, this.createdAt,  List<Membership> members = const <Membership>[],  List<Player> players = const <Player>[],  List<GuardianLink> guardians = const <GuardianLink>[],  List<AdminInvite> invites = const <AdminInvite>[],  List<AdminMessage> recentMessages = const <AdminMessage>[], this.eventCount = 0, this.documentCount = 0, this.pollCount = 0}): _members = members,_players = players,_guardians = guardians,_invites = invites,_recentMessages = recentMessages;
+  const _AdminTeamDetail({required this.id, this.ownerName = '', this.ownerEmail, this.status = TeamStatus.active, this.createdAt,  List<String> tags = const <String>[],  List<Membership> members = const <Membership>[],  List<Player> players = const <Player>[],  List<GuardianLink> guardians = const <GuardianLink>[],  List<AdminInvite> invites = const <AdminInvite>[],  List<AdminMessage> recentMessages = const <AdminMessage>[], this.eventCount = 0, this.documentCount = 0, this.pollCount = 0}): _tags = tags,_members = members,_players = players,_guardians = guardians,_invites = invites,_recentMessages = recentMessages;
   
 
 @override final  GroupId id;
 @override@JsonKey() final  String ownerName;
+/// The owner's email (#203): their profile's, else their sign-in's;
+/// null when there's none.
+@override final  String? ownerEmail;
 @override@JsonKey() final  TeamStatus status;
 @override final  DateTime? createdAt;
+/// A super admin's tags on the team (#203), A to Z.
+ final  List<String> _tags;
+/// A super admin's tags on the team (#203), A to Z.
+@override@JsonKey() List<String> get tags {
+  if (_tags is EqualUnmodifiableListView) return _tags;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tags);
+}
+
 /// Everyone on the team, with their roles.
  final  List<Membership> _members;
 /// Everyone on the team, with their roles.
@@ -2606,18 +3182,18 @@ _$AdminTeamDetailCopyWith<_AdminTeamDetail> get copyWith => __$AdminTeamDetailCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamDetail&&(identical(other.id, id) || other.id == id)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.members, _members)&&const DeepCollectionEquality().equals(other.players, _players)&&const DeepCollectionEquality().equals(other.guardians, _guardians)&&const DeepCollectionEquality().equals(other.invites, _invites)&&const DeepCollectionEquality().equals(other.recentMessages, _recentMessages)&&(identical(other.eventCount, eventCount) || other.eventCount == eventCount)&&(identical(other.documentCount, documentCount) || other.documentCount == documentCount)&&(identical(other.pollCount, pollCount) || other.pollCount == pollCount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamDetail&&(identical(other.id, id) || other.id == id)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.ownerEmail, ownerEmail) || other.ownerEmail == ownerEmail)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.tags, _tags)&&const DeepCollectionEquality().equals(other.members, _members)&&const DeepCollectionEquality().equals(other.players, _players)&&const DeepCollectionEquality().equals(other.guardians, _guardians)&&const DeepCollectionEquality().equals(other.invites, _invites)&&const DeepCollectionEquality().equals(other.recentMessages, _recentMessages)&&(identical(other.eventCount, eventCount) || other.eventCount == eventCount)&&(identical(other.documentCount, documentCount) || other.documentCount == documentCount)&&(identical(other.pollCount, pollCount) || other.pollCount == pollCount));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,ownerName,status,createdAt,const DeepCollectionEquality().hash(_members),const DeepCollectionEquality().hash(_players),const DeepCollectionEquality().hash(_guardians),const DeepCollectionEquality().hash(_invites),const DeepCollectionEquality().hash(_recentMessages),eventCount,documentCount,pollCount);
+    return Object.hash(runtimeType,id,ownerName,ownerEmail,status,createdAt,const DeepCollectionEquality().hash(_tags),const DeepCollectionEquality().hash(_members),const DeepCollectionEquality().hash(_players),const DeepCollectionEquality().hash(_guardians),const DeepCollectionEquality().hash(_invites),const DeepCollectionEquality().hash(_recentMessages),eventCount,documentCount,pollCount);
 }
 
 @override
 String toString() {
-    return 'AdminTeamDetail(id: $id, ownerName: $ownerName, status: $status, createdAt: $createdAt, members: $members, players: $players, guardians: $guardians, invites: $invites, recentMessages: $recentMessages, eventCount: $eventCount, documentCount: $documentCount, pollCount: $pollCount)';
+    return 'AdminTeamDetail(id: $id, ownerName: $ownerName, ownerEmail: $ownerEmail, status: $status, createdAt: $createdAt, tags: $tags, members: $members, players: $players, guardians: $guardians, invites: $invites, recentMessages: $recentMessages, eventCount: $eventCount, documentCount: $documentCount, pollCount: $pollCount)';
 }
 
 
@@ -2628,7 +3204,7 @@ abstract mixin class _$AdminTeamDetailCopyWith<$Res> implements $AdminTeamDetail
   factory _$AdminTeamDetailCopyWith(_AdminTeamDetail value, $Res Function(_AdminTeamDetail) _then) = __$AdminTeamDetailCopyWithImpl;
 @override @useResult
 $Res call({
- GroupId id, String ownerName, TeamStatus status, DateTime? createdAt, List<Membership> members, List<Player> players, List<GuardianLink> guardians, List<AdminInvite> invites, List<AdminMessage> recentMessages, int eventCount, int documentCount, int pollCount
+ GroupId id, String ownerName, String? ownerEmail, TeamStatus status, DateTime? createdAt, List<String> tags, List<Membership> members, List<Player> players, List<GuardianLink> guardians, List<AdminInvite> invites, List<AdminMessage> recentMessages, int eventCount, int documentCount, int pollCount
 });
 
 
@@ -2645,13 +3221,15 @@ class __$AdminTeamDetailCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamDetail
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? ownerName = null,Object? status = null,Object? createdAt = freezed,Object? members = null,Object? players = null,Object? guardians = null,Object? invites = null,Object? recentMessages = null,Object? eventCount = null,Object? documentCount = null,Object? pollCount = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? ownerName = null,Object? ownerEmail = freezed,Object? status = null,Object? createdAt = freezed,Object? tags = null,Object? members = null,Object? players = null,Object? guardians = null,Object? invites = null,Object? recentMessages = null,Object? eventCount = null,Object? documentCount = null,Object? pollCount = null,}) {
   return _then(_AdminTeamDetail(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GroupId,ownerName: null == ownerName ? _self.ownerName : ownerName // ignore: cast_nullable_to_non_nullable
-as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,ownerEmail: freezed == ownerEmail ? _self.ownerEmail : ownerEmail // ignore: cast_nullable_to_non_nullable
+as String?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as TeamStatus,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,members: null == members ? _self._members : members // ignore: cast_nullable_to_non_nullable
+as DateTime?,tags: null == tags ? _self._tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,members: null == members ? _self._members : members // ignore: cast_nullable_to_non_nullable
 as List<Membership>,players: null == players ? _self._players : players // ignore: cast_nullable_to_non_nullable
 as List<Player>,guardians: null == guardians ? _self._guardians : guardians // ignore: cast_nullable_to_non_nullable
 as List<GuardianLink>,invites: null == invites ? _self._invites : invites // ignore: cast_nullable_to_non_nullable
@@ -2670,7 +3248,8 @@ as int,
 mixin _$AdminUserQuery {
 
 /// A name or email prefix; blank lists everyone.
- String get query; AdminUserFilter? get filter; AdminUserSort get sort; bool get ascending;
+ String get query; AdminUserFilter? get filter; AdminUserSort get sort; bool get ascending;/// Only people with this tag (#203); null shows everyone.
+ String? get tag;
 /// Create a copy of AdminUserQuery
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2682,20 +3261,20 @@ $AdminUserQueryCopyWith<AdminUserQuery> get copyWith => _$AdminUserQueryCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as AdminUserQuery;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminUserQuery&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.filter, _this.filter) || other.filter == _this.filter)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&(identical(other.ascending, _this.ascending) || other.ascending == _this.ascending));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminUserQuery&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.filter, _this.filter) || other.filter == _this.filter)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&(identical(other.ascending, _this.ascending) || other.ascending == _this.ascending)&&(identical(other.tag, _this.tag) || other.tag == _this.tag));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminUserQuery;
-  return Object.hash(runtimeType,_this.query,_this.filter,_this.sort,_this.ascending);
+  return Object.hash(runtimeType,_this.query,_this.filter,_this.sort,_this.ascending,_this.tag);
 }
 
 @override
 String toString() {
   final _this = this as AdminUserQuery;
-  return 'AdminUserQuery(query: ${_this.query}, filter: ${_this.filter}, sort: ${_this.sort}, ascending: ${_this.ascending})';
+  return 'AdminUserQuery(query: ${_this.query}, filter: ${_this.filter}, sort: ${_this.sort}, ascending: ${_this.ascending}, tag: ${_this.tag})';
 }
 
 
@@ -2706,7 +3285,7 @@ abstract mixin class $AdminUserQueryCopyWith<$Res>  {
   factory $AdminUserQueryCopyWith(AdminUserQuery value, $Res Function(AdminUserQuery) _then) = _$AdminUserQueryCopyWithImpl;
 @useResult
 $Res call({
- String query, AdminUserFilter? filter, AdminUserSort sort, bool ascending
+ String query, AdminUserFilter? filter, AdminUserSort sort, bool ascending, String? tag
 });
 
 
@@ -2723,13 +3302,14 @@ class _$AdminUserQueryCopyWithImpl<$Res>
 
 /// Create a copy of AdminUserQuery
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? query = null,Object? filter = freezed,Object? sort = null,Object? ascending = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? query = null,Object? filter = freezed,Object? sort = null,Object? ascending = null,Object? tag = freezed,}) {
   return _then(AdminUserQuery(
 query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,filter: freezed == filter ? _self.filter : filter // ignore: cast_nullable_to_non_nullable
 as AdminUserFilter?,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as AdminUserSort,ascending: null == ascending ? _self.ascending : ascending // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,tag: freezed == tag ? _self.tag : tag // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -2814,10 +3394,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String query,  AdminUserFilter? filter,  AdminUserSort sort,  bool ascending)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String query,  AdminUserFilter? filter,  AdminUserSort sort,  bool ascending,  String? tag)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminUserQuery() when $default != null:
-return $default(_that.query,_that.filter,_that.sort,_that.ascending);case _:
+return $default(_that.query,_that.filter,_that.sort,_that.ascending,_that.tag);case _:
   return orElse();
 
 }
@@ -2835,10 +3415,10 @@ return $default(_that.query,_that.filter,_that.sort,_that.ascending);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String query,  AdminUserFilter? filter,  AdminUserSort sort,  bool ascending)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String query,  AdminUserFilter? filter,  AdminUserSort sort,  bool ascending,  String? tag)  $default,) {final _that = this;
 switch (_that) {
 case _AdminUserQuery():
-return $default(_that.query,_that.filter,_that.sort,_that.ascending);case _:
+return $default(_that.query,_that.filter,_that.sort,_that.ascending,_that.tag);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2855,10 +3435,10 @@ return $default(_that.query,_that.filter,_that.sort,_that.ascending);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String query,  AdminUserFilter? filter,  AdminUserSort sort,  bool ascending)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String query,  AdminUserFilter? filter,  AdminUserSort sort,  bool ascending,  String? tag)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminUserQuery() when $default != null:
-return $default(_that.query,_that.filter,_that.sort,_that.ascending);case _:
+return $default(_that.query,_that.filter,_that.sort,_that.ascending,_that.tag);case _:
   return null;
 
 }
@@ -2870,7 +3450,7 @@ return $default(_that.query,_that.filter,_that.sort,_that.ascending);case _:
 
 
 class _AdminUserQuery implements AdminUserQuery {
-  const _AdminUserQuery({this.query = '', this.filter, this.sort = AdminUserSort.joined, this.ascending = false});
+  const _AdminUserQuery({this.query = '', this.filter, this.sort = AdminUserSort.joined, this.ascending = false, this.tag});
   
 
 /// A name or email prefix; blank lists everyone.
@@ -2878,6 +3458,8 @@ class _AdminUserQuery implements AdminUserQuery {
 @override final  AdminUserFilter? filter;
 @override@JsonKey() final  AdminUserSort sort;
 @override@JsonKey() final  bool ascending;
+/// Only people with this tag (#203); null shows everyone.
+@override final  String? tag;
 
 /// Create a copy of AdminUserQuery
 /// with the given fields replaced by the non-null parameter values.
@@ -2889,18 +3471,18 @@ _$AdminUserQueryCopyWith<_AdminUserQuery> get copyWith => __$AdminUserQueryCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminUserQuery&&(identical(other.query, query) || other.query == query)&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.sort, sort) || other.sort == sort)&&(identical(other.ascending, ascending) || other.ascending == ascending));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminUserQuery&&(identical(other.query, query) || other.query == query)&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.sort, sort) || other.sort == sort)&&(identical(other.ascending, ascending) || other.ascending == ascending)&&(identical(other.tag, tag) || other.tag == tag));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,query,filter,sort,ascending);
+    return Object.hash(runtimeType,query,filter,sort,ascending,tag);
 }
 
 @override
 String toString() {
-    return 'AdminUserQuery(query: $query, filter: $filter, sort: $sort, ascending: $ascending)';
+    return 'AdminUserQuery(query: $query, filter: $filter, sort: $sort, ascending: $ascending, tag: $tag)';
 }
 
 
@@ -2911,7 +3493,7 @@ abstract mixin class _$AdminUserQueryCopyWith<$Res> implements $AdminUserQueryCo
   factory _$AdminUserQueryCopyWith(_AdminUserQuery value, $Res Function(_AdminUserQuery) _then) = __$AdminUserQueryCopyWithImpl;
 @override @useResult
 $Res call({
- String query, AdminUserFilter? filter, AdminUserSort sort, bool ascending
+ String query, AdminUserFilter? filter, AdminUserSort sort, bool ascending, String? tag
 });
 
 
@@ -2928,13 +3510,14 @@ class __$AdminUserQueryCopyWithImpl<$Res>
 
 /// Create a copy of AdminUserQuery
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? query = null,Object? filter = freezed,Object? sort = null,Object? ascending = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? query = null,Object? filter = freezed,Object? sort = null,Object? ascending = null,Object? tag = freezed,}) {
   return _then(_AdminUserQuery(
 query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,filter: freezed == filter ? _self.filter : filter // ignore: cast_nullable_to_non_nullable
 as AdminUserFilter?,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as AdminUserSort,ascending: null == ascending ? _self.ascending : ascending // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,tag: freezed == tag ? _self.tag : tag // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -2945,7 +3528,8 @@ as bool,
 mixin _$AdminUserRow {
 
  UserId get uid; String get displayName; String? get email; UserStatus get status; bool get superAdmin; DateTime? get createdAt; DateTime? get lastActiveAt;/// The app they opened last (#169); null until an app has said.
- AdminAppSeen? get app;
+ AdminAppSeen? get app;/// A super admin's tags on them (#203), A to Z.
+ List<String> get tags;
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2957,20 +3541,20 @@ $AdminUserRowCopyWith<AdminUserRow> get copyWith => _$AdminUserRowCopyWithImpl<A
 @override
 bool operator ==(Object other) {
   final _this = this as AdminUserRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminUserRow&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.superAdmin, _this.superAdmin) || other.superAdmin == _this.superAdmin)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastActiveAt, _this.lastActiveAt) || other.lastActiveAt == _this.lastActiveAt)&&(identical(other.app, _this.app) || other.app == _this.app));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminUserRow&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.superAdmin, _this.superAdmin) || other.superAdmin == _this.superAdmin)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastActiveAt, _this.lastActiveAt) || other.lastActiveAt == _this.lastActiveAt)&&(identical(other.app, _this.app) || other.app == _this.app)&&const DeepCollectionEquality().equals(other.tags, _this.tags));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminUserRow;
-  return Object.hash(runtimeType,_this.uid,_this.displayName,_this.email,_this.status,_this.superAdmin,_this.createdAt,_this.lastActiveAt,_this.app);
+  return Object.hash(runtimeType,_this.uid,_this.displayName,_this.email,_this.status,_this.superAdmin,_this.createdAt,_this.lastActiveAt,_this.app,const DeepCollectionEquality().hash(_this.tags));
 }
 
 @override
 String toString() {
   final _this = this as AdminUserRow;
-  return 'AdminUserRow(uid: ${_this.uid}, displayName: ${_this.displayName}, email: ${_this.email}, status: ${_this.status}, superAdmin: ${_this.superAdmin}, createdAt: ${_this.createdAt}, lastActiveAt: ${_this.lastActiveAt}, app: ${_this.app})';
+  return 'AdminUserRow(uid: ${_this.uid}, displayName: ${_this.displayName}, email: ${_this.email}, status: ${_this.status}, superAdmin: ${_this.superAdmin}, createdAt: ${_this.createdAt}, lastActiveAt: ${_this.lastActiveAt}, app: ${_this.app}, tags: ${_this.tags})';
 }
 
 
@@ -2981,7 +3565,7 @@ abstract mixin class $AdminUserRowCopyWith<$Res>  {
   factory $AdminUserRowCopyWith(AdminUserRow value, $Res Function(AdminUserRow) _then) = _$AdminUserRowCopyWithImpl;
 @useResult
 $Res call({
- UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app
+ UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app, List<String> tags
 });
 
 
@@ -2998,7 +3582,7 @@ class _$AdminUserRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,Object? tags = null,}) {
   return _then(AdminUserRow(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as UserId,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -3008,7 +3592,8 @@ as UserStatus,superAdmin: null == superAdmin ? _self.superAdmin : superAdmin // 
 as bool,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,lastActiveAt: freezed == lastActiveAt ? _self.lastActiveAt : lastActiveAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,app: freezed == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
-as AdminAppSeen?,
+as AdminAppSeen?,tags: null == tags ? _self.tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 /// Create a copy of AdminUserRow
@@ -3105,10 +3690,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminUserRow() when $default != null:
-return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app);case _:
+return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags);case _:
   return orElse();
 
 }
@@ -3126,10 +3711,10 @@ return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.super
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags)  $default,) {final _that = this;
 switch (_that) {
 case _AdminUserRow():
-return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app);case _:
+return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -3146,10 +3731,10 @@ return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.super
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminUserRow() when $default != null:
-return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app);case _:
+return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags);case _:
   return null;
 
 }
@@ -3161,7 +3746,7 @@ return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.super
 
 
 class _AdminUserRow implements AdminUserRow {
-  const _AdminUserRow({required this.uid, this.displayName = '', this.email, this.status = UserStatus.active, this.superAdmin = false, this.createdAt, this.lastActiveAt, this.app});
+  const _AdminUserRow({required this.uid, this.displayName = '', this.email, this.status = UserStatus.active, this.superAdmin = false, this.createdAt, this.lastActiveAt, this.app,  List<String> tags = const <String>[]}): _tags = tags;
   
 
 @override final  UserId uid;
@@ -3173,6 +3758,15 @@ class _AdminUserRow implements AdminUserRow {
 @override final  DateTime? lastActiveAt;
 /// The app they opened last (#169); null until an app has said.
 @override final  AdminAppSeen? app;
+/// A super admin's tags on them (#203), A to Z.
+ final  List<String> _tags;
+/// A super admin's tags on them (#203), A to Z.
+@override@JsonKey() List<String> get tags {
+  if (_tags is EqualUnmodifiableListView) return _tags;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tags);
+}
+
 
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
@@ -3184,18 +3778,18 @@ _$AdminUserRowCopyWith<_AdminUserRow> get copyWith => __$AdminUserRowCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminUserRow&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.status, status) || other.status == status)&&(identical(other.superAdmin, superAdmin) || other.superAdmin == superAdmin)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastActiveAt, lastActiveAt) || other.lastActiveAt == lastActiveAt)&&(identical(other.app, app) || other.app == app));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminUserRow&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.status, status) || other.status == status)&&(identical(other.superAdmin, superAdmin) || other.superAdmin == superAdmin)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastActiveAt, lastActiveAt) || other.lastActiveAt == lastActiveAt)&&(identical(other.app, app) || other.app == app)&&const DeepCollectionEquality().equals(other.tags, _tags));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,uid,displayName,email,status,superAdmin,createdAt,lastActiveAt,app);
+    return Object.hash(runtimeType,uid,displayName,email,status,superAdmin,createdAt,lastActiveAt,app,const DeepCollectionEquality().hash(_tags));
 }
 
 @override
 String toString() {
-    return 'AdminUserRow(uid: $uid, displayName: $displayName, email: $email, status: $status, superAdmin: $superAdmin, createdAt: $createdAt, lastActiveAt: $lastActiveAt, app: $app)';
+    return 'AdminUserRow(uid: $uid, displayName: $displayName, email: $email, status: $status, superAdmin: $superAdmin, createdAt: $createdAt, lastActiveAt: $lastActiveAt, app: $app, tags: $tags)';
 }
 
 
@@ -3206,7 +3800,7 @@ abstract mixin class _$AdminUserRowCopyWith<$Res> implements $AdminUserRowCopyWi
   factory _$AdminUserRowCopyWith(_AdminUserRow value, $Res Function(_AdminUserRow) _then) = __$AdminUserRowCopyWithImpl;
 @override @useResult
 $Res call({
- UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app
+ UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app, List<String> tags
 });
 
 
@@ -3223,7 +3817,7 @@ class __$AdminUserRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,Object? tags = null,}) {
   return _then(_AdminUserRow(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as UserId,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -3233,7 +3827,8 @@ as UserStatus,superAdmin: null == superAdmin ? _self.superAdmin : superAdmin // 
 as bool,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,lastActiveAt: freezed == lastActiveAt ? _self.lastActiveAt : lastActiveAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,app: freezed == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
-as AdminAppSeen?,
+as AdminAppSeen?,tags: null == tags ? _self._tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

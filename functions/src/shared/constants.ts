@@ -46,6 +46,8 @@ export const Collections = {
   ledgerSummaries: 'ledgerSummaries',
   ops: 'ops',
   emailFailures: 'emailFailures',
+  teamTags: 'teamTags',
+  userTags: 'userTags',
 } as const;
 
 export const Limits = {
@@ -112,6 +114,9 @@ export const Limits = {
   playsPerEventMax: 5,
   announcementBannerMax: 280,
   reportNoteMax: 500,
+  adminTagLengthMax: 30,
+  adminTagsPerItemMax: 10,
+  adminTagTargetsMax: 100,
   seriesIntervalMax: 8,
   seriesEventsMax: 400,
   seriesSkipDatesMax: 100,

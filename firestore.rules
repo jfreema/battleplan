@@ -21,10 +21,16 @@ service cloud.firestore {
     function groupPath(g) { return /databases/$(database)/documents/groups/$(g); }
     function memberPath(g) { return /databases/$(database)/documents/groupMembers/$(g + '_' + uid()); }
 
+    // A member of a team that's open to them: not suspended (ADMIN-3), and
+    // not archived from the Super Admin Panel (#203, ADMIN-17), which hides
+    // the team from everyone on it as if it were deleted. Super admins still
+    // read either through their own rules. Your own membership stays
+    // readable (groupMembers below), so the app sees its teamHidden mark.
     function isMember(g) {
       return signedIn()
         && exists(memberPath(g))
-        && get(groupPath(g)).data.get('suspendedAt', null) == null;
+        && get(groupPath(g)).data.get('suspendedAt', null) == null
+        && get(groupPath(g)).data.get('hiddenAt', null) == null;
     }
     function member(g) { return get(memberPath(g)).data; }
     function isAdmin(g) { return isMember(g) && member(g).role in ['owner', 'admin']; }

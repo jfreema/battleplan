@@ -124,6 +124,36 @@ describe('teams (ADMIN-9)', () => {
     expect(alerts()[0].text).toContain('Root, a super admin, deleted Thunder');
   });
 
+  it('emails once for teams a super admin deleted together, naming each (#203)', async () => {
+    await run(ensureUserProfile, 'pat', { setup });
+    const made: string[] = [];
+    for (const name of ['Thunder', 'Hail']) {
+      const { groupId } = await run<{ groupId: string }>(createGroup, 'pat', { name, sport: 'soccer', timeZone: 'America/Chicago' });
+      made.push(groupId);
+    }
+    mail.sent.length = 0;
+    const asRoot = (op: string, data: object) => run(adminOp(op), 'root', data, { superAdmin: true });
+    // Each delete of several sends nothing of its own.
+    await asRoot('deleteGroup', { groupId: made[0], confirmName: 'Thunder', alert: false });
+    await asRoot('deleteGroup', { groupId: made[1], confirmName: 'Hail', alert: false });
+    expect(alerts()).toEqual([]);
+    // A team that still exists, or was never deleted by this super admin, is left out.
+    const { groupId: kept } = await run<{ groupId: string }>(createGroup, 'pat', { name: 'Kept', sport: 'soccer', timeZone: 'America/Chicago' });
+    mail.sent.length = 0;
+    const result = await asRoot('alertTeamsDeleted', { groupIds: [...made, kept, 'nope'] });
+    expect(result).toEqual({ count: 2 });
+    expect(alerts().map((m) => m.subject)).toEqual(['Teams deleted: 2 teams']);
+    expect(alerts()[0].text).toContain('Root, a super admin, deleted 2 teams at once.');
+    expect(alerts()[0].text).toContain('Thunder (1 member)');
+    expect(alerts()[0].text).toContain('Hail (1 member)');
+    expect(alerts()[0].text).not.toContain('Kept');
+    // Another super admin can't send one for teams root deleted.
+    await auth().createUser({ uid: 'ash', email: 'ash@example.com', emailVerified: true });
+    mail.sent.length = 0;
+    expect(await run(adminOp('alertTeamsDeleted'), 'ash', { groupIds: made }, { superAdmin: true })).toEqual({ count: 0 });
+    expect(alerts()).toEqual([]);
+  });
+
   it('sends nothing while Platform settings turn the alerts off', async () => {
     await db().collection(Collections.config).doc('app').set({ emailAdminAlerts: false });
     const groupId = await create();

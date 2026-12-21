@@ -150,6 +150,13 @@ Future<AdminTeamDetail> adminTeam(Ref ref, GroupId groupId) =>
 Future<List<AdminSpecialTeam>> adminSpecialTeams(Ref ref) =>
     ref.watch(adminRepositoryProvider).specialTeams();
 
+/// Every tag on teams or on people (#203), A to Z with how many have it:
+/// the tag filter's choices and the tag picker's suggestions. Read when
+/// a list or a page that shows them opens, and again after a change.
+@riverpod
+Future<List<AdminTag>> adminTags(Ref ref, AdminTagKind kind) =>
+    ref.watch(adminRepositoryProvider).tags(kind);
+
 /// ADMIN-4: one person's details.
 @riverpod
 Future<AdminUserDetail> adminUser(Ref ref, UserId uid) =>

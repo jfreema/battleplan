@@ -58,6 +58,7 @@ import {
   type EventView,
 } from './service.js';
 import { isWebsite, websiteOf } from './website.js';
+import { isHidden } from '../teams/status.js';
 
 // ---- Input (ARCH §6.4 rule 1) ---------------------------------------------
 
@@ -323,6 +324,8 @@ async function teamContext(groupId: string, caller: Caller): Promise<TeamContext
   // eventEditorOk let super admins write single events there (§3).
   if (group.get('archivedAt')) throw new HttpsError('failed-precondition', 'team-archived');
   if (group.get('suspendedAt') && !caller.superAdmin) throw new HttpsError('failed-precondition', 'team-suspended');
+  // Archived by a super admin (#203): gone for its people, open to super admins.
+  if (isHidden(group.data()) && !caller.superAdmin) throw new HttpsError('permission-denied', 'team-hidden');
   if (!member.exists && !caller.superAdmin) throw new HttpsError('permission-denied', 'Members only.');
   const role = member.exists ? String(member.get('role')) : null;
   return {

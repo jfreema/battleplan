@@ -592,6 +592,16 @@ describe('a suspended team (§3)', () => {
     expect(out.canceled).toBe(1);
     expect((await eventData(upcoming[0]))?.canceledAt).toBeInstanceOf(Timestamp);
   });
+
+  it('and so does a team archived from the Super Admin Panel (#203)', async () => {
+    const { upcoming } = await runningSeries();
+    await db().collection(Collections.groups).doc(G).update({ hiddenAt: Timestamp.now() });
+    await expect(save('alex', { action: 'cancel', eventId: upcoming[0], scope: 'this' })).rejects
+      .toMatchObject({ code: 'permission-denied', message: 'team-hidden' });
+    expect((await eventData(upcoming[0]))?.canceledAt).toBeNull();
+    const out = await save('root', { action: 'cancel', eventId: upcoming[0], scope: 'this' }, { superAdmin: true });
+    expect(out.canceled).toBe(1);
+  });
 });
 
 describe('canceling and deleting in a series (SCHED-7)', () => {
@@ -1242,6 +1252,19 @@ describe('notes on answers (#198)', () => {
     // Edited again: once is enough; the event's page has the latest.
     expect(await alertCoachesOfNote('y1_emma', added, note('emma', 'Back by 7'))).toEqual([]);
     expect(await sends('playerNotGoing')).toHaveLength(2);
+  });
+
+  it('tells nobody of a note once a super admin has archived the team (#203)', async () => {
+    const out = answer('emma', 'not_going', Timestamp.fromMillis(Date.now() - 20_000));
+    await answers().doc('y1_emma').set(out);
+    expect(await alertCoachesOfNotGoing('y1_emma', undefined, out)).toHaveLength(2);
+    await db().collection(Collections.groups).doc(Y).update({ hiddenAt: Timestamp.now() });
+    expect(await alertCoachesOfNote('y1_emma', undefined, note('emma', 'Out of town'))).toEqual([]);
+    expect(await sends('playerNotGoing')).toHaveLength(1);
+    // Nor of another late Can't go.
+    const liam = answer('liam', 'not_going');
+    await answers().doc('y1_liam').set(liam);
+    expect(await alertCoachesOfNotGoing('y1_liam', answer('liam', 'going'), liam)).toEqual([]);
   });
 
   it("doesn't follow up without an alert, on the same words, a removed note, an old one, or after the start", async () => {

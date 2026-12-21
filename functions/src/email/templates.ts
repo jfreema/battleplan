@@ -243,6 +243,33 @@ export function teamDeletedEmail(
   };
 }
 
+/**
+ * ADMIN-2, ADMIN-9: one email for teams a super admin deleted together from
+ * the panel's list, in place of one email per team, so a bulk delete of fifty
+ * teams doesn't spend fifty of the day's emails. It lists each team with how
+ * many members it had.
+ */
+export function teamsDeletedEmail(
+  to: string,
+  input: { teams: { name: string; memberCount: number }[]; actorName: string },
+  url: string,
+): Email {
+  const count = input.teams.length;
+  const teams = count === 1 ? '1 team' : `${count} teams`;
+  const lines = input.teams.map((t) => {
+    const members = t.memberCount === 1 ? '1 member' : `${t.memberCount} members`;
+    return `${t.name} (${members})`;
+  });
+  return {
+    to,
+    subject: `${count === 1 ? 'Team' : 'Teams'} deleted: ${teams}`,
+    ...layout(
+      [`${input.actorName}, a super admin, deleted ${teams} at once. Everything in them is gone.`, ...lines],
+      { label: 'Open the audit log', url },
+    ),
+  };
+}
+
 /** Readable names for sign-in methods. */
 export function methodName(id: string): string {
   return ({ 'google.com': 'Google', 'apple.com': 'Apple', password: 'Password' } as Record<string, string>)[id] ?? id;

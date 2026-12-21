@@ -39,7 +39,7 @@ import { auth, db, storage } from '../shared/admin.js';
 import { Collections } from '../shared/constants.js';
 import { projectId } from '../shared/project.js';
 import { recomputeStorageBytes } from '../teams/storage.js';
-import { refreshMemberCount } from '../teams/service.js';
+import { refreshMemberCount, syncHiddenMarks } from '../teams/service.js';
 import {
   accountsIn,
   BACKUP_COLLECTIONS,
@@ -360,6 +360,9 @@ export async function restoreTeam(backups: Backups, input: RestoreInput): Promis
       delete group.nextSeasonId;
       group.archivedAt = null;
       group.suspendedAt = null;
+      // A copy starts out shown, whatever a super admin did to the team (#203).
+      delete group.hiddenAt;
+      delete group.hiddenBy;
       group.status = 'active';
       group.storageBytes = 0;
     }
@@ -465,6 +468,9 @@ export async function restoreTeam(backups: Backups, input: RestoreInput): Promis
     unmark(groupRef);
     await writer.close();
     await refreshMemberCount(targetId);
+    // Each membership marked hidden exactly when the team as restored is
+    // (#203): a copy is shown, and people kept from since the backup match it.
+    await syncHiddenMarks(targetId);
     if (group.kind !== 'group') await refreshPlayerCount(targetId);
     await recomputeStorageBytes(targetId);
 

@@ -2,6 +2,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { db } from './admin.js';
 import { Collections } from './constants.js';
 import { groupMemberId } from './ids.js';
+import { isHidden } from '../teams/status.js';
 
 export type Role = 'owner' | 'admin' | 'member';
 
@@ -58,6 +59,9 @@ export function requirePlayersTeam(group: FirebaseFirestore.DocumentSnapshot): v
  * - A suspended team (ADMIN-3, SAFE-4) is closed to everyone on it, its
  *   owner and admins included (`permission-denied`, `team-suspended`), as
  *   the rules' isMember fails for them. Super admins still act on it.
+ * - So is a team a super admin archived from the Super Admin Panel (#203,
+ *   `permission-denied`, `team-hidden`): it's gone for everyone on it, as
+ *   if deleted, until it's restored. Super admins still act on it.
  * - An archived team is read-only for everyone (TEAM-9, the rules'
  *   active()): `failed-precondition`, `team-archived`, unless
  *   [options.allowArchived].
@@ -73,6 +77,9 @@ export async function requireOpenTeam(
   if (!group.exists) throw new HttpsError('not-found', 'No such team.');
   // A direct conversation isn't a team: team actions find no such team.
   if (!options.allowDirect && group.get('kind') === 'direct') throw new HttpsError('not-found', 'No such team.');
+  if (!superAdmin && isHidden(group.data())) {
+    throw new HttpsError('permission-denied', 'team-hidden');
+  }
   if (!superAdmin && group.get('suspendedAt') != null) {
     throw new HttpsError('permission-denied', 'team-suspended');
   }

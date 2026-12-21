@@ -13,6 +13,7 @@ import { TEAM_ROLES, requireOpenTeam, roleOf, teamMembershipsOf } from '../share
 import { hasGameFields } from '../schedule/event_type.js';
 import { websiteOf } from '../schedule/website.js';
 import { buildCalendar, type CalendarEvent, type FeedEvent } from './ics.js';
+import { closedToMembers } from '../teams/status.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -289,7 +290,8 @@ export async function calendarFeed(path: string, nowMs = Date.now()): Promise<Fe
       g.exists &&
       g.get('kind') !== 'direct' &&
       g.get('archivedAt') == null &&
-      g.get('suspendedAt') == null,
+      // Suspended, or archived by a super admin (#203): closed to its people.
+      !closedToMembers(g.data()),
   );
 
   const events: FeedEvent[] = [];

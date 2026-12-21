@@ -103,6 +103,8 @@ beforeEach(async () => {
   await team('open');
   await team('suspended', { suspendedAt: Timestamp.now() });
   await team('archived', { archivedAt: Timestamp.now() });
+  // Archived from the Super Admin Panel (#203), which hides it.
+  await team('hidden', { hiddenAt: Timestamp.now() });
 });
 
 describe('a suspended team takes no changes from anyone on it (§3)', () => {
@@ -129,6 +131,11 @@ describe('a suspended team takes no changes from anyone on it (§3)', () => {
     it(`refuses ${name} for the owner`, async () => {
       await expect(run(fn, 'pat', data('suspended'))).rejects.toMatchObject({ code: 'permission-denied', message: 'team-suspended' });
     });
+    // As does a team a super admin archived from the panel (#203), even
+    // one that's suspended too.
+    it(`refuses ${name} for the owner of a team archived from the panel`, async () => {
+      await expect(run(fn, 'pat', data('hidden'))).rejects.toMatchObject({ code: 'permission-denied', message: 'team-hidden' });
+    });
   }
 
   it('refuses deleting a message, even your own, and resolving a report', async () => {
@@ -143,6 +150,8 @@ describe('a suspended team takes no changes from anyone on it (§3)', () => {
   it('still lets a super admin act on it', async () => {
     await run(teams.removeMember, 'root', { groupId: 'suspended', uid: 'sam' }, ROOT);
     expect(await isMember('suspended', 'sam')).toBe(false);
+    await run(teams.removeMember, 'root', { groupId: 'hidden', uid: 'sam' }, ROOT);
+    expect(await isMember('hidden', 'sam')).toBe(false);
   });
 });
 
@@ -1232,6 +1241,16 @@ describe("the team's link (INV-2, §3)", () => {
     const fresh = await run<{ code: string }>(inviteOp('resetGroupInvite'), 'ada', { groupId: 'open' });
     expect(fresh.code).not.toBe(link.code);
     expect((await run<{ code: string }>(inviteOp('getTeamInvite'), 'sam', { groupId: 'open' })).code).toBe(fresh.code);
+  });
+
+  it("reads as gone while a super admin has the team archived (#203), and works again once it's restored", async () => {
+    const link = await run<{ code: string }>(inviteOp('getTeamInvite'), 'ada', { groupId: 'open' });
+    await groups().doc('open').update({ hiddenAt: Timestamp.now() });
+    expect(await previewInvite(link.code)).toBe('unknown');
+    await expect(run(inviteOp('redeemInvite'), 'lee', { code: link.code })).rejects.toMatchObject({ code: 'not-found', message: 'unknown' });
+    expect(await isMember('open', 'lee')).toBe(false);
+    await groups().doc('open').update({ hiddenAt: null });
+    expect(await previewInvite(link.code)).toMatchObject({ groupId: 'open' });
   });
 
   it("shows the team's logo in the preview (INV-5)", async () => {

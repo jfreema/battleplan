@@ -14,6 +14,7 @@ import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { TEAM_ROLES } from '../shared/roles.js';
 import { memberSnapshotOf } from './service.js';
+import { closedToMembers } from './status.js';
 
 /** A direct conversation's people: never a team's owner, admin, or member. */
 export const PARTICIPANT = 'participant';
@@ -83,9 +84,11 @@ export async function sharedTeams(a: string, b: string): Promise<string[]> {
   if (!both.length) return [];
   const teams = await db().getAll(
     ...both.map((g) => db().collection(Collections.groups).doc(g)),
-    { fieldMask: ['suspendedAt', 'kind'] },
+    { fieldMask: ['suspendedAt', 'hiddenAt', 'kind'] },
   );
-  return both.filter((_, i) => teams[i].exists && teams[i].get('suspendedAt') == null && !isDirect(teams[i].data()));
+  // A team closed to them (suspended, or archived by a super admin, #203)
+  // isn't one they share.
+  return both.filter((_, i) => teams[i].exists && !closedToMembers(teams[i].data()) && !isDirect(teams[i].data()));
 }
 
 export interface OpenedChat {

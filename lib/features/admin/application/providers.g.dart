@@ -927,6 +927,100 @@ final class AdminSpecialTeamsProvider
 
 String _$adminSpecialTeamsHash() => r'3355d5225bc0ccaef2385f9ba87d28204353b635';
 
+/// Every tag on teams or on people (#203), A to Z with how many have it:
+/// the tag filter's choices and the tag picker's suggestions. Read when
+/// a list or a page that shows them opens, and again after a change.
+
+@ProviderFor(adminTags)
+final adminTagsProvider = AdminTagsFamily._();
+
+/// Every tag on teams or on people (#203), A to Z with how many have it:
+/// the tag filter's choices and the tag picker's suggestions. Read when
+/// a list or a page that shows them opens, and again after a change.
+
+final class AdminTagsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<AdminTag>>,
+          List<AdminTag>,
+          FutureOr<List<AdminTag>>
+        >
+    with $FutureModifier<List<AdminTag>>, $FutureProvider<List<AdminTag>> {
+  /// Every tag on teams or on people (#203), A to Z with how many have it:
+  /// the tag filter's choices and the tag picker's suggestions. Read when
+  /// a list or a page that shows them opens, and again after a change.
+  AdminTagsProvider._({
+    required AdminTagsFamily super.from,
+    required AdminTagKind super.argument,
+  }) : super(
+         retry: null,
+         name: r'adminTagsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminTagsHash();
+
+  @override
+  String toString() {
+    return r'adminTagsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<AdminTag>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<AdminTag>> create(Ref ref) {
+    final argument = this.argument as AdminTagKind;
+    return adminTags(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AdminTagsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$adminTagsHash() => r'd57d4cfaeb904a4c4acd12cf9b4402172cadb18e';
+
+/// Every tag on teams or on people (#203), A to Z with how many have it:
+/// the tag filter's choices and the tag picker's suggestions. Read when
+/// a list or a page that shows them opens, and again after a change.
+
+final class AdminTagsFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<AdminTag>>, AdminTagKind> {
+  AdminTagsFamily._()
+    : super(
+        retry: null,
+        name: r'adminTagsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Every tag on teams or on people (#203), A to Z with how many have it:
+  /// the tag filter's choices and the tag picker's suggestions. Read when
+  /// a list or a page that shows them opens, and again after a change.
+
+  AdminTagsProvider call(AdminTagKind kind) =>
+      AdminTagsProvider._(argument: kind, from: this);
+
+  @override
+  String toString() => r'adminTagsProvider';
+}
+
 /// ADMIN-4: one person's details.
 
 @ProviderFor(adminUser)

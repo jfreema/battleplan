@@ -43,7 +43,9 @@
     "ledgerAccess": "ledgerAccess",
     "ledgerSummaries": "ledgerSummaries",
     "ops": "ops",
-    "emailFailures": "emailFailures"
+    "emailFailures": "emailFailures",
+    "teamTags": "teamTags",
+    "userTags": "userTags"
   },
   "enums": {
     "dueStatus": [
@@ -430,6 +432,9 @@
     "playsPerEventMax": 5,
     "announcementBannerMax": 280,
     "reportNoteMax": 500,
+    "adminTagLengthMax": 30,
+    "adminTagsPerItemMax": 10,
+    "adminTagTargetsMax": 100,
     "seriesIntervalMax": 8,
     "seriesEventsMax": 400,
     "seriesSkipDatesMax": 100,

@@ -23,6 +23,7 @@ import {
 import { planOf } from '../teams/service.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
+import { allTags, taggedIds, tagKey, tagsOf } from './tags.js';
 import { placeUseToday } from '../schedule/place_usage.js';
 import {
   configFields,
@@ -274,6 +275,8 @@ export interface TeamRow {
   createdAt: string | null;
   /** The team's plan (#201): free, pro or premium. */
   plan: TeamPlan;
+  /** A super admin's tags on it (#203), A to Z. */
+  tags: string[];
 }
 
 /**
@@ -319,8 +322,15 @@ const textKey = (text: string | null | undefined) => text?.trim().toLowerCase() 
  */
 export const TEAM_SORT_MAX = 2000;
 
-/** Where a status falls when sorting by it: Active, Archived, then Suspended, as they read. */
-const TEAM_STATUS_ORDER: Record<string, number> = { active: 0, archived: 1, suspended: 2 };
+/**
+ * Where a status falls when sorting by it, A to Z as the panel names them
+ * (#203): Active, Archived (hidden, the panel's own archive), Read-only (an
+ * owner's archive, TEAM-9), then Suspended.
+ */
+const TEAM_STATUS_ORDER: Record<string, number> = { active: 0, hidden: 1, archived: 2, suspended: 3 };
+
+/** Tags as they sort (#203): lowercased and joined, null for none, so untagged come last. */
+const tagsKey = (tags: readonly string[]): string | null => (tags.length ? tags.map(tagKey).join(', ') : null);
 
 /** Orders [rows] by [sort] (see sortByKey); ties by name, then id. */
 export function sortTeamRows(rows: TeamRow[], sort: TeamSort, direction: 'asc' | 'desc'): TeamRow[] {
@@ -341,34 +351,52 @@ export function sortTeamRows(rows: TeamRow[], sort: TeamSort, direction: 'asc' |
       case 'storage':
         return t.storageBytes;
       case 'status':
-        return TEAM_STATUS_ORDER[t.status] ?? 3;
+        return TEAM_STATUS_ORDER[t.status] ?? 4;
+      case 'tags':
+        return tagsKey(t.tags);
     }
   };
   return sortByKey(rows, key, direction, (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id));
 }
 
 /**
- * A page of teams (ADMIN-2), optionally only Active, Archived, or
+ * A page of teams (ADMIN-2), optionally only Active, Archived, Read-only or
  * Suspended ones, sorted by any column either way (newest first by
  * default; owner's request 2026-11-14). Newest first pages straight from
  * Firestore (groups.status and createdAt are indexed); any other order
  * reads every team the filter matches (up to TEAM_SORT_MAX, the newest),
  * sorts them here, and pages by position, the cursor being the next row's.
  * A search matches the start of the name and returns the best [limit]
- * matches in the chosen sort and status, without paging.
+ * matches in the chosen sort and status, without paging. A tag (#203)
+ * lists the teams that have it, with the search and status as well, sorted
+ * here and paged by position. Each row has its tags.
  */
 export async function listTeams(input: {
   query?: string;
   sort: TeamSort;
   direction?: 'asc' | 'desc';
   status?: TeamStatus;
+  tag?: string;
   cursor?: string;
   limit: number;
 }): Promise<Page<TeamRow>> {
   const groups = db().collection(Collections.groups);
   const direction = input.direction ?? (TEAM_SORTS_DESC_FIRST.has(input.sort) ? 'desc' : 'asc');
   // Direct conversations (CHAT-19) aren't teams.
-  const teamsOf = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.filter((d) => d.get('kind') !== 'direct');
+  const teamsOf = (docs: FirebaseFirestore.DocumentSnapshot[]) => docs.filter((d) => d.exists && d.get('kind') !== 'direct');
+  // Every tagged team's tags: only tagged teams have a document, so it's a short read.
+  const tags = await allTags('team');
+  if (input.tag) {
+    const ids = await taggedIds('team', input.tag);
+    const docs = ids.length ? await db().getAll(...ids.map((id) => groups.doc(id))) : [];
+    const found = teamsOf(docs).filter(
+      (d) =>
+        (!input.status || teamStatus(d.data()!) === input.status) &&
+        (!input.query || nameKeyOf(d).startsWith(input.query)),
+    );
+    const rows = sortTeamRows(teamRows(found, tags, await ownersOf(found)), input.sort, direction);
+    return pageAt(rows, positionOf(input.cursor), input.limit);
+  }
   if (input.query) {
     const snap = await groups
       .where('nameLower', '>=', input.query)
@@ -377,8 +405,8 @@ export async function listTeams(input: {
       .limit(TEAM_SEARCH_MAX)
       .get();
     // Teams made before groups.status existed are read by their dates.
-    const found = teamsOf(snap.docs).filter((d) => !input.status || teamStatus(d.data()) === input.status);
-    const rows = sortTeamRows(await teamRows(found), input.sort, direction);
+    const found = teamsOf(snap.docs).filter((d) => !input.status || teamStatus(d.data()!) === input.status);
+    const rows = sortTeamRows(teamRows(found, tags, await ownersOf(found)), input.sort, direction);
     return { rows: rows.slice(0, input.limit), nextCursor: null };
   }
   const filtered: Query = input.status ? groups.where('status', '==', input.status) : groups;
@@ -389,12 +417,19 @@ export async function listTeams(input: {
     // A page may come back short of direct conversations, and the cursor
     // still goes on from the last one read.
     const nextCursor = snap.size === input.limit ? snap.docs[snap.size - 1].id : null;
-    return { rows: await teamRows(teamsOf(snap.docs)), nextCursor };
+    const found = teamsOf(snap.docs);
+    return { rows: teamRows(found, tags, await ownersOf(found)), nextCursor };
   }
   const start = positionOf(input.cursor);
   const every = await filtered.orderBy('createdAt', 'desc').limit(TEAM_SORT_MAX).get();
-  const rows = sortTeamRows(await teamRows(teamsOf(every.docs)), input.sort, direction);
+  const found = teamsOf(every.docs);
+  const rows = sortTeamRows(teamRows(found, tags, await ownersOf(found)), input.sort, direction);
   return pageAt(rows, start, input.limit);
+}
+
+/** A team's name as a search matches it: lowercased. */
+function nameKeyOf(d: FirebaseFirestore.DocumentSnapshot): string {
+  return String(d.get('nameLower') ?? String(d.get('name') ?? '').toLowerCase());
 }
 
 /** The most teams the special edition list shows (#200). */
@@ -435,15 +470,23 @@ function pageAt<T>(rows: T[], start: number, limit: number): Page<T> {
   return { rows: rows.slice(start, end), nextCursor: end < rows.length ? String(end) : null };
 }
 
-/** Each team's row, with its owner's name from their membership. */
-async function teamRows(found: FirebaseFirestore.QueryDocumentSnapshot[]): Promise<TeamRow[]> {
-  const owners = await fieldsOf(
+/** The owners' memberships of [found], by membership ID, for their names. */
+function ownersOf(found: FirebaseFirestore.DocumentSnapshot[]): Promise<Map<string, FirebaseFirestore.DocumentData>> {
+  return fieldsOf(
     Collections.groupMembers,
     found.filter((d) => d.get('ownerId')).map((d) => `${d.id}_${d.get('ownerId')}`),
     ['displayName'],
   );
+}
+
+/** Each team's row, with its owner's name from their membership, and its tags (#203). */
+function teamRows(
+  found: FirebaseFirestore.DocumentSnapshot[],
+  tags: Map<string, string[]>,
+  owners: Map<string, FirebaseFirestore.DocumentData>,
+): TeamRow[] {
   return found.map((d): TeamRow => {
-    const t = d.data();
+    const t = d.data()!;
     const ownerId = String(t.ownerId ?? '');
     return {
       id: d.id,
@@ -458,6 +501,35 @@ async function teamRows(found: FirebaseFirestore.QueryDocumentSnapshot[]): Promi
       status: teamStatus(t),
       createdAt: iso(t.createdAt),
       plan: planOf(t),
+      tags: tags.get(d.id) ?? [],
+    };
+  });
+}
+
+/**
+ * The owner of each of [groupIds] and their email (#203), for copying the
+ * owners' emails of the teams picked in the list: the email on their
+ * profile, else their sign-in's, else null. Teams that are gone, and
+ * direct conversations, are left out.
+ */
+export async function ownerEmails(
+  groupIds: readonly string[],
+): Promise<{ groupId: string; name: string; ownerName: string; email: string | null }[]> {
+  const ids = [...new Set(groupIds)];
+  const teams = (await db().getAll(...ids.map((id) => db().collection(Collections.groups).doc(id)))).filter(
+    (d) => d.exists && d.get('kind') !== 'direct',
+  );
+  const ownerIds = teams.map((d) => String(d.get('ownerId') ?? '')).filter(Boolean);
+  const [profiles, owners] = await Promise.all([fieldsOf(Collections.users, ownerIds, ['email', 'displayName']), ownersOf(teams)]);
+  const signIns = await authUsers([...new Set(ownerIds.filter((uid) => !profiles.get(uid)?.email))]);
+  return teams.map((d) => {
+    const ownerId = String(d.get('ownerId') ?? '');
+    const profile = profiles.get(ownerId);
+    return {
+      groupId: d.id,
+      name: String(d.get('name') ?? ''),
+      ownerName: String(owners.get(`${d.id}_${ownerId}`)?.displayName ?? profile?.displayName ?? ''),
+      email: (profile?.email as string | undefined) || signIns.get(ownerId)?.email || null,
     };
   });
 }
@@ -489,9 +561,17 @@ export async function getTeam(groupId: string) {
     byTeam(Collections.messages).orderBy('createdAt', 'desc').limit(RECENT_MESSAGES_MAX).get(),
   ]);
   const ownerId = String(group.get('ownerId') ?? '');
+  const [owner, tags] = await Promise.all([
+    ownerId ? ownerEmails([groupId]).then((rows) => rows[0]) : Promise.resolve(undefined),
+    tagsOf('team', groupId),
+  ]);
   return {
     team: { id: group.id, ...(plain(group.data()) as object), status: teamStatus(group.data()!) },
     ownerName: String(members.docs.find((d) => d.get('uid') === ownerId)?.get('displayName') ?? ''),
+    // Where to reach the owner (#203): their profile's email, else their sign-in's.
+    ownerEmail: owner?.email ?? null,
+    // A super admin's tags on the team (#203).
+    tags,
     members: members.docs.map((d) => ({
       uid: d.get('uid') as string,
       role: d.get('role') as string,
@@ -563,6 +643,8 @@ export interface UserRow {
   lastActiveAt: string | null;
   /** The app they opened last (#169), or null before any has said. */
   app: AppSeen | null;
+  /** A super admin's tags on them (#203), A to Z. */
+  tags: string[];
 }
 
 /** Firebase Auth's record for each of [uids] (100 per call), by uid. */
@@ -585,6 +667,7 @@ function userRow(
   uid: string,
   p: FirebaseFirestore.DocumentData,
   user: UserRecord | undefined,
+  tags: string[] = [],
 ): UserRow {
   return {
     uid,
@@ -598,6 +681,7 @@ function userRow(
     createdAt: iso(p.createdAt) ?? (user ? new Date(user.metadata.creationTime).toISOString() : null),
     lastActiveAt: lastActive(user, p),
     app: appSeenOf(p.app),
+    tags,
   };
 }
 
@@ -628,6 +712,8 @@ export function sortUserRows(rows: UserRow[], sort: UserSort, direction: 'asc' |
         return row.lastActiveAt;
       case 'app':
         return appSortKey(row.app);
+      case 'tags':
+        return tagsKey(row.tags);
     }
   };
   return sortByKey(
@@ -646,12 +732,15 @@ export function sortUserRows(rows: UserRow[], sort: UserSort, direction: 'asc' |
  * paging (ARCH §6.2 admin search). Newest joined first pages straight from
  * Firestore; any other order sorts everyone the filter matches (up to
  * USER_SORT_MAX) and pages by position, the cursor being the next row's.
+ * A tag (#203) lists the people who have it, with the search and filter
+ * as well, sorted here and paged by position. Each row has its tags.
  */
 export async function listUsers(input: {
   query?: string;
   filter?: UserFilter;
   sort?: UserSort;
   direction?: 'asc' | 'desc';
+  tag?: string;
   cursor?: string;
   limit: number;
 }): Promise<Page<UserRow>> {
@@ -662,10 +751,27 @@ export async function listUsers(input: {
     const [field, value] = USER_FILTER[input.filter];
     base = base.where(field, '==', value);
   }
-  const rowsOf = async (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => {
+  // Every tagged person's tags: only tagged people have a document.
+  const tags = await allTags('user');
+  const rowsOf = async (docs: FirebaseFirestore.DocumentSnapshot[]) => {
     const users = await authUsers(docs.map((d) => d.id));
-    return docs.map((d) => userRow(d.id, d.data(), users.get(d.id)));
+    return docs.map((d) => userRow(d.id, d.data()!, users.get(d.id), tags.get(d.id)));
   };
+  if (input.tag) {
+    const ids = await taggedIds('user', input.tag);
+    const docs = ids.length ? await db().getAll(...ids.map((id) => db().collection(Collections.users).doc(id))) : [];
+    const [field, value] = input.filter ? USER_FILTER[input.filter] : [];
+    const q = input.query;
+    const found = docs.filter(
+      (d) =>
+        d.exists &&
+        (field === undefined || d.get(field) === value) &&
+        (!q ||
+          String(d.get('displayNameLower') ?? '').startsWith(q) ||
+          String(d.get('emailLower') ?? '').startsWith(q)),
+    );
+    return pageAt(sortUserRows(await rowsOf(found), sort, direction), positionOf(input.cursor), input.limit);
+  }
   if (input.query) {
     const prefix = (field: string) =>
       base.where(field, '>=', input.query).where(field, '<', prefixEnd(input.query!)).orderBy(field).limit(input.limit).get();
@@ -708,10 +814,10 @@ export async function getUser(uid: string) {
   const groups = await fieldsOf(
     Collections.groups,
     memberships.docs.map((m) => m.get('groupId') as string),
-    ['name', 'archivedAt', 'suspendedAt'],
+    ['name', 'archivedAt', 'suspendedAt', 'hiddenAt'],
   );
   return {
-    ...userRow(uid, p, user),
+    ...userRow(uid, p, user, await tagsOf('user', uid)),
     emailVerified: user?.emailVerified ?? false,
     signInMethods: user
       ? signInMethodsOf(user.providerData.map((d) => d.providerId))

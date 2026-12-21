@@ -545,6 +545,195 @@ void main() {
     expect(await repo.specialTeams(), isEmpty);
   });
 
+  group("archiving, tags and owners' emails (#203)", () {
+    test('archives a team from the panel and restores it, apart from making '
+        'it read-only', () async {
+      await repo.setGroupHidden(_g, hidden: true);
+      expect(functions.lastData('admin.setGroupHidden'), {
+        'groupId': 'g1',
+        'hidden': true,
+      });
+      await repo.setGroupHidden(_g, hidden: false);
+      expect(functions.lastData('admin.setGroupHidden'), {
+        'groupId': 'g1',
+        'hidden': false,
+      });
+      await repo.setGroupArchived(_g, archived: true);
+      expect(functions.lastData('admin.archiveGroup'), {
+        'groupId': 'g1',
+        'archived': true,
+      });
+    });
+
+    test(
+      'reads an archived team as hidden, and a read-only one as archived',
+      () async {
+        functions.handlers['admin.listTeams'] = (_) => {
+          'rows': [
+            {
+              'id': 'a',
+              'name': 'A',
+              'status': 'hidden',
+              'tags': ['test'],
+            },
+            {'id': 'b', 'name': 'B', 'status': 'archived'},
+            // A status this build doesn't know reads as active.
+            {
+              'id': 'c',
+              'name': 'C',
+              'status': 'gone',
+              'tags': ['x', 3, ''],
+            },
+          ],
+          'nextCursor': null,
+        };
+        final page = await repo.listTeams(
+          const AdminTeamQuery(status: TeamStatus.hidden, tag: 'test'),
+        );
+        expect(functions.lastData('admin.listTeams'), {
+          'sort': 'created',
+          'direction': 'desc',
+          'status': 'hidden',
+          'tag': 'test',
+          'limit': adminPageSize,
+        });
+        expect(
+          [for (final t in page.items) t.status],
+          [TeamStatus.hidden, TeamStatus.archived, TeamStatus.active],
+        );
+        expect(page.items[0].tags, ['test']);
+        expect(page.items[1].tags, isEmpty);
+        expect(page.items[2].tags, ['x']);
+        await repo.listTeams(const AdminTeamQuery(sort: AdminTeamSort.tags));
+        expect((functions.lastData('admin.listTeams')! as Map)['sort'], 'tags');
+      },
+    );
+
+    test("reads a team's owner's email and tags", () async {
+      functions.handlers['admin.getTeam'] = (_) => {
+        'team': {'id': 'g1', 'name': 'Thunder', 'status': 'hidden'},
+        'ownerName': 'Mara Edward',
+        'ownerEmail': 'mara@example.com',
+        'tags': ['test', 'School'],
+      };
+      final detail = await repo.team(_g);
+      expect(detail.ownerEmail, 'mara@example.com');
+      expect(detail.tags, ['test', 'School']);
+      expect(detail.status, TeamStatus.hidden);
+      // None the server knows, or a server from before #203.
+      functions.handlers['admin.getTeam'] = (_) => {
+        'team': {'id': 'g1', 'name': 'Thunder'},
+        'ownerEmail': null,
+      };
+      final old = await repo.team(_g);
+      expect(old.ownerEmail, isNull);
+      expect(old.tags, isEmpty);
+    });
+
+    test('lists, puts on and takes off tags, for teams and people', () async {
+      functions.handlers['admin.listTags'] = (_) => {
+        'rows': [
+          {'tag': 'School', 'count': 2},
+          {'tag': '', 'count': 1},
+          {'tag': 'test', 'count': 1},
+        ],
+      };
+      final tags = await repo.tags(AdminTagKind.team);
+      expect(functions.lastData('admin.listTags'), {'kind': 'team'});
+      expect(tags, const [
+        AdminTag(tag: 'School', count: 2),
+        AdminTag(tag: 'test', count: 1),
+      ]);
+      functions.handlers['admin.editTags'] = (_) => {'changed': 2};
+      expect(
+        await repo.editTags(
+          AdminTagKind.user,
+          ['alex', 'sam'],
+          add: ['coach'],
+          remove: ['test'],
+        ),
+        2,
+      );
+      expect(functions.lastData('admin.editTags'), {
+        'kind': 'user',
+        'ids': ['alex', 'sam'],
+        'add': ['coach'],
+        'remove': ['test'],
+      });
+      functions.fail('admin.editTags', 'failed-precondition', 'too-many-tags');
+      await expectLater(
+        repo.editTags(AdminTagKind.team, ['g1'], add: ['x']),
+        throwsA(isA<ActionRefused>()),
+      );
+    });
+
+    test('filters and sorts people by tag, and reads theirs', () async {
+      functions.handlers['admin.listUsers'] = (_) => {
+        'rows': [
+          {
+            'uid': 'alex',
+            'displayName': 'Alex',
+            'tags': ['coach'],
+          },
+        ],
+        'nextCursor': null,
+      };
+      final page = await repo.listUsers(
+        const AdminUserQuery(tag: 'coach', sort: AdminUserSort.tags),
+      );
+      expect(functions.lastData('admin.listUsers'), {
+        'sort': 'tags',
+        'direction': 'desc',
+        'tag': 'coach',
+        'limit': adminPageSize,
+      });
+      expect(page.items.single.tags, ['coach']);
+      functions.handlers['admin.getUser'] = (_) => {
+        'uid': 'alex',
+        'displayName': 'Alex',
+        'tags': ['coach'],
+      };
+      expect((await repo.user(_u)).user.tags, ['coach']);
+    });
+
+    test("copies owners' emails, and deletes several with one email", () async {
+      functions.handlers['admin.ownerEmails'] = (_) => {
+        'rows': [
+          {
+            'groupId': 'g1',
+            'name': 'Thunder',
+            'ownerName': 'Mara Edward',
+            'email': 'mara@example.com',
+          },
+          {'groupId': 'g2', 'name': 'Hail', 'ownerName': 'Kai', 'email': null},
+        ],
+      };
+      final owners = await repo.ownerEmails([_g, const GroupId('g2')]);
+      expect(functions.lastData('admin.ownerEmails'), {
+        'groupIds': ['g1', 'g2'],
+      });
+      expect([for (final o in owners) o.email], ['mara@example.com', null]);
+      expect(owners.first.ownerName, 'Mara Edward');
+
+      await repo.deleteGroup(_g, 'Thunder', alert: false);
+      expect(functions.lastData('admin.deleteGroup'), {
+        'groupId': 'g1',
+        'confirmName': 'Thunder',
+        'alert': false,
+      });
+      // A delete of one sends what it always has.
+      await repo.deleteGroup(_g, 'Thunder');
+      expect(functions.lastData('admin.deleteGroup'), {
+        'groupId': 'g1',
+        'confirmName': 'Thunder',
+      });
+      await repo.alertTeamsDeleted([_g, const GroupId('g2')]);
+      expect(functions.lastData('admin.alertTeamsDeleted'), {
+        'groupIds': ['g1', 'g2'],
+      });
+    });
+  });
+
   test("puts a team on a plan, and sets a team's Pester mode for a super "
       'admin who is not on it (#201, #202)', () async {
     for (final plan in TeamPlan.values) {

@@ -29,13 +29,24 @@ GroupRepository groupRepository(Ref ref) =>
 MemberRepository memberRepository(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
 
+/// My teams' memberships, live. A team archived from the Super Admin Panel
+/// (#203, ADMIN-17) is left out, by its memberships' `teamHidden` mark, so
+/// it's gone from Teams, the switcher and everything that lists my teams,
+/// and its address says I'm not on it, as a deleted team's does. A super
+/// admin on it can still open it from the panel, as a team they aren't on.
 @Riverpod(keepAlive: true)
 Stream<List<Membership>> myMemberships(Ref ref) {
   final user = ref.watch(authUserProvider).value;
   if (user == null) return Stream.value(const []);
   return ref
       .watch(memberRepositoryProvider)
-      .watchMyMemberships(UserId(user.uid));
+      .watchMyMemberships(UserId(user.uid))
+      .map(
+        (all) => [
+          for (final m in all)
+            if (!m.teamHidden) m,
+        ],
+      );
 }
 
 /// My direct conversations that have messages, newest first (CHAT-19):

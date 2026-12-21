@@ -198,6 +198,7 @@ class FunctionsAdminRepository implements AdminRepository {
       'sort': query.sort.name,
       'direction': query.ascending ? 'asc' : 'desc',
       'status': ?query.status?.name,
+      'tag': ?query.tag,
       'limit': limit,
     },
     _teamRow,
@@ -212,8 +213,13 @@ class FunctionsAdminRepository implements AdminRepository {
     return AdminTeamDetail(
       id: id,
       ownerName: _str(r['ownerName'] ?? team['ownerName']),
+      ownerEmail: switch (r['ownerEmail']) {
+        final String e when e.isNotEmpty => e,
+        _ => null,
+      },
       status: _teamStatus(r['status'] ?? team['status']),
       createdAt: _date(team['createdAt']),
+      tags: _strings(r['tags']),
       members: [for (final m in _list(r['members'])) _member(id, _map(m))],
       players: [
         for (final p in _list(r['players']))
@@ -286,6 +292,55 @@ class FunctionsAdminRepository implements AdminRepository {
       _call('archiveGroup', {'groupId': id.value, 'archived': archived});
 
   @override
+  Future<void> setGroupHidden(GroupId id, {required bool hidden}) =>
+      _call('setGroupHidden', {'groupId': id.value, 'hidden': hidden});
+
+  @override
+  Future<List<AdminOwnerEmail>> ownerEmails(List<GroupId> ids) async {
+    final r = await _call('ownerEmails', {
+      'groupIds': [for (final id in ids) id.value],
+    });
+    return [
+      for (final row in _list(r['rows']).map(_map))
+        AdminOwnerEmail(
+          groupId: GroupId(_str(row['groupId'])),
+          name: _str(row['name']),
+          ownerName: _str(row['ownerName']),
+          email: switch (row['email']) {
+            final String e when e.isNotEmpty => e,
+            _ => null,
+          },
+        ),
+    ];
+  }
+
+  @override
+  Future<List<AdminTag>> tags(AdminTagKind kind) async {
+    final r = await _call('listTags', {'kind': kind.name});
+    return [
+      for (final row in _list(r['rows']).map(_map))
+        if (_str(row['tag']) case final tag when tag.isNotEmpty)
+          AdminTag(tag: tag, count: _int(row['count'])),
+    ];
+  }
+
+  @override
+  Future<int> editTags(
+    AdminTagKind kind,
+    List<String> ids, {
+    List<String> add = const [],
+    List<String> remove = const [],
+  }) async {
+    final r = await _call('editTags', {
+      'kind': kind.name,
+      'ids': ids,
+      'add': add,
+      'remove': remove,
+    });
+    return _int(r['changed']);
+  }
+
+  @override
   Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme) =>
       _call('setSpecialScheme', {'groupId': id.value, 'scheme': scheme?.value});
 
@@ -311,12 +366,27 @@ class FunctionsAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> deleteGroup(GroupId id, String confirmName) => _call(
+  Future<void> deleteGroup(
+    GroupId id,
+    String confirmName, {
+    bool alert = true,
+  }) => _call(
     'deleteGroup',
-    {'groupId': id.value, 'confirmName': confirmName},
+    {
+      'groupId': id.value,
+      'confirmName': confirmName,
+      // Only sent when off, so a server from before #203 is asked as it was.
+      if (!alert) 'alert': false,
+    },
     // A big team can take minutes; the server allows nine (TEAM-9).
     const Duration(minutes: 9),
   );
+
+  @override
+  Future<void> alertTeamsDeleted(List<GroupId> ids) =>
+      _call('alertTeamsDeleted', {
+        'groupIds': [for (final id in ids) id.value],
+      });
 
   @override
   Future<void> updateGroup(
@@ -413,6 +483,7 @@ class FunctionsAdminRepository implements AdminRepository {
       'filter': ?query.filter?.name,
       'sort': query.sort.name,
       'direction': query.ascending ? 'asc' : 'desc',
+      'tag': ?query.tag,
       'limit': limit,
     },
     _userRow,
@@ -751,6 +822,7 @@ AdminTeamRow _teamRow(Map<String, dynamic> r) {
       final String p => TeamPlan.tryParse(p) ?? TeamPlan.free,
       _ => TeamPlan.free,
     },
+    tags: _strings(r['tags']),
   );
 }
 
@@ -763,6 +835,7 @@ AdminUserRow _userRow(Map<String, dynamic> r) => AdminUserRow(
   createdAt: _date(r['createdAt']),
   lastActiveAt: _date(r['lastActiveAt']),
   app: _appSeen(r['app']),
+  tags: _strings(r['tags']),
 );
 
 /// An app someone opened (#169), or null when [v] isn't one.
@@ -836,6 +909,12 @@ Map<String, dynamic> _map(Object? v) =>
 List<Object?> _list(Object? v) => v is List ? v : const [];
 
 String _str(Object? v) => v is String ? v : '';
+
+/// A list of strings as a callable sends it, leaving out anything else.
+List<String> _strings(Object? v) => [
+  for (final s in _list(v))
+    if (s is String && s.isNotEmpty) s,
+];
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 

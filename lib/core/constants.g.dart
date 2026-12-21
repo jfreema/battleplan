@@ -48,6 +48,8 @@ abstract final class Collections {
   static const String ledgerSummaries = 'ledgerSummaries';
   static const String ops = 'ops';
   static const String emailFailures = 'emailFailures';
+  static const String teamTags = 'teamTags';
+  static const String userTags = 'userTags';
 }
 
 /// Limits shared with the server and security rules.
@@ -115,6 +117,9 @@ abstract final class Limits {
   static const int playsPerEventMax = 5;
   static const int announcementBannerMax = 280;
   static const int reportNoteMax = 500;
+  static const int adminTagLengthMax = 30;
+  static const int adminTagsPerItemMax = 10;
+  static const int adminTagTargetsMax = 100;
   static const int seriesIntervalMax = 8;
   static const int seriesEventsMax = 400;
   static const int seriesSkipDatesMax = 100;

@@ -137,6 +137,11 @@ abstract class Group with _$Group {
     String? lastMessagePreview,
     DateTime? archivedAt,
     DateTime? suspendedAt,
+
+    /// When a super admin archived it from the Super Admin Panel (#203,
+    /// ADMIN-17): gone for everyone on it until restored. Only super
+    /// admins can read the team then, so only the panel sees it set.
+    DateTime? hiddenAt,
     String? ownerId,
     String? photoPath,
     @Default('America/Chicago') String timeZone,
@@ -317,6 +322,9 @@ abstract class Group with _$Group {
   String? otherThan(String? me) => uids.where((u) => u != me).firstOrNull;
 
   bool get isArchived => archivedAt != null;
+
+  /// Archived from the Super Admin Panel (#203): see [hiddenAt].
+  bool get isHidden => hiddenAt != null;
 
   /// This team without what each chat message changes (#54): its newest
   /// message's time, preview, author and text. What a screen that doesn't

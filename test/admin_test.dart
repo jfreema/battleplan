@@ -308,11 +308,12 @@ void main() {
       final admin = FakeAdminRepository(teams: teamRows());
       await open(tester, '/admin/teams', admin: admin);
       DataTable table() => tester.widget<DataTable>(find.byType(DataTable));
-      // Newest first: Created is the last column.
-      expect((table().sortColumnIndex, table().sortAscending), (7, false));
+      // Newest first: Created, the ninth column, after each team's
+      // checkbox (#203).
+      expect((table().sortColumnIndex, table().sortAscending), (8, false));
       await tapHeading(tester, 'Name');
       expect(shownNames(tester), ['Hail', 'Lightning', 'Thunder']);
-      expect((table().sortColumnIndex, table().sortAscending), (0, true));
+      expect((table().sortColumnIndex, table().sortAscending), (1, true));
       await tapHeading(tester, 'Name');
       expect(shownNames(tester), ['Thunder', 'Lightning', 'Hail']);
       await tapHeading(tester, 'Members');
@@ -494,6 +495,8 @@ void main() {
         admin: admin,
         memberRepo: members,
         messageRepo: messageRepo,
+        // Its cards, Tags (#203) among them, fit without scrolling.
+        size: tall,
         groupRepo: FakeGroupRepository({
           'a': testGroup('a', 'Home team'),
           't1':
@@ -561,11 +564,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(admin.calls, isEmpty);
 
+      // Archive hides the team (#203); Make read-only is the owner's archive.
       await tester.tap(find.widgetWithText(OutlinedButton, 'Archive team'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Archive team'));
       await tester.pumpAndSettle();
-      expect(admin.calls, ['archive t1 true']);
+      expect(admin.calls, ['hide t1 true']);
       expect(find.text('Team archived.'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'Suspend'));
@@ -654,7 +658,7 @@ void main() {
         'a': testGroup('a', 'Home team'),
         't1': testGroup('t1', 'Thunder'),
       });
-      await open(tester, '/admin/teams/t1', groupRepo: groups);
+      await open(tester, '/admin/teams/t1', groupRepo: groups, size: tall);
       await tester.tap(find.text('Change storage limit'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -680,7 +684,7 @@ void main() {
           storageQuotaCustom: true,
         ),
       });
-      await open(tester, '/admin/teams/t1', groupRepo: groups);
+      await open(tester, '/admin/teams/t1', groupRepo: groups, size: tall);
       await tester.tap(find.text('Change storage limit'));
       await tester.pumpAndSettle();
       expect(
@@ -1220,15 +1224,18 @@ void main() {
           ((row.cells.first.child as Row).children.first as Text).data!,
       ];
 
-      testWidgets('in the table, the last column, which sorts by it', (
+      testWidgets('in the table, the column before Tags, which sorts by it', (
         tester,
       ) async {
         await open(tester, '/admin/users', admin: withApps());
         final table = tester.widget<DataTable>(find.byType(DataTable));
         expect(
-          (table.columns.last.label as Text).data,
-          'App',
-          reason: 'the last column',
+          [
+            for (final c in table.columns.skip(table.columns.length - 2))
+              (c.label as Text).data,
+          ],
+          ['App', 'Tags'],
+          reason: 'the last column but one, before Tags (#203)',
         );
         expect(find.text('iOS 1.5.4 (661)'), findsOneWidget);
         expect(find.text('Android 1.5.2 (652)'), findsOneWidget);

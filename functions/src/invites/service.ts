@@ -6,6 +6,7 @@ import { joinUrl } from '../links/service.js';
 import { groupMemberId } from '../shared/ids.js';
 import { memberSnapshotOf, newMemberLevelOf } from '../teams/service.js';
 import { formatCode, newInviteCode } from './codes.js';
+import { closedToMembers } from '../teams/status.js';
 
 export interface LinkOptions {
   expiresInDays?: 1 | 7 | 30 | null;
@@ -196,7 +197,8 @@ export async function previewInvite(code: string): Promise<InvitePreview | Invit
   if (problem) return problem;
   const groupId = invite.get('groupId') as string;
   const group = await db().collection(Collections.groups).doc(groupId).get();
-  if (!group.exists || group.get('archivedAt') || group.get('suspendedAt')) return 'unknown';
+  // A team a super admin archived (#203) reads as gone.
+  if (!group.exists || group.get('archivedAt') || closedToMembers(group.data())) return 'unknown';
   const creator = await db().collection(Collections.users).doc(invite.get('createdBy') as string).get();
   return {
     groupId,
@@ -235,7 +237,7 @@ export async function redeem(
     const problem = problemWith(data, email);
     if (problem || !groupId || !memberRef) return problem ?? 'unknown';
     const group = await tx.get(db().collection(Collections.groups).doc(groupId));
-    if (!group.exists || group.get('archivedAt') || group.get('suspendedAt')) return 'unknown';
+    if (!group.exists || group.get('archivedAt') || closedToMembers(group.data())) return 'unknown';
     const now = FieldValue.serverTimestamp();
     tx.set(memberRef, {
       groupId,

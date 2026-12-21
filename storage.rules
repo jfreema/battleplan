@@ -10,13 +10,17 @@ service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }
     function team(g) { return firestore.get(/databases/(default)/documents/groups/$(g)).data; }
-    // As in firestore.rules: members of a suspended team lose the team
-    // (ADMIN-3), files included. A rule reads at most two Firestore
-    // documents, so every check here uses only the membership and the team.
+    // As in firestore.rules: members of a suspended team (ADMIN-3), or of
+    // one archived from the Super Admin Panel (#203, ADMIN-17), lose the
+    // team, files included. A rule reads at most two Firestore documents,
+    // so every check here uses only the membership and the team.
+    function closed(g) {
+      return team(g).get('suspendedAt', null) != null || team(g).get('hiddenAt', null) != null;
+    }
     function isMember(g) {
       return signedIn() && firestore.exists(
         /databases/(default)/documents/groupMembers/$(g + '_' + request.auth.uid))
-        && team(g).get('suspendedAt', null) == null;
+        && !closed(g);
     }
     function isAdmin(g) {
       return isMember(g) && firestore.get(
@@ -124,11 +128,11 @@ service firebase.storage {
     match /groups/{g}/ledger/{entryId}/{file} {
       allow read: if signedIn()
         && ((superAdmin() && team(g).get('kind', 'team') != 'direct')
-            || (team(g).get('suspendedAt', null) == null
+            || (!closed(g)
                 && (team(g).get('ownerId', null) == request.auth.uid
                     || (hasLedgerAccess(g) && ledgerAccess(g) in ['read', 'readWrite']))));
       allow create: if signedIn()
-        && team(g).get('suspendedAt', null) == null
+        && !closed(g)
         && team(g).get('kind', 'team') != 'direct'
         && (team(g).get('ownerId', null) == request.auth.uid
             || (hasLedgerAccess(g) && ledgerAccess(g) == 'readWrite'))

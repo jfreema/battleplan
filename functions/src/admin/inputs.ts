@@ -21,6 +21,7 @@ import { teamColor } from '../shared/team_color.js';
 import { VERSION_PATTERN } from './min_versions.js';
 import { timeZoneId } from '../shared/time_zone.js';
 import { teamStatusValues } from '../teams/status.js';
+import { normalizeTag, TAG_TARGETS_MAX, tagKindValues, TAGS_PER_ITEM_MAX } from './tags.js';
 
 /** The Gumdrop candy message colors of the chat look (CHAT-18), stored as their
  * Gumdrop Pop Dark faces (lib/features/groups/domain/chat_colors.dart; also listed in
@@ -52,6 +53,16 @@ const Query = z
 export const GroupInput = z.object({ groupId: Id });
 
 /**
+ * A tag as a super admin types it (#203): spaces tidied, 1 to
+ * TAG_LENGTH_MAX characters, no control characters.
+ */
+export const Tag = z
+  .string()
+  .max(200)
+  .transform((t) => normalizeTag(t) ?? '')
+  .pipe(z.string().min(1, 'bad-tag'));
+
+/**
  * A color scheme someone may pick (SET-2): any but the special edition
  * ones (#200), which only `setSpecialScheme` puts on a team.
  */
@@ -67,7 +78,7 @@ export const UidInput = z.object({ uid: Id });
 // ---- Teams (ADMIN-2, ADMIN-3) ------------------------------------------------
 
 /** The teams list's columns, and created (its default), each of which it sorts by (ADMIN-2). */
-export const teamSortValues = ['created', 'name', 'sport', 'owner', 'members', 'activity', 'storage', 'status'] as const;
+export const teamSortValues = ['created', 'name', 'sport', 'owner', 'members', 'activity', 'storage', 'status', 'tags'] as const;
 export type TeamSort = (typeof teamSortValues)[number];
 
 /** The sorts that start newest or largest first; the rest start A to Z. */
@@ -81,6 +92,8 @@ export const ListTeamsInput = z.object({
   /** Unset: newest or largest first for created, members, activity, and storage; A to Z otherwise. */
   direction: z.enum(['asc', 'desc']).optional(),
   status: z.enum(teamStatusValues).optional(),
+  /** Only the teams with this tag (#203), matched without case. */
+  tag: Tag.optional(),
   cursor: Cursor,
   limit: Limit,
 });
@@ -93,7 +106,45 @@ export const SetSuspendedInput = z.object({
 
 export const ArchiveInput = z.object({ groupId: Id, archived: z.boolean() });
 
-export const DeleteGroupInput = z.object({ groupId: Id, confirmName: z.string().max(Limits.groupNameMax + 10) });
+/** The Super Admin Panel's Archive (#203): hidden from everyone but super admins, or restored. */
+export const SetHiddenInput = z.object({ groupId: Id, hidden: z.boolean() });
+
+export const DeleteGroupInput = z.object({
+  groupId: Id,
+  confirmName: z.string().max(Limits.groupNameMax + 10),
+  /**
+   * Whether super admins get the team-deleted email (ADMIN-9). False for
+   * each team of a delete of several (#203), which sends one email for
+   * them all at the end (alertTeamsDeleted).
+   */
+  alert: z.boolean().default(true),
+});
+
+/**
+ * The teams a delete of several took away (#203), for its one email. Only
+ * ids: each team's name and member count come from its deleteGroup entry in
+ * the audit log, so the email says what was deleted, whatever the app sends.
+ */
+export const AlertTeamsDeletedInput = z.object({ groupIds: z.array(Id).min(1).max(TAG_TARGETS_MAX) });
+
+/** The teams whose owners' emails to copy (#203). */
+export const OwnerEmailsInput = z.object({ groupIds: z.array(Id).min(1).max(TAG_TARGETS_MAX) });
+
+/** Whose tags (#203): teams' or people's. */
+export const TagKindInput = z.object({ kind: z.enum(tagKindValues) });
+
+/**
+ * Tags put on and taken off teams or people (#203): up to TAG_TARGETS_MAX
+ * of them at once, and something to change.
+ */
+export const EditTagsInput = z
+  .object({
+    kind: z.enum(tagKindValues),
+    ids: z.array(Id).min(1).max(TAG_TARGETS_MAX),
+    add: z.array(Tag).max(TAGS_PER_ITEM_MAX).default([]),
+    remove: z.array(Tag).max(TAGS_PER_ITEM_MAX).default([]),
+  })
+  .refine((e) => e.add.length > 0 || e.remove.length > 0, { message: 'nothing-to-change' });
 
 /** The longest team description (TEAM-5), as the rules' validGroup allows. */
 export const GROUP_DESCRIPTION_MAX = 500;
@@ -214,7 +265,7 @@ export const USER_FILTER: Record<UserFilter, [field: string, value: string | boo
 };
 
 /** The users list's columns, each of which it can be sorted by (ADMIN-4), App the last (#169). */
-export const userSortValues = ['name', 'email', 'status', 'joined', 'lastActive', 'app'] as const;
+export const userSortValues = ['name', 'email', 'status', 'joined', 'lastActive', 'app', 'tags'] as const;
 export type UserSort = (typeof userSortValues)[number];
 
 export const ListUsersInput = z.object({
@@ -224,6 +275,8 @@ export const ListUsersInput = z.object({
   sort: z.enum(userSortValues).default('joined'),
   /** Unset: A to Z for text and status, newest first for dates. */
   direction: z.enum(['asc', 'desc']).optional(),
+  /** Only the people with this tag (#203), matched without case. */
+  tag: Tag.optional(),
   cursor: Cursor,
   limit: Limit,
 });

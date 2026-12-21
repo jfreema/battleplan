@@ -106,8 +106,20 @@ final class MemberRepositoryProvider
 
 String _$memberRepositoryHash() => r'b19ee46c27e04be343cbe4aa020cfa3e902e1ac0';
 
+/// My teams' memberships, live. A team archived from the Super Admin Panel
+/// (#203, ADMIN-17) is left out, by its memberships' `teamHidden` mark, so
+/// it's gone from Teams, the switcher and everything that lists my teams,
+/// and its address says I'm not on it, as a deleted team's does. A super
+/// admin on it can still open it from the panel, as a team they aren't on.
+
 @ProviderFor(myMemberships)
 final myMembershipsProvider = MyMembershipsProvider._();
+
+/// My teams' memberships, live. A team archived from the Super Admin Panel
+/// (#203, ADMIN-17) is left out, by its memberships' `teamHidden` mark, so
+/// it's gone from Teams, the switcher and everything that lists my teams,
+/// and its address says I'm not on it, as a deleted team's does. A super
+/// admin on it can still open it from the panel, as a team they aren't on.
 
 final class MyMembershipsProvider
     extends
@@ -117,6 +129,11 @@ final class MyMembershipsProvider
           Stream<List<Membership>>
         >
     with $FutureModifier<List<Membership>>, $StreamProvider<List<Membership>> {
+  /// My teams' memberships, live. A team archived from the Super Admin Panel
+  /// (#203, ADMIN-17) is left out, by its memberships' `teamHidden` mark, so
+  /// it's gone from Teams, the switcher and everything that lists my teams,
+  /// and its address says I'm not on it, as a deleted team's does. A super
+  /// admin on it can still open it from the panel, as a team they aren't on.
   MyMembershipsProvider._()
     : super(
         from: null,
@@ -143,7 +160,7 @@ final class MyMembershipsProvider
   }
 }
 
-String _$myMembershipsHash() => r'3c7f5221b372f48e0de076a2a0b4941b6e9a3500';
+String _$myMembershipsHash() => r'572d6a4e3753376dfd989764b3a70c9345131012';
 
 /// My direct conversations that have messages, newest first (CHAT-19):
 /// my memberships of them, one query. Enough for the Messages badge; the

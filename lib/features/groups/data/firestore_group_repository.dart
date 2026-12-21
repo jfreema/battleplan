@@ -856,6 +856,7 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
     lastMessageText: preview?['text'] as String?,
     archivedAt: _date(d['archivedAt']),
     suspendedAt: _date(d['suspendedAt']),
+    hiddenAt: _date(d['hiddenAt']),
     ownerId: d['ownerId'] as String?,
     photoPath: d['photoPath'] as String?,
     timeZone: d['timeZone'] as String? ?? 'America/Chicago',
@@ -993,6 +994,7 @@ Membership membershipFromFirestore(Map<String, dynamic> d) => Membership(
   playMaker: d['playMaker'] == true,
   hereFor: HereFor.tryParse(d['hereFor'] as String?),
   setupClosed: d['setupClosed'] == true,
+  teamHidden: d['teamHidden'] == true,
   otherUid: d['otherUid'] as String?,
   lastMessageAt: _date(d['lastMessageAt']),
 );

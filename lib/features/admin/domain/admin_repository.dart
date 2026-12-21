@@ -36,8 +36,31 @@ abstract interface class AdminRepository {
     String? note,
   });
 
-  /// Archives (read-only) or restores the team (ADMIN-3, TEAM-9).
+  /// Makes the team read-only, or undoes it (ADMIN-3, TEAM-9): the
+  /// owner's archive, which the server calls `archived`.
   Future<void> setGroupArchived(GroupId id, {required bool archived});
+
+  /// Archives the team from the panel, or restores it (#203, ADMIN-17):
+  /// archived, it's gone for everyone on it, as if deleted, and only
+  /// super admins see it, while nothing in it changes. Audited.
+  Future<void> setGroupHidden(GroupId id, {required bool hidden});
+
+  /// Each team's owner and their email (#203), for Copy owners' emails.
+  /// At most [adminTagTargetsMax] teams a call.
+  Future<List<AdminOwnerEmail>> ownerEmails(List<GroupId> ids);
+
+  /// Every tag on teams or people (#203), A to Z, with how many have it.
+  Future<List<AdminTag>> tags(AdminTagKind kind);
+
+  /// Puts [add] on and takes [remove] off each of [ids] (#203): team ids
+  /// or uids, by [kind], at most [adminTagTargetsMax] a call. Audited for
+  /// each one that changed. Returns how many changed.
+  Future<int> editTags(
+    AdminTagKind kind,
+    List<String> ids, {
+    List<String> add,
+    List<String> remove,
+  });
 
   /// Turns the special edition color scheme [scheme] on for the team, or
   /// with null turns off the one that's on (#200): everyone sees the team
@@ -54,7 +77,14 @@ abstract interface class AdminRepository {
   Future<void> setPlan(GroupId id, TeamPlan plan);
 
   /// Permanently deletes the team; [confirmName] must match its name.
-  Future<void> deleteGroup(GroupId id, String confirmName);
+  /// With [alert] false, super admins aren't emailed about it (ADMIN-9):
+  /// a delete of several (#203) sends one email at the end, with
+  /// [alertTeamsDeleted].
+  Future<void> deleteGroup(GroupId id, String confirmName, {bool alert});
+
+  /// Emails super admins once about the teams of [ids] that a delete of
+  /// several took away (#203, ADMIN-9). At most [adminTagTargetsMax].
+  Future<void> alertTeamsDeleted(List<GroupId> ids);
 
   /// Edits the profile, settings, chat look, or default color scheme of a
   /// team the super admin isn't an admin of (ADMIN-3, TEAM-5, CHAT-18,

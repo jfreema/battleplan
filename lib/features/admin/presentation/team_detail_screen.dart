@@ -13,6 +13,7 @@ import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/admin/presentation/special_themes_screen.dart';
 import 'package:battleplan/features/admin/presentation/team_plan_card.dart';
@@ -26,11 +27,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// ADMIN-3 at `/admin/teams/:id`: the team at a glance, with its actions
-/// (View team, Edit, Archive or Restore, Suspend or Unsuspend, Delete),
-/// storage, people, players, invites, and content. Profile, settings,
-/// Media, adding people, and players open the team's own screens, which
-/// let super admins act as the owner.
+/// ADMIN-3 at `/admin/teams/:id`: the team at a glance, its owner's email
+/// included (#203), with its actions (View team, Edit, Archive or Restore,
+/// Make read-only or Undo read-only, Suspend or Unsuspend, Delete), its
+/// tags (#203), storage, people, players, invites, and content. Profile,
+/// settings, Media, adding people, and players open the team's own
+/// screens, which let super admins act as the owner.
 class AdminTeamScreen extends ConsumerWidget {
   const new({required this.groupId, super.key});
 
@@ -71,6 +73,14 @@ class AdminTeamScreen extends ConsumerWidget {
               children: [
                 _Summary(group: g, detail: detail.value),
                 _Actions(group: g, onChanged: () => _refresh(ref)),
+                // A super admin's tags on the team (#203).
+                if (detail.value case final AdminTeamDetail d)
+                  AdminTagsCard(
+                    kind: AdminTagKind.team,
+                    id: g.id.value,
+                    tags: d.tags,
+                    onChanged: () => _refresh(ref),
+                  ),
                 // The team's plan (#201), which only this panel shows.
                 TeamPlanCard(group: g, onChanged: () => _refresh(ref)),
                 // A special edition color scheme, on or off (#200), on a
@@ -111,7 +121,11 @@ class AdminTeamScreen extends ConsumerWidget {
   }
 }
 
-TeamStatus _statusOf(Group g) => g.suspendedAt != null
+/// As the server decides it: archived from the panel (#203), then
+/// suspended, then read-only.
+TeamStatus _statusOf(Group g) => g.isHidden
+    ? TeamStatus.hidden
+    : g.suspendedAt != null
     ? TeamStatus.suspended
     : g.isArchived
     ? TeamStatus.archived
@@ -134,6 +148,14 @@ class _Summary extends ConsumerWidget {
       sportName(l10n, group.sport),
       if (detail?.ownerName.isNotEmpty ?? false)
         l10n.adminOwnedBy(detail!.ownerName),
+      // Where to reach the owner (#203; the owner, 2026-12-20: "on the
+      // team page in the super admin panel show the owner's email address
+      // too."). Selectable, to copy.
+      if (detail != null)
+        switch (detail!.ownerEmail) {
+          final email? => l10n.adminOwnerEmail(email),
+          null => l10n.adminNoOwnerEmail,
+        },
       l10n.membersCount(group.memberCount),
       l10n.adminCreatedOn(
         adminDate(l10n, detail?.createdAt, zone: ViewerZone.of(context)),
@@ -160,7 +182,27 @@ class _Summary extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final f in facts) Text(f),
+                  // One selection over the facts, to copy the owner's
+                  // email (#203).
+                  SelectionArea(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [for (final f in facts) Text(f)],
+                    ),
+                  ),
+                  // Archived from the panel (#203): since when, and that
+                  // its people can't see it.
+                  if (group.hiddenAt case final at?) ...[
+                    const SizedBox(height: Space.sm),
+                    Text(
+                      l10n.adminArchivedOn(
+                        adminDate(l10n, at, zone: ViewerZone.of(context)),
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   if (group.description?.isNotEmpty ?? false) ...[
                     const SizedBox(height: Space.sm),
                     Text(group.description!, style: theme.textTheme.bodySmall),
@@ -175,8 +217,15 @@ class _Summary extends ConsumerWidget {
   }
 }
 
-/// View team, Edit, Archive or Restore, Suspend or Unsuspend, Delete
-/// (ADMIN-3). Each destructive one asks first (ADMIN-8).
+/// View team, Edit, Archive or Restore, Make read-only or Undo
+/// read-only, Suspend or Unsuspend, Delete (ADMIN-3). Each destructive
+/// one asks first (ADMIN-8).
+///
+/// Archive is the panel's own (#203, ADMIN-17; the owner: "add ability to
+/// archive teams so that they're still there but arent shown to users and
+/// they're not available. theyre hidden from everyone but super users."):
+/// the team is gone for everyone on it until Restore. Make read-only is
+/// the owner's archive (TEAM-9), which this button did before #203.
 class _Actions extends ConsumerWidget {
   const new({required this.group, required this.onChanged});
 
@@ -190,14 +239,35 @@ class _Actions extends ConsumerWidget {
     final id = group.id;
     final suspended = group.suspendedAt != null;
 
-    Future<void> archive() async {
+    Future<void> readOnly() async {
       final ok = await confirmAndRun(
         context,
-        title: group.isArchived ? l10n.restoreTeam : l10n.archiveTeam,
-        message: group.isArchived ? null : l10n.archiveTeamBody,
-        confirmLabel: group.isArchived ? l10n.restoreTeam : l10n.archiveTeam,
+        title: group.isArchived
+            ? l10n.adminUndoReadOnly
+            : l10n.adminMakeReadOnly,
+        message: group.isArchived ? null : l10n.adminReadOnlyBody,
+        confirmLabel: group.isArchived
+            ? l10n.adminUndoReadOnly
+            : l10n.adminMakeReadOnly,
         action: () => repo.setGroupArchived(id, archived: !group.isArchived),
-        done: group.isArchived ? l10n.adminRestored : l10n.adminArchived,
+        done: group.isArchived
+            ? l10n.adminUndidReadOnly
+            : l10n.adminMadeReadOnly,
+      );
+      if (ok) onChanged();
+    }
+
+    Future<void> archive() async {
+      final hidden = group.isHidden;
+      final ok = await confirmAndRun(
+        context,
+        title: hidden
+            ? l10n.adminRestoreTeamTitle(group.name)
+            : l10n.adminArchiveTeamTitle(group.name),
+        message: hidden ? l10n.adminRestoreTeamBody : l10n.adminArchiveTeamBody,
+        confirmLabel: hidden ? l10n.restoreTeam : l10n.archiveTeam,
+        action: () => repo.setGroupHidden(id, hidden: !hidden),
+        done: hidden ? l10n.adminRestored : l10n.adminArchived,
       );
       if (ok) onChanged();
     }
@@ -277,10 +347,17 @@ class _Actions extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () => unawaited(archive()),
               icon: Icon(
-                group.isArchived ? AppIcons.unarchive : AppIcons.archive,
+                group.isHidden ? AppIcons.unarchive : AppIcons.archive,
               ),
+              label: Text(group.isHidden ? l10n.restoreTeam : l10n.archiveTeam),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(readOnly()),
+              icon: const Icon(AppIcons.readOnly),
               label: Text(
-                group.isArchived ? l10n.restoreTeam : l10n.archiveTeam,
+                group.isArchived
+                    ? l10n.adminUndoReadOnly
+                    : l10n.adminMakeReadOnly,
               ),
             ),
             // Its backups, to back it up now or restore it (ADMIN-11).

@@ -10,6 +10,7 @@ import { forEachPage } from '../shared/batch.js';
 import { Collections, ID_SEPARATOR, Limits, NOTIFY_KINDS, type NotifyKind } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { TtlCache } from '../shared/ttl_cache.js';
+import { isHidden } from '../teams/status.js';
 
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
@@ -658,9 +659,15 @@ async function giveUp(retry: DocumentReference, dedupeKey: string): Promise<void
   await retry.delete();
 }
 
+/**
+ * The team's name, or null when there's no team to tell anyone about: it's
+ * gone, or a super admin archived it (#203), which takes it away from its
+ * people as if it were deleted, reminders and all.
+ */
 async function teamNameOf(groupId: string): Promise<string | null> {
   const group = await db().collection(Collections.groups).doc(groupId).get();
-  return group.exists ? ((group.get('name') as string | undefined) ?? '') : null;
+  if (!group.exists || isHidden(group.data())) return null;
+  return (group.get('name') as string | undefined) ?? '';
 }
 
 /** The people who blocked [uid]; they never hear about what [uid] does. */

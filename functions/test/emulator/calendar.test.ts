@@ -187,6 +187,16 @@ describe('the feed', () => {
     expect((await feed(token)).cal!.events.every((e) => e.summary.includes('Thunder'))).toBe(true);
   });
 
+  it('leaves out a team archived from the Super Admin Panel (#203)', async () => {
+    const token = (await link('coach', null))!;
+    const before = (await feed(token)).cal!.events;
+    expect(before.some((e) => e.summary.includes('Cyclone'))).toBe(true);
+    await team(Y, 'Cyclone', { hiddenAt: Timestamp.now(), status: 'hidden' });
+    const after = (await feed(token)).cal!.events;
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((e) => e.summary.includes('Thunder'))).toBe(true);
+  });
+
   it('says when a calendar last checked, at most hourly', async () => {
     const token = (await link('pat', G))!;
     expect((await linkDoc(token)).get('fetchedAt')).toBeUndefined();

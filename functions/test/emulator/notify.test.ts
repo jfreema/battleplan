@@ -182,6 +182,15 @@ describe('who gets a push (NOTIF-2, NOTIF-3, NOTIF-4)', () => {
     expect(m.android?.notification?.channelId).toBe('messages');
   });
 
+  it('tells nobody about a team a super admin archived (#203), as for one that is gone', async () => {
+    await person('sam');
+    await db().collection(Collections.groups).doc(G).update({ hiddenAt: Timestamp.now() });
+    expect(await send(input({}))).toEqual([]);
+    expect(pushed()).toEqual([]);
+    await db().collection(Collections.groups).doc(G).update({ hiddenAt: null });
+    expect(await send(input({ dedupeKey: 'm2' }))).toEqual(['sam']);
+  });
+
   it('center items land even when the push is muted or off; blocked and disabled get neither', async () => {
     await person('sam');
     await person('pat', { level: 'important' });

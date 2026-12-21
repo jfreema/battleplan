@@ -159,6 +159,19 @@ describe('View team: super admins read any team without joining (ADMIN-3)', () =
     await assertSucceeds(env.authenticatedContext('root', { superAdmin: true }).storage().ref(TEAM_FILES[2]).getDownloadURL());
   });
 
+  it("still reads a team archived from the panel (#203), which its own members can't", async () => {
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ hiddenAt: ts('2026-10-01T00:00:00Z') }));
+    await assertSucceeds(root().doc('groups/teamA').get());
+    await assertSucceeds(root().doc('messages/m1').get());
+    await assertSucceeds(teamQuery(root(), 'messages'));
+    await assertFails(as('bob').doc('groups/teamA').get());
+    await assertFails(as('bob').doc('messages/m1').get());
+    // Their own membership still reads, with its mark, so the app leaves the team out.
+    await assertSucceeds(as('bob').doc('groupMembers/teamA_bob').get());
+    await assertSucceeds(env.authenticatedContext('root', { superAdmin: true }).storage().ref(TEAM_FILES[2]).getDownloadURL());
+    await assertFails(env.authenticatedContext('bob').storage().ref(TEAM_FILES[2]).getDownloadURL());
+  });
+
   it('reads every Storage folder of the team', async () => {
     const storage = env.authenticatedContext('root', { superAdmin: true }).storage();
     for (const path of TEAM_FILES) await assertSucceeds(storage.ref(path).getDownloadURL());

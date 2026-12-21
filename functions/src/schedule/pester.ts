@@ -43,6 +43,7 @@ import {
   whenLabel,
   type EventView,
 } from './service.js';
+import { closedToMembers } from '../teams/status.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -204,7 +205,9 @@ export async function pesterTeam(team: FirebaseFirestore.DocumentSnapshot, nowMs
   const group = team.data();
   const settings = pesterOf(group);
   if (!group || !settings.on) return did;
-  if (group.archivedAt != null || group.suspendedAt != null || group.deletingAt != null) return did;
+  // Nothing for a team that's read-only, closed to its people (suspended,
+  // or archived by a super admin, #203), or being deleted.
+  if (group.archivedAt != null || closedToMembers(group) || group.deletingAt != null) return did;
   const zone = knownZone(group.timeZone);
   if (!pesterAwake(nowMs, zone)) return did;
   did.teams = 1;

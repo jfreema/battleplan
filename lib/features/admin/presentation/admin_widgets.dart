@@ -250,6 +250,8 @@ String adminFailureText(AppLocalizations l10n, Object failure) =>
         'min-versions-not-set-up' => l10n.adminMinVersionsNotSetUpError,
         'min-versions-unavailable' => l10n.adminMinVersionsUnavailable,
         'min-versions-changed' => l10n.adminMinVersionsChanged,
+        // Tags (#203).
+        'too-many-tags' => l10n.adminTooManyTags(adminTagsPerItemMax),
         _ => l10n.errorAdminAction,
       },
       _ => l10n.errorAdminAction,
@@ -363,7 +365,7 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// Active, Archived, or Suspended (ADMIN-2).
+/// Active, Archived, Read-only, or Suspended (ADMIN-2).
 class TeamStatusChip extends StatelessWidget {
   const new({required this.status, super.key});
 
@@ -377,6 +379,8 @@ class TeamStatusChip extends StatelessWidget {
       label: teamStatusLabel(l10n, status),
       color: switch (status) {
         TeamStatus.active => AppColors.of(context).going,
+        // The panel's Archive (#203): gone for its people until restored.
+        TeamStatus.hidden => AppColors.of(context).maybe,
         TeamStatus.archived => scheme.outline,
         TeamStatus.suspended => scheme.error,
       },
@@ -384,9 +388,14 @@ class TeamStatusChip extends StatelessWidget {
   }
 }
 
+/// A status's name in the panel (ADMIN-2). The panel's own Archive (#203)
+/// is "Archived"; the owner's archive (TEAM-9), which only makes a team
+/// read-only, is "Read-only" here, though its people's apps call it
+/// archived.
 String teamStatusLabel(AppLocalizations l10n, TeamStatus s) => switch (s) {
   TeamStatus.active => l10n.adminStatusActive,
-  TeamStatus.archived => l10n.adminStatusArchived,
+  TeamStatus.hidden => l10n.adminStatusArchived,
+  TeamStatus.archived => l10n.adminStatusReadOnly,
   TeamStatus.suspended => l10n.adminStatusSuspended,
 };
 

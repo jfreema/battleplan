@@ -22,7 +22,8 @@ import {
 import { eraseMessage } from '../chat/service.js';
 import { deleteDocumentOf } from '../documents/service.js';
 import { resendApiKey } from '../email/service.js';
-import { alertTeamDeleted } from './alerts.js';
+import { alertTeamDeleted, alertTeamsDeleted } from './alerts.js';
+import { editTags, listTags } from './tags.js';
 import { SaveDueTagsInput, saveDueTags } from './due_tags.js';
 import { minVersionsView, setMinVersions } from './min_versions_service.js';
 import {
@@ -48,6 +49,7 @@ import {
   deleteGroupNamed,
   removeFromTeam,
   setGroupArchived,
+  setGroupHidden,
   setGroupSuspended,
   setMemberRole,
   setPlan,
@@ -55,23 +57,28 @@ import {
   updateGroupProfile,
 } from '../teams/service.js';
 import {
+  AlertTeamsDeletedInput,
   ArchiveInput,
   CreateUserInput,
   DeleteGroupInput,
+  EditTagsInput,
   GroupInput,
   ListAuditInput,
   ListReportsInput,
   ListTeamsInput,
   ListUsersInput,
+  OwnerEmailsInput,
   type ReportAction,
   resolutionFor,
   ResolveReportInput,
   SetDisabledInput,
+  SetHiddenInput,
   SetMinVersionsInput,
   SetPlanInput,
   SetSpecialSchemeInput,
   SetSuperAdminInput,
   SetSuspendedInput,
+  TagKindInput,
   plain,
   UidInput,
   UpdateConfigInput,
@@ -88,6 +95,7 @@ import {
   listSpecialTeams,
   listTeams,
   listUsers,
+  ownerEmails,
   requireCurrentSuperAdmin,
   updateConfig,
   withSuperAdminLock,
@@ -208,6 +216,33 @@ async function adminArchiveGroup(actor: string, data: unknown) {
     before,
     after: { archived: input.archived },
   });
+  return { ok: true };
+}
+
+/**
+ * Archives a team from the Super Admin Panel, or restores it (#203,
+ * ADMIN-17): archived, it's hidden from everyone on it and closed to them,
+ * as if deleted, while nothing in it changes, so a super admin can restore
+ * it if anyone asks for it back. Not the owner's read-only archive above,
+ * which the panel calls Read-only. Audited with whether it was archived
+ * before and after; archiving one that's archived, or restoring one that
+ * isn't, writes nothing.
+ */
+async function adminSetGroupHidden(actor: string, data: unknown) {
+  const input = parse(SetHiddenInput, data);
+  await requireTeam(input.groupId);
+  const before = await setGroupHidden(input.groupId, input.hidden, actor);
+  if (before.hidden !== input.hidden) {
+    await audit({
+      actorId: actor,
+      action: input.hidden ? 'hideGroup' : 'unhideGroup',
+      groupId: input.groupId,
+      targetType: 'group',
+      targetId: input.groupId,
+      before,
+      after: { hidden: input.hidden },
+    });
+  }
   return { ok: true };
 }
 
@@ -333,11 +368,82 @@ async function adminDeleteGroup(actor: string, data: unknown) {
       before,
     });
   });
-  // ADMIN-9: super admins hear about every deleted team.
-  if (deleted.before) {
+  // ADMIN-9: super admins hear about every deleted team, in one email for a
+  // delete of several (#203), which passes alert: false for each.
+  if (deleted.before && input.alert) {
     await alertTeamDeleted({ groupId: input.groupId, ...deleted.before, actorUid: actor, bySuperAdmin: true });
   }
   return { ok: true };
+}
+
+/**
+ * The one email for teams deleted together from the panel's list (#203,
+ * ADMIN-9), sent after the last of them. Each team's name and member count
+ * come from its deleteGroup entry in the audit log, by this super admin;
+ * a team that still exists, or has no such entry, is left out. Returns how
+ * many it named.
+ */
+async function adminAlertTeamsDeleted(actor: string, data: unknown) {
+  const { groupIds } = parse(AlertTeamsDeletedInput, data);
+  const teams: { name: string; memberCount: number }[] = [];
+  for (const groupId of new Set(groupIds)) {
+    const [group, entries] = await Promise.all([
+      db().collection(Collections.groups).doc(groupId).get(),
+      db()
+        .collection(Collections.auditLogs)
+        .where('groupId', '==', groupId)
+        .orderBy('createdAt', 'desc')
+        .limit(5)
+        .get(),
+    ]);
+    if (group.exists) continue;
+    const entry = entries.docs.find((d) => d.get('action') === 'deleteGroup' && d.get('actorId') === actor);
+    if (!entry) continue;
+    const before = (entry.get('before') ?? {}) as { name?: unknown; memberCount?: unknown };
+    teams.push({
+      name: typeof before.name === 'string' ? before.name : 'A team',
+      memberCount: typeof before.memberCount === 'number' ? before.memberCount : 0,
+    });
+  }
+  await alertTeamsDeleted({ teams, actorUid: actor });
+  return { count: teams.length };
+}
+
+/**
+ * The owner of each of [groupIds], with their email (#203): the profile's,
+ * else the sign-in's, else null. For Copy owners' emails on the list.
+ */
+async function adminOwnerEmails(actor: string, data: unknown) {
+  return { rows: await ownerEmails(parse(OwnerEmailsInput, data).groupIds) };
+}
+
+// ---- Tags (#203, ADMIN-18) ----------------------------------------------------
+
+/** Every tag on teams, or on people, with how many have it, A to Z. */
+async function adminListTags(actor: string, data: unknown) {
+  return { rows: await listTags(parse(TagKindInput, data).kind) };
+}
+
+/**
+ * Puts tags on and takes them off up to 100 teams or people at once (#203).
+ * Each one whose tags changed gets an audit entry with them before and
+ * after; nothing changed writes nothing. Returns how many changed.
+ */
+async function adminEditTags(actor: string, data: unknown) {
+  const input = parse(EditTagsInput, data);
+  const changed = await editTags(input.kind, input.ids, input.add, input.remove, actor);
+  for (const c of changed) {
+    await audit({
+      actorId: actor,
+      action: 'setTags',
+      groupId: input.kind === 'team' ? c.id : undefined,
+      targetType: input.kind === 'team' ? 'group' : 'user',
+      targetId: c.id,
+      before: { tags: c.before },
+      after: { tags: c.after },
+    });
+  }
+  return { changed: changed.length };
 }
 
 // ---- Audit log (ADMIN-6) -----------------------------------------------------
@@ -736,12 +842,17 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   openGroup: adminOpenGroup,
   setGroupSuspended: adminSetGroupSuspended,
   archiveGroup: adminArchiveGroup,
+  setGroupHidden: adminSetGroupHidden,
   updateGroup: adminUpdateGroup,
   setSpecialScheme: adminSetSpecialScheme,
   setPlan: adminSetPlan,
   listSpecialTeams: adminListSpecialTeams,
   updatePlayer: adminUpdatePlayer,
   deleteGroup: adminDeleteGroup,
+  alertTeamsDeleted: adminAlertTeamsDeleted,
+  ownerEmails: adminOwnerEmails,
+  listTags: adminListTags,
+  editTags: adminEditTags,
   setGroupQuota: adminSetGroupQuota,
   listAudit: adminListAudit,
   listUsers: adminListUsers,

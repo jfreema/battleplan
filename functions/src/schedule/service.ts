@@ -21,6 +21,7 @@ import { restoreWrite } from '../backups/mark.js';
 import { deleteEventAssignments } from './assignments.js';
 import { placeWithNote, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
+import { isHidden } from '../teams/status.js';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -914,6 +915,8 @@ export async function alertCoachesOfNotGoing(
       db().collection(Collections.rsvpNotes).doc(rsvpDocId).get(),
     ]);
     if (!event.exists || !group.exists || event.get('groupId') !== groupId) return null;
+    // A team a super admin archived (#203) tells nobody anything.
+    if (isHidden(group.data())) return null;
     // A restore under way writes answers as they were (#162): old news.
     if (restoreWrite(undefined, group.data()) || restoreWrite(undefined, event.data())) return null;
     // A member's own answer is a coach's, where the team asks them (#199).
@@ -1014,6 +1017,8 @@ export async function alertCoachesOfNote(
       db().collection(Collections.groups).doc(groupId).get(),
     ]);
     if (!alerted.exists || !event.exists || !group.exists || event.get('groupId') !== groupId) return null;
+    // A team a super admin archived (#203) tells nobody anything.
+    if (isHidden(group.data())) return null;
     const view = eventView(event.data()!);
     if (view.canceled || (view.allDay ? startedBefore(view, notedMs) : view.startMs <= notedMs)) return null;
     const members = await db()

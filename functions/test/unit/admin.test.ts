@@ -5,20 +5,24 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_PAGE_MAX,
+  AlertTeamsDeletedInput,
   BANNER_TEXT_MAX,
   configFields,
   CreateUserInput,
   DeleteGroupInput,
+  EditTagsInput,
   iso,
   ListAuditInput,
   ListReportsInput,
   ListTeamsInput,
   ListUsersInput,
+  OwnerEmailsInput,
   plain,
   prefixEnd,
   REPORT_NOTE_MAX,
   resolutionFor,
   ResolveReportInput,
+  SetHiddenInput,
   SetPlanInput,
   SetSpecialSchemeInput,
   SetSuspendedInput,
@@ -40,7 +44,7 @@ import {
   type TeamRow,
   type UserRow,
 } from '../../src/admin/service.js';
-import { accountSetupEmail, passwordResetEmail } from '../../src/email/templates.js';
+import { accountSetupEmail, passwordResetEmail, teamsDeletedEmail } from '../../src/email/templates.js';
 import {
   Limits,
   PESTER_DAYS,
@@ -50,6 +54,8 @@ import {
   teamSchemeValues,
 } from '../../src/shared/constants.js';
 import { hasPremium, pesterOf, planOf, specialSchemeOf } from '../../src/teams/service.js';
+import { closedToMembers, hiddenMarkOf, isHidden } from '../../src/teams/status.js';
+import { mergeTags, normalizeTag, tagKey, tagsIn } from '../../src/admin/tags.js';
 
 const ok = (schema: { safeParse: (d: unknown) => { success: boolean } }, data: unknown) => schema.safeParse(data).success;
 
@@ -137,6 +143,92 @@ describe('team inputs (ADMIN-3)', () => {
     expect(teamStatus({ archivedAt: at })).toBe('archived');
     expect(teamStatus({ suspendedAt: at })).toBe('suspended');
     expect(teamStatus({ archivedAt: at, suspendedAt: at })).toBe('suspended');
+    // Archived from the panel (#203) wins over both.
+    expect(teamStatus({ hiddenAt: at })).toBe('hidden');
+    expect(teamStatus({ archivedAt: at, suspendedAt: at, hiddenAt: at })).toBe('hidden');
+    expect(teamStatus({ hiddenAt: null })).toBe('active');
+  });
+});
+
+describe('archiving a team from the panel, and tags (#203)', () => {
+  const at = Timestamp.now();
+
+  it('takes archive and restore, and only a team id', () => {
+    expect(SetHiddenInput.parse({ groupId: 'g1', hidden: true })).toEqual({ groupId: 'g1', hidden: true });
+    expect(ok(SetHiddenInput, { groupId: 'g1' })).toBe(false);
+    expect(ok(SetHiddenInput, { groupId: 'a/b', hidden: true })).toBe(false);
+    expect(ok(ListTeamsInput, { status: 'hidden' })).toBe(true);
+    expect(ok(ListTeamsInput, { sort: 'tags' })).toBe(true);
+    expect(ok(ListUsersInput, { sort: 'tags' })).toBe(true);
+  });
+
+  it('closes a hidden team to its people as a suspended one, and marks its memberships', () => {
+    expect(isHidden({ hiddenAt: at })).toBe(true);
+    expect(isHidden({ hiddenAt: null })).toBe(false);
+    expect(isHidden(undefined)).toBe(false);
+    expect(closedToMembers({ hiddenAt: at })).toBe(true);
+    expect(closedToMembers({ suspendedAt: at })).toBe(true);
+    // Read-only isn't closed: its people still read it.
+    const readOnly: Record<string, unknown> = { archivedAt: at };
+    expect(closedToMembers(readOnly)).toBe(false);
+    expect(hiddenMarkOf({ hiddenAt: at })).toEqual({ teamHidden: true });
+    expect(hiddenMarkOf({})).toEqual({});
+  });
+
+  it('keeps a tag as typed, its runs of spaces made one, and refuses what it cannot keep', () => {
+    expect(normalizeTag('  Test   team ')).toBe('Test team');
+    expect(normalizeTag('   ')).toBeNull();
+    expect(normalizeTag('x'.repeat(Limits.adminTagLengthMax))).toBe('x'.repeat(Limits.adminTagLengthMax));
+    expect(normalizeTag('x'.repeat(Limits.adminTagLengthMax + 1))).toBeNull();
+    expect(normalizeTag('tab\u0007bell')).toBeNull();
+    expect(tagKey('School')).toBe('school');
+    expect(EditTagsInput.parse({ kind: 'team', ids: ['g1'], add: [' school '] })).toEqual({
+      kind: 'team',
+      ids: ['g1'],
+      add: ['school'],
+      remove: [],
+    });
+    expect(ok(EditTagsInput, { kind: 'team', ids: ['g1'] })).toBe(false);
+    expect(ok(EditTagsInput, { kind: 'team', ids: ['g1'], add: ['  '] })).toBe(false);
+    expect(ok(EditTagsInput, { kind: 'group', ids: ['g1'], add: ['a'] })).toBe(false);
+    expect(ok(EditTagsInput, { kind: 'user', ids: [], add: ['a'] })).toBe(false);
+    expect(ok(EditTagsInput, { kind: 'user', ids: Array.from({ length: 101 }, (_, i) => `u${i}`), add: ['a'] })).toBe(false);
+    expect(ok(ListTeamsInput, { tag: 'school' })).toBe(true);
+    expect(ok(ListTeamsInput, { tag: '' })).toBe(false);
+    expect(ok(AlertTeamsDeletedInput, { groupIds: ['g1', 'g2'] })).toBe(true);
+    expect(ok(AlertTeamsDeletedInput, { groupIds: [] })).toBe(false);
+    expect(ok(OwnerEmailsInput, { groupIds: ['g1'] })).toBe(true);
+    // A delete emails unless told not to.
+    expect(DeleteGroupInput.parse({ groupId: 'g1', confirmName: 'x' }).alert).toBe(true);
+    expect(DeleteGroupInput.parse({ groupId: 'g1', confirmName: 'x', alert: false }).alert).toBe(false);
+  });
+
+  it('merges tags case aside, A to Z, keeping the spelling already there, up to the most', () => {
+    expect(mergeTags(['test'], ['School', 'TEST'], [])).toEqual(['School', 'test']);
+    expect(mergeTags(['School', 'test'], [], ['school'])).toEqual(['test']);
+    // Taken off, then put on: the one asked for last wins.
+    expect(mergeTags([], ['a'], ['a'])).toEqual(['a']);
+    const ten = Array.from({ length: Limits.adminTagsPerItemMax }, (_, i) => `t${i}`);
+    expect(mergeTags(ten, ['t0'], [])).toHaveLength(Limits.adminTagsPerItemMax);
+    expect(() => mergeTags(ten, ['one more'], [])).toThrow(/too-many-tags/);
+    expect(tagsIn({ tags: ['a', 3, '', 'b'] })).toEqual(['a', 'b']);
+    expect(tagsIn(undefined)).toEqual([]);
+  });
+
+  it('emails once for teams deleted together, naming each (ADMIN-9)', () => {
+    const email = teamsDeletedEmail(
+      'sa@example.com',
+      { teams: [{ name: 'Thunder', memberCount: 12 }, { name: '<Hail>', memberCount: 1 }], actorName: 'Jo' },
+      'https://example.com/admin/audit',
+    );
+    expect(email.subject).toBe('Teams deleted: 2 teams');
+    expect(email.text).toContain('Jo, a super admin, deleted 2 teams at once.');
+    expect(email.text).toContain('Thunder (12 members)');
+    expect(email.text).toContain('<Hail> (1 member)');
+    expect(email.html).toContain('&lt;Hail&gt;');
+    expect(teamsDeletedEmail('sa@example.com', { teams: [{ name: 'A', memberCount: 0 }], actorName: 'Jo' }, 'u').subject).toBe(
+      'Team deleted: 1 team',
+    );
   });
 });
 
@@ -490,6 +582,7 @@ describe('sorting the users list (ADMIN-4)', () => {
     createdAt: null,
     lastActiveAt: null,
     app: null,
+    tags: [],
     ...extra,
   });
   const ids = (rows: UserRow[]) => rows.map((r) => r.uid);
@@ -529,6 +622,12 @@ describe('sorting the users list (ADMIN-4)', () => {
     expect(appSortKey(app('ios', '1.5'))).toBe(appSortKey(app('ios', '1.5.0')));
     expect(appSortKey(app('ios', '1.5.0'))! < appSortKey(app('ios', '1.5.0', '1'))!).toBe(true);
     expect(appSortKey(null)).toBeNull();
+  });
+
+  it('sorts by tags A to Z, case aside, with untagged people last either way (#203)', () => {
+    const rows = [row('none'), row('zed', { tags: ['test'] }), row('amy', { tags: ['School', 'test'] }), row('bo', { tags: ['beta'] })];
+    expect(ids(sortUserRows(rows, 'tags', 'asc'))).toEqual(['bo', 'amy', 'zed', 'none']);
+    expect(ids(sortUserRows(rows, 'tags', 'desc'))).toEqual(['zed', 'amy', 'bo', 'none']);
   });
 });
 
@@ -612,6 +711,7 @@ describe('sorting the teams and the audit log (ADMIN-2, ADMIN-6)', () => {
     status: 'active',
     createdAt: null,
     plan: 'free',
+    tags: [],
     ...extra,
   });
   const entry = (id: string, extra: Partial<AuditRow> = {}): AuditRow => ({
@@ -633,6 +733,15 @@ describe('sorting the teams and the audit log (ADMIN-2, ADMIN-6)', () => {
     expect(sortTeamRows(teams, 'members', 'desc').map((t) => t.id)).toEqual(['b', 'a', 'c']);
     const statuses = [team('s', { status: 'suspended' }), team('r', { status: 'archived' }), team('q')];
     expect(sortTeamRows(statuses, 'status', 'asc').map((t) => t.id)).toEqual(['q', 'r', 's']);
+    // Archived from the panel (#203) comes after Active, as the filter lists it.
+    const withHidden = [...statuses, team('h', { status: 'hidden' })];
+    expect(sortTeamRows(withHidden, 'status', 'asc').map((t) => t.id)).toEqual(['q', 'h', 'r', 's']);
+  });
+
+  it('sorts by tags A to Z, with untagged teams last either way (#203)', () => {
+    const teams = [team('none'), team('t', { tags: ['test'] }), team('s', { tags: ['school'] }), team('st', { tags: ['School', 'Test'] })];
+    expect(sortTeamRows(teams, 'tags', 'asc').map((t) => t.id)).toEqual(['s', 'st', 't', 'none']);
+    expect(sortTeamRows(teams, 'tags', 'desc').map((t) => t.id)).toEqual(['t', 'st', 's', 'none']);
   });
 
   it('sorts Who by name, else uid, and ties newest first', () => {

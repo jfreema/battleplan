@@ -380,6 +380,8 @@ export async function deleteAccount(uid: string, newOwners: Record<string, strin
     .bucket()
     .deleteFiles({ prefix: `users/${uid}/` })
     .catch((e) => logger.warn('Avatar cleanup failed', { uid, error: String(e) }));
+  // A super admin's tags on them (#203), kept apart from the profile.
+  await db().collection(Collections.userTags).doc(uid).delete();
   await db().collection(Collections.users).doc(uid).delete();
   await auth()
     .deleteUser(uid)

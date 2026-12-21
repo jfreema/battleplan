@@ -82,6 +82,13 @@ abstract class Membership with _$Membership {
     /// person, and when it last had a message, which orders Messages.
     String? otherUid,
     DateTime? lastMessageAt,
+
+    /// The team was archived from the Super Admin Panel (#203, ADMIN-17):
+    /// it's gone for everyone on it, as if deleted, until a super admin
+    /// restores it, and the rules refuse them the team itself. Only the
+    /// server writes it, on every membership while the team is archived,
+    /// so the app leaves the team out (`myMemberships`) without reading it.
+    @Default(false) bool teamHidden,
   }) = _Membership;
 
   const new _();

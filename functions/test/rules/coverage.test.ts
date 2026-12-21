@@ -69,6 +69,9 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   ['config', 'app', 'allowUserGroupCreation', 'true'],
   ['invites', 'K7XPM2QR', 'groupId', 'teamA'],
   ['rateLimits', 'alice_x', 'key', 'alice'],
+  // A super admin's tags (#203): the server's alone.
+  ['teamTags', 'teamA', 'updatedBy', 'root'],
+  ['userTags', 'alice', 'updatedBy', 'root'],
 ];
 
 /** The team-owned collections a member reads. */
@@ -177,6 +180,8 @@ async function seed(group: object = {}) {
     await db.doc('config/app').set({ allowUserGroupCreation: true });
     await db.doc('invites/K7XPM2QR').set({ groupId: 'teamA', type: 'link' });
     await db.doc('rateLimits/alice_x').set({ key: 'alice', count: 1 });
+    await db.doc('teamTags/teamA').set({ tags: ['test'], keys: ['test'], updatedBy: 'root' });
+    await db.doc('userTags/alice').set({ tags: ['test'], keys: ['test'], updatedBy: 'root' });
   });
   await env.withSecurityRulesDisabled(async (ctx) => {
     for (const path of [...FILES, 'users/alice/avatar/a.jpg', LEDGER_FILE]) {
@@ -242,8 +247,13 @@ describe('signed-out visitors', () => {
   });
 });
 
-describe('a suspended team (ADMIN-3)', () => {
-  beforeEach(() => setTeam({ suspendedAt: ts('2026-10-01T00:00:00Z') }));
+// A suspended team (ADMIN-3), and one a super admin archived from the
+// panel (#203, ADMIN-17), which hides it: either is closed to everyone on it.
+describe.each([
+  ['a suspended team (ADMIN-3)', 'suspendedAt'],
+  ['a team archived from the Super Admin Panel (#203)', 'hiddenAt'],
+])('%s', (_, field) => {
+  beforeEach(() => setTeam({ [field]: ts('2026-10-01T00:00:00Z') }));
 
   it("closes every team collection to its members, owner and guardians included", async () => {
     for (const uid of ['alice', 'carol', 'bob', 'dan']) {
@@ -319,10 +329,23 @@ describe('a suspended team (ADMIN-3)', () => {
     await assertSucceeds(env.authenticatedContext('root', { superAdmin: true }).storage().ref(FILES[2]).getMetadata());
   });
 
-  it('opens again when unsuspended', async () => {
-    await setTeam({ suspendedAt: null });
+  it('opens again when unsuspended, or restored', async () => {
+    await setTeam({ [field]: null });
     await assertSucceeds(read('bob', FILES[2]));
     await assertSucceeds(put('bob', 'groups/teamA/messages/m2/0.jpg'));
+  });
+});
+
+describe("a super admin's tags (#203)", () => {
+  it('are read and written by nobody but the server, super admins and the people they are on included', async () => {
+    const root = env.authenticatedContext('root', { superAdmin: true }).firestore();
+    for (const db of [root, as('alice')]) {
+      await assertFails(db.doc('teamTags/teamA').get());
+      await assertFails(db.collection('teamTags').where('keys', 'array-contains', 'test').limit(10).get());
+      await assertFails(db.doc('userTags/alice').get());
+      await assertFails(db.doc('teamTags/teamA').set({ tags: ['mine'], keys: ['mine'] }));
+      await assertFails(db.doc('userTags/alice').delete());
+    }
   });
 });
 

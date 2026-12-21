@@ -150,6 +150,20 @@ describe('team isolation', () => {
     );
     await assertFails(as('bob').doc('messages/m1').get());
   });
+
+  it("blocks members of a team archived from the Super Admin Panel, who can't take its mark off (#203)", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('groups/teamA').update({ hiddenAt: ts('2026-05-01T00:00:00Z'), hiddenBy: 'root' });
+      await ctx.firestore().doc('groupMembers/teamA_bob').update({ teamHidden: true });
+    });
+    await assertFails(as('bob').doc('messages/m1').get());
+    await assertFails(as('alice').doc('groups/teamA').get());
+    await assertSucceeds(as('bob').doc('groupMembers/teamA_bob').get());
+    await assertFails(as('bob').doc('groupMembers/teamA_bob').update({ teamHidden: false }));
+    await assertFails(as('bob').doc('groupMembers/teamA_bob').update({ teamHidden: firebase.firestore.FieldValue.delete() }));
+    // Nor can its admins put the team back, before or after.
+    await assertFails(as('alice').doc('groups/teamA').update({ hiddenAt: null }));
+  });
 });
 
 describe('message rate limit and create rule', () => {

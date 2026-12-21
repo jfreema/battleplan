@@ -13,6 +13,7 @@ import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/play_test.dart';
+import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/admin/presentation/teams_screen.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -22,8 +23,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// ADMIN-4 at `/admin/users`: everyone, searchable by name or email,
 /// filtered by Added, Active, Disabled, Super admin, or the app they opened
-/// last (iOS, Android, Web, #169), and sorted by any column either way
-/// (owner's request 2026-11-14), with Create user. A table on wide screens,
+/// last (iOS, Android, Web, #169), and by tag (#203), and sorted by any
+/// column either way (owner's request 2026-11-14), tags included, with
+/// Create user. A table on wide screens,
 /// whose column headers sort it, its last column the app they opened last;
 /// a list on phones, with a Sort by menu.
 class AdminUsersScreen extends ConsumerStatefulWidget {
@@ -127,6 +129,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ),
           ],
         ),
+        AdminTagFilter(
+          kind: AdminTagKind.user,
+          value: _query.tag,
+          onChanged: (tag) =>
+              setState(() => _query = _query.copyWith(tag: tag)),
+        ),
         if (!wide)
           AdminSortMenu<AdminUserSort>(
             value: _query.sort,
@@ -206,6 +214,7 @@ String _sortLabel(AppLocalizations l10n, AdminUserSort s) => switch (s) {
   AdminUserSort.joined => l10n.adminColJoined,
   AdminUserSort.lastActive => l10n.adminColLastActive,
   AdminUserSort.app => l10n.adminColApp,
+  AdminUserSort.tags => l10n.adminTags,
 };
 
 String _filterLabel(AppLocalizations l10n, AdminUserFilter? f) => switch (f) {
@@ -296,6 +305,12 @@ class _UsersTable extends StatelessWidget {
                   ),
                 ),
                 DataCell(Text(appSeenLabel(l10n, u.app))),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    child: AdminTagChips(tags: u.tags),
+                  ),
+                ),
               ],
             ),
         ],
@@ -335,6 +350,10 @@ class _UserTile extends StatelessWidget {
         children: [
           Text(user.email ?? ''),
           if (user.app case final app?) Text(appSeenLabel(l10n, app)),
+          if (user.tags.isNotEmpty) ...[
+            const SizedBox(height: Space.xs),
+            AdminTagChips(tags: user.tags),
+          ],
         ],
       ),
       trailing: UserStatusChip(status: user.status),

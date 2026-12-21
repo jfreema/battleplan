@@ -102,6 +102,34 @@ void main() {
       expect(old.playerCount, 0);
     });
 
+    test('reads when a super admin archived the team from the panel, and the '
+        "membership's mark of it (#203)", () {
+      final when = DateTime.utc(2026, 12, 20, 15);
+      final g = groupFromFirestore('x', {'hiddenAt': Timestamp.fromDate(when)});
+      expect(g.isHidden, isTrue);
+      expect(g.hiddenAt!.isAtSameMomentAs(when), isTrue);
+      expect(
+        groupFromFirestore('y', const {'hiddenAt': null}).isHidden,
+        isFalse,
+      );
+      expect(groupFromFirestore('z', const {}).isHidden, isFalse);
+      expect(
+        membershipFromFirestore(const {
+          'groupId': 'x',
+          'uid': 'alex',
+          'teamHidden': true,
+        }).teamHidden,
+        isTrue,
+      );
+      // Restored (false), and from before #203 (none).
+      for (final d in [
+        const {'groupId': 'x', 'uid': 'alex', 'teamHidden': false},
+        const {'groupId': 'x', 'uid': 'alex'},
+      ]) {
+        expect(membershipFromFirestore(d).teamHidden, isFalse);
+      }
+    });
+
     test('reads a retired team color as its replacement (TEAM-5)', () {
       // Royal blue reads as Blue, Violet as Purple, as the team color and
       // as the chat look's message color; the stored value stays.

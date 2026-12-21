@@ -24,6 +24,7 @@ import {
 } from './roster.js';
 import { memberSnapshotOf, newMemberLevelOf } from '../teams/service.js';
 import { removePlayerPollVotes } from '../polls/service.js';
+import { hiddenMarkOf } from '../teams/status.js';
 
 /** A player's details (PLAYER-12): same ID as the player. */
 const detailsRef = (playerId: string) => db().collection(Collections.playerDetails).doc(playerId);
@@ -384,6 +385,8 @@ export async function linkGuardian(
         addedBy,
         pending: user.provisioned === true,
         linksUpdatedAt: now,
+        // Someone a super admin links on an archived team (#203) doesn't see it either.
+        ...hiddenMarkOf(team.data()),
       });
     }
     return {

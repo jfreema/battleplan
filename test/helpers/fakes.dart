@@ -4128,10 +4128,14 @@ class FakeAdminRepository implements AdminRepository {
     teamQueries.add(query);
     final q = query.query.trim().toLowerCase();
     final scan = teamScan;
+    final tag = query.tag?.toLowerCase();
     final matching = [
       for (final t in teams)
         if (t.name.toLowerCase().startsWith(q) &&
-            (scan != null || query.status == null || t.status == query.status))
+            (scan != null ||
+                query.status == null ||
+                t.status == query.status) &&
+            (tag == null || t.tags.any((x) => x.toLowerCase() == tag)))
           t,
     ];
     // Sorted as adminListTeams sorts: missing values last, ties by name.
@@ -4145,6 +4149,9 @@ class FakeAdminRepository implements AdminRepository {
       AdminTeamSort.storage => t.storageBytes,
       AdminTeamSort.status => t.status.index,
       AdminTeamSort.created => t.createdAt?.millisecondsSinceEpoch,
+      // Untagged last, as the server sorts them (#203).
+      AdminTeamSort.tags =>
+        t.tags.isEmpty ? null : t.tags.map((x) => x.toLowerCase()).join(','),
     };
     matching.sort(
       (a, b) => _byKey(key(a), key(b), ascending: query.ascending) != 0
@@ -4187,6 +4194,141 @@ class FakeAdminRepository implements AdminRepository {
   @override
   Future<void> setGroupArchived(GroupId id, {required bool archived}) =>
       _act('archive ${id.value} $archived');
+
+  /// Archives a team from the panel or restores it (#203), as
+  /// `hide t1 true`: its row's status follows, and so does the team in
+  /// [groups] when a scene has one.
+  @override
+  Future<void> setGroupHidden(GroupId id, {required bool hidden}) async {
+    await _act('hide ${id.value} $hidden');
+    for (var i = 0; i < teams.length; i++) {
+      if (teams[i].id != id) continue;
+      teams[i] = teams[i].copyWith(
+        status: hidden
+            ? TeamStatus.hidden
+            : teams[i].status == TeamStatus.hidden
+            ? TeamStatus.active
+            : teams[i].status,
+      );
+    }
+    final g = groups?.groups[id.value];
+    if (g != null) {
+      groups!.setGroup(
+        g.copyWith(hiddenAt: hidden ? DateTime(2026, 12, 20, 10) : null),
+      );
+    }
+  }
+
+  /// Each team's owner's email for Copy owners' emails (#203), by team id;
+  /// a team that isn't here has its detail's, else none.
+  final Map<String, String?> ownerEmailOf = {};
+
+  @override
+  Future<List<AdminOwnerEmail>> ownerEmails(List<GroupId> ids) async {
+    await _act('ownerEmails ${ids.map((i) => i.value).join(',')}');
+    return [
+      for (final id in ids)
+        AdminOwnerEmail(
+          groupId: id,
+          name: teams.where((t) => t.id == id).firstOrNull?.name ?? id.value,
+          ownerName:
+              teams.where((t) => t.id == id).firstOrNull?.ownerName ?? '',
+          email: ownerEmailOf.containsKey(id.value)
+              ? ownerEmailOf[id.value]
+              : teamDetails[id.value]?.ownerEmail,
+        ),
+    ];
+  }
+
+  /// Every tag on [teams] or [users] (#203), A to Z, with how many have it.
+  @override
+  Future<List<AdminTag>> tags(AdminTagKind kind) async {
+    _read();
+    final rows = kind == AdminTagKind.team
+        ? [for (final t in teams) t.tags]
+        : [for (final u in users) u.tags];
+    final counts = <String, AdminTag>{};
+    for (final tags in rows) {
+      for (final tag in tags) {
+        final k = tag.toLowerCase();
+        counts[k] = AdminTag(
+          tag: counts[k]?.tag ?? tag,
+          count: (counts[k]?.count ?? 0) + 1,
+        );
+      }
+    }
+    return [for (final k in counts.keys.toList()..sort()) counts[k]!];
+  }
+
+  /// Puts tags on and takes them off rows of [teams] or [users] (#203),
+  /// and their details, as `tags team t1,t2 +school -test`, case aside as
+  /// the server does. Returns how many changed.
+  @override
+  Future<int> editTags(
+    AdminTagKind kind,
+    List<String> ids, {
+    List<String> add = const [],
+    List<String> remove = const [],
+  }) async {
+    await _act(
+      [
+        'tags ${kind.name} ${ids.join(',')}',
+        for (final a in add) '+$a',
+        for (final r in remove) '-$r',
+      ].join(' '),
+    );
+    List<String> merged(List<String> current) {
+      final out = <String, String>{for (final t in current) t.toLowerCase(): t};
+      for (final r in remove) {
+        out.remove(r.toLowerCase());
+      }
+      for (final a in add) {
+        out.putIfAbsent(a.toLowerCase(), () => a);
+      }
+      if (out.length > adminTagsPerItemMax) {
+        throw const ActionRefused('too-many-tags');
+      }
+      return [for (final k in out.keys.toList()..sort()) out[k]!];
+    }
+
+    var changed = 0;
+    if (kind == AdminTagKind.team) {
+      for (var i = 0; i < teams.length; i++) {
+        if (!ids.contains(teams[i].id.value)) continue;
+        final after = merged(teams[i].tags);
+        if (after.join('\n') != teams[i].tags.join('\n')) changed++;
+        teams[i] = teams[i].copyWith(tags: after);
+      }
+      for (final id in ids) {
+        final d = teamDetails[id];
+        if (d == null) continue;
+        final after = merged(d.tags);
+        if (!teams.any((t) => t.id.value == id) &&
+            after.join('\n') != d.tags.join('\n')) {
+          changed++;
+        }
+        teamDetails[id] = d.copyWith(tags: after);
+      }
+    } else {
+      for (var i = 0; i < users.length; i++) {
+        if (!ids.contains(users[i].uid.value)) continue;
+        final after = merged(users[i].tags);
+        if (after.join('\n') != users[i].tags.join('\n')) changed++;
+        users[i] = users[i].copyWith(tags: after);
+      }
+      for (final id in ids) {
+        final d = userDetails[id];
+        if (d == null) continue;
+        final after = merged(d.user.tags);
+        if (!users.any((u) => u.uid.value == id) &&
+            after.join('\n') != d.user.tags.join('\n')) {
+          changed++;
+        }
+        userDetails[id] = d.copyWith(user: d.user.copyWith(tags: after));
+      }
+    }
+    return changed;
+  }
 
   /// The teams with a special edition scheme on (#200), as the server
   /// lists them; [setSpecialScheme] keeps it, naming a team from [teams].
@@ -4255,9 +4397,20 @@ class FakeAdminRepository implements AdminRepository {
     );
   }
 
+  /// `delete t1 Thunder`, with ` (no email)` for one of a delete of
+  /// several (#203).
   @override
-  Future<void> deleteGroup(GroupId id, String confirmName) =>
-      _act('delete ${id.value} $confirmName');
+  Future<void> deleteGroup(
+    GroupId id,
+    String confirmName, {
+    bool alert = true,
+  }) => _act('delete ${id.value} $confirmName${alert ? '' : ' (no email)'}');
+
+  /// The one email for a delete of several (#203), as
+  /// `alertDeleted t1,t2`.
+  @override
+  Future<void> alertTeamsDeleted(List<GroupId> ids) =>
+      _act('alertDeleted ${ids.map((i) => i.value).join(',')}');
 
   /// Team edits through `adminUpdateGroup`, as `team t1 name=Storm`.
   @override
@@ -4337,6 +4490,7 @@ class FakeAdminRepository implements AdminRepository {
       AdminUserFilter.android => u.app?.platform == DevicePlatform.android,
       AdminUserFilter.web => u.app?.platform == DevicePlatform.web,
     };
+    final tag = query.tag?.toLowerCase();
     // Sorted as adminListUsers sorts: missing values last, ties by name.
     Comparable<Object>? key(AdminUserRow u) => switch (query.sort) {
       AdminUserSort.name => u.displayName.toLowerCase(),
@@ -4366,6 +4520,9 @@ class FakeAdminRepository implements AdminRepository {
           app.build.padLeft(10, '0'),
         ].join(),
       },
+      // Untagged last, as the server sorts them (#203).
+      AdminUserSort.tags =>
+        u.tags.isEmpty ? null : u.tags.map((x) => x.toLowerCase()).join(','),
     };
     int compare(AdminUserRow a, AdminUserRow b) {
       final byKey = _byKey(key(a), key(b), ascending: query.ascending);
@@ -4379,7 +4536,8 @@ class FakeAdminRepository implements AdminRepository {
         for (final u in users)
           if ((u.displayName.toLowerCase().startsWith(q) ||
                   (u.email ?? '').toLowerCase().startsWith(q)) &&
-              matches(u))
+              matches(u) &&
+              (tag == null || u.tags.any((x) => x.toLowerCase() == tag)))
             u,
       ]..sort(compare),
       after,
