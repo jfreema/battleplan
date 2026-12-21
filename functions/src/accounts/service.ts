@@ -714,19 +714,22 @@ export async function requireAccount(uid: string): Promise<UserRecord> {
 }
 
 /**
- * Where to reach an account by email (TEAM-3, ROADMAP task 621): the email
- * on its profile, which follows a verified change of the sign-in email
- * (AUTH-8), else its sign-in's in Firebase Auth, else null (an account with
- * no email, or one that's gone). An added account not joined yet (AUTH-6)
- * has the address it was added with.
+ * Where to reach an account (TEAM-3, ROADMAP tasks 621 and 622), for its
+ * card: `email`, the one on its profile, which follows a verified change of
+ * the sign-in email (AUTH-8), else its sign-in's in Firebase Auth, else null
+ * (an account with no email, or one that's gone); an added account not
+ * joined yet (AUTH-6) has the address it was added with. `phone`, the
+ * number on its profile (#157, profilePhone), else null.
  */
-export async function accountEmailOf(uid: string): Promise<string | null> {
-  const saved = (await db().collection(Collections.users).doc(uid).get()).get('email');
-  if (typeof saved === 'string' && saved) return saved;
+export async function accountContactOf(uid: string): Promise<{ email: string | null; phone: string | null }> {
+  const profile = await db().collection(Collections.users).doc(uid).get();
+  const phone = profile.exists ? profilePhone(profile.data()!) : null;
+  const saved = profile.get('email');
+  if (typeof saved === 'string' && saved) return { email: saved, phone };
   try {
-    return (await auth().getUser(uid)).email ?? null;
+    return { email: (await auth().getUser(uid)).email ?? null, phone };
   } catch (e) {
-    if (isUserNotFound(e)) return null;
+    if (isUserNotFound(e)) return { email: null, phone };
     throw e;
   }
 }

@@ -1355,16 +1355,21 @@ void main() {
     });
   });
 
-  // TEAM-3, ROADMAP task 621 (the owner, 2026-12-21: "The card for members
-  // and coaches should show their email address"): the email of their
-  // account, which only the team's admins and super admins are given.
-  group("account email on a person's card (TEAM-3)", () {
+  // TEAM-3, ROADMAP tasks 621 and 622 (the owner, 2026-12-21: "The card
+  // for members and coaches should show their email address", "for team
+  // admins and coaches, show phone number on the member and coach cards as
+  // well", and "when a member puts their phone number in their profile it
+  // is assumed that at least coaches and admins can see it"): the number
+  // on their profile and the email of their account, which only the team's
+  // admins and coaches, and super admins, are given.
+  group("profile phone and account email on a person's card (TEAM-3)", () {
     final people = [
       testMembership('y', 'coach', role: MemberRole.owner, name: 'Jordan'),
       testMembership('y', 'maria', name: 'Maria Rodriguez'),
       testMembership('y', 'ann', role: MemberRole.admin, name: 'Ann Admin'),
     ];
     const label = 'Account email · only admins and coaches see this';
+    const phoneLabel = 'Profile phone · only admins and coaches see this';
     FakeMemberRepository withEmails([List<Membership>? who]) =>
         FakeMemberRepository([...(who ?? people)])
           ..accountEmails.addAll({
@@ -1392,7 +1397,7 @@ void main() {
       await openCard(tester, 'Maria Rodriguez');
       expect(cardEmail('maria.r@example.com'), findsOneWidget);
       expect(find.text(label), findsOneWidget);
-      expect(members.accountEmailAsks, ['maria']);
+      expect(members.accountContactAsks, ['maria']);
       await tester.tap(find.byTooltip('Email Maria Rodriguez'));
       await tester.pumpAndSettle();
       expect(links.opened, [
@@ -1446,7 +1451,7 @@ void main() {
       await openCard(tester, 'Ann Admin');
       expect(cardEmail('ann@example.com'), findsNothing);
       expect(find.text(label), findsNothing);
-      expect(members.accountEmailAsks, isEmpty);
+      expect(members.accountContactAsks, isEmpty);
     });
 
     // The owner, 2026-12-21: "for team admins and coaches".
@@ -1473,7 +1478,7 @@ void main() {
       await openCard(tester, 'Ann Admin');
       expect(cardEmail('ann@example.com'), findsOneWidget);
       expect(find.text(label), findsOneWidget);
-      expect(members.accountEmailAsks, ['ann']);
+      expect(members.accountContactAsks, ['ann']);
 
       // A basic group (TEAM-14): nobody coaches it, so Maria is a member.
       final groupMembers = withEmails([
@@ -1492,17 +1497,15 @@ void main() {
       await go(tester, '/g/y/team');
       await openCard(tester, 'Ann Admin');
       expect(cardEmail('ann@example.com'), findsNothing);
-      expect(groupMembers.accountEmailAsks, isEmpty);
+      expect(groupMembers.accountContactAsks, isEmpty);
     });
 
     // The owner, 2026-12-21: "show phone number on the member and coach
     // cards as well with a link that will open it on a phone and get it
     // ready to dial".
-    testWidgets('tapping a shared phone number opens the dialer with it', (
-      tester,
-    ) async {
-      final members = withEmails()
-        ..contacts['y_maria'] = (phone: '(225) 555-0123', email: null);
+    testWidgets("an admin sees a member's profile phone, and tapping it "
+        'dials', (tester) async {
+      final members = withEmails()..accountPhones['maria'] = '(225) 555-0123';
       final links = FakeLinkOpener();
       await pumpApp(
         tester,
@@ -1513,13 +1516,74 @@ void main() {
       );
       await go(tester, '/g/y/team');
       await openCard(tester, 'Maria Rodriguez');
+      expect(find.text(phoneLabel), findsOneWidget);
       await tester.tap(find.text('(225) 555-0123'));
       await tester.pumpAndSettle();
       expect(links.opened, [Uri(scheme: 'tel', path: '2255550123')]);
+      await tester.tap(find.byTooltip('Text Maria Rodriguez'));
+      await tester.pumpAndSettle();
+      expect(links.opened.last, Uri(scheme: 'sms', path: '2255550123'));
     });
 
-    testWidgets('the Contact info dialog says admins and coaches see the '
-        "account's email either way", (tester) async {
+    testWidgets("a member doesn't see a profile phone that isn't shared, "
+        'and does see a shared one, which dials when tapped', (tester) async {
+      final members =
+          withEmails([...people, testMembership('y', 'sam', name: 'Sam')])
+            ..accountPhones['ann'] = '225 555 0100'
+            ..contacts['y_maria'] = (phone: '(225) 555-0123', email: null);
+      final links = FakeLinkOpener();
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(
+          user: const AuthUser(
+            uid: 'sam',
+            email: 'sam@example.com',
+            emailVerified: true,
+          ),
+        ),
+        groups: youth,
+        memberRepo: members,
+        linkOpener: links,
+      );
+      await go(tester, '/g/y/team');
+      await openCard(tester, 'Ann Admin');
+      expect(find.text('225 555 0100'), findsNothing);
+      Navigator.of(tester.element(find.text('Ann Admin').last)).pop();
+      await tester.pumpAndSettle();
+      await openCard(tester, 'Maria Rodriguez');
+      await tester.tap(find.text('(225) 555-0123'));
+      await tester.pumpAndSettle();
+      expect(links.opened, [Uri(scheme: 'tel', path: '2255550123')]);
+      expect(members.accountContactAsks, isEmpty);
+    });
+
+    testWidgets("one phone row when it's the number they share, written "
+        "any way, two when it isn't", (tester) async {
+      final members = withEmails()
+        ..accountPhones.addAll({'maria': '225-555-0123', 'ann': '225 555 0100'})
+        ..contacts['y_maria'] = (phone: '(225) 555-0123', email: null)
+        ..contacts['y_ann'] = (phone: '225 555 0199', email: null);
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: youth,
+        memberRepo: members,
+      );
+      await go(tester, '/g/y/team');
+      await openCard(tester, 'Maria Rodriguez');
+      expect(find.text('(225) 555-0123'), findsOneWidget);
+      expect(find.text('225-555-0123'), findsNothing);
+      expect(find.text(phoneLabel), findsNothing);
+      Navigator.of(tester.element(find.text('(225) 555-0123'))).pop();
+      await tester.pumpAndSettle();
+      await openCard(tester, 'Ann Admin');
+      expect(find.text('225 555 0199'), findsOneWidget);
+      expect(find.text('225 555 0100'), findsOneWidget);
+      expect(find.text(phoneLabel), findsOneWidget);
+    });
+
+    testWidgets('the Contact info row says admins and coaches also see the '
+        "profile's phone and the account's email", (tester) async {
       await pumpApp(
         tester,
         auth: FakeAuthRepository(user: coach),
@@ -1528,10 +1592,11 @@ void main() {
       );
       await go(tester, '/g/y/team');
       await openCard(tester, 'Jordan');
-      await tester.tap(find.text('Share my phone and email'));
-      await tester.pumpAndSettle();
       expect(
-        find.text("Admins and coaches see your account's email either way."),
+        find.text(
+          'Everyone on Lightning U10 sees them on your card. Its admins and '
+          "coaches also see your profile's phone and your account's email.",
+        ),
         findsOneWidget,
       );
     });
@@ -1586,7 +1651,7 @@ void main() {
 
     testWidgets("the card is whole when the server won't say", (tester) async {
       final members = withEmails()
-        ..accountEmailFails = const PermissionDenied('no');
+        ..accountContactFails = const PermissionDenied('no');
       await pumpApp(
         tester,
         auth: FakeAuthRepository(user: coach),

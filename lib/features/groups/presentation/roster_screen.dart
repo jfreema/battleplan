@@ -764,12 +764,13 @@ class MemberCard extends ConsumerWidget {
         ) ??
         true;
     final coach = hasPlayers && member.isCoach;
-    // Who sees a person's account email (TEAM-3, task 621; the owner,
-    // 2026-12-21: "The card for members and coaches should show their
-    // email address", then "for team admins and coaches"): the team's
-    // admins and coaches, and super admins. The server (`memberEmail`)
-    // tells no one else, so nobody else asks.
-    final seesAccountEmail =
+    // Who sees a person's account email and profile phone (TEAM-3, tasks
+    // 621 and 622; the owner, 2026-12-21: "The card for members and
+    // coaches should show their email address", then "for team admins and
+    // coaches, show phone number on the member and coach cards as well"):
+    // the team's admins and coaches, and super admins. The server
+    // (`memberAccountContact`) tells no one else, so nobody else asks.
+    final seesAccountContact =
         viewerIsAdmin || (hasPlayers && (viewer?.isCoach ?? false));
     // A play maker (#63): admins make plays anyway, so only for others.
     final canMakePlays = hasPlayers && !member.isAdmin;
@@ -844,10 +845,10 @@ class MemberCard extends ConsumerWidget {
             _SharedContact(
               member: member,
               isSelf: isSelf,
-              accountEmail: seesAccountEmail
+              account: seesAccountContact
                   ? ref
                         .watch(
-                          memberAccountEmailProvider(
+                          memberAccountContactProvider(
                             member.groupId,
                             member.uid,
                           ),
@@ -1032,18 +1033,19 @@ class MemberCard extends ConsumerWidget {
 /// and stopping. Sharing needs an open team; stopping always works. They
 /// come from their own record, which the rules hide when the roster hides
 /// the person (#45); a membership from before that still carries them.
-/// Under them, for the team's admins and coaches, the email of their
-/// account (TEAM-3, task 621).
+/// For the team's admins and coaches, also the number on their profile
+/// and the email of their account (TEAM-3, tasks 621 and 622).
 class _SharedContact extends ConsumerWidget {
-  const new({required this.member, required this.isSelf, this.accountEmail});
+  const new({required this.member, required this.isSelf, this.account});
 
   final Membership member;
   final bool isSelf;
 
-  /// The email of their account, which only the team's admins and
-  /// coaches and super admins are given (`memberEmail`), or null for
-  /// everyone else, and while it loads.
-  final String? accountEmail;
+  /// The number on their profile and the email of their account, which
+  /// only the team's admins and coaches and super admins are given
+  /// (`memberAccountContact`), or null for everyone else, and while it
+  /// loads.
+  final AccountContact? account;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1060,68 +1062,64 @@ class _SharedContact extends ConsumerWidget {
       }
     }
 
+    // A number with Call and Text. The number itself opens the phone's
+    // dialer with it ready to call, as Call does (task 621; the owner,
+    // 2026-12-21: "show phone number on the member and coach cards as well
+    // with a link that will open it on a phone and get it ready to dial").
+    Widget phoneRow(String phone, String label) => ListTile(
+      leading: const Icon(AppIcons.call),
+      title: Text(phone),
+      subtitle: Text(label),
+      onTap: () => unawaited(launch(Uri(scheme: 'tel', path: dialable(phone)))),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: l10n.callContact(name),
+            icon: const Icon(AppIcons.call),
+            onPressed: () =>
+                unawaited(launch(Uri(scheme: 'tel', path: dialable(phone)))),
+          ),
+          IconButton(
+            tooltip: l10n.textContact(name),
+            icon: const Icon(AppIcons.sms),
+            onPressed: () =>
+                unawaited(launch(Uri(scheme: 'sms', path: dialable(phone)))),
+          ),
+        ],
+      ),
+    );
+
+    Widget emailRow(String email, String label) => ListTile(
+      leading: const Icon(AppIcons.email),
+      title: _EmailText(email),
+      subtitle: Text(label),
+      trailing: IconButton(
+        tooltip: l10n.emailContact(name),
+        icon: const Icon(AppIcons.send),
+        onPressed: () => unawaited(launch(Uri(scheme: 'mailto', path: email))),
+      ),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (contact.phone case final phone?)
-          ListTile(
-            leading: const Icon(AppIcons.call),
-            title: Text(phone),
-            subtitle: Text(l10n.contactPhoneLabel),
-            // The number itself opens the phone's dialer with it ready to
-            // call, as Call does (task 621; the owner, 2026-12-21: "show
-            // phone number on the member and coach cards as well with a
-            // link that will open it on a phone and get it ready to
-            // dial").
-            onTap: () =>
-                unawaited(launch(Uri(scheme: 'tel', path: dialable(phone)))),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: l10n.callContact(name),
-                  icon: const Icon(AppIcons.call),
-                  onPressed: () => unawaited(
-                    launch(Uri(scheme: 'tel', path: dialable(phone))),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.textContact(name),
-                  icon: const Icon(AppIcons.sms),
-                  onPressed: () => unawaited(
-                    launch(Uri(scheme: 'sms', path: dialable(phone))),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          phoneRow(phone, l10n.contactPhoneLabel),
+        // Their profile's number, for admins and coaches (task 622), left
+        // out when it's the one they share, just above, which everyone who
+        // sees the card sees anyway: the same digits, however written.
+        if (account?.phone case final phone?
+            when contact.phone == null ||
+                dialable(phone) != dialable(contact.phone!))
+          phoneRow(phone, l10n.accountPhoneLabel),
         if (contact.email case final email?)
-          ListTile(
-            leading: const Icon(AppIcons.email),
-            title: _EmailText(email),
-            subtitle: Text(l10n.contactEmailLabel),
-            trailing: IconButton(
-              tooltip: l10n.emailContact(name),
-              icon: const Icon(AppIcons.send),
-              onPressed: () =>
-                  unawaited(launch(Uri(scheme: 'mailto', path: email))),
-            ),
-          ),
-        // Left out when it's the email they share, just above, which
-        // everyone who sees the card sees anyway.
-        if (accountEmail case final email?
+          emailRow(email, l10n.contactEmailLabel),
+        // Their account's email, for admins and coaches (task 621), left
+        // out the same way when it's the one they share, letter case aside.
+        if (account?.email case final email?
             when email.toLowerCase() != contact.email?.toLowerCase())
-          ListTile(
-            leading: const Icon(AppIcons.email),
-            title: _EmailText(email),
-            subtitle: Text(l10n.accountEmailLabel),
-            trailing: IconButton(
-              tooltip: l10n.emailContact(name),
-              icon: const Icon(AppIcons.send),
-              onPressed: () =>
-                  unawaited(launch(Uri(scheme: 'mailto', path: email))),
-            ),
-          ),
+          emailRow(email, l10n.accountEmailLabel),
         if (isSelf && open)
           ListTile(
             leading: const Icon(AppIcons.contactInfo),
@@ -1307,10 +1305,6 @@ class _ContactDialogState extends State<_ContactDialog> {
               decoration: InputDecoration(
                 labelText: l10n.contactEmailLabel,
                 counterText: '',
-                // Blank keeps it from the team, but not the account's
-                // own, which its admins and coaches see (TEAM-3, task 621).
-                helperText: l10n.contactEmailAccountNote,
-                helperMaxLines: 3,
               ),
               validator: (v) => v == null || v.trim().isEmpty
                   ? null

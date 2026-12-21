@@ -113,7 +113,7 @@ describe('a suspended team takes no changes from anyone on it (§3)', () => {
     ['removeMember', teams.removeMember, (g) => ({ groupId: g, uid: 'sam' })],
     ['addMemberByEmail', teams.addMemberByEmail, (g) => ({ groupId: g, entries: [{ email: 'new@example.com' }] })],
     ['resendSetupEmail', teams.resendSetupEmail, (g) => ({ groupId: g, uid: 'sam' })],
-    ['memberEmail', teams.memberEmail, (g) => ({ groupId: g, uid: 'sam' })],
+    ['memberAccountContact', teams.memberAccountContact, (g) => ({ groupId: g, uid: 'sam' })],
     ['transferOwnership', teams.transferOwnership, (g) => ({ groupId: g, uid: 'ada' })],
     ['archiveGroup', teams.archiveGroup, (g) => ({ groupId: g, archived: true })],
     ['setTeamSpecialScheme', teams.setTeamSpecialScheme, (g) => ({ groupId: g, scheme: null })],
@@ -1732,42 +1732,55 @@ describe("a team's admins turn a special edition theme on and off (#208)", () =>
   });
 });
 
-describe("a member's account email on their card, for the team's admins and coaches (TEAM-3, task 621)", () => {
+describe("a member's account email and profile phone on their card, for the team's admins and coaches (TEAM-3, tasks 621 and 622)", () => {
   const emailOf = (caller: string, uid: string, groupId = 'open', token: object = VERIFIED) =>
-    run(teams.memberEmail, caller, { groupId, uid }, token);
+    run(teams.memberAccountContact, caller, { groupId, uid }, token);
 
   it("the team's owner and admins read anyone's on the team, their own too", async () => {
     for (const caller of ['pat', 'ada']) {
-      await expect(emailOf(caller, 'sam')).resolves.toEqual({ email: 'sam@example.com' });
-      await expect(emailOf(caller, 'pat')).resolves.toEqual({ email: 'pat@example.com' });
+      await expect(emailOf(caller, 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: null });
+      await expect(emailOf(caller, 'pat')).resolves.toEqual({ email: 'pat@example.com', phone: null });
     }
-    await expect(emailOf('ada', 'ada')).resolves.toEqual({ email: 'ada@example.com' });
+    await expect(emailOf('ada', 'ada')).resolves.toEqual({ email: 'ada@example.com', phone: null });
+  });
+
+  it("the number on their profile, whether or not they share it with the team (#157)", async () => {
+    await db().collection(Collections.users).doc('sam').update({ phone: ' (225) 555-0123 ' });
+    await expect(emailOf('ada', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: '(225) 555-0123' });
+    // A coach is told it too.
+    await members().doc('open_lee').set({ groupId: 'open', uid: 'lee', role: 'member', coach: true, displayName: 'Lee Kim' });
+    await expect(emailOf('lee', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: '(225) 555-0123' });
+    // Blank is none, and so is an account with no profile.
+    await db().collection(Collections.users).doc('sam').update({ phone: '  ' });
+    await expect(emailOf('ada', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: null });
+    await db().collection(Collections.users).doc('sam').delete();
+    await expect(emailOf('ada', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: null });
   });
 
   it("the profile's email wins, else the sign-in's, else none", async () => {
     // A verified change of the sign-in email reaches the profile (AUTH-8).
     await db().collection(Collections.users).doc('sam').update({ email: 'sam.rivera@example.com' });
-    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: 'sam.rivera@example.com' });
+    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: 'sam.rivera@example.com', phone: null });
     await db().collection(Collections.users).doc('sam').update({ email: null });
-    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: null });
     // An account with no email at all (a phone sign-in, say), or one that's gone.
     await auth().createUser({ uid: 'kit', displayName: 'Kit' });
     await db().collection(Collections.users).doc('kit').set({ displayName: 'Kit', status: 'active' });
     await members().doc('open_kit').set({ groupId: 'open', uid: 'kit', role: 'member', displayName: 'Kit' });
-    await expect(emailOf('pat', 'kit')).resolves.toEqual({ email: null });
+    await expect(emailOf('pat', 'kit')).resolves.toEqual({ email: null, phone: null });
     await auth().deleteUser('sam');
     await db().collection(Collections.users).doc('sam').delete();
-    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: null });
+    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: null, phone: null });
   });
 
   it("its coaches read them too, on a team with players", async () => {
     await members().doc('open_sam').update({ coach: true });
-    await expect(emailOf('sam', 'ada')).resolves.toEqual({ email: 'ada@example.com' });
-    await expect(emailOf('sam', 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+    await expect(emailOf('sam', 'ada')).resolves.toEqual({ email: 'ada@example.com', phone: null });
+    await expect(emailOf('sam', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: null });
     // A basic group has no coaches (TEAM-14), whatever its memberships say.
     await groups().doc('open').update({ kind: 'group' });
     await expect(emailOf('sam', 'ada')).rejects.toMatchObject({ code: 'failed-precondition', message: 'no-players' });
-    await expect(emailOf('ada', 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+    await expect(emailOf('ada', 'sam')).resolves.toEqual({ email: 'sam@example.com', phone: null });
     // No longer a coach, no longer told.
     await groups().doc('open').update({ kind: 'team' });
     await members().doc('open_sam').update({ coach: false });
@@ -1785,9 +1798,9 @@ describe("a member's account email on their card, for the team's admins and coac
   });
 
   it('reads on an archived team; super admins read any team, suspended or hidden too', async () => {
-    await expect(emailOf('ada', 'sam', 'archived')).resolves.toEqual({ email: 'sam@example.com' });
+    await expect(emailOf('ada', 'sam', 'archived')).resolves.toEqual({ email: 'sam@example.com', phone: null });
     for (const g of ['open', 'suspended', 'hidden']) {
-      await expect(emailOf('root', 'sam', g, ROOT)).resolves.toEqual({ email: 'sam@example.com' });
+      await expect(emailOf('root', 'sam', g, ROOT)).resolves.toEqual({ email: 'sam@example.com', phone: null });
     }
   });
 });

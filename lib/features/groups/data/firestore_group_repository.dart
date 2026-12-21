@@ -785,14 +785,18 @@ class FirestoreMemberRepository implements MemberRepository {
       _call('resendSetupEmail', {'groupId': groupId.value, 'uid': uid.value});
 
   @override
-  Future<String?> accountEmail(GroupId groupId, UserId uid) async {
-    final r = await _callFor('memberEmail', {
+  Future<AccountContact> accountContact(GroupId groupId, UserId uid) async {
+    final r = await _callFor('memberAccountContact', {
       'groupId': groupId.value,
       'uid': uid.value,
     });
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
     return switch (r) {
-      {'email': final String email} when email.isNotEmpty => email,
-      _ => null,
+      final Map<Object?, Object?> m => (
+        phone: text(m['phone']),
+        email: text(m['email']),
+      ),
+      _ => (phone: null, email: null),
     };
   }
 

@@ -1073,27 +1073,35 @@ void main() {
         });
         await repo.removeMember(_g, const UserId('sam'));
         await repo.resendSetupEmail(_g, const UserId('sam'));
-        // A member's account email for an admin (TEAM-3, task 621).
-        functions.handlers['memberEmail'] = (_) => {'email': 'sam@example.com'};
-        expect(
-          await repo.accountEmail(_g, const UserId('sam')),
-          'sam@example.com',
-        );
-        expect(functions.lastData('memberEmail'), {
+        // A member's profile phone and account email for an admin or a
+        // coach (TEAM-3, tasks 621 and 622).
+        functions.handlers['memberAccountContact'] = (_) => {
+          'email': 'sam@example.com',
+          'phone': '(225) 555-0123',
+        };
+        expect(await repo.accountContact(_g, const UserId('sam')), (
+          phone: '(225) 555-0123',
+          email: 'sam@example.com',
+        ));
+        expect(functions.lastData('memberAccountContact'), {
           'groupId': 'g1',
           'uid': 'sam',
         });
         for (final none in [
-          {'email': null},
-          {'email': ''},
+          {'email': null, 'phone': null},
+          {'email': '', 'phone': ' '},
           <String, Object?>{},
+          null,
         ]) {
-          functions.handlers['memberEmail'] = (_) => none;
-          expect(await repo.accountEmail(_g, const UserId('sam')), isNull);
+          functions.handlers['memberAccountContact'] = (_) => none;
+          expect(await repo.accountContact(_g, const UserId('sam')), (
+            phone: null,
+            email: null,
+          ));
         }
-        functions.fail('memberEmail', 'permission-denied');
+        functions.fail('memberAccountContact', 'permission-denied');
         await expectLater(
-          repo.accountEmail(_g, const UserId('sam')),
+          repo.accountContact(_g, const UserId('sam')),
           throwsA(isA<PermissionDenied>()),
         );
         // Reset for everyone (SET-2, #73): how many picks it took back.

@@ -391,64 +391,76 @@ final class MemberContactFamily extends $Family
   String toString() => r'memberContactProvider';
 }
 
-/// The email of someone's account, for their card (TEAM-3, ROADMAP task
-/// 621), or null. The card asks only when I'm one of the team's admins or a
-/// super admin, the only people the server tells (`memberEmail`). Null too
-/// when the server can't say, offline or from before it had `memberEmail`,
-/// so the card just leaves the row out rather than showing an error.
+/// How to reach someone through their account, for their card (TEAM-3,
+/// ROADMAP tasks 621 and 622): their profile's number and their account's
+/// email, or null. The card asks only when I'm one of the team's admins or
+/// coaches or a super admin, the only people the server tells
+/// (`memberAccountContact`). Null too when the server can't say, offline or
+/// from before it had `memberAccountContact`, so the card just leaves the
+/// rows out rather than showing an error.
 
-@ProviderFor(memberAccountEmail)
-final memberAccountEmailProvider = MemberAccountEmailFamily._();
+@ProviderFor(memberAccountContact)
+final memberAccountContactProvider = MemberAccountContactFamily._();
 
-/// The email of someone's account, for their card (TEAM-3, ROADMAP task
-/// 621), or null. The card asks only when I'm one of the team's admins or a
-/// super admin, the only people the server tells (`memberEmail`). Null too
-/// when the server can't say, offline or from before it had `memberEmail`,
-/// so the card just leaves the row out rather than showing an error.
+/// How to reach someone through their account, for their card (TEAM-3,
+/// ROADMAP tasks 621 and 622): their profile's number and their account's
+/// email, or null. The card asks only when I'm one of the team's admins or
+/// coaches or a super admin, the only people the server tells
+/// (`memberAccountContact`). Null too when the server can't say, offline or
+/// from before it had `memberAccountContact`, so the card just leaves the
+/// rows out rather than showing an error.
 
-final class MemberAccountEmailProvider
-    extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
-    with $FutureModifier<String?>, $FutureProvider<String?> {
-  /// The email of someone's account, for their card (TEAM-3, ROADMAP task
-  /// 621), or null. The card asks only when I'm one of the team's admins or a
-  /// super admin, the only people the server tells (`memberEmail`). Null too
-  /// when the server can't say, offline or from before it had `memberEmail`,
-  /// so the card just leaves the row out rather than showing an error.
-  MemberAccountEmailProvider._({
-    required MemberAccountEmailFamily super.from,
+final class MemberAccountContactProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<AccountContact?>,
+          AccountContact?,
+          FutureOr<AccountContact?>
+        >
+    with $FutureModifier<AccountContact?>, $FutureProvider<AccountContact?> {
+  /// How to reach someone through their account, for their card (TEAM-3,
+  /// ROADMAP tasks 621 and 622): their profile's number and their account's
+  /// email, or null. The card asks only when I'm one of the team's admins or
+  /// coaches or a super admin, the only people the server tells
+  /// (`memberAccountContact`). Null too when the server can't say, offline or
+  /// from before it had `memberAccountContact`, so the card just leaves the
+  /// rows out rather than showing an error.
+  MemberAccountContactProvider._({
+    required MemberAccountContactFamily super.from,
     required (GroupId, UserId) super.argument,
   }) : super(
          retry: null,
-         name: r'memberAccountEmailProvider',
+         name: r'memberAccountContactProvider',
          isAutoDispose: true,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
 
   @override
-  String debugGetCreateSourceHash() => _$memberAccountEmailHash();
+  String debugGetCreateSourceHash() => _$memberAccountContactHash();
 
   @override
   String toString() {
-    return r'memberAccountEmailProvider'
+    return r'memberAccountContactProvider'
         ''
         '$argument';
   }
 
   @$internal
   @override
-  $FutureProviderElement<String?> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<AccountContact?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<String?> create(Ref ref) {
+  FutureOr<AccountContact?> create(Ref ref) {
     final argument = this.argument as (GroupId, UserId);
-    return memberAccountEmail(ref, argument.$1, argument.$2);
+    return memberAccountContact(ref, argument.$1, argument.$2);
   }
 
   @override
   bool operator ==(Object other) {
-    return other is MemberAccountEmailProvider && other.argument == argument;
+    return other is MemberAccountContactProvider && other.argument == argument;
   }
 
   @override
@@ -457,37 +469,45 @@ final class MemberAccountEmailProvider
   }
 }
 
-String _$memberAccountEmailHash() =>
-    r'7b7f6a7e0018fa4bd111a377d70b18e169ddbb5f';
+String _$memberAccountContactHash() =>
+    r'198a121f9709ef5e9c5cc5c3da4545d61a7b3903';
 
-/// The email of someone's account, for their card (TEAM-3, ROADMAP task
-/// 621), or null. The card asks only when I'm one of the team's admins or a
-/// super admin, the only people the server tells (`memberEmail`). Null too
-/// when the server can't say, offline or from before it had `memberEmail`,
-/// so the card just leaves the row out rather than showing an error.
+/// How to reach someone through their account, for their card (TEAM-3,
+/// ROADMAP tasks 621 and 622): their profile's number and their account's
+/// email, or null. The card asks only when I'm one of the team's admins or
+/// coaches or a super admin, the only people the server tells
+/// (`memberAccountContact`). Null too when the server can't say, offline or
+/// from before it had `memberAccountContact`, so the card just leaves the
+/// rows out rather than showing an error.
 
-final class MemberAccountEmailFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<String?>, (GroupId, UserId)> {
-  MemberAccountEmailFamily._()
+final class MemberAccountContactFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<AccountContact?>,
+          (GroupId, UserId)
+        > {
+  MemberAccountContactFamily._()
     : super(
         retry: null,
-        name: r'memberAccountEmailProvider',
+        name: r'memberAccountContactProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  /// The email of someone's account, for their card (TEAM-3, ROADMAP task
-  /// 621), or null. The card asks only when I'm one of the team's admins or a
-  /// super admin, the only people the server tells (`memberEmail`). Null too
-  /// when the server can't say, offline or from before it had `memberEmail`,
-  /// so the card just leaves the row out rather than showing an error.
+  /// How to reach someone through their account, for their card (TEAM-3,
+  /// ROADMAP tasks 621 and 622): their profile's number and their account's
+  /// email, or null. The card asks only when I'm one of the team's admins or
+  /// coaches or a super admin, the only people the server tells
+  /// (`memberAccountContact`). Null too when the server can't say, offline or
+  /// from before it had `memberAccountContact`, so the card just leaves the
+  /// rows out rather than showing an error.
 
-  MemberAccountEmailProvider call(GroupId groupId, UserId uid) =>
-      MemberAccountEmailProvider._(argument: (groupId, uid), from: this);
+  MemberAccountContactProvider call(GroupId groupId, UserId uid) =>
+      MemberAccountContactProvider._(argument: (groupId, uid), from: this);
 
   @override
-  String toString() => r'memberAccountEmailProvider';
+  String toString() => r'memberAccountContactProvider';
 }
 
 /// A team, live. One you can't read (removed, deleted, or suspended)

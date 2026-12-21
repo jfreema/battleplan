@@ -955,23 +955,24 @@ class FakeMemberRepository implements MemberRepository {
     if (resendLimited) throw const RateLimited('email-not-sent');
   }
 
-  /// Account emails by uid (TEAM-3, task 621), as `memberEmail` gives them
-  /// to a team's admins: none until a test sets them.
+  /// Account emails and profile phones by uid (TEAM-3, tasks 621 and
+  /// 622), as `memberAccountContact` gives them to a team's admins and
+  /// coaches: none until a test sets them.
   final Map<String, String> accountEmails = {};
+  final Map<String, String> accountPhones = {};
 
-  /// Set to make asking for an account email fail, as for a member, or
-  /// offline.
-  AppFailure? accountEmailFails;
+  /// Set to make asking for them fail, as for a member, or offline.
+  AppFailure? accountContactFails;
 
-  /// Whose account email was asked for, kept apart from [calls] since an
-  /// admin's card asks each time it opens.
-  final List<String> accountEmailAsks = [];
+  /// Whose were asked for, kept apart from [calls] since an admin's card
+  /// asks each time it opens.
+  final List<String> accountContactAsks = [];
 
   @override
-  Future<String?> accountEmail(GroupId groupId, UserId uid) async {
-    accountEmailAsks.add(uid.value);
-    if (accountEmailFails case final failure?) throw failure;
-    return accountEmails[uid.value];
+  Future<AccountContact> accountContact(GroupId groupId, UserId uid) async {
+    accountContactAsks.add(uid.value);
+    if (accountContactFails case final failure?) throw failure;
+    return (phone: accountPhones[uid.value], email: accountEmails[uid.value]);
   }
 
   @override

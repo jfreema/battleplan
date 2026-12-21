@@ -10,6 +10,11 @@ part 'membership.freezed.dart';
 /// on the roster.
 typedef SharedContact = ({String? phone, String? email});
 
+/// How to reach someone through their account (TEAM-3, tasks 621 and 622):
+/// the number on their profile (#157) and their account's email, either
+/// null. Only the team's admins and coaches, and super admins, are given it.
+typedef AccountContact = ({String? phone, String? email});
+
 /// One person on one team (ARCH §6.2 `groupMembers`).
 @freezed
 abstract class Membership with _$Membership {

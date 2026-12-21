@@ -75,15 +75,23 @@ Stream<Membership?> member(Ref ref, GroupId groupId, UserId uid) =>
 Stream<SharedContact?> memberContact(Ref ref, GroupId groupId, UserId uid) =>
     ref.watch(memberRepositoryProvider).watchContact(groupId, uid);
 
-/// The email of someone's account, for their card (TEAM-3, ROADMAP task
-/// 621), or null. The card asks only when I'm one of the team's admins or a
-/// super admin, the only people the server tells (`memberEmail`). Null too
-/// when the server can't say, offline or from before it had `memberEmail`,
-/// so the card just leaves the row out rather than showing an error.
+/// How to reach someone through their account, for their card (TEAM-3,
+/// ROADMAP tasks 621 and 622): their profile's number and their account's
+/// email, or null. The card asks only when I'm one of the team's admins or
+/// coaches or a super admin, the only people the server tells
+/// (`memberAccountContact`). Null too when the server can't say, offline or
+/// from before it had `memberAccountContact`, so the card just leaves the
+/// rows out rather than showing an error.
 @riverpod
-Future<String?> memberAccountEmail(Ref ref, GroupId groupId, UserId uid) async {
+Future<AccountContact?> memberAccountContact(
+  Ref ref,
+  GroupId groupId,
+  UserId uid,
+) async {
   try {
-    return await ref.watch(memberRepositoryProvider).accountEmail(groupId, uid);
+    return await ref
+        .watch(memberRepositoryProvider)
+        .accountContact(groupId, uid);
   } on AppFailure {
     return null;
   }

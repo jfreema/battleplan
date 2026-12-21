@@ -381,7 +381,7 @@ void main() {
     await tester.pumpAndSettle();
     // Nothing to remove yet, and nothing to save until it changes.
     expect(
-      find.textContaining('No team sees it until you share it there'),
+      find.textContaining("Your teams' admins and coaches see it on your card"),
       findsOneWidget,
     );
     expect(find.text('Remove my phone number'), findsNothing);

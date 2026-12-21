@@ -31,7 +31,7 @@ export {
   deleteTeamMedia,
   leaveGroup,
   listTeamMedia,
-  memberEmail,
+  memberAccountContact,
   removeMember,
   resendSetupEmail,
   resetColorSchemes,

@@ -25,7 +25,7 @@ import {
   requireTeamOwner,
   roleOf,
 } from '../shared/roles.js';
-import { accountEmailOf, displayNameOf, sendSetupEmail } from '../accounts/service.js';
+import { accountContactOf, displayNameOf, sendSetupEmail } from '../accounts/service.js';
 import { resendApiKey } from '../email/service.js';
 import { trySend } from '../notify/service.js';
 import { hideReportsAbout } from '../safety/service.js';
@@ -635,18 +635,23 @@ export const resendSetupEmail = onCall({ secrets: [resendApiKey] }, async (reque
 });
 
 /**
- * A member's account email, for their card (TEAM-3, ROADMAP task 621; the
- * owner, 2026-12-21: "The card for members and coaches should show their
- * email address", and of who sees what on it: "for team admins and
- * coaches"): `{ email }`, their profile's, else their sign-in's, else null.
- * Only the team's owner and admins, its coaches (marked Coach, on a team
- * with players: a basic group has none, TEAM-14), and super admins, on a
- * team they can read, archived ones too; [uid] must be on the team
- * (`not-found`, `no-member`). It only reads, so nothing is audited. The
- * rules keep `users/{uid}` to the person and super admins, so this is the
- * only way anyone on a team sees the address.
+ * How to reach a member, for their card (TEAM-3, ROADMAP tasks 621 and 622;
+ * the owner, 2026-12-21: "The card for members and coaches should show their
+ * email address", "for team admins and coaches, show phone number on the
+ * member and coach cards as well with a link that will open it on a phone
+ * and get it ready to dial.", and "when a member puts their phone number in
+ * their profile it is assumed that at least coaches and admins can see
+ * it"): `{ email, phone }`, their account's email (the profile's, else the
+ * sign-in's) and the number on their profile, each null when there's none
+ * (accountContactOf). Only the team's owner and admins, its coaches (marked
+ * Coach, on a team with players: a basic group has none, TEAM-14), and
+ * super admins, on a team they can read, archived ones too; [uid] must be
+ * on the team (`not-found`, `no-member`). It only reads, so nothing is
+ * audited. The rules keep `users/{uid}` to the person and super admins, so
+ * this is the only way anyone on a team sees them, apart from what the
+ * person shares with the team (TEAM-10).
  */
-export const memberEmail = onCall(async (request) => {
+export const memberAccountContact = onCall(async (request) => {
   const uid = requireAuth(request);
   const input = parse(z.object({ groupId: z.string().min(1), uid: z.string().min(1) }), request.data);
   const superAdmin = request.auth?.token.superAdmin === true;
@@ -661,7 +666,7 @@ export const memberEmail = onCall(async (request) => {
   if (me && !staff) requirePlayersTeam(group);
   const member = await membersOf.doc(groupMemberId(input.groupId, input.uid)).get();
   if (!member.exists) throw new HttpsError('not-found', 'no-member');
-  return { email: await accountEmailOf(input.uid) };
+  return await accountContactOf(input.uid);
 });
 
 // ---- Team storage (STORE-5, STORE-6, ARCH §6.11) ----------------------------
