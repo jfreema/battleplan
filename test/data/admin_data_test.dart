@@ -1366,4 +1366,49 @@ void main() {
       );
     });
   });
+
+  group("owners' emails, Play test teams and sign-in methods in the "
+      'lists (#204)', () {
+    test("reads each team row's owner's email, its Play test label and "
+        'sorts by plan', () async {
+      functions.handlers['admin.listTeams'] = (_) => {
+        'rows': [
+          {
+            'id': 'a',
+            'name': 'Robots',
+            'ownerEmail': 'sam.48213@gmail.com',
+            'playTest': true,
+          },
+          // No email, or an empty one, is none; a server from before #204
+          // sends neither field.
+          {'id': 'b', 'name': 'B', 'ownerEmail': '', 'playTest': 'yes'},
+          {'id': 'c', 'name': 'C'},
+        ],
+        'nextCursor': null,
+      };
+      final page = await repo.listTeams(
+        const AdminTeamQuery(sort: AdminTeamSort.plan),
+      );
+      expect((functions.lastData('admin.listTeams')! as Map)['sort'], 'plan');
+      expect(
+        [for (final t in page.items) (t.ownerEmail, t.playTest)],
+        [('sam.48213@gmail.com', true), (null, false), (null, false)],
+      );
+    });
+
+    test("reads how each person signs in, or that it's not known", () async {
+      functions.handlers['admin.listUsers'] = (_) => {
+        'rows': [
+          {
+            'id': 'alex',
+            'signInMethods': ['google.com', 'password', 3],
+          },
+          {'id': 'old'},
+        ],
+      };
+      final users = await repo.listUsers(const AdminUserQuery());
+      expect(users.items[0].signInMethods, ['google.com', 'password']);
+      expect(users.items[1].signInMethods, isEmpty);
+    });
+  });
 }

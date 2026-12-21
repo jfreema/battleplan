@@ -11,6 +11,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:flutter/services.dart';
@@ -410,7 +411,7 @@ void main() {
     ) async {
       final admin = panel();
       await open(tester, '/admin/teams', admin: admin, size: phone);
-      expect(find.byType(DataTable), findsNothing);
+      expect(find.byWidgetPredicate((w) => w is AdminGrid), findsNothing);
       expect(find.text('School'), findsOneWidget);
       await check(tester, 'Hail');
       expect(find.text('1 selected'), findsOneWidget);

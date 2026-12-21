@@ -12,6 +12,7 @@ import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,12 @@ import 'package:material_ui/material_ui.dart';
 /// entry opens its before and after values. `?actor=` and `?group=` start
 /// it filtered (a person's or a team's admin page links here). The table's
 /// headings sort it on wide screens; a Sort by menu does on phones.
+///
+/// The table is an [AdminGrid] (#204), as the teams table is: the headings
+/// and each entry's time always in view, columns resized by dragging a
+/// heading's edge, and Columns to show or hide them, with the person's ID,
+/// the target's type and ID apart, what changed, and the entry's ID to
+/// add.
 class AdminAuditScreen extends ConsumerStatefulWidget {
   const new({this.actorId, this.groupId, super.key});
 
@@ -123,6 +130,12 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
     final l10n = AppLocalizations.of(context);
     final log = ref.watch(adminAuditProvider(_filter));
     final wide = isWide(context);
+    final columns = _columns(
+      context,
+      sort: _sort,
+      ascending: _ascending,
+      onSort: _sortBy,
+    );
 
     Widget field(TextEditingController c, String label) => SizedBox(
       width: 220,
@@ -153,7 +166,9 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
         FilledButton(onPressed: _apply, child: Text(l10n.adminApplyFilters)),
         if (!_filter.isEmpty)
           TextButton(onPressed: _clear, child: Text(l10n.adminClearFilters)),
-        if (!wide)
+        if (wide)
+          AdminColumnsButton(table: auditTable, columns: columns)
+        else
           AdminSortMenu<AuditSort>(
             value: _sort,
             values: AuditSort.values,
@@ -163,6 +178,44 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
           ),
       ],
     );
+
+    if (wide) {
+      final list = log.value;
+      return AdminScaffold(
+        section: AdminSection.audit,
+        title: l10n.adminAuditLog,
+        body: AdminTableBody(
+          header: [
+            filters,
+            const SizedBox(height: Space.lg),
+          ],
+          table: switch (log) {
+            AsyncValue(:final AdminList<AuditEntry> value)
+                when value.items.isEmpty =>
+              EmptyState(icon: AppIcons.history, message: l10n.adminNoAudit),
+            AsyncValue(:final AdminList<AuditEntry> value) =>
+              AdminGrid<AuditEntry>(
+                table: auditTable,
+                columns: columns,
+                rows: value.items,
+                onOpen: (e) => unawaited(_showEntry(context, e)),
+              ),
+            AsyncError() => LoadError(
+              onRetry: () => ref.invalidate(adminAuditProvider(_filter)),
+            ),
+            _ => const SkeletonList(),
+          },
+          footer: switch (list) {
+            final list? when !list.reachedEnd => LoadMoreButton(
+              loading: list.loadingMore,
+              onPressed: () =>
+                  ref.read(adminAuditProvider(_filter).notifier).loadMore(),
+            ),
+            _ => null,
+          },
+        ),
+      );
+    }
 
     return AdminScaffold(
       section: AdminSection.audit,
@@ -178,15 +231,7 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
             AsyncValue(:final AdminList<AuditEntry> value) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (wide)
-                  _AuditTable(
-                    entries: value.items,
-                    sort: _sort,
-                    ascending: _ascending,
-                    onSort: _sortBy,
-                  )
-                else
-                  for (final e in value.items) _AuditTile(entry: e),
+                for (final e in value.items) _AuditTile(entry: e),
                 if (!value.reachedEnd)
                   LoadMoreButton(
                     loading: value.loadingMore,
@@ -256,62 +301,132 @@ String _sortLabel(AppLocalizations l10n, AuditSort s) => switch (s) {
   AuditSort.target => l10n.adminColTarget,
 };
 
-/// The log as a table; tapping a column's heading sorts by it, and tapping
-/// it again flips the direction.
-class _AuditTable extends StatelessWidget {
-  const new({
-    required this.entries,
-    required this.sort,
-    required this.ascending,
-    required this.onSort,
-  });
+/// The name the audit log table's layout is kept under (#204).
+const auditTable = 'audit';
 
-  final List<AuditEntry> entries;
-  final AuditSort sort;
-  final bool ascending;
-  final ValueChanged<AuditSort> onSort;
+/// The audit log's columns (ADMIN-6, #204): when, who, action, team and
+/// target, as it always had; then, for Columns to add, who's ID, the
+/// target's type and ID apart, what changed and the entry's ID, which the
+/// server doesn't sort by.
+List<AdminGridColumn<AuditEntry>> _columns(
+  BuildContext context, {
+  required AuditSort sort,
+  required bool ascending,
+  required ValueChanged<AuditSort> onSort,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final zone = ViewerZone.of(context);
+  AdminGridColumn<AuditEntry> column(
+    String id,
+    String label,
+    Widget Function(AuditEntry e) cell, {
+    AuditSort? sortBy,
+    double width = 180,
+    bool shown = true,
+  }) => AdminGridColumn(
+    id: id,
+    label: label,
+    cell: (_, e) => cell(e),
+    width: width,
+    shownByDefault: shown,
+    onSort: sortBy == null ? null : () => onSort(sortBy),
+    sortedAscending: sortBy != null && sortBy == sort ? ascending : null,
+  );
+  return [
+    column(
+      'when',
+      l10n.adminColWhen,
+      (e) => Text(adminDateTime(l10n, e.createdAt, zone: zone)),
+      sortBy: AuditSort.when,
+      width: 200,
+    ),
+    column(
+      'who',
+      l10n.adminColWho,
+      (e) => _Actor(uid: e.actorId),
+      sortBy: AuditSort.who,
+    ),
+    column(
+      'action',
+      l10n.adminColAction,
+      (e) => Text(e.action),
+      sortBy: AuditSort.action,
+    ),
+    column(
+      'team',
+      l10n.adminColTeam,
+      (e) => Text(e.groupId?.value ?? '—'),
+      sortBy: AuditSort.team,
+      width: 200,
+    ),
+    column(
+      'target',
+      l10n.adminColTarget,
+      (e) => Text('${e.targetType} ${e.targetId}'.trim()),
+      sortBy: AuditSort.target,
+      width: 240,
+    ),
+    // For Columns to add (#204).
+    column(
+      'whoId',
+      l10n.adminColWhoId,
+      (e) => Text(e.actorId),
+      width: 240,
+      shown: false,
+    ),
+    column(
+      'targetType',
+      l10n.adminColTargetType,
+      (e) => Text(e.targetType.isEmpty ? '—' : e.targetType),
+      width: 140,
+      shown: false,
+    ),
+    column(
+      'targetId',
+      l10n.adminColTargetId,
+      (e) => Text(e.targetId.isEmpty ? '—' : e.targetId),
+      width: 220,
+      shown: false,
+    ),
+    column(
+      'changed',
+      l10n.adminColChanged,
+      (e) {
+        final changed = auditChanged(e);
+        return Text(changed.isEmpty ? '—' : changed.join(', '));
+      },
+      width: 240,
+      shown: false,
+    ),
+    column(
+      'entryId',
+      l10n.adminColEntryId,
+      (e) => Text(e.id),
+      width: 220,
+      shown: false,
+    ),
+  ];
+}
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        showCheckboxColumn: false,
-        // The columns are in AuditSort's order.
-        sortColumnIndex: sort.index,
-        sortAscending: ascending,
-        columns: [
-          for (final s in AuditSort.values)
-            DataColumn(
-              label: Text(_sortLabel(l10n, s)),
-              onSort: (_, _) => onSort(s),
-            ),
-        ],
-        rows: [
-          for (final e in entries)
-            DataRow(
-              onSelectChanged: (_) => unawaited(_showEntry(context, e)),
-              cells: [
-                DataCell(
-                  Text(
-                    adminDateTime(
-                      l10n,
-                      e.createdAt,
-                      zone: ViewerZone.of(context),
-                    ),
-                  ),
-                ),
-                DataCell(_Actor(uid: e.actorId)),
-                DataCell(Text(e.action)),
-                DataCell(Text(e.groupId?.value ?? '—')),
-                DataCell(Text('${e.targetType} ${e.targetId}'.trim())),
-              ],
-            ),
-        ],
-      ),
-    );
+/// The names of the values [entry] changed (#204), A to Z: those that
+/// differ between its before and after, including one only either has.
+List<String> auditChanged(AuditEntry entry) {
+  final before = entry.before ?? const {};
+  final after = entry.after ?? const {};
+  String text(Object? v) {
+    try {
+      return jsonEncode(v);
+    } on Object {
+      return '$v';
+    }
   }
+
+  return [
+    for (final key in {...before.keys, ...after.keys})
+      if (before.containsKey(key) != after.containsKey(key) ||
+          text(before[key]) != text(after[key]))
+        key,
+  ]..sort();
 }
 
 class _AuditTile extends StatelessWidget {

@@ -4152,6 +4152,8 @@ class FakeAdminRepository implements AdminRepository {
       // Untagged last, as the server sorts them (#203).
       AdminTeamSort.tags =>
         t.tags.isEmpty ? null : t.tags.map((x) => x.toLowerCase()).join(','),
+      // Free, Pro, Premium (#204).
+      AdminTeamSort.plan => t.plan.index,
     };
     matching.sort(
       (a, b) => _byKey(key(a), key(b), ascending: query.ascending) != 0

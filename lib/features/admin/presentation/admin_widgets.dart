@@ -327,6 +327,16 @@ String appSeenLabel(AppLocalizations l10n, AdminAppSeen? app) => app == null
         build: app.build,
       );
 
+/// A way to sign in by its server name (ADMIN-4): "Google" for
+/// google.com, and so on; one this build doesn't know, as it's named.
+String signInMethodName(AppLocalizations l10n, String id) => switch (id) {
+  'password' => l10n.adminMethodPassword,
+  'google.com' => l10n.adminMethodGoogle,
+  'apple.com' => l10n.adminMethodApple,
+  'emailLink' => l10n.adminMethodEmailLink,
+  _ => id,
+};
+
 /// "Oct 6, 2026", or a dash for no date; in the viewer's [zone] (SET-7).
 String adminDate(AppLocalizations l10n, DateTime? d, {String? zone}) =>
     d == null
@@ -403,16 +413,33 @@ String teamStatusLabel(AppLocalizations l10n, TeamStatus s) => switch (s) {
 /// "Play test" beside a likely Google Play test account (ADMIN-4, #52): a
 /// flat, muted tag, never a warning, heard as "likely Google Play test
 /// account". Nothing about the account is treated differently.
+///
+/// A team's (#204), in the teams list, says why on hover with [note]: its
+/// owner's email looks like one.
 class PlayTestTag extends StatelessWidget {
-  const new({super.key});
+  const new({this.note, super.key});
+
+  /// Said on hover (or a long press), when the tag stands for something
+  /// other than the person beside it.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
+    final tag = Semantics(
       label: l10n.adminPlayTestSpoken,
       child: ExcludeSemantics(child: InfoTag(text: l10n.adminPlayTestTag)),
     );
+    return switch (note) {
+      // On hover only: a screen reader hears the tag's own words, and
+      // the team's name, not the note first.
+      final note? => Tooltip(
+        message: note,
+        excludeFromSemantics: true,
+        child: tag,
+      ),
+      null => tag,
+    };
   }
 }
 

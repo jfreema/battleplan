@@ -25,6 +25,7 @@ import 'package:battleplan/features/admin/application/backup_providers.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/data/functions_admin_repository.dart';
 import 'package:battleplan/features/admin/data/functions_backup_repository.dart';
+import 'package:battleplan/features/admin/data/prefs_admin_grid_layout_store.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/data/firebase_auth_repository.dart';
 import 'package:battleplan/features/auth/data/firestore_user_repository.dart';
@@ -126,6 +127,9 @@ List<Override> buildOverrides({
   ),
   playRepositoryProvider.overrideWithValue(FirestorePlayRepository(firestore)),
   whiteboardStoreProvider.overrideWithValue(PrefsWhiteboardStore(prefs)),
+  adminGridLayoutStoreProvider.overrideWithValue(
+    PrefsAdminGridLayoutStore(prefs),
+  ),
   linkServiceProvider.overrideWithValue(LinkService.forEnv(isProd: env.isProd)),
   browserInfoProvider.overrideWithValue(
     kIsWeb ? WebBrowserInfo() : const PlainBrowserInfo(),

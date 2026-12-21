@@ -86,13 +86,6 @@ class AdminUserScreen extends ConsumerWidget {
 }
 
 /// "Email and password", "Google", "Apple".
-String _methodLabel(AppLocalizations l10n, String id) => switch (id) {
-  'password' => l10n.adminMethodPassword,
-  'google.com' => l10n.adminMethodGoogle,
-  'apple.com' => l10n.adminMethodApple,
-  'emailLink' => l10n.adminMethodEmailLink,
-  _ => id,
-};
 
 class _Profile extends StatelessWidget {
   const new({required this.detail});
@@ -106,7 +99,7 @@ class _Profile extends StatelessWidget {
     final u = detail.user;
     final methods = detail.signInMethods.isEmpty
         ? l10n.adminNoSignInYet
-        : detail.signInMethods.map((m) => _methodLabel(l10n, m)).join(', ');
+        : detail.signInMethods.map((m) => signInMethodName(l10n, m)).join(', ');
     return AdminSectionCard(
       title: l10n.profile,
       trailing: UserStatusChip(status: u.status),

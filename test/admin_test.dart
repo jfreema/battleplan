@@ -11,6 +11,7 @@ import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/chat/presentation/composer.dart';
@@ -118,15 +119,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The panel's table on a wide screen (#204).
+  final gridFinder = find.byWidgetPredicate((w) => w is AdminGrid);
+  AdminGrid<Object?> grid(WidgetTester tester) =>
+      tester.widget<AdminGrid<Object?>>(gridFinder);
+
+  /// The heading the table is sorted by, and whether it's ascending.
+  (String, bool) sortedBy(WidgetTester tester) => [
+    for (final c in grid(tester).columns)
+      if (c.sortedAscending case final up?) (c.label, up),
+  ].single;
+
   /// Taps a table's column heading, scrolled into view first: the admin
-  /// tables scroll sideways when their columns outgrow the page.
+  /// tables scroll sideways when their columns outgrow the page. The name
+  /// column stays at the left with the rest passing under it, so a heading
+  /// is looked for with the table scrolled to its start, then to its end.
   Future<void> tapHeading(WidgetTester tester, String label) async {
-    final heading = find.descendant(
-      of: find.byType(DataTable),
-      matching: find.text(label),
-    );
-    await tester.ensureVisible(heading);
-    await tester.pumpAndSettle();
+    final heading = find.descendant(of: gridFinder, matching: find.text(label));
+    final sideways = tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: gridFinder,
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+            ),
+          ),
+        )
+        .position;
+    for (final to in [sideways.minScrollExtent, sideways.maxScrollExtent]) {
+      sideways.jumpTo(to);
+      await tester.pumpAndSettle();
+      if (heading.hitTestable().evaluate().isNotEmpty) break;
+    }
     await tester.tap(heading);
     await tester.pumpAndSettle();
   }
@@ -275,7 +299,7 @@ void main() {
     ) async {
       final admin = FakeAdminRepository(teams: teamRows());
       await open(tester, '/admin/teams', admin: admin);
-      expect(find.byType(DataTable), findsOneWidget);
+      expect(gridFinder, findsOneWidget);
       // Newest first, with every column.
       expect(shownNames(tester), ['Thunder', 'Lightning', 'Hail']);
       expect(find.text('Olive Owner'), findsNWidgets(3));
@@ -307,13 +331,11 @@ void main() {
     ) async {
       final admin = FakeAdminRepository(teams: teamRows());
       await open(tester, '/admin/teams', admin: admin);
-      DataTable table() => tester.widget<DataTable>(find.byType(DataTable));
-      // Newest first: Created, the ninth column, after each team's
-      // checkbox (#203).
-      expect((table().sortColumnIndex, table().sortAscending), (8, false));
+      // Newest first, by Created.
+      expect(sortedBy(tester), ('Created', false));
       await tapHeading(tester, 'Name');
       expect(shownNames(tester), ['Hail', 'Lightning', 'Thunder']);
-      expect((table().sortColumnIndex, table().sortAscending), (1, true));
+      expect(sortedBy(tester), ('Name', true));
       await tapHeading(tester, 'Name');
       expect(shownNames(tester), ['Thunder', 'Lightning', 'Hail']);
       await tapHeading(tester, 'Members');
@@ -396,8 +418,7 @@ void main() {
       final admin = logged();
       await open(tester, '/admin/audit', admin: admin);
       List<String> actions() => [
-        for (final row in tester.widget<DataTable>(find.byType(DataTable)).rows)
-          (row.cells[2].child as Text).data!,
+        for (final e in grid(tester).rows) (e! as AuditEntry).action,
       ];
       // Newest first.
       expect(actions(), ['deleteUser', 'archiveGroup', 'updateGroup']);
@@ -1136,17 +1157,15 @@ void main() {
         );
       await open(tester, '/admin/users', admin: admin);
       List<String> names() => [
-        for (final row in tester.widget<DataTable>(find.byType(DataTable)).rows)
-          ((row.cells.first.child as Row).children.first as Text).data!,
+        for (final u in grid(tester).rows) (u! as AdminUserRow).displayName,
       ];
-      DataTable table() => tester.widget<DataTable>(find.byType(DataTable));
 
       // Newest joined first, as before.
       expect(names(), ['Ann Added', 'Sam Rivera', 'Dan Disabled', 'Bea Boss']);
-      expect((table().sortColumnIndex, table().sortAscending), (3, false));
+      expect(sortedBy(tester), ('Joined', false));
       await tapHeading(tester, 'Name');
       expect(names(), ['Ann Added', 'Bea Boss', 'Dan Disabled', 'Sam Rivera']);
-      expect((table().sortColumnIndex, table().sortAscending), (0, true));
+      expect(sortedBy(tester), ('Name', true));
       await tapHeading(tester, 'Name');
       expect(names(), ['Sam Rivera', 'Dan Disabled', 'Bea Boss', 'Ann Added']);
       await tapHeading(tester, 'Status');
@@ -1220,23 +1239,21 @@ void main() {
       }
 
       List<String> names(WidgetTester tester) => [
-        for (final row in tester.widget<DataTable>(find.byType(DataTable)).rows)
-          ((row.cells.first.child as Row).children.first as Text).data!,
+        for (final u in grid(tester).rows) (u! as AdminUserRow).displayName,
       ];
 
       testWidgets('in the table, the column before Tags, which sorts by it', (
         tester,
       ) async {
         await open(tester, '/admin/users', admin: withApps());
-        final table = tester.widget<DataTable>(find.byType(DataTable));
-        expect(
-          [
-            for (final c in table.columns.skip(table.columns.length - 2))
-              (c.label as Text).data,
-          ],
-          ['App', 'Tags'],
-          reason: 'the last column but one, before Tags (#203)',
-        );
+        final shown = [
+          for (final c in grid(tester).columns)
+            if (c.shownByDefault) c.label,
+        ];
+        expect(shown.skip(shown.length - 2), [
+          'App',
+          'Tags',
+        ], reason: 'the last column but one, before Tags (#203)');
         expect(find.text('iOS 1.5.4 (661)'), findsOneWidget);
         expect(find.text('Android 1.5.2 (652)'), findsOneWidget);
         // A build with no number says only its version; no app, a dash.
@@ -1249,8 +1266,7 @@ void main() {
           'Dan Disabled',
           'Ann Added',
         ]);
-        final sorted = tester.widget<DataTable>(find.byType(DataTable));
-        expect((sorted.sortColumnIndex, sorted.sortAscending), (5, true));
+        expect(sortedBy(tester), ('App', true));
         await tapHeading(tester, 'App');
         expect(names(tester), [
           'Dan Disabled',

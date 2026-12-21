@@ -823,6 +823,12 @@ AdminTeamRow _teamRow(Map<String, dynamic> r) {
       _ => TeamPlan.free,
     },
     tags: _strings(r['tags']),
+    // The owner's email and the Play test label (#204).
+    ownerEmail: switch (r['ownerEmail']) {
+      final String e when e.isNotEmpty => e,
+      _ => null,
+    },
+    playTest: r['playTest'] == true,
   );
 }
 
@@ -836,6 +842,7 @@ AdminUserRow _userRow(Map<String, dynamic> r) => AdminUserRow(
   lastActiveAt: _date(r['lastActiveAt']),
   app: _appSeen(r['app']),
   tags: _strings(r['tags']),
+  signInMethods: _strings(r['signInMethods']),
 );
 
 /// An app someone opened (#169), or null when [v] isn't one.

@@ -1746,7 +1746,13 @@ mixin _$AdminTeamRow {
  GroupId get id; String get name; Sport get sport; String? get ownerId; String get ownerName; int get memberCount; DateTime? get lastMessageAt; int get storageBytes; int get storageQuotaBytes; TeamStatus get status; DateTime? get createdAt;/// The team's plan (#201), which decides whether a special edition
 /// color scheme can be turned on for it.
  TeamPlan get plan;/// A super admin's tags on the team (#203), A to Z.
- List<String> get tags;
+ List<String> get tags;/// The owner's email (#204), or null when the server knows none, or
+/// is from before it sent one.
+ String? get ownerEmail;/// Whether the owner's email looks like one of Google Play's test
+/// accounts (#204), as the server judges it with the same rule as
+/// likelyPlayTestAccount, never for the App Review demo's teams. A
+/// label only: the team is like any other.
+ bool get playTest;
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1758,20 +1764,20 @@ $AdminTeamRowCopyWith<AdminTeamRow> get copyWith => _$AdminTeamRowCopyWithImpl<A
 @override
 bool operator ==(Object other) {
   final _this = this as AdminTeamRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.sport, _this.sport) || other.sport == _this.sport)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.storageQuotaBytes, _this.storageQuotaBytes) || other.storageQuotaBytes == _this.storageQuotaBytes)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.plan, _this.plan) || other.plan == _this.plan)&&const DeepCollectionEquality().equals(other.tags, _this.tags));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminTeamRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.sport, _this.sport) || other.sport == _this.sport)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.storageBytes, _this.storageBytes) || other.storageBytes == _this.storageBytes)&&(identical(other.storageQuotaBytes, _this.storageQuotaBytes) || other.storageQuotaBytes == _this.storageQuotaBytes)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.plan, _this.plan) || other.plan == _this.plan)&&const DeepCollectionEquality().equals(other.tags, _this.tags)&&(identical(other.ownerEmail, _this.ownerEmail) || other.ownerEmail == _this.ownerEmail)&&(identical(other.playTest, _this.playTest) || other.playTest == _this.playTest));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminTeamRow;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.sport,_this.ownerId,_this.ownerName,_this.memberCount,_this.lastMessageAt,_this.storageBytes,_this.storageQuotaBytes,_this.status,_this.createdAt,_this.plan,const DeepCollectionEquality().hash(_this.tags));
+  return Object.hash(runtimeType,_this.id,_this.name,_this.sport,_this.ownerId,_this.ownerName,_this.memberCount,_this.lastMessageAt,_this.storageBytes,_this.storageQuotaBytes,_this.status,_this.createdAt,_this.plan,const DeepCollectionEquality().hash(_this.tags),_this.ownerEmail,_this.playTest);
 }
 
 @override
 String toString() {
   final _this = this as AdminTeamRow;
-  return 'AdminTeamRow(id: ${_this.id}, name: ${_this.name}, sport: ${_this.sport}, ownerId: ${_this.ownerId}, ownerName: ${_this.ownerName}, memberCount: ${_this.memberCount}, lastMessageAt: ${_this.lastMessageAt}, storageBytes: ${_this.storageBytes}, storageQuotaBytes: ${_this.storageQuotaBytes}, status: ${_this.status}, createdAt: ${_this.createdAt}, plan: ${_this.plan}, tags: ${_this.tags})';
+  return 'AdminTeamRow(id: ${_this.id}, name: ${_this.name}, sport: ${_this.sport}, ownerId: ${_this.ownerId}, ownerName: ${_this.ownerName}, memberCount: ${_this.memberCount}, lastMessageAt: ${_this.lastMessageAt}, storageBytes: ${_this.storageBytes}, storageQuotaBytes: ${_this.storageQuotaBytes}, status: ${_this.status}, createdAt: ${_this.createdAt}, plan: ${_this.plan}, tags: ${_this.tags}, ownerEmail: ${_this.ownerEmail}, playTest: ${_this.playTest})';
 }
 
 
@@ -1782,7 +1788,7 @@ abstract mixin class $AdminTeamRowCopyWith<$Res>  {
   factory $AdminTeamRowCopyWith(AdminTeamRow value, $Res Function(AdminTeamRow) _then) = _$AdminTeamRowCopyWithImpl;
 @useResult
 $Res call({
- GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan, List<String> tags
+ GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan, List<String> tags, String? ownerEmail, bool playTest
 });
 
 
@@ -1799,7 +1805,7 @@ class _$AdminTeamRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,Object? tags = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,Object? tags = null,Object? ownerEmail = freezed,Object? playTest = null,}) {
   return _then(AdminTeamRow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1814,7 +1820,9 @@ as int,status: null == status ? _self.status : status // ignore: cast_nullable_t
 as TeamStatus,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,plan: null == plan ? _self.plan : plan // ignore: cast_nullable_to_non_nullable
 as TeamPlan,tags: null == tags ? _self.tags : tags // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,ownerEmail: freezed == ownerEmail ? _self.ownerEmail : ownerEmail // ignore: cast_nullable_to_non_nullable
+as String?,playTest: null == playTest ? _self.playTest : playTest // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -1899,10 +1907,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags,  String? ownerEmail,  bool playTest)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminTeamRow() when $default != null:
-return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags);case _:
+return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags,_that.ownerEmail,_that.playTest);case _:
   return orElse();
 
 }
@@ -1920,10 +1928,10 @@ return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags,  String? ownerEmail,  bool playTest)  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamRow():
-return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags);case _:
+return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags,_that.ownerEmail,_that.playTest);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1940,10 +1948,10 @@ return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId id,  String name,  Sport sport,  String? ownerId,  String ownerName,  int memberCount,  DateTime? lastMessageAt,  int storageBytes,  int storageQuotaBytes,  TeamStatus status,  DateTime? createdAt,  TeamPlan plan,  List<String> tags,  String? ownerEmail,  bool playTest)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminTeamRow() when $default != null:
-return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags);case _:
+return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_that.memberCount,_that.lastMessageAt,_that.storageBytes,_that.storageQuotaBytes,_that.status,_that.createdAt,_that.plan,_that.tags,_that.ownerEmail,_that.playTest);case _:
   return null;
 
 }
@@ -1955,7 +1963,7 @@ return $default(_that.id,_that.name,_that.sport,_that.ownerId,_that.ownerName,_t
 
 
 class _AdminTeamRow implements AdminTeamRow {
-  const _AdminTeamRow({required this.id, required this.name, this.sport = Sport.other, this.ownerId, this.ownerName = '', this.memberCount = 0, this.lastMessageAt, this.storageBytes = 0, this.storageQuotaBytes = 0, this.status = TeamStatus.active, this.createdAt, this.plan = TeamPlan.free,  List<String> tags = const <String>[]}): _tags = tags;
+  const _AdminTeamRow({required this.id, required this.name, this.sport = Sport.other, this.ownerId, this.ownerName = '', this.memberCount = 0, this.lastMessageAt, this.storageBytes = 0, this.storageQuotaBytes = 0, this.status = TeamStatus.active, this.createdAt, this.plan = TeamPlan.free,  List<String> tags = const <String>[], this.ownerEmail, this.playTest = false}): _tags = tags;
   
 
 @override final  GroupId id;
@@ -1981,6 +1989,14 @@ class _AdminTeamRow implements AdminTeamRow {
   return EqualUnmodifiableListView(_tags);
 }
 
+/// The owner's email (#204), or null when the server knows none, or
+/// is from before it sent one.
+@override final  String? ownerEmail;
+/// Whether the owner's email looks like one of Google Play's test
+/// accounts (#204), as the server judges it with the same rule as
+/// likelyPlayTestAccount, never for the App Review demo's teams. A
+/// label only: the team is like any other.
+@override@JsonKey() final  bool playTest;
 
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
@@ -1992,18 +2008,18 @@ _$AdminTeamRowCopyWith<_AdminTeamRow> get copyWith => __$AdminTeamRowCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.sport, sport) || other.sport == sport)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.storageQuotaBytes, storageQuotaBytes) || other.storageQuotaBytes == storageQuotaBytes)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.plan, plan) || other.plan == plan)&&const DeepCollectionEquality().equals(other.tags, _tags));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminTeamRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.sport, sport) || other.sport == sport)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.ownerName, ownerName) || other.ownerName == ownerName)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt)&&(identical(other.storageBytes, storageBytes) || other.storageBytes == storageBytes)&&(identical(other.storageQuotaBytes, storageQuotaBytes) || other.storageQuotaBytes == storageQuotaBytes)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.plan, plan) || other.plan == plan)&&const DeepCollectionEquality().equals(other.tags, _tags)&&(identical(other.ownerEmail, ownerEmail) || other.ownerEmail == ownerEmail)&&(identical(other.playTest, playTest) || other.playTest == playTest));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,sport,ownerId,ownerName,memberCount,lastMessageAt,storageBytes,storageQuotaBytes,status,createdAt,plan,const DeepCollectionEquality().hash(_tags));
+    return Object.hash(runtimeType,id,name,sport,ownerId,ownerName,memberCount,lastMessageAt,storageBytes,storageQuotaBytes,status,createdAt,plan,const DeepCollectionEquality().hash(_tags),ownerEmail,playTest);
 }
 
 @override
 String toString() {
-    return 'AdminTeamRow(id: $id, name: $name, sport: $sport, ownerId: $ownerId, ownerName: $ownerName, memberCount: $memberCount, lastMessageAt: $lastMessageAt, storageBytes: $storageBytes, storageQuotaBytes: $storageQuotaBytes, status: $status, createdAt: $createdAt, plan: $plan, tags: $tags)';
+    return 'AdminTeamRow(id: $id, name: $name, sport: $sport, ownerId: $ownerId, ownerName: $ownerName, memberCount: $memberCount, lastMessageAt: $lastMessageAt, storageBytes: $storageBytes, storageQuotaBytes: $storageQuotaBytes, status: $status, createdAt: $createdAt, plan: $plan, tags: $tags, ownerEmail: $ownerEmail, playTest: $playTest)';
 }
 
 
@@ -2014,7 +2030,7 @@ abstract mixin class _$AdminTeamRowCopyWith<$Res> implements $AdminTeamRowCopyWi
   factory _$AdminTeamRowCopyWith(_AdminTeamRow value, $Res Function(_AdminTeamRow) _then) = __$AdminTeamRowCopyWithImpl;
 @override @useResult
 $Res call({
- GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan, List<String> tags
+ GroupId id, String name, Sport sport, String? ownerId, String ownerName, int memberCount, DateTime? lastMessageAt, int storageBytes, int storageQuotaBytes, TeamStatus status, DateTime? createdAt, TeamPlan plan, List<String> tags, String? ownerEmail, bool playTest
 });
 
 
@@ -2031,7 +2047,7 @@ class __$AdminTeamRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminTeamRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,Object? tags = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? sport = null,Object? ownerId = freezed,Object? ownerName = null,Object? memberCount = null,Object? lastMessageAt = freezed,Object? storageBytes = null,Object? storageQuotaBytes = null,Object? status = null,Object? createdAt = freezed,Object? plan = null,Object? tags = null,Object? ownerEmail = freezed,Object? playTest = null,}) {
   return _then(_AdminTeamRow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GroupId,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -2046,7 +2062,9 @@ as int,status: null == status ? _self.status : status // ignore: cast_nullable_t
 as TeamStatus,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,plan: null == plan ? _self.plan : plan // ignore: cast_nullable_to_non_nullable
 as TeamPlan,tags: null == tags ? _self._tags : tags // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,ownerEmail: freezed == ownerEmail ? _self.ownerEmail : ownerEmail // ignore: cast_nullable_to_non_nullable
+as String?,playTest: null == playTest ? _self.playTest : playTest // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -3529,7 +3547,9 @@ mixin _$AdminUserRow {
 
  UserId get uid; String get displayName; String? get email; UserStatus get status; bool get superAdmin; DateTime? get createdAt; DateTime? get lastActiveAt;/// The app they opened last (#169); null until an app has said.
  AdminAppSeen? get app;/// A super admin's tags on them (#203), A to Z.
- List<String> get tags;
+ List<String> get tags;/// How they sign in (#204): password, google.com, apple.com or
+/// emailLink, as their page lists them; empty from a server before.
+ List<String> get signInMethods;
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3541,20 +3561,20 @@ $AdminUserRowCopyWith<AdminUserRow> get copyWith => _$AdminUserRowCopyWithImpl<A
 @override
 bool operator ==(Object other) {
   final _this = this as AdminUserRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminUserRow&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.superAdmin, _this.superAdmin) || other.superAdmin == _this.superAdmin)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastActiveAt, _this.lastActiveAt) || other.lastActiveAt == _this.lastActiveAt)&&(identical(other.app, _this.app) || other.app == _this.app)&&const DeepCollectionEquality().equals(other.tags, _this.tags));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminUserRow&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.superAdmin, _this.superAdmin) || other.superAdmin == _this.superAdmin)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastActiveAt, _this.lastActiveAt) || other.lastActiveAt == _this.lastActiveAt)&&(identical(other.app, _this.app) || other.app == _this.app)&&const DeepCollectionEquality().equals(other.tags, _this.tags)&&const DeepCollectionEquality().equals(other.signInMethods, _this.signInMethods));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminUserRow;
-  return Object.hash(runtimeType,_this.uid,_this.displayName,_this.email,_this.status,_this.superAdmin,_this.createdAt,_this.lastActiveAt,_this.app,const DeepCollectionEquality().hash(_this.tags));
+  return Object.hash(runtimeType,_this.uid,_this.displayName,_this.email,_this.status,_this.superAdmin,_this.createdAt,_this.lastActiveAt,_this.app,const DeepCollectionEquality().hash(_this.tags),const DeepCollectionEquality().hash(_this.signInMethods));
 }
 
 @override
 String toString() {
   final _this = this as AdminUserRow;
-  return 'AdminUserRow(uid: ${_this.uid}, displayName: ${_this.displayName}, email: ${_this.email}, status: ${_this.status}, superAdmin: ${_this.superAdmin}, createdAt: ${_this.createdAt}, lastActiveAt: ${_this.lastActiveAt}, app: ${_this.app}, tags: ${_this.tags})';
+  return 'AdminUserRow(uid: ${_this.uid}, displayName: ${_this.displayName}, email: ${_this.email}, status: ${_this.status}, superAdmin: ${_this.superAdmin}, createdAt: ${_this.createdAt}, lastActiveAt: ${_this.lastActiveAt}, app: ${_this.app}, tags: ${_this.tags}, signInMethods: ${_this.signInMethods})';
 }
 
 
@@ -3565,7 +3585,7 @@ abstract mixin class $AdminUserRowCopyWith<$Res>  {
   factory $AdminUserRowCopyWith(AdminUserRow value, $Res Function(AdminUserRow) _then) = _$AdminUserRowCopyWithImpl;
 @useResult
 $Res call({
- UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app, List<String> tags
+ UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app, List<String> tags, List<String> signInMethods
 });
 
 
@@ -3582,7 +3602,7 @@ class _$AdminUserRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,Object? tags = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,Object? tags = null,Object? signInMethods = null,}) {
   return _then(AdminUserRow(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as UserId,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -3593,6 +3613,7 @@ as bool,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore:
 as DateTime?,lastActiveAt: freezed == lastActiveAt ? _self.lastActiveAt : lastActiveAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,app: freezed == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
 as AdminAppSeen?,tags: null == tags ? _self.tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,signInMethods: null == signInMethods ? _self.signInMethods : signInMethods // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }
@@ -3690,10 +3711,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags,  List<String> signInMethods)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminUserRow() when $default != null:
-return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags);case _:
+return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags,_that.signInMethods);case _:
   return orElse();
 
 }
@@ -3711,10 +3732,10 @@ return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.super
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags,  List<String> signInMethods)  $default,) {final _that = this;
 switch (_that) {
 case _AdminUserRow():
-return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags);case _:
+return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags,_that.signInMethods);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -3731,10 +3752,10 @@ return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.super
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UserId uid,  String displayName,  String? email,  UserStatus status,  bool superAdmin,  DateTime? createdAt,  DateTime? lastActiveAt,  AdminAppSeen? app,  List<String> tags,  List<String> signInMethods)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminUserRow() when $default != null:
-return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags);case _:
+return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.superAdmin,_that.createdAt,_that.lastActiveAt,_that.app,_that.tags,_that.signInMethods);case _:
   return null;
 
 }
@@ -3746,7 +3767,7 @@ return $default(_that.uid,_that.displayName,_that.email,_that.status,_that.super
 
 
 class _AdminUserRow implements AdminUserRow {
-  const _AdminUserRow({required this.uid, this.displayName = '', this.email, this.status = UserStatus.active, this.superAdmin = false, this.createdAt, this.lastActiveAt, this.app,  List<String> tags = const <String>[]}): _tags = tags;
+  const _AdminUserRow({required this.uid, this.displayName = '', this.email, this.status = UserStatus.active, this.superAdmin = false, this.createdAt, this.lastActiveAt, this.app,  List<String> tags = const <String>[],  List<String> signInMethods = const <String>[]}): _tags = tags,_signInMethods = signInMethods;
   
 
 @override final  UserId uid;
@@ -3767,6 +3788,17 @@ class _AdminUserRow implements AdminUserRow {
   return EqualUnmodifiableListView(_tags);
 }
 
+/// How they sign in (#204): password, google.com, apple.com or
+/// emailLink, as their page lists them; empty from a server before.
+ final  List<String> _signInMethods;
+/// How they sign in (#204): password, google.com, apple.com or
+/// emailLink, as their page lists them; empty from a server before.
+@override@JsonKey() List<String> get signInMethods {
+  if (_signInMethods is EqualUnmodifiableListView) return _signInMethods;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_signInMethods);
+}
+
 
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
@@ -3778,18 +3810,18 @@ _$AdminUserRowCopyWith<_AdminUserRow> get copyWith => __$AdminUserRowCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminUserRow&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.status, status) || other.status == status)&&(identical(other.superAdmin, superAdmin) || other.superAdmin == superAdmin)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastActiveAt, lastActiveAt) || other.lastActiveAt == lastActiveAt)&&(identical(other.app, app) || other.app == app)&&const DeepCollectionEquality().equals(other.tags, _tags));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminUserRow&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.status, status) || other.status == status)&&(identical(other.superAdmin, superAdmin) || other.superAdmin == superAdmin)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastActiveAt, lastActiveAt) || other.lastActiveAt == lastActiveAt)&&(identical(other.app, app) || other.app == app)&&const DeepCollectionEquality().equals(other.tags, _tags)&&const DeepCollectionEquality().equals(other.signInMethods, _signInMethods));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,uid,displayName,email,status,superAdmin,createdAt,lastActiveAt,app,const DeepCollectionEquality().hash(_tags));
+    return Object.hash(runtimeType,uid,displayName,email,status,superAdmin,createdAt,lastActiveAt,app,const DeepCollectionEquality().hash(_tags),const DeepCollectionEquality().hash(_signInMethods));
 }
 
 @override
 String toString() {
-    return 'AdminUserRow(uid: $uid, displayName: $displayName, email: $email, status: $status, superAdmin: $superAdmin, createdAt: $createdAt, lastActiveAt: $lastActiveAt, app: $app, tags: $tags)';
+    return 'AdminUserRow(uid: $uid, displayName: $displayName, email: $email, status: $status, superAdmin: $superAdmin, createdAt: $createdAt, lastActiveAt: $lastActiveAt, app: $app, tags: $tags, signInMethods: $signInMethods)';
 }
 
 
@@ -3800,7 +3832,7 @@ abstract mixin class _$AdminUserRowCopyWith<$Res> implements $AdminUserRowCopyWi
   factory _$AdminUserRowCopyWith(_AdminUserRow value, $Res Function(_AdminUserRow) _then) = __$AdminUserRowCopyWithImpl;
 @override @useResult
 $Res call({
- UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app, List<String> tags
+ UserId uid, String displayName, String? email, UserStatus status, bool superAdmin, DateTime? createdAt, DateTime? lastActiveAt, AdminAppSeen? app, List<String> tags, List<String> signInMethods
 });
 
 
@@ -3817,7 +3849,7 @@ class __$AdminUserRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminUserRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,Object? tags = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? displayName = null,Object? email = freezed,Object? status = null,Object? superAdmin = null,Object? createdAt = freezed,Object? lastActiveAt = freezed,Object? app = freezed,Object? tags = null,Object? signInMethods = null,}) {
   return _then(_AdminUserRow(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as UserId,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -3828,6 +3860,7 @@ as bool,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore:
 as DateTime?,lastActiveAt: freezed == lastActiveAt ? _self.lastActiveAt : lastActiveAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,app: freezed == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
 as AdminAppSeen?,tags: null == tags ? _self._tags : tags // ignore: cast_nullable_to_non_nullable
+as List<String>,signInMethods: null == signInMethods ? _self._signInMethods : signInMethods // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }

@@ -395,6 +395,38 @@ describe('teams (ADMIN-2)', () => {
     expect(Date.parse(row.createdAt)).toBeGreaterThan(0);
   });
 
+  it("gives each row its owner's email and labels likely Google Play test teams (#204)", async () => {
+    type Row = { id: string; ownerEmail: string | null; playTest: boolean };
+    const rows = async (data: object) => {
+      const page = (await list(data)) as unknown as { rows: Row[] };
+      return Object.fromEntries(page.rows.map((r) => [r.id, { email: r.ownerEmail, playTest: r.playTest }]));
+    };
+    // Sam's profile has a Play-shaped address; Pat's has none, so Auth's is used.
+    await users().doc('sam').update({ email: 'sam.48213@gmail.com' });
+    await users().doc('pat').update({ email: null });
+    const expected = {
+      thunder: { email: 'pat@example.com', playTest: false },
+      hawks: { email: 'sam.48213@gmail.com', playTest: true },
+      banned: { email: null, playTest: false },
+    };
+    // Every way of listing: newest first, a sort, a search, and a tag.
+    expect(await rows({})).toMatchObject(expected);
+    expect(await rows({ sort: 'name' })).toMatchObject(expected);
+    expect(await rows({ query: 'hawks' })).toEqual({ hawks: expected.hawks });
+    await asRoot(adminOp('editTags'), { kind: 'team', ids: ['hawks'], add: ['robots'] });
+    expect(await rows({ tag: 'robots' })).toEqual({ hawks: expected.hawks });
+    // The App Review demo's teams never are, whatever the owner's address.
+    await team('demo-thunder', 'Demo Thunder', { ownerId: 'sam', createdAt: ago(1) });
+    expect((await rows({ query: 'demo' }))['demo-thunder']).toEqual({ email: 'sam.48213@gmail.com', playTest: false });
+  });
+
+  it('sorts by plan, Premium first to start (#204)', async () => {
+    await groups().doc('hawks').update({ plan: 'premium' });
+    await groups().doc('bears').update({ plan: 'pro' });
+    expect(ids(await list({ sort: 'plan' }))).toEqual(['hawks', 'bears', 'banned', 'thunder']);
+    expect(ids(await list({ sort: 'plan', direction: 'asc' }))).toEqual(['banned', 'thunder', 'bears', 'hawks']);
+  });
+
   it('pages with a cursor until there are no more', async () => {
     const first = await list({ limit: 3 });
     expect(ids(first)).toEqual(['banned', 'thunder', 'bears']);
@@ -1376,6 +1408,16 @@ describe('users (ADMIN-4)', () => {
     const second = await list({ sort: 'name', limit: 3, cursor: first.nextCursor });
     expect([uids(second), second.nextCursor]).toEqual([['sam'], null]);
     await expect(list({ sort: 'name', cursor: 'lee' })).rejects.toMatchObject({ code: 'invalid-argument', message: 'bad-cursor' });
+  });
+
+  it('says how each person signs in (#204)', async () => {
+    type Row = { uid: string; signInMethods: string[] };
+    const methods = async (query: string) => ((await list({ query })).rows as unknown as Row[])[0].signInMethods;
+    // From Auth's record, as the person's page says it.
+    await auth().updateUser('pat', { password: 'correct horse battery' });
+    expect(await methods('pat')).toEqual(['password']);
+    const page = await asRoot<{ signInMethods: string[] }>(adminOp('getUser'), { uid: 'pat' });
+    expect(page.signInMethods).toEqual(['password']);
   });
 
   it('searches the start of the name or the email', async () => {

@@ -58,6 +58,9 @@ dependencies:
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   timezone: ^0.11.1
+  # The Super Admin Panel's tables (#204, ARCH §5.5): TableView, by the
+  # Flutter team, for a heading row and a first column that stay put.
+  two_dimensional_scrollables: ^0.5.9
   url_launcher: ^6.3.3
   web: ^1.1.1
 

@@ -3,6 +3,7 @@ import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/play_test.dart';
+import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -116,7 +117,7 @@ void main() {
 
   testWidgets('so do the phone rows', (tester) async {
     await open(tester, '/admin/users', size: const Size(390, 900));
-    expect(find.byType(DataTable), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is AdminGrid), findsNothing);
     expect(tagBeside('Jane Doe'), findsOneWidget);
     expect(find.text('Play test'), findsOneWidget);
   });

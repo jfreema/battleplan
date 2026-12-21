@@ -26,17 +26,41 @@ String? normalizeTag(String text) {
 }
 
 /// The tags of a row or a page, each a small label; with [onDeleted],
-/// each has an X that takes it off.
+/// each has an X that takes it off. [oneLine], for a table's cell (#204),
+/// keeps them on one line, each shortened to fit, with all of them said
+/// in full on hover.
 class AdminTagChips extends StatelessWidget {
-  const new({required this.tags, this.onDeleted, super.key});
+  const new({
+    required this.tags,
+    this.onDeleted,
+    this.oneLine = false,
+    super.key,
+  });
 
   final List<String> tags;
   final ValueChanged<String>? onDeleted;
+  final bool oneLine;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    if (oneLine) {
+      if (tags.isEmpty) return const SizedBox.shrink();
+      return Tooltip(
+        message: tags.join(', '),
+        child: Row(
+          children: [
+            for (final (i, t) in tags.indexed) ...[
+              if (i > 0) const SizedBox(width: Space.xs),
+              Flexible(
+                child: StatusChip(label: t, color: scheme.secondary),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     return Wrap(
       spacing: Space.xs,
       runSpacing: Space.xs,

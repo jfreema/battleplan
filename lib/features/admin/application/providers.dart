@@ -7,6 +7,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
+import 'package:battleplan/features/admin/domain/grid_layout.dart';
 import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
@@ -22,6 +23,71 @@ part 'providers.g.dart';
 @Riverpod(keepAlive: true)
 AdminRepository adminRepository(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
+
+/// Where the panel's table layouts are kept (#204): this device's
+/// SharedPreferences, wired in app/providers.dart; in memory until then.
+@Riverpod(keepAlive: true)
+AdminGridLayoutStore adminGridLayoutStore(Ref ref) =>
+    MemoryAdminGridLayoutStore();
+
+/// The narrowest a column of the panel's tables can be made (#204).
+const adminColumnMinWidth = 56.0;
+
+/// The widest a column of the panel's tables can be made (#204).
+const adminColumnMaxWidth = 800.0;
+
+/// How one of the panel's tables is laid out on this device (#204): the
+/// columns shown or hidden in Columns, and the widths they were dragged to.
+/// Changes show at once; widths are kept when a drag ends, not on every
+/// step of it.
+@Riverpod(keepAlive: true)
+class AdminGridLayouts extends _$AdminGridLayouts {
+  @override
+  AdminGridLayout build(String table) =>
+      ref.watch(adminGridLayoutStoreProvider).load(table);
+
+  Future<void> _save() =>
+      ref.read(adminGridLayoutStoreProvider).save(table, state);
+
+  /// Shows or hides [column], and keeps it.
+  Future<void> setShown(String column, {required bool shown}) {
+    state = state.withShown(column, shown: shown);
+    return _save();
+  }
+
+  /// Makes [column] [width] wide, between [adminColumnMinWidth] and
+  /// [adminColumnMaxWidth]; [keep] saves it, which a drag does at its end.
+  Future<void> setWidth(String column, double width, {bool keep = true}) {
+    state = state.withWidth(
+      column,
+      width.clamp(adminColumnMinWidth, adminColumnMaxWidth),
+    );
+    return keep ? _save() : Future.value();
+  }
+
+  /// Keeps the widths as they are now, at the end of a drag.
+  Future<void> keepWidths() => _save();
+
+  /// Puts [column] back at its default width.
+  Future<void> resetWidth(String column) {
+    state = state.withoutWidth(column);
+    return _save();
+  }
+
+  /// Every column as the table says: shown or hidden, and its width.
+  Future<void> reset() {
+    state = const AdminGridLayout();
+    return _save();
+  }
+}
+
+/// Where each of the panel's tables was scrolled sideways when it last
+/// went away (#204), by its name. A sort, a filter or a search loads a new
+/// list, which builds a new table; it starts where the last one was, so
+/// the column just sorted by is still on the screen. Up and down starts at
+/// the top, where the new order starts. Not kept past the app closing.
+@Riverpod(keepAlive: true)
+Map<String, double> adminGridSidewaysAt(Ref ref) => {};
 
 /// Platform settings, live while someone is signed in (ADMIN-7). Signed
 /// out, the defaults: `config/app` needs a sign-in to read.

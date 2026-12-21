@@ -26,6 +26,7 @@ import {
   SetPlanInput,
   SetSpecialSchemeInput,
   SetSuspendedInput,
+  TEAM_SORTS_DESC_FIRST,
   teamStatus,
   UpdateConfigInput,
   UpdateGroupInput,
@@ -37,6 +38,7 @@ import {
   appsOf,
   appSortKey,
   countVersions,
+  likelyPlayTeam,
   sortAuditRows,
   sortTeamRows,
   sortUserRows,
@@ -583,6 +585,7 @@ describe('sorting the users list (ADMIN-4)', () => {
     lastActiveAt: null,
     app: null,
     tags: [],
+    signInMethods: [],
     ...extra,
   });
   const ids = (rows: UserRow[]) => rows.map((r) => r.uid);
@@ -712,6 +715,8 @@ describe('sorting the teams and the audit log (ADMIN-2, ADMIN-6)', () => {
     createdAt: null,
     plan: 'free',
     tags: [],
+    ownerEmail: null,
+    playTest: false,
     ...extra,
   });
   const entry = (id: string, extra: Partial<AuditRow> = {}): AuditRow => ({
@@ -736,6 +741,24 @@ describe('sorting the teams and the audit log (ADMIN-2, ADMIN-6)', () => {
     // Archived from the panel (#203) comes after Active, as the filter lists it.
     const withHidden = [...statuses, team('h', { status: 'hidden' })];
     expect(sortTeamRows(withHidden, 'status', 'asc').map((t) => t.id)).toEqual(['q', 'h', 'r', 's']);
+  });
+
+  it('sorts by plan, Premium first to start, ties by name (#204)', () => {
+    const teams = [team('f'), team('p', { plan: 'premium' }), team('o', { plan: 'pro' }), team('e')];
+    expect(sortTeamRows(teams, 'plan', 'desc').map((t) => t.id)).toEqual(['p', 'o', 'e', 'f']);
+    expect(sortTeamRows(teams, 'plan', 'asc').map((t) => t.id)).toEqual(['e', 'f', 'o', 'p']);
+    expect(TEAM_SORTS_DESC_FIRST.has('plan')).toBe(true);
+  });
+
+  it('labels a team Play test by its owner, never the App Review demo (#204)', () => {
+    expect(likelyPlayTeam('t1', 'u1', 'mara.48213@gmail.com')).toBe(true);
+    expect(likelyPlayTeam('t1', 'u1', 'robot@cloudtestlabaccounts.com')).toBe(true);
+    expect(likelyPlayTeam('t1', 'u1', 'mara.edward@gmail.com')).toBe(false);
+    expect(likelyPlayTeam('t1', 'u1', null)).toBe(false);
+    // The App Review demo's account and teams, whatever the address.
+    expect(likelyPlayTeam('t1', 'demo-appreview', 'mara.48213@gmail.com')).toBe(false);
+    expect(likelyPlayTeam('demo-thunder', 'u1', 'mara.48213@gmail.com')).toBe(false);
+    expect(likelyPlayTeam('demo-thunder', 'demo-appreview', 'appreview@getbattleplan.app')).toBe(false);
   });
 
   it('sorts by tags A to Z, with untagged teams last either way (#203)', () => {

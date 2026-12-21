@@ -126,10 +126,14 @@ enum AdminTeamSort {
   created,
 
   /// The team's tags (#203), A to Z, with untagged teams last.
-  tags;
+  tags,
+
+  /// The team's plan (#201, #204): Premium, Pro, then Free to start. A
+  /// column the table's Columns can add.
+  plan;
 
   /// Which way a column sorts when first picked: A to Z for text,
-  /// status and tags, newest or largest first otherwise.
+  /// status and tags, newest, largest or highest plan first otherwise.
   bool get ascendingFirst =>
       this == name ||
       this == sport ||
@@ -211,6 +215,16 @@ abstract class AdminTeamRow with _$AdminTeamRow {
 
     /// A super admin's tags on the team (#203), A to Z.
     @Default(<String>[]) List<String> tags,
+
+    /// The owner's email (#204), or null when the server knows none, or
+    /// is from before it sent one.
+    String? ownerEmail,
+
+    /// Whether the owner's email looks like one of Google Play's test
+    /// accounts (#204), as the server judges it with the same rule as
+    /// likelyPlayTestAccount, never for the App Review demo's teams. A
+    /// label only: the team is like any other.
+    @Default(false) bool playTest,
   }) = _AdminTeamRow;
 }
 
@@ -348,6 +362,10 @@ abstract class AdminUserRow with _$AdminUserRow {
 
     /// A super admin's tags on them (#203), A to Z.
     @Default(<String>[]) List<String> tags,
+
+    /// How they sign in (#204): password, google.com, apple.com or
+    /// emailLink, as their page lists them; empty from a server before.
+    @Default(<String>[]) List<String> signInMethods,
   }) = _AdminUserRow;
 }
 

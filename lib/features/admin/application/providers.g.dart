@@ -55,6 +55,252 @@ final class AdminRepositoryProvider
 
 String _$adminRepositoryHash() => r'eb0973e2274b9560dac7ee2791260521326e2911';
 
+/// Where the panel's table layouts are kept (#204): this device's
+/// SharedPreferences, wired in app/providers.dart; in memory until then.
+
+@ProviderFor(adminGridLayoutStore)
+final adminGridLayoutStoreProvider = AdminGridLayoutStoreProvider._();
+
+/// Where the panel's table layouts are kept (#204): this device's
+/// SharedPreferences, wired in app/providers.dart; in memory until then.
+
+final class AdminGridLayoutStoreProvider
+    extends
+        $FunctionalProvider<
+          AdminGridLayoutStore,
+          AdminGridLayoutStore,
+          AdminGridLayoutStore
+        >
+    with $Provider<AdminGridLayoutStore> {
+  /// Where the panel's table layouts are kept (#204): this device's
+  /// SharedPreferences, wired in app/providers.dart; in memory until then.
+  AdminGridLayoutStoreProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminGridLayoutStoreProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminGridLayoutStoreHash();
+
+  @$internal
+  @override
+  $ProviderElement<AdminGridLayoutStore> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AdminGridLayoutStore create(Ref ref) {
+    return adminGridLayoutStore(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AdminGridLayoutStore value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AdminGridLayoutStore>(value),
+    );
+  }
+}
+
+String _$adminGridLayoutStoreHash() =>
+    r'5fd0fdddf405528edc3d936ffdfce4ceb8025e63';
+
+/// How one of the panel's tables is laid out on this device (#204): the
+/// columns shown or hidden in Columns, and the widths they were dragged to.
+/// Changes show at once; widths are kept when a drag ends, not on every
+/// step of it.
+
+@ProviderFor(AdminGridLayouts)
+final adminGridLayoutsProvider = AdminGridLayoutsFamily._();
+
+/// How one of the panel's tables is laid out on this device (#204): the
+/// columns shown or hidden in Columns, and the widths they were dragged to.
+/// Changes show at once; widths are kept when a drag ends, not on every
+/// step of it.
+final class AdminGridLayoutsProvider
+    extends $NotifierProvider<AdminGridLayouts, AdminGridLayout> {
+  /// How one of the panel's tables is laid out on this device (#204): the
+  /// columns shown or hidden in Columns, and the widths they were dragged to.
+  /// Changes show at once; widths are kept when a drag ends, not on every
+  /// step of it.
+  AdminGridLayoutsProvider._({
+    required AdminGridLayoutsFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'adminGridLayoutsProvider',
+         isAutoDispose: false,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminGridLayoutsHash();
+
+  @override
+  String toString() {
+    return r'adminGridLayoutsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  AdminGridLayouts create() => AdminGridLayouts();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AdminGridLayout value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AdminGridLayout>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AdminGridLayoutsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$adminGridLayoutsHash() => r'83be37a120ab0e67ce2b050e9ac9850766c55a18';
+
+/// How one of the panel's tables is laid out on this device (#204): the
+/// columns shown or hidden in Columns, and the widths they were dragged to.
+/// Changes show at once; widths are kept when a drag ends, not on every
+/// step of it.
+
+final class AdminGridLayoutsFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          AdminGridLayouts,
+          AdminGridLayout,
+          AdminGridLayout,
+          AdminGridLayout,
+          String
+        > {
+  AdminGridLayoutsFamily._()
+    : super(
+        retry: null,
+        name: r'adminGridLayoutsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: false,
+      );
+
+  /// How one of the panel's tables is laid out on this device (#204): the
+  /// columns shown or hidden in Columns, and the widths they were dragged to.
+  /// Changes show at once; widths are kept when a drag ends, not on every
+  /// step of it.
+
+  AdminGridLayoutsProvider call(String table) =>
+      AdminGridLayoutsProvider._(argument: table, from: this);
+
+  @override
+  String toString() => r'adminGridLayoutsProvider';
+}
+
+/// How one of the panel's tables is laid out on this device (#204): the
+/// columns shown or hidden in Columns, and the widths they were dragged to.
+/// Changes show at once; widths are kept when a drag ends, not on every
+/// step of it.
+
+abstract class _$AdminGridLayouts extends $Notifier<AdminGridLayout> {
+  late final _$args = ref.$arg as String;
+  String get table => _$args;
+
+  AdminGridLayout build(String table);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AdminGridLayout, AdminGridLayout>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AdminGridLayout, AdminGridLayout>,
+              AdminGridLayout,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}
+
+/// Where each of the panel's tables was scrolled sideways when it last
+/// went away (#204), by its name. A sort, a filter or a search loads a new
+/// list, which builds a new table; it starts where the last one was, so
+/// the column just sorted by is still on the screen. Up and down starts at
+/// the top, where the new order starts. Not kept past the app closing.
+
+@ProviderFor(adminGridSidewaysAt)
+final adminGridSidewaysAtProvider = AdminGridSidewaysAtProvider._();
+
+/// Where each of the panel's tables was scrolled sideways when it last
+/// went away (#204), by its name. A sort, a filter or a search loads a new
+/// list, which builds a new table; it starts where the last one was, so
+/// the column just sorted by is still on the screen. Up and down starts at
+/// the top, where the new order starts. Not kept past the app closing.
+
+final class AdminGridSidewaysAtProvider
+    extends
+        $FunctionalProvider<
+          Map<String, double>,
+          Map<String, double>,
+          Map<String, double>
+        >
+    with $Provider<Map<String, double>> {
+  /// Where each of the panel's tables was scrolled sideways when it last
+  /// went away (#204), by its name. A sort, a filter or a search loads a new
+  /// list, which builds a new table; it starts where the last one was, so
+  /// the column just sorted by is still on the screen. Up and down starts at
+  /// the top, where the new order starts. Not kept past the app closing.
+  AdminGridSidewaysAtProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminGridSidewaysAtProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminGridSidewaysAtHash();
+
+  @$internal
+  @override
+  $ProviderElement<Map<String, double>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  Map<String, double> create(Ref ref) {
+    return adminGridSidewaysAt(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<String, double> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<String, double>>(value),
+    );
+  }
+}
+
+String _$adminGridSidewaysAtHash() =>
+    r'a8cec33c1fd67d5d5e7bbd2b265157cc86a3dcd1';
+
 /// Platform settings, live while someone is signed in (ADMIN-7). Signed
 /// out, the defaults: `config/app` needs a sign-in to read.
 

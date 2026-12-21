@@ -14,8 +14,10 @@ import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
+import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
+import 'package:battleplan/features/admin/presentation/team_plan_card.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +32,15 @@ const searchDelay = Duration(milliseconds: 400);
 /// status and by tag, and sorted by any column either way (owner's request
 /// 2026-11-14; newest first by default). A table on wide screens, whose
 /// column headings sort it; a list on phones, with a Sort by menu.
+///
+/// The table is an [AdminGrid] (#204): its own scrolling area with the
+/// headings and each team's name always in view, columns resized by
+/// dragging a heading's edge, and Columns to show or hide them, with the
+/// owner's email, plan, storage limit and team ID to add. A team whose
+/// owner's email looks like one of Google Play's test accounts has the
+/// Play test tag by its name, here and in the phone's list (#204; the
+/// owner, 2026-12-21: "would like the teams column to also show if a team
+/// is likely related to google app store testers").
 ///
 /// Each team has a checkbox (#203; the owner, 2026-12-20: "in the list of
 /// teams, put a checkbox next to each team and show options like "delete,
@@ -120,6 +131,12 @@ class _AdminTeamsScreenState extends ConsumerState<AdminTeamsScreen> {
     final wide = isWide(context);
     void open(AdminTeamRow t) =>
         unawaited(context.push('/admin/teams/${t.id.value}'));
+    final columns = _columns(
+      context,
+      sort: _query.sort,
+      ascending: _query.ascending,
+      onSort: _sortBy,
+    );
 
     final controls = Wrap(
       spacing: Space.md,
@@ -162,7 +179,9 @@ class _AdminTeamsScreenState extends ConsumerState<AdminTeamsScreen> {
           value: _query.tag,
           onChanged: (tag) => _filter(_query.copyWith(tag: tag)),
         ),
-        if (!wide)
+        if (wide)
+          AdminColumnsButton(table: teamsTable, columns: columns)
+        else
           AdminSortMenu<AdminTeamSort>(
             value: _query.sort,
             values: AdminTeamSort.values,
@@ -172,6 +191,63 @@ class _AdminTeamsScreenState extends ConsumerState<AdminTeamsScreen> {
           ),
       ],
     );
+
+    if (wide) {
+      final list = teams.value;
+      return AdminScaffold(
+        section: AdminSection.teams,
+        title: l10n.adminTeams,
+        body: AdminTableBody(
+          header: [
+            controls,
+            const SizedBox(height: Space.lg),
+            if (list != null && list.items.isNotEmpty)
+              _BulkBar(
+                selected: [..._selected.values],
+                allSelected: list.items.every(
+                  (t) => _selected.containsKey(t.id),
+                ),
+                onToggleAll: () => _toggleAll(list.items),
+                onClear: () => setState(_selected.clear),
+                onDone: (ids) {
+                  setState(_selected.clear);
+                  _refresh(ids);
+                },
+              ),
+          ],
+          table: switch (teams) {
+            AsyncValue(:final AdminList<AdminTeamRow> value)
+                when value.items.isEmpty && value.reachedEnd =>
+              EmptyState(icon: AppIcons.group, message: l10n.adminNoTeams),
+            AsyncValue(:final AdminList<AdminTeamRow> value) =>
+              AdminGrid<AdminTeamRow>(
+                table: teamsTable,
+                columns: columns,
+                rows: value.items,
+                onOpen: open,
+                checks: AdminGridChecks(
+                  isChecked: (t) => _selected.containsKey(t.id),
+                  onChanged: _toggle,
+                  onAll: () => _toggleAll(value.items),
+                  label: (t) => l10n.adminSelectTeam(t.name),
+                ),
+              ),
+            AsyncError() => LoadError(
+              onRetry: () => ref.invalidate(adminTeamsProvider(_query)),
+            ),
+            _ => const SkeletonList(),
+          },
+          footer: switch (list) {
+            final list? when !list.reachedEnd => LoadMoreButton(
+              loading: list.loadingMore,
+              onPressed: () =>
+                  ref.read(adminTeamsProvider(_query).notifier).loadMore(),
+            ),
+            _ => null,
+          },
+        ),
+      );
+    }
 
     return AdminScaffold(
       section: AdminSection.teams,
@@ -203,25 +279,13 @@ class _AdminTeamsScreenState extends ConsumerState<AdminTeamsScreen> {
                       _refresh(ids);
                     },
                   ),
-                if (wide && value.items.isNotEmpty)
-                  _TeamsTable(
-                    rows: value.items,
-                    sort: _query.sort,
-                    ascending: _query.ascending,
-                    onSort: _sortBy,
-                    onOpen: open,
-                    selected: _selected.keys.toSet(),
-                    onToggle: _toggle,
-                    onToggleAll: () => _toggleAll(value.items),
-                  )
-                else
-                  for (final t in value.items)
-                    _TeamTile(
-                      team: t,
-                      onTap: () => open(t),
-                      selected: _selected.containsKey(t.id),
-                      onToggle: (on) => _toggle(t, on: on),
-                    ),
+                for (final t in value.items)
+                  _TeamTile(
+                    team: t,
+                    onTap: () => open(t),
+                    selected: _selected.containsKey(t.id),
+                    onToggle: (on) => _toggle(t, on: on),
+                  ),
                 if (!value.reachedEnd)
                   LoadMoreButton(
                     loading: value.loadingMore,
@@ -253,112 +317,150 @@ String _sortLabel(AppLocalizations l10n, AdminTeamSort s) => switch (s) {
   AdminTeamSort.status => l10n.adminColStatus,
   AdminTeamSort.created => l10n.adminColCreated,
   AdminTeamSort.tags => l10n.adminTags,
+  AdminTeamSort.plan => l10n.adminPlanTitle,
 };
 
-/// Wide screens: a checkbox (#203), then name, sport, owner, members, last
-/// activity, storage, status, created, and tags (ADMIN-2). Tapping a
-/// heading sorts by it, and tapping it again flips the direction; tapping
-/// a row opens the team, and its checkbox checks it. The heading's
-/// checkbox checks every row, or none.
-class _TeamsTable extends StatelessWidget {
-  const new({
-    required this.rows,
-    required this.sort,
-    required this.ascending,
-    required this.onSort,
-    required this.onOpen,
-    required this.selected,
-    required this.onToggle,
-    required this.onToggleAll,
-  });
+/// The name the teams table's layout is kept under (#204).
+const teamsTable = 'teams';
 
-  final List<AdminTeamRow> rows;
-  final AdminTeamSort sort;
-  final bool ascending;
-  final ValueChanged<AdminTeamSort> onSort;
-  final ValueChanged<AdminTeamRow> onOpen;
-  final Set<GroupId> selected;
-  final void Function(AdminTeamRow, {required bool on}) onToggle;
-  final VoidCallback onToggleAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final checked = rows.where((t) => selected.contains(t.id)).length;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        // The table's own checkboxes would take the row's tap, which
-        // opens the team; these are cells of their own instead.
-        showCheckboxColumn: false,
-        // The checkbox, then the columns in AdminTeamSort's order.
-        sortColumnIndex: sort.index + 1,
-        sortAscending: ascending,
-        columns: [
-          DataColumn(
-            label: Checkbox(
-              tristate: true,
-              value: checked == 0
-                  ? false
-                  : checked == rows.length
-                  ? true
-                  : null,
-              semanticLabel: l10n.adminSelectAll,
-              onChanged: (_) => onToggleAll(),
-            ),
-          ),
-          for (final s in AdminTeamSort.values)
-            DataColumn(
-              label: Text(_sortLabel(l10n, s)),
-              numeric: s == AdminTeamSort.members || s == AdminTeamSort.storage,
-              onSort: (_, _) => onSort(s),
-            ),
-        ],
-        rows: [
-          for (final t in rows)
-            DataRow(
-              selected: selected.contains(t.id),
-              onSelectChanged: (_) => onOpen(t),
-              cells: [
-                DataCell(
-                  Checkbox(
-                    value: selected.contains(t.id),
-                    semanticLabel: l10n.adminSelectTeam(t.name),
-                    onChanged: (on) => onToggle(t, on: on ?? false),
-                  ),
-                ),
-                DataCell(Text(t.name)),
-                DataCell(Text(sportName(l10n, t.sport))),
-                DataCell(Text(t.ownerName)),
-                DataCell(Text('${t.memberCount}')),
-                DataCell(
-                  Text(
-                    adminDate(
-                      l10n,
-                      t.lastMessageAt,
-                      zone: ViewerZone.of(context),
-                    ),
-                  ),
-                ),
-                DataCell(Text(formatBytes(t.storageBytes))),
-                DataCell(TeamStatusChip(status: t.status)),
-                DataCell(
-                  Text(
-                    adminDate(l10n, t.createdAt, zone: ViewerZone.of(context)),
-                  ),
-                ),
-                DataCell(
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 240),
-                    child: AdminTagChips(tags: t.tags),
-                  ),
-                ),
-              ],
-            ),
+/// The teams table's columns (ADMIN-2, #204): name, sport, owner, members,
+/// last activity, storage, status, created and tags, as it always had;
+/// then, for Columns to add, the owner's email, plan, storage limit and
+/// team ID. Each heading sorts by its column but the email, the limit and
+/// the ID, which the server can't sort by.
+List<AdminGridColumn<AdminTeamRow>> _columns(
+  BuildContext context, {
+  required AdminTeamSort sort,
+  required bool ascending,
+  required ValueChanged<AdminTeamSort> onSort,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final zone = ViewerZone.of(context);
+  AdminGridColumn<AdminTeamRow> column(
+    String id,
+    String label,
+    Widget Function(AdminTeamRow t) cell, {
+    AdminTeamSort? sortBy,
+    double width = 140,
+    bool numeric = false,
+    bool shown = true,
+  }) => AdminGridColumn(
+    id: id,
+    label: label,
+    cell: (_, t) => cell(t),
+    width: width,
+    numeric: numeric,
+    shownByDefault: shown,
+    onSort: sortBy == null ? null : () => onSort(sortBy),
+    sortedAscending: sortBy != null && sortBy == sort ? ascending : null,
+  );
+  return [
+    column(
+      'name',
+      l10n.adminColName,
+      (t) => Row(
+        children: [
+          Flexible(child: Text(t.name)),
+          // A label only; the team is like any other (#204).
+          if (t.playTest) ...[
+            const SizedBox(width: Space.sm),
+            Flexible(child: PlayTestTag(note: l10n.adminPlayTestTeamNote)),
+          ],
         ],
       ),
-    );
-  }
+      sortBy: AdminTeamSort.name,
+      width: 240,
+    ),
+    column(
+      'sport',
+      l10n.sportLabel,
+      (t) => Text(sportName(l10n, t.sport)),
+      sortBy: AdminTeamSort.sport,
+      width: 130,
+    ),
+    column(
+      'owner',
+      l10n.adminColOwner,
+      (t) => Text(t.ownerName),
+      sortBy: AdminTeamSort.owner,
+      width: 180,
+    ),
+    column(
+      'members',
+      l10n.rosterMembers,
+      (t) => Text('${t.memberCount}'),
+      sortBy: AdminTeamSort.members,
+      width: 130,
+      numeric: true,
+    ),
+    column(
+      'activity',
+      l10n.adminColLastActivity,
+      (t) => Text(adminDate(l10n, t.lastMessageAt, zone: zone)),
+      sortBy: AdminTeamSort.activity,
+      width: 160,
+    ),
+    column(
+      'storage',
+      l10n.storageSection,
+      (t) => Text(formatBytes(t.storageBytes)),
+      sortBy: AdminTeamSort.storage,
+      width: 120,
+      numeric: true,
+    ),
+    column(
+      'status',
+      l10n.adminColStatus,
+      (t) => TeamStatusChip(status: t.status),
+      sortBy: AdminTeamSort.status,
+      width: 130,
+    ),
+    column(
+      'created',
+      l10n.adminColCreated,
+      (t) => Text(adminDate(l10n, t.createdAt, zone: zone)),
+      sortBy: AdminTeamSort.created,
+      width: 140,
+    ),
+    column(
+      'tags',
+      l10n.adminTags,
+      (t) => AdminTagChips(tags: t.tags, oneLine: true),
+      sortBy: AdminTeamSort.tags,
+      width: 200,
+    ),
+    // For Columns to add (#204).
+    column(
+      'ownerEmail',
+      l10n.adminColOwnerEmail,
+      (t) => Text(t.ownerEmail ?? '—'),
+      width: 240,
+      shown: false,
+    ),
+    column(
+      'plan',
+      l10n.adminPlanTitle,
+      (t) => Text(planName(l10n, t.plan)),
+      sortBy: AdminTeamSort.plan,
+      width: 110,
+      shown: false,
+    ),
+    column(
+      'storageLimit',
+      l10n.adminColStorageLimit,
+      (t) => Text(formatBytes(t.storageQuotaBytes)),
+      width: 140,
+      numeric: true,
+      shown: false,
+    ),
+    column(
+      'id',
+      l10n.adminColTeamId,
+      (t) => Text(t.id.value),
+      width: 220,
+      shown: false,
+    ),
+  ];
 }
 
 /// Phones: the same facts as a list row, with its checkbox first (#203)
@@ -391,7 +493,12 @@ class _TeamTile extends StatelessWidget {
         children: [
           Icon(AppIcons.sport(team.sport), size: 20),
           const SizedBox(width: Space.xs),
-          Expanded(child: Text(team.name)),
+          Flexible(child: Text(team.name)),
+          // A label only (#204), as in the table.
+          if (team.playTest) ...[
+            const SizedBox(width: Space.sm),
+            PlayTestTag(note: l10n.adminPlayTestTeamNote),
+          ],
         ],
       ),
       subtitle: Column(

@@ -7,6 +7,7 @@ import { AggregateField, FieldValue, Timestamp, type Query } from 'firebase-admi
 import type { UserRecord } from 'firebase-admin/auth';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { randomUUID } from 'node:crypto';
+import { likelyPlayTestAccount } from '../accounts/play_test.js';
 import { signInMethodsOf } from '../accounts/profile.js';
 import { isUsable } from '../invites/service.js';
 import { playerStatusOf, relationOf } from '../players/roster.js';
@@ -277,6 +278,17 @@ export interface TeamRow {
   plan: TeamPlan;
   /** A super admin's tags on it (#203), A to Z. */
   tags: string[];
+  /**
+   * The owner's email (#204): their profile's, else their sign-in's, else
+   * null. Read only for the rows a page returns (see withOwnerEmails).
+   */
+  ownerEmail: string | null;
+  /**
+   * Whether the owner's email looks like one of Google Play's test accounts
+   * (#204, likelyPlayTestAccount), as the people list labels them: a label
+   * for the panel only, which changes nothing for the team.
+   */
+  playTest: boolean;
 }
 
 /**
@@ -329,6 +341,9 @@ export const TEAM_SORT_MAX = 2000;
  */
 const TEAM_STATUS_ORDER: Record<string, number> = { active: 0, hidden: 1, archived: 2, suspended: 3 };
 
+/** Where a plan falls when sorting by it (#204): Free, Pro, then Premium. */
+const TEAM_PLAN_ORDER: Record<TeamPlan, number> = { free: 0, pro: 1, premium: 2 };
+
 /** Tags as they sort (#203): lowercased and joined, null for none, so untagged come last. */
 const tagsKey = (tags: readonly string[]): string | null => (tags.length ? tags.map(tagKey).join(', ') : null);
 
@@ -354,6 +369,8 @@ export function sortTeamRows(rows: TeamRow[], sort: TeamSort, direction: 'asc' |
         return TEAM_STATUS_ORDER[t.status] ?? 4;
       case 'tags':
         return tagsKey(t.tags);
+      case 'plan':
+        return TEAM_PLAN_ORDER[t.plan] ?? 0;
     }
   };
   return sortByKey(rows, key, direction, (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id));
@@ -395,7 +412,7 @@ export async function listTeams(input: {
         (!input.query || nameKeyOf(d).startsWith(input.query)),
     );
     const rows = sortTeamRows(teamRows(found, tags, await ownersOf(found)), input.sort, direction);
-    return pageAt(rows, positionOf(input.cursor), input.limit);
+    return withOwnerEmails(pageAt(rows, positionOf(input.cursor), input.limit));
   }
   if (input.query) {
     const snap = await groups
@@ -407,7 +424,7 @@ export async function listTeams(input: {
     // Teams made before groups.status existed are read by their dates.
     const found = teamsOf(snap.docs).filter((d) => !input.status || teamStatus(d.data()!) === input.status);
     const rows = sortTeamRows(teamRows(found, tags, await ownersOf(found)), input.sort, direction);
-    return { rows: rows.slice(0, input.limit), nextCursor: null };
+    return withOwnerEmails({ rows: rows.slice(0, input.limit), nextCursor: null });
   }
   const filtered: Query = input.status ? groups.where('status', '==', input.status) : groups;
   if (input.sort === 'created' && direction === 'desc') {
@@ -418,13 +435,62 @@ export async function listTeams(input: {
     // still goes on from the last one read.
     const nextCursor = snap.size === input.limit ? snap.docs[snap.size - 1].id : null;
     const found = teamsOf(snap.docs);
-    return { rows: teamRows(found, tags, await ownersOf(found)), nextCursor };
+    return withOwnerEmails({ rows: teamRows(found, tags, await ownersOf(found)), nextCursor });
   }
   const start = positionOf(input.cursor);
   const every = await filtered.orderBy('createdAt', 'desc').limit(TEAM_SORT_MAX).get();
   const found = teamsOf(every.docs);
   const rows = sortTeamRows(teamRows(found, tags, await ownersOf(found)), input.sort, direction);
-  return pageAt(rows, start, input.limit);
+  return withOwnerEmails(pageAt(rows, start, input.limit));
+}
+
+/**
+ * [page] with each row's owner's email and Play test label (#204). Read
+ * here, for the page's rows alone, not for every team a sort reads: the
+ * profiles' emails, then Auth's for owners whose profile has none.
+ */
+async function withOwnerEmails(page: Page<TeamRow>): Promise<Page<TeamRow>> {
+  const emails = await emailsOf(page.rows.map((r) => r.ownerId));
+  return {
+    ...page,
+    rows: page.rows.map((r) => {
+      const ownerEmail = emails.get(r.ownerId) ?? null;
+      return { ...r, ownerEmail, playTest: likelyPlayTeam(r.id, r.ownerId, ownerEmail) };
+    }),
+  };
+}
+
+/**
+ * The App Review demo account's uid when it was made fresh (SPEC §10,
+ * tools/seed/demo-data.ts), and the prefix of every document its seed
+ * writes, its teams' among them.
+ */
+const DEMO_UID = 'demo-appreview';
+const DEMO_PREFIX = 'demo-';
+
+/**
+ * Whether a team looks like one Google Play's checks made (#204): its
+ * owner's email looks like a Play test account. The App Review demo
+ * account's teams never are, whatever its address.
+ */
+export function likelyPlayTeam(groupId: string, ownerId: string, ownerEmail: string | null): boolean {
+  if (ownerId === DEMO_UID || groupId.startsWith(DEMO_PREFIX)) return false;
+  return likelyPlayTestAccount(ownerEmail);
+}
+
+/**
+ * Each of [uids]' email, by uid (#203, #204): the email on their profile,
+ * else their sign-in's. Missing for someone with neither.
+ */
+async function emailsOf(uids: readonly string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(uids.filter(Boolean))];
+  const out = new Map<string, string>();
+  if (!ids.length) return out;
+  const profiles = await fieldsOf(Collections.users, ids, ['email']);
+  for (const [uid, p] of profiles) if (typeof p.email === 'string' && p.email) out.set(uid, p.email);
+  const signIns = await authUsers(ids.filter((uid) => !out.has(uid)));
+  for (const [uid, u] of signIns) if (u.email) out.set(uid, u.email);
+  return out;
 }
 
 /** A team's name as a search matches it: lowercased. */
@@ -502,6 +568,9 @@ function teamRows(
       createdAt: iso(t.createdAt),
       plan: planOf(t),
       tags: tags.get(d.id) ?? [],
+      // Filled in for the page's rows by withOwnerEmails (#204).
+      ownerEmail: null,
+      playTest: false,
     };
   });
 }
@@ -520,16 +589,18 @@ export async function ownerEmails(
     (d) => d.exists && d.get('kind') !== 'direct',
   );
   const ownerIds = teams.map((d) => String(d.get('ownerId') ?? '')).filter(Boolean);
-  const [profiles, owners] = await Promise.all([fieldsOf(Collections.users, ownerIds, ['email', 'displayName']), ownersOf(teams)]);
-  const signIns = await authUsers([...new Set(ownerIds.filter((uid) => !profiles.get(uid)?.email))]);
+  const [profiles, owners, emails] = await Promise.all([
+    fieldsOf(Collections.users, ownerIds, ['displayName']),
+    ownersOf(teams),
+    emailsOf(ownerIds),
+  ]);
   return teams.map((d) => {
     const ownerId = String(d.get('ownerId') ?? '');
-    const profile = profiles.get(ownerId);
     return {
       groupId: d.id,
       name: String(d.get('name') ?? ''),
-      ownerName: String(owners.get(`${d.id}_${ownerId}`)?.displayName ?? profile?.displayName ?? ''),
-      email: (profile?.email as string | undefined) || signIns.get(ownerId)?.email || null,
+      ownerName: String(owners.get(`${d.id}_${ownerId}`)?.displayName ?? profiles.get(ownerId)?.displayName ?? ''),
+      email: emails.get(ownerId) ?? null,
     };
   });
 }
@@ -645,6 +716,11 @@ export interface UserRow {
   app: AppSeen | null;
   /** A super admin's tags on them (#203), A to Z. */
   tags: string[];
+  /**
+   * How they sign in (#204): password, google.com, apple.com, emailLink,
+   * as their page lists them; for the people list's Signs in with column.
+   */
+  signInMethods: string[];
 }
 
 /** Firebase Auth's record for each of [uids] (100 per call), by uid. */
@@ -682,6 +758,10 @@ function userRow(
     lastActiveAt: lastActive(user, p),
     app: appSeenOf(p.app),
     tags,
+    // From Auth when there's a record; else what the profile last kept.
+    signInMethods: user
+      ? signInMethodsOf(user.providerData.map((d) => d.providerId))
+      : ((p.signInMethods as string[] | undefined) ?? []),
   };
 }
 
@@ -819,9 +899,6 @@ export async function getUser(uid: string) {
   return {
     ...userRow(uid, p, user, await tagsOf('user', uid)),
     emailVerified: user?.emailVerified ?? false,
-    signInMethods: user
-      ? signInMethodsOf(user.providerData.map((d) => d.providerId))
-      : ((p.signInMethods as string[] | undefined) ?? []),
     teams: memberships.docs.map((m) => {
       const groupId = m.get('groupId') as string;
       const group = groups.get(groupId);

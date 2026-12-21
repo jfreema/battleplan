@@ -77,12 +77,16 @@ export const UidInput = z.object({ uid: Id });
 
 // ---- Teams (ADMIN-2, ADMIN-3) ------------------------------------------------
 
-/** The teams list's columns, and created (its default), each of which it sorts by (ADMIN-2). */
-export const teamSortValues = ['created', 'name', 'sport', 'owner', 'members', 'activity', 'storage', 'status', 'tags'] as const;
+/**
+ * The teams list's columns, and created (its default), each of which it
+ * sorts by (ADMIN-2). Plan (#204) is one of the columns the panel's column
+ * picker can add.
+ */
+export const teamSortValues = ['created', 'name', 'sport', 'owner', 'members', 'activity', 'storage', 'status', 'tags', 'plan'] as const;
 export type TeamSort = (typeof teamSortValues)[number];
 
-/** The sorts that start newest or largest first; the rest start A to Z. */
-export const TEAM_SORTS_DESC_FIRST: ReadonlySet<TeamSort> = new Set(['created', 'members', 'activity', 'storage']);
+/** The sorts that start newest, largest or highest plan first; the rest start A to Z. */
+export const TEAM_SORTS_DESC_FIRST: ReadonlySet<TeamSort> = new Set(['created', 'members', 'activity', 'storage', 'plan']);
 
 export { teamStatus, teamStatusValues, type TeamStatus } from '../teams/status.js';
 

@@ -13,6 +13,7 @@ import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/play_test.dart';
+import 'package:battleplan/features/admin/presentation/admin_grid.dart';
 import 'package:battleplan/features/admin/presentation/admin_tags.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/admin/presentation/teams_screen.dart';
@@ -28,6 +29,11 @@ import 'package:material_ui/material_ui.dart';
 /// Create user. A table on wide screens,
 /// whose column headers sort it, its last column the app they opened last;
 /// a list on phones, with a Sort by menu.
+///
+/// The table is an [AdminGrid] (#204), as the teams table is: the headings
+/// and each name always in view, columns resized by dragging a heading's
+/// edge, and Columns to show or hide them, with how each person signs in
+/// and their user ID to add.
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -96,6 +102,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final wide = isWide(context);
     void open(AdminUserRow u) =>
         unawaited(context.push('/admin/users/${u.uid.value}'));
+    final columns = _columns(
+      context,
+      sort: _query.sort,
+      ascending: _query.ascending,
+      onSort: _sortBy,
+    );
 
     final controls = Wrap(
       spacing: Space.md,
@@ -135,7 +147,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           onChanged: (tag) =>
               setState(() => _query = _query.copyWith(tag: tag)),
         ),
-        if (!wide)
+        if (wide)
+          AdminColumnsButton(table: usersTable, columns: columns)
+        else
           AdminSortMenu<AdminUserSort>(
             value: _query.sort,
             values: AdminUserSort.values,
@@ -146,6 +160,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       ],
     );
 
+    final list = users.value;
     return AdminScaffold(
       section: AdminSection.users,
       title: l10n.adminUsers,
@@ -164,44 +179,69 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               onPressed: () => unawaited(_create()),
               child: const Icon(AppIcons.add),
             ),
-      body: AdminBody(
-        children: [
-          controls,
-          const SizedBox(height: Space.lg),
-          switch (users) {
-            AsyncValue(:final AdminList<AdminUserRow> value)
-                when value.items.isEmpty =>
-              EmptyState(icon: AppIcons.person, message: l10n.adminNoUsers),
-            AsyncValue(:final AdminList<AdminUserRow> value) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (wide)
-                  _UsersTable(
+      body: wide
+          ? AdminTableBody(
+              header: [
+                controls,
+                const SizedBox(height: Space.lg),
+              ],
+              table: switch (users) {
+                AsyncValue(:final AdminList<AdminUserRow> value)
+                    when value.items.isEmpty =>
+                  EmptyState(icon: AppIcons.person, message: l10n.adminNoUsers),
+                AsyncValue(:final AdminList<AdminUserRow> value) =>
+                  AdminGrid<AdminUserRow>(
+                    table: usersTable,
+                    columns: columns,
                     rows: value.items,
-                    sort: _query.sort,
-                    ascending: _query.ascending,
-                    onSort: _sortBy,
                     onOpen: open,
-                  )
-                else
-                  for (final u in value.items)
-                    _UserTile(user: u, onTap: () => open(u)),
-                if (!value.reachedEnd)
-                  LoadMoreButton(
-                    loading: value.loadingMore,
-                    onPressed: () => ref
-                        .read(adminUsersProvider(_query).notifier)
-                        .loadMore(),
                   ),
+                AsyncError() => LoadError(
+                  onRetry: () => ref.invalidate(adminUsersProvider(_query)),
+                ),
+                _ => const SkeletonList(),
+              },
+              footer: switch (list) {
+                final list? when !list.reachedEnd => LoadMoreButton(
+                  loading: list.loadingMore,
+                  onPressed: () =>
+                      ref.read(adminUsersProvider(_query).notifier).loadMore(),
+                ),
+                _ => null,
+              },
+            )
+          : AdminBody(
+              children: [
+                controls,
+                const SizedBox(height: Space.lg),
+                switch (users) {
+                  AsyncValue(:final AdminList<AdminUserRow> value)
+                      when value.items.isEmpty =>
+                    EmptyState(
+                      icon: AppIcons.person,
+                      message: l10n.adminNoUsers,
+                    ),
+                  AsyncValue(:final AdminList<AdminUserRow> value) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final u in value.items)
+                        _UserTile(user: u, onTap: () => open(u)),
+                      if (!value.reachedEnd)
+                        LoadMoreButton(
+                          loading: value.loadingMore,
+                          onPressed: () => ref
+                              .read(adminUsersProvider(_query).notifier)
+                              .loadMore(),
+                        ),
+                    ],
+                  ),
+                  AsyncError() => LoadError(
+                    onRetry: () => ref.invalidate(adminUsersProvider(_query)),
+                  ),
+                  _ => const SkeletonList(),
+                },
               ],
             ),
-            AsyncError() => LoadError(
-              onRetry: () => ref.invalidate(adminUsersProvider(_query)),
-            ),
-            _ => const SkeletonList(),
-          },
-        ],
-      ),
     );
   }
 }
@@ -228,95 +268,119 @@ String _filterLabel(AppLocalizations l10n, AdminUserFilter? f) => switch (f) {
   AdminUserFilter.web => l10n.adminPlatformWeb,
 };
 
-/// The users as a table; tapping a column's heading sorts by it, and
-/// tapping it again flips the direction.
-class _UsersTable extends StatelessWidget {
-  const new({
-    required this.rows,
-    required this.sort,
-    required this.ascending,
-    required this.onSort,
-    required this.onOpen,
-  });
+/// The name the users table's layout is kept under (#204).
+const usersTable = 'users';
 
-  final List<AdminUserRow> rows;
-  final AdminUserSort sort;
-  final bool ascending;
-  final ValueChanged<AdminUserSort> onSort;
-  final ValueChanged<AdminUserRow> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        showCheckboxColumn: false,
-        // The columns are in AdminUserSort's order.
-        sortColumnIndex: sort.index,
-        sortAscending: ascending,
-        columns: [
-          for (final s in AdminUserSort.values)
-            DataColumn(
-              label: Text(_sortLabel(l10n, s)),
-              onSort: (_, _) => onSort(s),
-            ),
-        ],
-        rows: [
-          for (final u in rows)
-            DataRow(
-              onSelectChanged: (_) => onOpen(u),
-              cells: [
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(u.displayName),
-                      if (u.superAdmin) ...[
-                        const SizedBox(width: Space.xs),
-                        Icon(
-                          AppIcons.admin,
-                          size: 18,
-                          semanticLabel: l10n.adminSuperAdmin,
-                        ),
-                      ],
-                      // A label only; the account is like any other (#52).
-                      if (likelyPlayTestAccount(u.email)) ...[
-                        const SizedBox(width: Space.sm),
-                        const PlayTestTag(),
-                      ],
-                    ],
-                  ),
-                ),
-                DataCell(Text(u.email ?? '')),
-                DataCell(UserStatusChip(status: u.status)),
-                DataCell(
-                  Text(
-                    adminDate(l10n, u.createdAt, zone: ViewerZone.of(context)),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    adminDate(
-                      l10n,
-                      u.lastActiveAt,
-                      zone: ViewerZone.of(context),
-                    ),
-                  ),
-                ),
-                DataCell(Text(appSeenLabel(l10n, u.app))),
-                DataCell(
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 240),
-                    child: AdminTagChips(tags: u.tags),
-                  ),
-                ),
-              ],
-            ),
+/// The users table's columns (ADMIN-4, #204): name, email, status, joined,
+/// last active, the app they opened last and tags, as it always had; then,
+/// for Columns to add, how they sign in and their user ID, which the
+/// server doesn't sort by.
+List<AdminGridColumn<AdminUserRow>> _columns(
+  BuildContext context, {
+  required AdminUserSort sort,
+  required bool ascending,
+  required ValueChanged<AdminUserSort> onSort,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final zone = ViewerZone.of(context);
+  AdminGridColumn<AdminUserRow> column(
+    String id,
+    String label,
+    Widget Function(AdminUserRow u) cell, {
+    AdminUserSort? sortBy,
+    double width = 150,
+    bool shown = true,
+  }) => AdminGridColumn(
+    id: id,
+    label: label,
+    cell: (_, u) => cell(u),
+    width: width,
+    shownByDefault: shown,
+    onSort: sortBy == null ? null : () => onSort(sortBy),
+    sortedAscending: sortBy != null && sortBy == sort ? ascending : null,
+  );
+  return [
+    column(
+      'name',
+      l10n.adminColName,
+      (u) => Row(
+        children: [
+          Flexible(child: Text(u.displayName)),
+          if (u.superAdmin) ...[
+            const SizedBox(width: Space.xs),
+            Icon(AppIcons.admin, size: 18, semanticLabel: l10n.adminSuperAdmin),
+          ],
+          // A label only; the account is like any other (#52).
+          if (likelyPlayTestAccount(u.email)) ...[
+            const SizedBox(width: Space.sm),
+            const Flexible(child: PlayTestTag()),
+          ],
         ],
       ),
-    );
-  }
+      sortBy: AdminUserSort.name,
+      width: 240,
+    ),
+    column(
+      'email',
+      l10n.emailLabel,
+      (u) => Text(u.email ?? ''),
+      sortBy: AdminUserSort.email,
+      width: 250,
+    ),
+    column(
+      'status',
+      l10n.adminColStatus,
+      (u) => UserStatusChip(status: u.status),
+      sortBy: AdminUserSort.status,
+      width: 120,
+    ),
+    column(
+      'joined',
+      l10n.adminColJoined,
+      (u) => Text(adminDate(l10n, u.createdAt, zone: zone)),
+      sortBy: AdminUserSort.joined,
+      width: 140,
+    ),
+    column(
+      'lastActive',
+      l10n.adminColLastActive,
+      (u) => Text(adminDate(l10n, u.lastActiveAt, zone: zone)),
+      sortBy: AdminUserSort.lastActive,
+    ),
+    column(
+      'app',
+      l10n.adminColApp,
+      (u) => Text(appSeenLabel(l10n, u.app)),
+      sortBy: AdminUserSort.app,
+      width: 170,
+    ),
+    column(
+      'tags',
+      l10n.adminTags,
+      (u) => AdminTagChips(tags: u.tags, oneLine: true),
+      sortBy: AdminUserSort.tags,
+      width: 200,
+    ),
+    // For Columns to add (#204).
+    column(
+      'signInMethods',
+      l10n.adminColSignsInWith,
+      (u) => Text(
+        u.signInMethods.isEmpty
+            ? '—'
+            : u.signInMethods.map((m) => signInMethodName(l10n, m)).join(', '),
+      ),
+      width: 200,
+      shown: false,
+    ),
+    column(
+      'uid',
+      l10n.adminColUserId,
+      (u) => Text(u.uid.value),
+      width: 240,
+      shown: false,
+    ),
+  ];
 }
 
 class _UserTile extends StatelessWidget {

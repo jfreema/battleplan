@@ -18,6 +18,7 @@ import 'package:battleplan/core/services/photo_picker.dart';
 import 'package:battleplan/core/services/remote_config.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/version.dart';
+import 'package:battleplan/features/admin/data/prefs_admin_grid_layout_store.dart';
 import 'package:battleplan/features/chat/data/prefs_chat_queue_store.dart';
 import 'package:battleplan/features/plays/data/prefs_whiteboard_store.dart';
 import 'package:battleplan/features/settings/data/shared_prefs_repository.dart';
@@ -104,6 +105,7 @@ Future<void> bootstrap({
         ...SharedPrefsRepository.keys,
         PrefsChatQueueStore.key,
         PrefsWhiteboardStore.key,
+        PrefsAdminGridLayoutStore.key,
       },
     ),
   );
