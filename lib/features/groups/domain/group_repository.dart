@@ -57,9 +57,18 @@ abstract interface class GroupRepository {
   /// start (#202): one of `pesterDayChoices`. Admins only.
   Future<void> setPesterDays(GroupId id, int days);
 
-  /// Sets how many hours before an event Pester mode's hourly pushes
-  /// start (#202): one of `pesterHourChoices`. Admins only.
+  /// Sets how many hours before an event Pester mode's hourly pushes and
+  /// emails start (#202, #207: up to 24): one of `pesterHourChoices`.
+  /// Admins only.
   Future<void> setPesterHours(GroupId id, int hours);
+
+  /// Turns the special edition color scheme [scheme] on for the team, or
+  /// off with null (#208), through `setTeamSpecialScheme`: the same switch
+  /// a super admin has in the Super Admin Panel (#200), so everyone on the
+  /// team sees it until it's turned off, which puts their picks and the
+  /// team's default back. Admins only, on a team whose plan has special
+  /// edition themes (`Group.hasSpecialSchemes`); off is always taken.
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme);
 
   /// Sets how close to an event's start a player's Can't go tells the
   /// team's coaches and admins (#197): one of `notGoingAlertHourChoices`

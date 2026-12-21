@@ -272,6 +272,14 @@ class FirestoreGroupRepository implements GroupRepository {
     }
   }
 
+  /// Through the server (#208), which checks the plan and audits it: the
+  /// rules let no client write `specialScheme`.
+  @override
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme) => _call(
+    'setTeamSpecialScheme',
+    {'groupId': id.value, 'scheme': scheme?.value},
+  );
+
   @override
   Future<void> setPesterMode(GroupId id, {required bool on}) =>
       _setPester(id, {'pesterMode': on});

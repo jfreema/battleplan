@@ -1015,7 +1015,8 @@ describe('Pester mode turned on or off (#202, TEAM-5)', () => {
     await assertSucceeds(set('alice', { pesterMode: true }));
     await assertSucceeds(set('alice', { pesterDays: 7, pesterHours: 1 }));
     for (const days of [1, 2, 3, 5, 7]) await assertSucceeds(set('alice', { pesterDays: days }));
-    for (const hours of [1, 2, 3, 4, 6]) await assertSucceeds(set('alice', { pesterHours: hours }));
+    // Up to 24 hours (#207).
+    for (const hours of [1, 2, 3, 4, 6, 8, 12, 24]) await assertSucceeds(set('alice', { pesterHours: hours }));
     await assertSucceeds(set('alice', { pesterMode: false }));
     // Its times are kept while it's off, and can be changed then too.
     await assertSucceeds(set('alice', { pesterDays: 2 }));
@@ -1069,7 +1070,7 @@ describe('Pester mode turned on or off (#202, TEAM-5)', () => {
     await assertFails(root.doc('groups/teamA').update({ pesterMode: true, updatedAt: now() }));
     for (const bad of ['true', 1, null, [true]]) await assertFails(set('alice', { pesterMode: bad }));
     for (const bad of [0, 4, 6, 14, '3', null, 2.5]) await assertFails(set('alice', { pesterDays: bad }));
-    for (const bad of [0, 5, 12, 24, '3', null]) await assertFails(set('alice', { pesterHours: bad }));
+    for (const bad of [0, 5, 10, 25, 48, '3', null]) await assertFails(set('alice', { pesterHours: bad }));
     // Not in settings, which older builds write whole.
     await assertFails(set('alice', { 'settings.pesterMode': true }));
   });

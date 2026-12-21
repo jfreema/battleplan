@@ -553,13 +553,18 @@ void main() {
             reason: '$bad',
           );
         }
-        for (final bad in <Object?>[0, 5, 24, '3', null]) {
+        for (final bad in <Object?>[0, 5, 25, 48, '3', null]) {
           expect(
             groupFromFirestore('x', {'pesterHours': bad}).pesterHours,
             3,
             reason: '$bad',
           );
         }
+        // Up to 24 hours (#207).
+        expect(
+          groupFromFirestore('x', const {'pesterHours': 24}).pesterHours,
+          24,
+        );
         expect(
           groupFromFirestore('x', const {'pesterDays': 5.0}).pesterDays,
           5,
@@ -658,6 +663,34 @@ void main() {
       ]) {
         functions.fail('leaveGroup', code, message);
         await expectLater(repo.leave(_g), throwsA(type));
+      }
+    });
+
+    test('turns a special edition theme on and off through '
+        'setTeamSpecialScheme (#208)', () async {
+      final repo = FirestoreGroupRepository(db, functions, storage);
+      await repo.setSpecialScheme(_g, TeamScheme.uglysweatergreen);
+      expect(functions.lastData('setTeamSpecialScheme'), {
+        'groupId': 'g1',
+        'scheme': 'uglysweatergreen',
+      });
+      await repo.setSpecialScheme(_g, null);
+      expect(functions.lastData('setTeamSpecialScheme'), {
+        'groupId': 'g1',
+        'scheme': null,
+      });
+      // The rules let no client write it, so nothing went to the team.
+      expect((await db.doc('groups/g1').get()).data()?['specialScheme'], null);
+      for (final (code, message, type) in [
+        ('permission-denied', 'Team admins only.', isA<PermissionDenied>()),
+        ('failed-precondition', 'not-in-plan', isA<UnknownFailure>()),
+        ('invalid-argument', 'bad', isA<InvalidInput>()),
+      ]) {
+        functions.fail('setTeamSpecialScheme', code, message);
+        await expectLater(
+          repo.setSpecialScheme(_g, TeamScheme.uglysweatergreen),
+          throwsA(type),
+        );
       }
     });
 

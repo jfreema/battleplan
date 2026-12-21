@@ -363,7 +363,7 @@ export interface PesterSettings {
   on: boolean;
   /** How many days before an event the daily reminders start. */
   days: number;
-  /** How many hours before an event the hourly pushes start. */
+  /** How many hours before an event the hourly pushes and emails start, up to 24 (#207). */
   hours: number;
 }
 
@@ -474,7 +474,9 @@ export function specialSchemeOf(group: FirebaseFirestore.DocumentData | undefine
  * that's already on changes nothing, so it doesn't override picks a second
  * time. No client writes the field (the rules leave it out). Only a team
  * whose plan has them takes one (#201, #205, `not-in-plan`); turning one
- * off is always allowed. Returns the scheme before and after.
+ * off is always allowed. A super admin turns one on through the admin
+ * callable, and the team's own admins through `setTeamSpecialScheme`
+ * (#208), the same switch. Returns the scheme before and after.
  */
 export async function setSpecialScheme(
   groupId: string,

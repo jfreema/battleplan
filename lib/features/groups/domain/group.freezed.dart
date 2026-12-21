@@ -938,8 +938,9 @@ mixin _$Group {
 /// it on; only a team whose plan has it has it ([pesters]).
  bool get pesterMode;/// How many days before an event Pester mode's daily reminders start:
 /// one of [pesterDayChoices], 3 until the admins pick another.
- int get pesterDays;/// How many hours before an event Pester mode's hourly pushes start:
-/// one of [pesterHourChoices], 3 until the admins pick another.
+ int get pesterDays;/// How many hours before an event Pester mode's hourly pushes and
+/// emails start, up to 24 (#207): one of [pesterHourChoices], 3 until
+/// the admins pick another.
  int get pesterHours;/// When the newest message ever hidden in the chat was sent (#190),
 /// kept by the server, so an unread count leaves hidden ones out only
 /// when one may be unread (CHAT-9). Null until one is hidden.
@@ -1335,8 +1336,9 @@ class _Group extends Group {
 /// How many days before an event Pester mode's daily reminders start:
 /// one of [pesterDayChoices], 3 until the admins pick another.
 @override@JsonKey() final  int pesterDays;
-/// How many hours before an event Pester mode's hourly pushes start:
-/// one of [pesterHourChoices], 3 until the admins pick another.
+/// How many hours before an event Pester mode's hourly pushes and
+/// emails start, up to 24 (#207): one of [pesterHourChoices], 3 until
+/// the admins pick another.
 @override@JsonKey() final  int pesterHours;
 /// When the newest message ever hidden in the chat was sent (#190),
 /// kept by the server, so an unread count leaves hidden ones out only

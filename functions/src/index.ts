@@ -34,6 +34,7 @@ export {
   removeMember,
   resendSetupEmail,
   resetColorSchemes,
+  setTeamSpecialScheme,
   startNewSeason,
   transferOwnership,
   updateGroupMember,

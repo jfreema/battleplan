@@ -115,6 +115,7 @@ describe('a suspended team takes no changes from anyone on it (§3)', () => {
     ['resendSetupEmail', teams.resendSetupEmail, (g) => ({ groupId: g, uid: 'sam' })],
     ['transferOwnership', teams.transferOwnership, (g) => ({ groupId: g, uid: 'ada' })],
     ['archiveGroup', teams.archiveGroup, (g) => ({ groupId: g, archived: true })],
+    ['setTeamSpecialScheme', teams.setTeamSpecialScheme, (g) => ({ groupId: g, scheme: null })],
     ['deleteGroup', teams.deleteGroup, (g) => ({ groupId: g, confirmName: g })],
     ['getTeamInvite', inviteOp('getTeamInvite'), (g) => ({ groupId: g })],
     ['resetGroupInvite', inviteOp('resetGroupInvite'), (g) => ({ groupId: g })],
@@ -1652,5 +1653,80 @@ describe("Reset for everyone: each member's own color scheme (SET-2, #73)", () =
     await expect(run(teams.resetColorSchemes, 'pat', { groupId: 'open' })).resolves.toEqual({ reset: 302 });
     const left = await members().where('groupId', '==', 'open').where('colorScheme', '==', 'light').count().get();
     expect(left.data().count).toBe(0);
+  });
+});
+
+describe("a team's admins turn a special edition theme on and off (#208)", () => {
+  const on = (uid: string, groupId = 'open', token: object = VERIFIED) =>
+    run(teams.setTeamSpecialScheme, uid, { groupId, scheme: 'uglysweatergreen' }, token);
+  const off = (uid: string, groupId = 'open', token: object = VERIFIED) =>
+    run(teams.setTeamSpecialScheme, uid, { groupId, scheme: null }, token);
+  const specialOf = async (g = 'open') => (await groups().doc(g).get()).get('specialScheme');
+  const audits = async () =>
+    (await db().collection(Collections.auditLogs).where('action', '==', 'setTeamSpecialScheme').get()).docs.map((d) => [
+      d.get('actorId'),
+      d.get('groupId'),
+      d.get('before'),
+      d.get('after'),
+    ]);
+
+  beforeEach(async () => {
+    await groups().doc('open').update({ plan: 'premium', colorScheme: 'navy' });
+    await members().doc('open_sam').update({ colorScheme: 'dark' });
+  });
+
+  it("on a Premium team, its admins turn it on and off, as a super admin would, audited", async () => {
+    const before = Date.now();
+    await expect(on('ada')).resolves.toEqual({ scheme: 'uglysweatergreen' });
+    const special = await specialOf();
+    expect(special).toMatchObject({ scheme: 'uglysweatergreen', by: 'ada' });
+    expect((special.since as Timestamp).toMillis()).toBeGreaterThanOrEqual(before - 1000);
+    // The team's default and each member's pick are left as they were.
+    expect((await groups().doc('open').get()).get('colorScheme')).toBe('navy');
+    expect((await members().doc('open_sam').get()).get('colorScheme')).toBe('dark');
+    // On again changes nothing: not its time, and no second audit entry.
+    await expect(on('pat')).resolves.toEqual({ scheme: 'uglysweatergreen' });
+    expect(await specialOf()).toEqual(special);
+    await expect(off('pat')).resolves.toEqual({ scheme: null });
+    expect(await specialOf()).toBeUndefined();
+    await expect(off('pat')).resolves.toEqual({ scheme: null });
+    expect(await audits()).toEqual(
+      expect.arrayContaining([
+        ['ada', 'open', { specialScheme: null }, { specialScheme: 'uglysweatergreen' }],
+        ['pat', 'open', { specialScheme: 'uglysweatergreen' }, { specialScheme: null }],
+      ]),
+    );
+    expect(await audits()).toHaveLength(2);
+  });
+
+  it("only on a plan that has them, and turning one off always works", async () => {
+    for (const plan of ['pro', 'free', null]) {
+      await groups().doc('open').update({ plan });
+      await expect(on('pat')).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-in-plan' });
+    }
+    expect(await specialOf()).toBeUndefined();
+    // One left on from before the team moved plans still turns off.
+    await groups().doc('open').update({ specialScheme: { scheme: 'uglysweatergreen', since: Timestamp.now(), by: 'root' } });
+    await expect(off('ada')).resolves.toEqual({ scheme: null });
+    expect(await specialOf()).toBeUndefined();
+    // What each plan has is config/app.plans (#205): Pro given them takes one.
+    await groups().doc('open').update({ plan: 'pro' });
+    await db().collection(Collections.config).doc('app').set({ plans: { pro: { specialSchemes: true } } });
+    await expect(on('ada')).resolves.toEqual({ scheme: 'uglysweatergreen' });
+  });
+
+  it("is its admins' and super admins', on a team that takes changes, and only the special editions", async () => {
+    for (const uid of ['sam', 'lee']) await expect(on(uid)).rejects.toMatchObject({ code: 'permission-denied' });
+    await groups().doc('archived').update({ plan: 'premium' });
+    await expect(on('pat', 'archived')).rejects.toMatchObject({ message: 'team-archived' });
+    expect(await specialOf()).toBeUndefined();
+    // A color scheme anyone may pick isn't one.
+    for (const scheme of ['navy', 'light', 'nope']) {
+      await expect(run(teams.setTeamSpecialScheme, 'pat', { groupId: 'open', scheme })).rejects.toMatchObject({
+        code: 'invalid-argument',
+      });
+    }
+    await expect(on('root', 'open', ROOT)).resolves.toEqual({ scheme: 'uglysweatergreen' });
+    expect(await specialOf()).toMatchObject({ by: 'root' });
   });
 });

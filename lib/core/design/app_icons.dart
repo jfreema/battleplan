@@ -145,6 +145,9 @@ abstract final class AppIcons {
   static const IconData person = Symbols.person_rounded;
   static const IconData profile = Symbols.account_circle_rounded;
   static const IconData colorScheme = Symbols.palette_rounded;
+
+  /// A team's special edition theme (#208), in Admin settings' Look.
+  static const IconData specialTheme = Symbols.auto_awesome_rounded;
   static const IconData history = Symbols.history_rounded;
 
   /// The Super Admin Panel's Backups, and backing a team up (#162).

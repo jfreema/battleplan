@@ -47,7 +47,7 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.16** (ROADMAP task 614; made 2026-12-20, right after 1.5.15 (734, `d7d6481d`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.15: nothing yet. The Super Admin Panel's checkboxes, Archive and tags (615, #203) its tables that keep the name in view, resize and pick their columns (616, #204), and Plans, where super admins change what each plan has (617, #205), are for super admins only, so they have no line. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
+**What's New in 1.5.16** (ROADMAP task 614; made 2026-12-20, right after 1.5.15 (734, `d7d6481d`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.15: nothing yet. The Super Admin Panel's checkboxes, Archive and tags (615, #203) its tables that keep the name in view, resize and pick their columns (616, #204), and Plans, where super admins change what each plan has (617, #205), are for super admins only, so they have no line. Pester mode's new timing and hourly emails (619, #207) and the Special edition theme row in a team's Admin settings (620, #208) show only on teams whose plan has them, so they have no line either. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
 
 ```
 (no lines yet)

@@ -244,8 +244,8 @@ const List<int> notGoingAlertHourChoices = [12, 24, 48, 0];
 /// How many days before an event Pester mode starts its daily reminders (#202), as a team's admins pick it.
 const List<int> pesterDayChoices = [1, 2, 3, 5, 7];
 
-/// How many hours before an event Pester mode starts its hourly pushes (#202), as a team's admins pick it.
-const List<int> pesterHourChoices = [1, 2, 3, 4, 6];
+/// How many hours before an event Pester mode starts its hourly pushes and emails (#202, #207: up to 24), as a team's admins pick it.
+const List<int> pesterHourChoices = [1, 2, 3, 4, 6, 8, 12, 24];
 
 /// The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script.
 const List<String> photoContentTypes = [

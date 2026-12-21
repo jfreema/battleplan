@@ -2,7 +2,9 @@
 // 2026-12-20: "it sends daily emails, notifications and chat reminders to
 // those who havent RSVP'd daily when a certain threshold of number of days
 // from the event happens. also, it sends hourly pushes within a certain
-// threshold of hours before an event"). Pure functions, no emulators.
+// threshold of hours before an event"; #207, 2026-12-21: the daily one at
+// the event's own time of day, and the hourly pushes and emails up to 24
+// hours before). Pure functions, no emulators.
 import { Timestamp } from 'firebase-admin/firestore';
 import { describe, expect, it } from 'vitest';
 import { pesterEmail } from '../../src/email/templates.js';
@@ -10,6 +12,7 @@ import { wallTimeToMs } from '../../src/schedule/recurrence.js';
 import {
   hourInZone,
   pesterAwake,
+  pesterDailyHourOf,
   pesterDailyKey,
   pesterDue,
   pesterEmailRoom,
@@ -18,7 +21,7 @@ import {
   takesAnswers,
 } from '../../src/schedule/pester.js';
 import type { EventView } from '../../src/schedule/service.js';
-import { Limits } from '../../src/shared/constants.js';
+import { Limits, PESTER_HOURS } from '../../src/shared/constants.js';
 
 const CHICAGO = 'America/Chicago';
 const HOUR = 3_600_000;
@@ -78,32 +81,61 @@ describe('when Pester mode sends (#202)', () => {
     expect(pesterAwake(at('2026-12-21', '08:00'), 'America/Los_Angeles')).toBe(false);
   });
 
-  it('the daily reminder goes at 9 AM, from the team days before the event through its day', () => {
-    expect(Limits.pesterDailyHour).toBe(9);
-    const nine = at('2026-12-21', '09:00');
-    // Monday at 9: events on Monday evening through Thursday are owed one.
-    for (const date of ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']) {
-      expect(pesterDue(timed(date, '18:00'), CHICAGO, SETTINGS, nine)).toBe('daily');
+  it("the daily reminder goes at the event's hour, on each of the team days before it (#207)", () => {
+    // The owner's example: a Friday 6 PM game, 2 days, has them on
+    // Wednesday and Thursday at 6 PM.
+    const friday = timed('2026-12-25', '18:00');
+    const two = { days: 2, hours: 3 };
+    expect(pesterDue(friday, CHICAGO, two, at('2026-12-23', '18:00'))).toBe('daily');
+    expect(pesterDue(friday, CHICAGO, two, at('2026-12-24', '18:00'))).toBe('daily');
+    // Not 3 days before, not at another hour, and not at 9 AM any more.
+    expect(pesterDue(friday, CHICAGO, two, at('2026-12-22', '18:00'))).toBeNull();
+    for (const time of ['09:00', '17:00', '19:00']) {
+      expect(pesterDue(friday, CHICAGO, two, at('2026-12-23', time))).toBeNull();
     }
-    // Friday is four days away, by the calendar.
-    expect(pesterDue(timed('2026-12-25', '08:00'), CHICAGO, SETTINGS, nine)).toBeNull();
-    expect(pesterDue(timed('2026-12-25', '18:00'), CHICAGO, { days: 5, hours: 3 }, nine)).toBe('daily');
-    // One day: today and tomorrow.
-    expect(pesterDue(timed('2026-12-22', '23:00'), CHICAGO, { days: 1, hours: 3 }, nine)).toBe('daily');
-    expect(pesterDue(timed('2026-12-23', '06:00'), CHICAGO, { days: 1, hours: 3 }, nine)).toBeNull();
-    // At 10 there's no daily, and an event days away isn't owed anything.
-    expect(pesterDue(timed('2026-12-22', '18:00'), CHICAGO, SETTINGS, at('2026-12-21', '10:00'))).toBeNull();
+    // The game's own day has no daily one: its hourly ones have that day.
+    expect(pesterDue(friday, CHICAGO, two, at('2026-12-25', '09:00'))).toBeNull();
+    expect(pesterDue(friday, CHICAGO, two, at('2026-12-25', '15:00'))).toBe('hourly');
+    // 6:30 PM goes at 6 PM, the hour it starts in.
+    expect(pesterDue(timed('2026-12-25', '18:30'), CHICAGO, two, at('2026-12-24', '18:00'))).toBe('daily');
+    // Three days (the default): Monday at 6 PM for Thursday, not for Friday.
+    expect(pesterDue(timed('2026-12-24', '18:00'), CHICAGO, SETTINGS, at('2026-12-21', '18:00'))).toBe('daily');
+    expect(pesterDue(friday, CHICAGO, SETTINGS, at('2026-12-21', '18:00'))).toBeNull();
+    expect(pesterDue(friday, CHICAGO, { days: 5, hours: 3 }, at('2026-12-21', '18:00'))).toBe('daily');
+    // One day: the day before only.
+    expect(pesterDue(timed('2026-12-22', '11:00'), CHICAGO, { days: 1, hours: 3 }, at('2026-12-21', '11:00'))).toBe('daily');
+    expect(pesterDue(timed('2026-12-23', '11:00'), CHICAGO, { days: 1, hours: 3 }, at('2026-12-21', '11:00'))).toBeNull();
+  });
+
+  it("an event in the quiet hours has its daily one at the nearest hour that isn't; an all-day event at 9 AM", () => {
+    expect(Limits.pesterDailyHour).toBe(9);
+    expect(pesterDailyHourOf(timed('2026-12-25', '18:00'), CHICAGO)).toBe(18);
+    expect(pesterDailyHourOf(timed('2026-12-25', '08:00'), CHICAGO)).toBe(8);
+    expect(pesterDailyHourOf(timed('2026-12-25', '20:45'), CHICAGO)).toBe(20);
+    // Early: 8 AM. Late: 8 PM, the last hour that isn't quiet.
+    for (const time of ['00:30', '06:00', '07:59']) expect(pesterDailyHourOf(timed('2026-12-25', time), CHICAGO)).toBe(8);
+    for (const time of ['21:00', '22:00', '23:59']) expect(pesterDailyHourOf(timed('2026-12-25', time), CHICAGO)).toBe(20);
+    expect(pesterDailyHourOf(allDay('2026-12-25'), CHICAGO)).toBe(9);
+    // In the team's zone: 6 PM in Chicago is 7 PM in New York.
+    expect(pesterDailyHourOf(timed('2026-12-25', '18:00'), 'America/New_York')).toBe(19);
+    // A 7 AM game's day before is at 8 AM, and a 10 PM game's at 8 PM.
+    expect(pesterDue(timed('2026-12-23', '07:00'), CHICAGO, SETTINGS, at('2026-12-22', '08:00'))).toBe('daily');
+    expect(pesterDue(timed('2026-12-23', '22:00'), CHICAGO, SETTINGS, at('2026-12-22', '20:00'))).toBe('daily');
+    expect(pesterDue(timed('2026-12-23', '22:00'), CHICAGO, SETTINGS, at('2026-12-22', '21:00'))).toBeNull();
   });
 
   it('days are counted in the team zone, not by 24 hours', () => {
-    // Monday at 9 AM, an event on Thursday at 11:59 PM: three days, by the calendar.
-    expect(pesterDue(timed('2026-12-24', '23:59'), CHICAGO, SETTINGS, at('2026-12-21', '09:00'))).toBe('daily');
-    // An all-day event's own date counts, whatever the zone.
+    // Monday at 11 PM is asleep; an 8 PM Thursday game at 8 PM Monday is three days, by the calendar.
+    expect(pesterDue(timed('2026-12-24', '23:59'), CHICAGO, SETTINGS, at('2026-12-21', '20:00'))).toBe('daily');
+    // An all-day event's own date counts, whatever the zone, at 9 AM.
     expect(pesterDue(allDay('2026-12-24'), CHICAGO, SETTINGS, at('2026-12-21', '09:00'))).toBe('daily');
+    expect(pesterDue(allDay('2026-12-24'), CHICAGO, SETTINGS, at('2026-12-23', '09:00'))).toBe('daily');
+    expect(pesterDue(allDay('2026-12-24'), CHICAGO, SETTINGS, at('2026-12-21', '10:00'))).toBeNull();
     expect(pesterDue(allDay('2026-12-25'), CHICAGO, SETTINGS, at('2026-12-21', '09:00'))).toBeNull();
   });
 
-  it('the hourly push goes within the team hours of a timed event, but not at 9, when the daily does', () => {
+  it("the hourly one goes within the team hours of a timed event, up to 24, but not at the event's daily hour", () => {
+    expect(PESTER_HOURS).toEqual([1, 2, 3, 4, 6, 8, 12, 24]);
     const six = timed('2026-12-21', '18:00');
     expect(pesterDue(six, CHICAGO, SETTINGS, at('2026-12-21', '14:59'))).toBeNull();
     expect(pesterDue(six, CHICAGO, SETTINGS, at('2026-12-21', '15:00'))).toBe('hourly');
@@ -111,12 +143,20 @@ describe('when Pester mode sends (#202)', () => {
     expect(pesterDue(six, CHICAGO, SETTINGS, at('2026-12-21', '17:59'))).toBe('hourly');
     expect(pesterDue(six, CHICAGO, { days: 3, hours: 1 }, at('2026-12-21', '16:00'))).toBeNull();
     expect(pesterDue(six, CHICAGO, { days: 3, hours: 6 }, at('2026-12-21', '12:00'))).toBe('hourly');
-    // An event at 11 AM with 3 hours: 9 AM is the daily, 10 AM is hourly.
-    const eleven = timed('2026-12-21', '11:00');
-    expect(pesterDue(eleven, CHICAGO, SETTINGS, at('2026-12-21', '09:00'))).toBe('daily');
-    expect(pesterDue(eleven, CHICAGO, SETTINGS, at('2026-12-21', '10:00'))).toBe('hourly');
-    // An all-day event gets no hourly pushes.
-    expect(pesterDue(allDay('2026-12-22'), CHICAGO, SETTINGS, at('2026-12-21', '22:00'))).toBeNull();
+    // 24 hours: from 6 PM the day before, which is its daily one, then every hour that isn't quiet.
+    const day = { days: 1, hours: 24 };
+    expect(pesterDue(six, CHICAGO, day, at('2026-12-20', '17:00'))).toBeNull();
+    expect(pesterDue(six, CHICAGO, day, at('2026-12-20', '18:00'))).toBe('daily');
+    for (const time of ['19:00', '20:00']) expect(pesterDue(six, CHICAGO, day, at('2026-12-20', time))).toBe('hourly');
+    for (const time of ['21:00', '23:00']) expect(pesterDue(six, CHICAGO, day, at('2026-12-20', time))).toBeNull();
+    for (const time of ['00:00', '07:00']) expect(pesterDue(six, CHICAGO, day, at('2026-12-21', time))).toBeNull();
+    for (const time of ['08:00', '09:00', '12:00', '17:00']) expect(pesterDue(six, CHICAGO, day, at('2026-12-21', time))).toBe('hourly');
+    // 12 hours: from 6 AM, which is asleep, so 8 AM is the first.
+    expect(pesterDue(six, CHICAGO, { days: 1, hours: 12 }, at('2026-12-21', '07:00'))).toBeNull();
+    expect(pesterDue(six, CHICAGO, { days: 1, hours: 12 }, at('2026-12-21', '08:00'))).toBe('hourly');
+    expect(pesterDue(six, CHICAGO, { days: 1, hours: 8 }, at('2026-12-21', '09:00'))).toBeNull();
+    // An all-day event gets no hourly ones.
+    expect(pesterDue(allDay('2026-12-22'), CHICAGO, day, at('2026-12-21', '15:00'))).toBeNull();
   });
 
   it('an early event gets no pushes at night, and nothing goes after the start or for a canceled event', () => {
@@ -133,7 +173,7 @@ describe('when Pester mode sends (#202)', () => {
     expect(pesterDue(noon, CHICAGO, SETTINGS, at('2026-12-21', '12:00'))).toBeNull();
     expect(pesterDue(noon, CHICAGO, SETTINGS, at('2026-12-21', '13:00'))).toBeNull();
     expect(pesterDue({ ...noon, canceled: true }, CHICAGO, SETTINGS, at('2026-12-21', '10:00'))).toBeNull();
-    expect(pesterDue({ ...noon, canceled: true }, CHICAGO, SETTINGS, at('2026-12-21', '09:00'))).toBeNull();
+    expect(pesterDue({ ...noon, canceled: true }, CHICAGO, SETTINGS, at('2026-12-20', '12:00'))).toBeNull();
     // An all-day event's day has started at its midnight.
     expect(pesterDue(allDay('2026-12-21'), CHICAGO, SETTINGS, at('2026-12-21', '09:00'))).toBeNull();
   });
@@ -170,15 +210,32 @@ describe("Pester mode's emails stay inside the day's limits (#202)", () => {
     expect(pesterEmailRoom(7, 0)).toBe(4);
   });
 
-  it("emails each person once a day for a team, within the team's 15 and the room left", () => {
+  it("emails each person once an hour for a team, within the team's 15 and the room left (#207)", () => {
     const want = ['a', 'b', 'c', 'd'];
-    expect(planPesterEmails(want, new Set(), { team: 0, room: 44 })).toEqual({ send: want, skipped: 0 });
-    expect(planPesterEmails(want, new Set(['b']), { team: 0, room: 44 })).toEqual({ send: ['a', 'c', 'd'], skipped: 0 });
-    expect(planPesterEmails(want, new Set(), { team: 13, room: 44 })).toEqual({ send: ['a', 'b'], skipped: 2 });
-    expect(planPesterEmails(want, new Set(), { team: 0, room: 1 })).toEqual({ send: ['a'], skipped: 3 });
-    expect(planPesterEmails(want, new Set(), { team: Limits.rsvpEmailsPerTeamPerDay, room: 44 })).toEqual({ send: [], skipped: 4 });
-    expect(planPesterEmails(want, new Set(want), { team: 15, room: 0 })).toEqual({ send: [], skipped: 0 });
-    expect(planPesterEmails([], new Set(), { team: 0, room: 44 })).toEqual({ send: [], skipped: 0 });
+    const hour = at('2026-12-21', '15:00');
+    const none = new Map<string, number>();
+    expect(planPesterEmails(want, none, hour, { team: 0, room: 44 })).toEqual({ send: want, skipped: 0 });
+    // b was emailed this hour; a and c in earlier hours, which doesn't stop them.
+    const last = new Map([['a', hour - HOUR], ['b', hour + 60_000], ['c', hour - 2 * HOUR]]);
+    expect(planPesterEmails(want, last, hour, { team: 0, room: 44 })).toEqual({ send: ['d', 'c', 'a'], skipped: 0 });
+    expect(planPesterEmails(want, none, hour, { team: 13, room: 44 })).toEqual({ send: ['a', 'b'], skipped: 2 });
+    expect(planPesterEmails(want, none, hour, { team: 0, room: 1 })).toEqual({ send: ['a'], skipped: 3 });
+    expect(planPesterEmails(want, none, hour, { team: Limits.rsvpEmailsPerTeamPerDay, room: 44 })).toEqual({
+      send: [],
+      skipped: 4,
+    });
+    expect(planPesterEmails([], none, hour, { team: 0, room: 44 })).toEqual({ send: [], skipped: 0 });
+  });
+
+  it("when there isn't room for everyone, whoever has waited longest goes first", () => {
+    const hour = at('2026-12-21', '15:00');
+    // a and b were emailed at 1 PM, c at noon, d never today: d, then c, then a and b in the order given.
+    const last = new Map([['a', hour - 2 * HOUR], ['b', hour - 2 * HOUR], ['c', hour - 3 * HOUR]]);
+    expect(planPesterEmails(['a', 'b', 'c', 'd'], last, hour, { team: 13, room: 44 })).toEqual({ send: ['d', 'c'], skipped: 2 });
+    expect(planPesterEmails(['a', 'b', 'c', 'd'], last, hour, { team: 11, room: 44 })).toEqual({
+      send: ['d', 'c', 'a', 'b'],
+      skipped: 0,
+    });
   });
 });
 
@@ -223,7 +280,7 @@ describe("Pester mode's email (#202)", () => {
     });
     expect(email.subject).toBe('Thunder: 2 events need your RSVP');
     expect(email.text.indexOf('Practice')).toBeLessThan(email.text.indexOf('Game'));
-    expect(email.text).toContain("Answer and these stop.");
+    expect(email.text).toContain("Thunder keeps reminding everyone who hasn't RSVP'd as an event gets close. Answer and these stop.");
     expect(email.text).toContain("turn off the team's notifications in BattlePlan");
     // It never names a plan.
     expect(`${email.subject} ${email.text} ${email.html}`).not.toMatch(/premium|\bplans?\b|\btiers?\b/i);

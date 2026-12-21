@@ -43,6 +43,7 @@ import {
   refreshMemberCount,
   removeFromTeam,
   setGroupArchived,
+  setSpecialScheme,
 } from './service.js';
 import { deleteMedia, listMedia } from './media.js';
 import { deleteDuesAdmin } from '../dues/admins.js';
@@ -53,6 +54,7 @@ import { planOf, planQuotaMb, readPlans } from './plans.js';
 import { defaultQuotaMbOf, setGroupQuota, updateStorageAlert } from './storage.js';
 import { markNewGroup } from './uploads.js';
 import { requireSwitchOff } from '../admin/kill_switches.js';
+import { SetSpecialSchemeInput } from '../admin/inputs.js';
 
 const CreateGroupInput = z.object({
   name: z.string().trim().min(1).max(Limits.groupNameMax),
@@ -468,6 +470,38 @@ export const resetColorSchemes = onCall(async (request) => {
     after: { reset },
   });
   return { reset };
+});
+
+/**
+ * Turns a special edition color scheme on for the team, or off with null,
+ * by its own admins (#208, the owner 2026-12-21: "once in premium mode, the
+ * special edition themes like the ugly sweater theme should be handled and
+ * applied in the team's admin settings."), or a super admin, on an open
+ * team: the same switch as the Super Admin Panel's (`setSpecialScheme`,
+ * #200), so the team is drawn in it for everyone, over its default and
+ * each member's pick, until it's turned off, which puts those back. Only a
+ * team whose plan has special edition themes takes one (#201, #205,
+ * `not-in-plan`); turning one off is always allowed. Audited with the
+ * scheme before and after; turning on the one that's on, or off when none
+ * is, writes nothing. Returns the scheme that's on now.
+ */
+export const setTeamSpecialScheme = onCall(async (request) => {
+  const uid = requireAuth(request);
+  const input = parse(SetSpecialSchemeInput, request.data);
+  await requireTeamAdmin(input.groupId, uid, request.auth?.token.superAdmin === true);
+  const { before, after } = await setSpecialScheme(input.groupId, input.scheme, uid);
+  if (before !== after) {
+    await audit({
+      actorId: uid,
+      action: 'setTeamSpecialScheme',
+      groupId: input.groupId,
+      targetType: 'group',
+      targetId: input.groupId,
+      before: { specialScheme: before },
+      after: { specialScheme: after },
+    });
+  }
+  return { scheme: after };
 });
 
 /**

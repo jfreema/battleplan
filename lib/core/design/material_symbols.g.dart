@@ -38,6 +38,8 @@ abstract final class Symbols {
       IconData(0xe85e, fontFamily: 'MaterialSymbolsRounded');
   static const IconData attach_file_rounded =
       IconData(0xe226, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData auto_awesome_rounded =
+      IconData(0xe65f, fontFamily: 'MaterialSymbolsRounded');
   static const IconData backup_rounded =
       IconData(0xe864, fontFamily: 'MaterialSymbolsRounded');
   static const IconData block_rounded =

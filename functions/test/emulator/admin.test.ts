@@ -1495,11 +1495,14 @@ describe('Pester mode through updateGroup (#202)', () => {
     await groups().doc('thunder').update({ plan: 'premium' });
     for (const edit of [
       { pesterDays: 4 }, { pesterDays: 0 }, { pesterDays: 14 }, { pesterDays: '3' }, { pesterHours: 5 }, { pesterHours: 0 },
-      { pesterHours: 12 }, { pesterMode: 'yes' }, { pesterMode: 1 },
+      { pesterHours: 25 }, { pesterHours: 48 }, { pesterMode: 'yes' }, { pesterMode: 1 },
     ]) {
       await expect(update(edit)).rejects.toMatchObject({ code: 'invalid-argument' });
     }
     expect(await thunder()).not.toHaveProperty('pesterMode');
+    // #207: 8, 12 and 24 hours are choices now.
+    await update({ pesterHours: 24 });
+    expect(await thunder()).toMatchObject({ pesterHours: 24 });
   });
 });
 

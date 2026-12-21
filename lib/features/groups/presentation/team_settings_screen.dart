@@ -830,6 +830,25 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                           ),
                         ),
                       ),
+                      // A special edition theme for everyone (#208), on a
+                      // team whose plan has them (#201, #205), or one that
+                      // still has one on, so it can be turned off. Nothing
+                      // here says why or names a plan.
+                      if (group.hasSpecialSchemes(plans) ||
+                          group.specialScheme != null)
+                        SettingsRow(
+                          key: const ValueKey('special-theme-row'),
+                          icon: AppIcons.specialTheme,
+                          title: l10n.specialTheme,
+                          subtitle:
+                              group.specialScheme?.label(l10n) ??
+                              l10n.specialThemeOff,
+                          onTap: () => unawaited(
+                            context.push(
+                              '/g/${group.id.value}/settings/special-theme',
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                   gap,
@@ -917,7 +936,8 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                   ],
                   // Pester mode's two times, while it's on (#202): how
                   // many days before an event the daily reminders start,
-                  // and how many hours before it the hourly pushes do.
+                  // and how many hours before it, up to 24, the hourly
+                  // pushes and emails do (#207).
                   if (group.pesters(plans)) ...[
                     gap,
                     PageHeading(l10n.pesterDaily),

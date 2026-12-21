@@ -158,7 +158,7 @@ String _dart(Map<String, dynamic> json) {
     ..writeln()
     ..writeln(
       '/// How many hours before an event Pester mode starts its hourly '
-      "pushes (#202), as a team's admins pick it.",
+      "pushes and emails (#202, #207: up to 24), as a team's admins pick it.",
     )
     ..writeln(
       'const List<int> pesterHourChoices = '
@@ -482,7 +482,7 @@ String _ts(Map<String, dynamic> json) {
     )
     ..writeln()
     ..writeln(
-      "/** How many hours before an event Pester mode starts its hourly pushes (#202), as a team's admins pick it. */",
+      "/** How many hours before an event Pester mode starts its hourly pushes and emails (#202, #207: up to 24), as a team's admins pick it. */",
     )
     ..writeln(
       'export const PESTER_HOURS = '

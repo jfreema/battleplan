@@ -1,8 +1,9 @@
 // Pester mode on the server (SPEC SCHED-16, #202): the hourly job's daily
-// reminders (a card in the chat, a push and a notification-center line,
-// one email a day) and its hourly pushes, to whoever hasn't RSVP'd, on a
-// team on Premium (#201) that turned it on. Runs against the Firestore
-// emulator with FCM and email faked:
+// reminders at each event's own hour (a card in the chat, a push and a
+// notification-center line; #207) and its hourly pushes, up to 24 hours
+// before, each with an email an hour at most, to whoever hasn't RSVP'd,
+// on a team on Premium (#201) that turned it on. Runs against the
+// Firestore emulator with FCM and email faked:
 //   npm --prefix functions run emulators:test
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,7 +45,8 @@ const HOUR = 3_600_000;
 const MONDAY = '2027-01-11';
 /** [time] on [date] in Chicago. */
 const at = (date: string, time: string) => wallTimeToMs(date, time, CHI);
-const nineMonday = at(MONDAY, '09:00');
+// The events below are mostly at 6 PM, so their daily reminders are at 6 PM (#207).
+const sixMonday = at(MONDAY, '18:00');
 
 async function person(uid: string, extra: object = {}, member: object = {}): Promise<void> {
   await db().collection(Collections.users).doc(uid).set({
@@ -125,10 +127,10 @@ beforeEach(async () => {
 });
 
 describe('the daily reminder (#202)', () => {
-  it("at 9 AM, posts a card, and sends a push, a center line and one email to each person who hasn't answered", async () => {
+  it("at the event's hour, posts a card, and sends a push, a center line and one email to each person who hasn't answered", async () => {
     await event('e1', at('2027-01-13', '18:00'));
     await answer('e1', 'liam');
-    const did = await run(nineMonday);
+    const did = await run(sixMonday);
     expect(did).toMatchObject({ teams: 1, cards: 1, daily: 1, hourly: 0, emails: 2, emailsSkipped: 0 });
     const [card] = await cards();
     expect(card.id).toBe('e1_pester_2027-01-11');
@@ -154,39 +156,42 @@ describe('the daily reminder (#202)', () => {
 
   it('runs again in the same hour without sending anything twice', async () => {
     await event('e1', at('2027-01-13', '18:00'));
-    await run(nineMonday);
-    const again = await run(nineMonday + 20 * 60_000);
+    await run(sixMonday);
+    const again = await run(sixMonday + 20 * 60_000);
     expect(again).toMatchObject({ cards: 0, emails: 0 });
     expect(await cards()).toHaveLength(1);
     expect(mail.sent).toHaveLength(4);
     expect(fcm.sent).toHaveLength(4);
   });
 
-  it('starts the team days before the event, by the calendar in its zone, and through its day', async () => {
+  it("starts the team days before the event, by the calendar in its zone, at the event's hour", async () => {
     await event('thu', at('2027-01-14', '23:00'));
     await event('fri', at('2027-01-15', '06:00'));
     await event('today', at(MONDAY, '18:00'));
-    await run(nineMonday);
-    expect((await cards()).map((c) => c.get('eventId')).sort()).toEqual(['thu', 'today']);
-    // Five days: Friday too, the next morning.
+    // A 6 AM game's are at 8 AM, the first hour that isn't quiet, and an
+    // 11 PM one's at 8 PM, the last; none is on the game's own day.
+    for (const time of ['08:00', '09:00', '15:00', '18:00', '20:00']) await run(at(MONDAY, time));
+    expect((await cards()).map((c) => c.id)).toEqual(['thu_pester_2027-01-11']);
+    // Five days: Friday too, at 8 the next morning, and Thursday's at 8 PM.
     await db().collection(Collections.groups).doc(G).update({ pesterDays: 5 });
-    await run(at('2027-01-12', '09:00'));
+    await run(at('2027-01-12', '08:00'));
+    await run(at('2027-01-12', '20:00'));
     expect((await cards()).map((c) => c.id).sort()).toEqual([
-      'fri_pester_2027-01-12', 'thu_pester_2027-01-11', 'thu_pester_2027-01-12', 'today_pester_2027-01-11',
+      'fri_pester_2027-01-12', 'thu_pester_2027-01-11', 'thu_pester_2027-01-12',
     ]);
   });
 
-  it("one email a day names every event the person owes an answer for, and the next day's card hides the last", async () => {
-    await event('e1', at('2027-01-12', '18:00'));
-    await event('e2', at('2027-01-13', '10:00'), { title: 'Game', type: 'game' });
-    await run(nineMonday);
+  it("one email names every event the person owes an answer for, and the next day's card hides the last", async () => {
+    await event('e1', at('2027-01-13', '18:00'));
+    await event('e2', at('2027-01-14', '18:00'), { title: 'Game', type: 'game' });
+    await run(sixMonday);
     const maria = mail.sent.filter((m) => m.to === 'maria@example.com');
     expect(maria).toHaveLength(1);
     expect(maria[0].subject).toBe('Thunder: 2 events need your RSVP');
     expect(maria[0].text.indexOf('Practice')).toBeLessThan(maria[0].text.indexOf('Game'));
     // Tuesday: a new card for each, and Monday's hide.
     mail.sent.length = 0;
-    await run(at('2027-01-12', '09:00'));
+    await run(at('2027-01-12', '18:00'));
     const all = await cards();
     expect(all.filter((c) => c.get('hidden') === true).map((c) => c.id).sort()).toEqual([
       'e1_pester_2027-01-11', 'e2_pester_2027-01-11',
@@ -200,24 +205,24 @@ describe('the daily reminder (#202)', () => {
   it("a team with Hide past event reminders off keeps every day's card", async () => {
     await db().collection(Collections.groups).doc(G).update({ hidePastReminders: false });
     await event('e1', at('2027-01-13', '18:00'));
-    await run(nineMonday);
-    await run(at('2027-01-12', '09:00'));
+    await run(sixMonday);
+    await run(at('2027-01-12', '18:00'));
     expect((await cards()).filter((c) => c.get('hidden') === true)).toEqual([]);
   });
 
   it("stops for each person as they answer, and sends nothing when everyone has", async () => {
-    await event('e1', at('2027-01-13', '18:00'));
-    await run(nineMonday);
+    await event('e1', at('2027-01-14', '18:00'));
+    await run(sixMonday);
     await answer('e1', 'emma', 'not_going');
     mail.sent.length = 0;
     fcm.sent.length = 0;
-    await run(at('2027-01-12', '09:00'));
+    await run(at('2027-01-12', '18:00'));
     expect(pushedTo()).toEqual(['kim', 'liam']);
     expect(mail.sent.map((m) => m.to).sort()).toEqual(['kim@example.com', 'liam@example.com']);
     await answer('e1', 'liam', 'maybe');
     mail.sent.length = 0;
     fcm.sent.length = 0;
-    const did = await run(at('2027-01-13', '09:00'));
+    const did = await run(at('2027-01-13', '18:00'));
     expect(did).toMatchObject({ cards: 0, daily: 0, emails: 0 });
     expect(fcm.sent).toEqual([]);
     expect((await cards()).map((c) => c.id)).not.toContain('e1_pester_2027-01-13');
@@ -227,11 +232,11 @@ describe('the daily reminder (#202)', () => {
     await event('e1', at('2027-01-13', '18:00'));
     await db().collection(Collections.groupMembers).doc(groupMemberId(G, 'maria')).update({ notificationLevel: 'none' });
     await db().collection(Collections.groupMembers).doc(groupMemberId(G, 'kim')).update({
-      mutedUntil: Timestamp.fromMillis(nineMonday + 24 * HOUR),
+      mutedUntil: Timestamp.fromMillis(sixMonday + 24 * HOUR),
     });
     await db().collection(Collections.users).doc('dan').update({ notificationPrefs: { reminders: false } });
     await db().collection(Collections.users).doc('liam').update({ status: 'disabled' });
-    await run(nineMonday);
+    await run(sixMonday);
     expect(fcm.sent).toEqual([]);
     expect(mail.sent).toEqual([]);
     // The center keeps the line for the ones who turned pushes off, as every reminder does (NOTIF-3).
@@ -243,7 +248,7 @@ describe('the daily reminder (#202)', () => {
     await event('e1', at('2027-01-13', '18:00'));
     await answer('e1', 'emma');
     await answer('e1', 'liam');
-    const did = await run(nineMonday);
+    const did = await run(sixMonday);
     expect(did).toMatchObject({ cards: 1, daily: 1, emails: 0 });
     expect(await centerFor('e1_pester_2027-01-11')).toEqual(['coach']);
     expect(await body('e1_pester_2027-01-11', 'coach')).toMatch(/^You haven't RSVP'd yet: Practice on Wed, Jan 13/);
@@ -251,23 +256,23 @@ describe('the daily reminder (#202)', () => {
 
   it("leaves out events that don't take answers, are past their deadline, canceled or too far off", async () => {
     await event('off', at('2027-01-13', '18:00'), { rsvpEnabled: false });
-    await event('closed', at('2027-01-13', '18:00'), { rsvpDeadline: Timestamp.fromMillis(nineMonday - HOUR) });
+    await event('closed', at('2027-01-13', '18:00'), { rsvpDeadline: Timestamp.fromMillis(sixMonday - HOUR) });
     await event('gone', at('2027-01-13', '18:00'), { canceledAt: Timestamp.now() });
     await event('far', at('2027-01-20', '18:00'));
     await event('other', at('2027-01-13', '18:00'), { groupId: 'tigers' });
-    expect(await run(nineMonday)).toMatchObject({ cards: 0, daily: 0, hourly: 0, emails: 0 });
+    expect(await run(sixMonday)).toMatchObject({ cards: 0, daily: 0, hourly: 0, emails: 0 });
     expect(await cards()).toEqual([]);
   });
 
   it("from the team's owner when the event's creator has left", async () => {
     await event('e1', at('2027-01-13', '18:00'), { createdBy: 'gone' });
-    await run(nineMonday);
+    await run(sixMonday);
     expect((await cards())[0].get('authorId')).toBe('coach');
   });
 });
 
-describe('the hourly push (#202)', () => {
-  it('within the team hours, a push alone, with no center line, card or email, once an hour', async () => {
+describe('the hourly reminders (#202, #207)', () => {
+  it('within the team hours, a push and an email, with no center line or card, once an hour', async () => {
     await event('e1', at(MONDAY, '18:00'));
     await answer('e1', 'liam');
     for (const time of ['14:00', '15:00', '16:00', '16:30', '17:00']) await run(at(MONDAY, time));
@@ -278,11 +283,15 @@ describe('the hourly push (#202)', () => {
     );
     expect(pushedTo()).toEqual(['dan', 'maria']);
     expect(await cards()).toEqual([]);
-    expect(mail.sent).toEqual([]);
     expect((await db().collection(Collections.notifications).get()).empty).toBe(true);
+    // An email an hour to each, answer buttons and all (#207).
+    expect(mail.sent.filter((m) => m.to === 'maria@example.com')).toHaveLength(3);
+    expect(mail.sent.filter((m) => m.to === 'dan@example.com')).toHaveLength(3);
+    expect(mail.sent[0].subject).toBe('Thunder: RSVP for Practice, Mon, Jan 11 at 6:00 PM');
+    expect(mail.sent[0].text).toContain('Is Emma going?');
   });
 
-  it('follows the team hours, stops at the start, and pushes nothing at night', async () => {
+  it('follows the team hours, stops at the start, and sends nothing at night', async () => {
     await db().collection(Collections.groups).doc(G).update({ pesterHours: 1 });
     await event('e1', at(MONDAY, '18:00'));
     await run(at(MONDAY, '16:00'));
@@ -297,8 +306,47 @@ describe('the hourly push (#202)', () => {
     await db().collection(Collections.groups).doc(G).update({ pesterHours: 3 });
     await event('early', at('2027-01-12', '07:00'));
     fcm.sent.length = 0;
+    mail.sent.length = 0;
     for (const time of ['04:00', '05:00', '06:00']) await run(at('2027-01-12', time));
     expect(fcm.sent).toEqual([]);
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("up to 24 hours before: the day before's at the event's hour, then every hour but 9 PM to 8 AM", async () => {
+    await db().collection(Collections.groups).doc(G).update({ pesterDays: 1, pesterHours: 24 });
+    await db().collection(Collections.config).doc('app').set({ plans: { premium: { rsvpEmailsPerDay: 100 } } });
+    const plans = plansOf((await db().collection(Collections.config).doc('app').get()).data());
+    await event('e1', at('2027-01-12', '18:00'));
+    await answer('e1', 'liam');
+    const sent: Record<string, number> = {};
+    for (let ms = at(MONDAY, '17:00'); ms <= at('2027-01-12', '18:00'); ms += HOUR) {
+      fcm.sent.length = 0;
+      await pesterTeam(await team(), ms, plans);
+      sent[new Date(ms).toISOString()] = fcm.sent.filter((p) => p.token === 'tok-maria').length;
+    }
+    const hoursSent = Object.entries(sent).filter(([, n]) => n > 0).map(([iso]) => Date.parse(iso));
+    // Monday at 6 (the daily one), 7 and 8 PM, then Tuesday from 8 AM to 5 PM.
+    expect(hoursSent).toEqual([
+      ...['18:00', '19:00', '20:00'].map((t) => at(MONDAY, t)),
+      ...['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'].map((t) =>
+        at('2027-01-12', t),
+      ),
+    ]);
+    expect((await cards()).map((c) => c.id)).toEqual(['e1_pester_2027-01-11']);
+    // An email for each of those 13 hours to each of Emma's parents.
+    expect(mail.sent.filter((m) => m.to === 'maria@example.com')).toHaveLength(13);
+    expect(mail.sent.filter((m) => m.to === 'dan@example.com')).toHaveLength(13);
+  });
+
+  it("one email an hour names both a day's reminder and an hour's", async () => {
+    await event('e1', at(MONDAY, '20:00'));
+    await event('e2', at('2027-01-13', '18:00'), { title: 'Game', type: 'game' });
+    const did = await run(sixMonday);
+    expect(did).toMatchObject({ cards: 1, daily: 1, hourly: 1 });
+    const maria = mail.sent.filter((m) => m.to === 'maria@example.com');
+    expect(maria).toHaveLength(1);
+    expect(maria[0].subject).toBe('Thunder: 2 events need your RSVP');
+    expect(maria[0].text.indexOf('Practice')).toBeLessThan(maria[0].text.indexOf('Game'));
   });
 });
 
@@ -313,7 +361,7 @@ describe('which teams Pester mode runs for (#202, #201)', () => {
         { plan: 'premium', pesterMode: true, kind: 'team', archivedAt: null, suspendedAt: null, deletingAt: null, ...change },
         { merge: true },
       );
-      expect(await run(nineMonday)).toMatchObject({ teams: 0, cards: 0, daily: 0 });
+      expect(await run(sixMonday)).toMatchObject({ teams: 0, cards: 0, daily: 0 });
     }
     expect(fcm.sent).toEqual([]);
     expect(mail.sent).toEqual([]);
@@ -324,28 +372,27 @@ describe('which teams Pester mode runs for (#202, #201)', () => {
     await event('e1', at('2027-01-13', '18:00'));
     const plans = (saved: object) => db().collection(Collections.config).doc('app').set({ plans: saved });
     await db().collection(Collections.groups).doc(G).update({ plan: 'pro' });
-    expect(await runPester(nineMonday)).toMatchObject({ teams: 0 });
+    expect(await runPester(sixMonday)).toMatchObject({ teams: 0 });
     await plans({ pro: { pesterMode: true } });
-    expect(await runPester(nineMonday)).toMatchObject({ teams: 1, cards: 1 });
+    expect(await runPester(sixMonday)).toMatchObject({ teams: 1, cards: 1 });
     await db().collection(Collections.groups).doc(G).update({ plan: 'premium' });
     await plans({ premium: { pesterMode: false } });
-    expect(await runPester(nineMonday + 60 * 60_000)).toMatchObject({ teams: 0, hourly: 0 });
+    expect(await runPester(sixMonday + 24 * 60 * 60_000)).toMatchObject({ teams: 0, cards: 0 });
   });
 
   it('runs every team with it on, each on its own time zone, and the scheduled job goes by its scheduled hour', async () => {
     await event('e1', at('2027-01-13', '18:00'));
-    // Tigers in New York: 9 AM there is 8 AM in Chicago.
+    // Tigers in New York: 8 AM there is 7 AM in Chicago, still quiet.
     await db().collection(Collections.groups).doc('tigers').set({
       name: 'Tigers', kind: 'team', timeZone: 'America/New_York', ownerId: 'coach', plan: 'premium', pesterMode: true,
       settings: {}, archivedAt: null, suspendedAt: null,
     });
-    const eight = await runPester(at(MONDAY, '08:00'));
-    expect(eight).toMatchObject({ teams: 2, cards: 0 });
-    const nine = await runPester(nineMonday);
-    expect(nine).toMatchObject({ teams: 2, cards: 1 });
+    expect(await runPester(at(MONDAY, '07:00'))).toMatchObject({ teams: 1, cards: 0 });
+    expect(await runPester(at(MONDAY, '17:00'))).toMatchObject({ teams: 2, cards: 0 });
+    expect(await runPester(sixMonday)).toMatchObject({ teams: 2, cards: 1 });
     // The job reads the time it was scheduled for.
     await (pester as unknown as { run: (e: { scheduleTime: string }) => Promise<void> }).run({
-      scheduleTime: new Date(at('2027-01-12', '09:00')).toISOString(),
+      scheduleTime: new Date(at('2027-01-12', '18:00')).toISOString(),
     });
     expect((await cards()).map((c) => c.id)).toContain('e1_pester_2027-01-12');
   });
@@ -354,13 +401,13 @@ describe('which teams Pester mode runs for (#202, #201)', () => {
 describe("Pester mode's emails and the day's limits (#202)", () => {
   it("counts toward the team's 15 RSVP emails a day, and leaves out people past it, quietly", async () => {
     await event('e1', at('2027-01-13', '18:00'));
-    const today = new Date(nineMonday).toISOString().slice(0, 10);
+    const today = new Date(sixMonday).toISOString().slice(0, 10);
     await db().collection(Collections.rateLimits).doc(`${G}_rsvpEmail_${today}`).set({ count: 13 });
-    const did = await run(nineMonday);
+    const did = await run(sixMonday);
     expect(did).toMatchObject({ emails: 2, emailsSkipped: 2 });
     expect((await db().collection(Collections.rateLimits).doc(`${G}_rsvpEmail_${today}`).get()).get('count')).toBe(15);
-    // Nobody's emailed twice the same day, and the ones left out wait for tomorrow.
-    const again = await run(nineMonday + 30 * 60_000);
+    // Nobody's emailed twice the same hour, and the ones left out wait for the next one with room.
+    const again = await run(sixMonday + 30 * 60_000);
     expect(again).toMatchObject({ emails: 0 });
     expect(mail.sent).toHaveLength(2);
     expect((await db().collection(Collections.emailFailures).get()).empty).toBe(true);
@@ -369,9 +416,9 @@ describe("Pester mode's emails and the day's limits (#202)", () => {
   it("stops at the team's plan's RSVP emails a day (#205)", async () => {
     await event('e1', at('2027-01-13', '18:00'));
     await db().collection(Collections.config).doc('app').set({ plans: { premium: { rsvpEmailsPerDay: 3 } } });
-    const today = new Date(nineMonday).toISOString().slice(0, 10);
+    const today = new Date(sixMonday).toISOString().slice(0, 10);
     await db().collection(Collections.rateLimits).doc(`${G}_rsvpEmail_${today}`).set({ count: 2 });
-    const did = await pesterTeam(await team(), nineMonday, plansOf((await db().collection(Collections.config).doc('app').get()).data()));
+    const did = await pesterTeam(await team(), sixMonday, plansOf((await db().collection(Collections.config).doc('app').get()).data()));
     expect(did).toMatchObject({ emails: 1, emailsSkipped: 3 });
   });
 });

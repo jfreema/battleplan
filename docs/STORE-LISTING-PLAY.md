@@ -167,7 +167,7 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.16** (ROADMAP task 614; 0 characters so far. It follows `734 (1.5.15)` (`d7d6481d`). The Super Admin Panel's checkboxes, Archive and tags (615, #203) its tables that keep the name in view, resize and pick their columns (616, #204), and Plans, where super admins change what each plan has (617, #205), are for super admins only, so they have no line. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.16** (ROADMAP task 614; 0 characters so far. It follows `734 (1.5.15)` (`d7d6481d`). The Super Admin Panel's checkboxes, Archive and tags (615, #203) its tables that keep the name in view, resize and pick their columns (616, #204), and Plans, where super admins change what each plan has (617, #205), are for super admins only, so they have no line. Pester mode's new timing and hourly emails (619, #207) and the Special edition theme row in a team's Admin settings (620, #208) show only on teams whose plan has them, so they have no line either. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 (no lines yet)

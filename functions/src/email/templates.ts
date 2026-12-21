@@ -336,7 +336,7 @@ export function rsvpReminderEmail(input: {
   return { to: input.to, subject: `${input.team}: RSVP for ${input.title}, ${input.when}`, text, html };
 }
 
-/** One event a daily reminder email asks about (#202), with each player it asks about. */
+/** One event a Pester mode email asks about (#202), with each player it asks about. */
 export interface PesterEvent {
   title: string;
   when: string;
@@ -347,12 +347,13 @@ export interface PesterEvent {
 }
 
 /**
- * Pester mode's daily email (#202): every event of one team that the
- * person hasn't answered for and that's within the team's days, soonest
- * first, each with its players asked on their own and an answer link for
- * each answer, as [rsvpReminderEmail] has them. One email a day for a
- * team, however many events it names. It says how to stop them: answer,
- * or turn the team's notifications off, which these emails follow.
+ * Pester mode's email (#202): every event of one team that the person
+ * hasn't answered for and that the hour's run reminded them of, daily or
+ * hourly (#207), soonest first, each with its players asked on their own
+ * and an answer link for each answer, as [rsvpReminderEmail] has them. One
+ * email an hour at most for a team, however many events it names. It says
+ * how to stop them: answer, or turn the team's notifications off, which
+ * these emails follow.
  */
 export function pesterEmail(input: { to: string; team: string; events: PesterEvent[] }): Email {
   const answersOf = (ask: RsvpAsk): [string, string, boolean][] => [
@@ -361,7 +362,7 @@ export function pesterEmail(input: { to: string; team: string; events: PesterEve
     ["Can't go", ask.notGoing, false],
   ];
   const why =
-    `${input.team} reminds everyone who hasn't RSVP'd once a day. Answer and these stop. ` +
+    `${input.team} keeps reminding everyone who hasn't RSVP'd as an event gets close. Answer and these stop. ` +
     "To stop them without answering, turn off the team's notifications in BattlePlan.";
   const text = [
     input.team,

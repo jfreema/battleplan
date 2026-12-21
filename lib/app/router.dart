@@ -909,7 +909,8 @@ GoRouter router(Ref ref) {
                 appBuild: ref.read(appBuildProvider),
               ),
             ),
-            // Look's two pages (#32), side panels on wide screens.
+            // Look's pages (#32), side panels on wide screens, and its
+            // Special edition theme (#208).
             routes: [
               GoRoute(
                 path: 'chat-look',
@@ -925,6 +926,15 @@ GoRouter router(Ref ref) {
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
                   child: TeamSchemeScreen(
+                    groupId: GroupId(state.pathParameters['groupId']!),
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: 'special-theme',
+                pageBuilder: (_, state) => PanelPage(
+                  key: state.pageKey,
+                  child: SpecialThemeScreen(
                     groupId: GroupId(state.pathParameters['groupId']!),
                   ),
                 ),

@@ -238,8 +238,8 @@ export const NOT_GOING_ALERT_HOURS = [12, 24, 48, 0] as const;
 /** How many days before an event Pester mode starts its daily reminders (#202), as a team's admins pick it. */
 export const PESTER_DAYS = [1, 2, 3, 5, 7] as const;
 
-/** How many hours before an event Pester mode starts its hourly pushes (#202), as a team's admins pick it. */
-export const PESTER_HOURS = [1, 2, 3, 4, 6] as const;
+/** How many hours before an event Pester mode starts its hourly pushes and emails (#202, #207: up to 24), as a team's admins pick it. */
+export const PESTER_HOURS = [1, 2, 3, 4, 6, 8, 12, 24] as const;
 
 /** The photo types the app uploads and the rules take (#131): no SVG, which can carry its own script. */
 export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'] as const;

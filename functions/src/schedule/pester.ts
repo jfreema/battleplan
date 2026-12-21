@@ -7,11 +7,19 @@
 // Admin settings and picks the days and the hours. An hourly job reads
 // the teams with it on and, for each event still taking answers:
 //
-// - once a day, at 9 AM in the team's time zone, from that many days
-//   before the event: a reminder card in the chat, a push and a
-//   notification-center line to everyone who hasn't answered, and one
-//   email for the day that names every such event;
-// - every hour, from that many hours before a timed event: a push alone.
+// - once a day, from that many days before the event, at the hour the
+//   event starts in the team's time zone (#207, the owner 2026-12-21:
+//   "the daily pester notification should be at the time of day that the
+//   event is scheduled for, instead of 9am. so if an event is friday at
+//   6pm then the reminder for 2 days before should go out on wednesday at
+//   6pm."): a reminder card in the chat, a push and a notification-center
+//   line to everyone who hasn't answered;
+// - every hour, from that many hours before a timed event, up to 24
+//   (#207, the owner 2026-12-21: "Pester mode's hourly notifications and
+//   emails should be able to start up to 24 hours before an event with no
+//   alerts going out between 9pm and 8am."): a push;
+// - and with either, an email to each of them naming every event of the
+//   team the run reminded them of, one an hour at most.
 //
 // Nothing goes out before 8 AM or from 9 PM there. Everything stops for a
 // person the moment they answer, and each person's own notification
@@ -53,8 +61,12 @@ const DAY_MS = 86_400_000;
 /** Who an answer link from a Pester email was made by: nobody, the job. */
 export const PESTER_ACTOR = 'pester';
 
-/** The most events of one team a run reads: the soonest, which are the ones that matter. */
-export const PESTER_EVENTS_MAX = 20;
+/**
+ * The most events of one team a run reads: the soonest, which are the ones
+ * that matter. Every run reads the team's days ahead, since any hour can be
+ * some event's daily one (#207), so there's room for a busy week.
+ */
+export const PESTER_EVENTS_MAX = 50;
 
 /** The hour clocks in [timeZone] show at [ms], 0 to 23. */
 export function hourInZone(ms: number, timeZone: string): number {
@@ -81,11 +93,28 @@ export function pesterAwake(nowMs: number, timeZone: string): boolean {
 }
 
 /**
+ * The hour an event's daily reminders go at (#207), in the team's
+ * [timeZone]: the hour it starts at there, so a Friday 6:30 PM game's are
+ * at 6 PM on the days before. One that starts in the quiet hours has them
+ * at the nearest hour that isn't: 8 AM for a 7 AM game, 8 PM for a 10 PM
+ * one. An all-day event, which has no time, has them at 9 AM
+ * ([Limits.pesterDailyHour]), as every event did before #207.
+ */
+export function pesterDailyHourOf(e: EventView, timeZone: string): number {
+  if (e.allDay) return Limits.pesterDailyHour;
+  const hour = hourInZone(e.startMs, timeZone);
+  return Math.min(Math.max(hour, Limits.pesterFromHour), Limits.pesterUntilHour - 1);
+}
+
+/**
  * What Pester mode owes an event at [nowMs] (#202), in the team's
- * [timeZone]: 'daily' at 9 AM there when the event is today or within the
- * team's days, by the calendar; else 'hourly' when a timed event starts
- * within the team's hours; else null. Never for a canceled event, one that
- * has started (an all-day event starts at its midnight), or at night
+ * [timeZone]: 'daily' at the event's hour ([pesterDailyHourOf]) on each of
+ * the team's days before it, counted by the calendar there (so 2 days
+ * before a Friday game is Wednesday and Thursday; #207); else 'hourly'
+ * when a timed event starts within the team's hours; else null. The day of
+ * the event has no daily one, since its hour is the event's own: the
+ * hourly ones have that day. Never for a canceled event, one that has
+ * started (an all-day event starts at its midnight), or at night
  * ([pesterAwake]). The daily one is the hour's too, so an event is never
  * owed both at once.
  */
@@ -98,7 +127,8 @@ export function pesterDue(
   if (e.canceled || e.startMs <= nowMs || !pesterAwake(nowMs, timeZone)) return null;
   const day = e.allDay && e.startDate ? e.startDate : dateInZone(e.startMs, timeZone);
   const away = daysBetween(dateInZone(nowMs, timeZone), day);
-  if (hourInZone(nowMs, timeZone) === Limits.pesterDailyHour && away >= 0 && away <= settings.days) return 'daily';
+  const dailyHour = hourInZone(nowMs, timeZone) === pesterDailyHourOf(e, timeZone);
+  if (dailyHour && away >= 1 && away <= settings.days) return 'daily';
   if (!e.allDay && e.startMs - nowMs <= settings.hours * HOUR_MS) return 'hourly';
   return null;
 }
@@ -135,19 +165,29 @@ export function pesterEmailRoom(bulkLimit: number, sentToday: number): number {
 }
 
 /**
- * Who of [want] gets today's email (#202), in the order given: nobody
- * already emailed today ([emailed]), and no more than the room left in the
- * team's RSVP emails a day ([max], its plan's, 15 as the app ships, #205;
- * [used.team] has those sent, which "Email people who haven't RSVP'd"
- * counts toward too) and in [used.room] ([pesterEmailRoom]).
+ * Who of [want] gets this hour's email (#202, #207): nobody already
+ * emailed by Pester mode since [sinceMs], the hour's start ([lastEmailed]
+ * has when each person was last emailed today), and no more than the room
+ * left in the team's RSVP emails a day ([max], its plan's, 15 as the app
+ * ships, #205; [used.team] has those sent, which "Email people who haven't
+ * RSVP'd" counts toward too) and in [used.room] ([pesterEmailRoom]). When
+ * there isn't room for everyone, whoever has waited longest goes first:
+ * those not emailed yet today, then the ones emailed earliest, else in the
+ * order given, so the same few don't get every email of the day.
  */
 export function planPesterEmails(
   want: string[],
-  emailed: ReadonlySet<string>,
+  lastEmailed: ReadonlyMap<string, number>,
+  sinceMs: number,
   used: { team: number; room: number },
   max: number = Limits.rsvpEmailsPerTeamPerDay,
 ): { send: string[]; skipped: number } {
-  const due = want.filter((uid) => !emailed.has(uid));
+  const last = (uid: string) => lastEmailed.get(uid) ?? -1;
+  const due = want
+    .filter((uid) => last(uid) < sinceMs)
+    .map((uid, i) => ({ uid, i }))
+    .sort((a, b) => last(a.uid) - last(b.uid) || a.i - b.i)
+    .map(({ uid }) => uid);
   const room = Math.max(0, Math.min(max - used.team, used.room));
   const send = due.slice(0, room);
   return { send, skipped: due.length - send.length };
@@ -161,7 +201,7 @@ export interface PesterResult {
   cards: number;
   /** Daily reminders sent: a push and a notification-center line each. */
   daily: number;
-  /** Hourly pushes sent. */
+  /** Hourly reminders sent: a push each. */
   hourly: number;
   /** People emailed. */
   emails: number;
@@ -171,8 +211,8 @@ export interface PesterResult {
 
 const nothing = (): PesterResult => ({ teams: 0, cards: 0, daily: 0, hourly: 0, emails: 0, emailsSkipped: 0 });
 
-/** An event Pester mode is reminding people of today. */
-interface DailyEvent {
+/** An event Pester mode is reminding people of this hour, daily or hourly. */
+interface RemindedEvent {
   id: string;
   data: DocumentData;
   view: EventView;
@@ -223,10 +263,10 @@ export async function pesterTeam(
   if (!pesterAwake(nowMs, zone)) return did;
   did.teams = 1;
 
-  // The events ahead that could be owed anything: within the days (and the
-  // rest of the last day) at the daily hour, else within the hours.
-  const daily = hourInZone(nowMs, zone) === Limits.pesterDailyHour;
-  const until = nowMs + (daily ? (settings.days + 1) * DAY_MS : settings.hours * HOUR_MS);
+  // The events ahead that could be owed anything: within the days and the
+  // rest of the last day, since any hour can be one of their daily hours
+  // (#207). The hours, at most 24, are always inside that.
+  const until = nowMs + (settings.days + 1) * DAY_MS;
   const events = await db()
     .collection(Collections.events)
     .where('groupId', '==', team.id)
@@ -237,7 +277,7 @@ export async function pesterTeam(
     .get();
   const teamName = String(group.name ?? '');
   const today = dateInZone(nowMs, zone);
-  const reminded: DailyEvent[] = [];
+  const reminded: RemindedEvent[] = [];
   for (const doc of events.docs) {
     const data = doc.data();
     const view = eventView(data);
@@ -265,11 +305,12 @@ export async function pesterTeam(
     if (due === 'hourly') {
       await push(pesterHourlyKey(doc.id, nowMs), true);
       did.hourly++;
-      continue;
+    } else {
+      if (await postPesterCard(team, doc.id, data, view, today)) did.cards++;
+      await push(pesterDailyKey(doc.id, today), false);
+      did.daily++;
     }
-    if (await postPesterCard(team, doc.id, data, view, today)) did.cards++;
-    await push(pesterDailyKey(doc.id, today), false);
-    did.daily++;
+    // Daily or hourly, it's in this hour's email (#207).
     reminded.push({ id: doc.id, data, view });
   }
   if (reminded.length) {
@@ -333,27 +374,27 @@ async function postPesterCard(
 }
 
 /**
- * Today's email for each person who hasn't answered (#202): one for the
- * team, naming every event it reminded people of this morning that they
- * still owe an answer for, soonest first, each with an answer link for
- * each of their players (SCHED-14). Emails are about players, as the ones
- * an admin sends are. Nobody who turned the team's notifications off,
- * muted it, or turned their Reminders switch off gets one, nor a disabled
- * account or one with no address. Each person at most once a day for a
- * team, and within today's limits ([planPesterEmails]): the people left
- * out are counted and logged, never reported as failures, and tomorrow's
- * run starts with them.
+ * This hour's email for each person who hasn't answered (#202, #207): one
+ * for the team, naming every event it reminded people of this hour, daily
+ * or hourly, that they still owe an answer for, soonest first, each with
+ * an answer link for each of their players (SCHED-14). Emails are about
+ * players, as the ones an admin sends are. Nobody who turned the team's
+ * notifications off, muted it, or turned their Reminders switch off gets
+ * one, nor a disabled account or one with no address. Each person at most
+ * once an hour for a team, and within today's limits ([planPesterEmails]):
+ * the people left out are counted and logged, never reported as failures,
+ * and the next hour's run starts with them.
  */
 async function sendPesterEmails(
   team: FirebaseFirestore.DocumentSnapshot,
-  events: DailyEvent[],
+  events: RemindedEvent[],
   today: string,
   nowMs: number,
   maxPerDay: number,
 ): Promise<{ sent: number; skipped: number }> {
   const groupId = team.id;
   // Each person's events, soonest first, with the players they answer for.
-  const asked = new Map<string, { event: DailyEvent; players: AskedPlayer[] }[]>();
+  const asked = new Map<string, { event: RemindedEvent; players: AskedPlayer[] }[]>();
   for (const event of events) {
     const { people } = await rsvpEmailAudience(groupId, event.id, '');
     for (const [uid, players] of people) asked.set(uid, [...(asked.get(uid) ?? []), { event, players }]);
@@ -379,9 +420,9 @@ async function sendPesterEmails(
   });
   if (!reachable.length) return { sent: 0, skipped: 0 };
 
-  // Who was emailed today, the team's count for the day, and the day's one
-  // email budget (#47), read and written together so two runs can't both
-  // email someone.
+  // When each person was last emailed today, the team's count for the day,
+  // and the day's one email budget (#47), read and written together so two
+  // runs can't both email someone.
   const now = new Date(nowMs);
   const limits = db().collection(Collections.rateLimits);
   const logRef = limits.doc(`${groupId}_pesterEmail_${today}`);
@@ -392,9 +433,13 @@ async function sendPesterEmails(
   const { send, skipped } = await db().runTransaction(async (tx) => {
     const [log, counter, budget] = await Promise.all([tx.get(logRef), tx.get(teamRef), tx.get(budgetRef)]);
     const count = (s: FirebaseFirestore.DocumentSnapshot) => (s.get('count') as number | undefined) ?? 0;
+    const emailed = (log.get('emailed') as Record<string, unknown> | undefined) ?? {};
     const plan = planPesterEmails(
       reachable.map((u) => u.id),
-      new Set(Object.keys((log.get('emailed') as Record<string, unknown> | undefined) ?? {})),
+      // A time of each person's last email (#207); anything else counts as
+      // one at the day's start, so it's never sent twice in an hour.
+      new Map(Object.entries(emailed).map(([uid, t]) => [uid, t instanceof Timestamp ? t.toMillis() : 0])),
+      Math.floor(nowMs / HOUR_MS) * HOUR_MS,
       // The emulators count no emails, so their room never runs out.
       {
         team: count(counter),

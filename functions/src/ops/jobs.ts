@@ -42,9 +42,10 @@ export const tick = onSchedule({ schedule: 'every 5 minutes', timeZone: 'America
 
 /**
  * Every hour, on the hour: Pester mode's reminders (#202, SCHED-16) for
- * the teams that turned it on. Each team's daily reminders go on the run
- * at 9 AM in its own time zone, and its hourly pushes on the runs within
- * its hours of an event; a run with no such team is one empty query. It
+ * the teams that turned it on. Each event's daily reminders go on the run
+ * at its own hour in the team's time zone (#207), and its hourly pushes
+ * and emails on the runs within the team's hours of it; a run with no
+ * such team is one empty query. It
  * goes by the hour it was scheduled for, so a late start still sends that
  * hour's, and its keys keep a repeated run from sending twice. It sends
  * email, so it has the email key, and 9 minutes, the most a scheduled

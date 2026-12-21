@@ -257,8 +257,9 @@ abstract class Group with _$Group {
     /// one of [pesterDayChoices], 3 until the admins pick another.
     @Default(Limits.pesterDaysDefault) int pesterDays,
 
-    /// How many hours before an event Pester mode's hourly pushes start:
-    /// one of [pesterHourChoices], 3 until the admins pick another.
+    /// How many hours before an event Pester mode's hourly pushes and
+    /// emails start, up to 24 (#207): one of [pesterHourChoices], 3 until
+    /// the admins pick another.
     @Default(Limits.pesterHoursDefault) int pesterHours,
 
     /// When the newest message ever hidden in the chat was sent (#190),
@@ -319,6 +320,15 @@ abstract class Group with _$Group {
 
   /// Pester mode is on and running (#202).
   bool pesters(Plans plans) => canPester(plans) && pesterMode;
+
+  /// Its admins may turn a special edition color scheme on for it (#208,
+  /// the owner 2026-12-21: "once in premium mode, the special edition
+  /// themes like the ugly sweater theme should be handled and applied in
+  /// the team's admin settings."): its plan has them in [plans] (#201,
+  /// #205; Premium as the app ships), as the server checks. A basic group
+  /// takes one as a team does.
+  bool hasSpecialSchemes(Plans plans) =>
+      planIn(plans).has(PlanFeature.specialSchemes);
 
   /// How many players it may have (#205, PLAYER-1): its plan's limit in
   /// [plans], 200 as the app ships, as the server checks.

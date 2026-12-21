@@ -64,11 +64,12 @@ export const Tag = z
 
 /**
  * A color scheme someone may pick (SET-2): any but the special edition
- * ones (#200), which only `setSpecialScheme` puts on a team.
+ * ones (#200), which only `setSpecialScheme` (a super admin) and
+ * `setTeamSpecialScheme` (the team's admins, #208) put on a team.
  */
 const PickableScheme = z.enum(teamSchemeValues).refine((s) => !(specialSchemeValues as readonly string[]).includes(s));
 
-/** Turning a special edition scheme on for a team, or off with null (#200). */
+/** Turning a special edition scheme on for a team, or off with null (#200; by its admins too, #208). */
 export const SetSpecialSchemeInput = z.object({ groupId: Id, scheme: z.enum(specialSchemeValues).nullable() });
 
 /** Putting a team on a plan (#201): Free, Pro or Premium. */

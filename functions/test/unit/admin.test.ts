@@ -388,7 +388,8 @@ describe('Pester mode settings (#202)', () => {
 
   it('has the days and hours the admins picked, or 3 and 3', () => {
     expect(PESTER_DAYS).toEqual([1, 2, 3, 5, 7]);
-    expect(PESTER_HOURS).toEqual([1, 2, 3, 4, 6]);
+    // Up to 24 hours (#207).
+    expect(PESTER_HOURS).toEqual([1, 2, 3, 4, 6, 8, 12, 24]);
     expect(pesterOf(undefined, shipped)).toEqual({ on: false, days: 3, hours: 3 });
     expect(pesterOf({}, shipped)).toMatchObject({ days: Limits.pesterDaysDefault, hours: Limits.pesterHoursDefault });
     for (const days of PESTER_DAYS) expect(pesterOf({ pesterDays: days }, shipped).days).toBe(days);
@@ -408,7 +409,7 @@ describe('Pester mode settings (#202)', () => {
     for (const hours of PESTER_HOURS) expect(ok(UpdateGroupInput, group({ pesterHours: hours }))).toBe(true);
     for (const bad of [
       { pesterMode: 'true' }, { pesterMode: 1 }, { pesterMode: null }, { pesterDays: 0 }, { pesterDays: 4 }, { pesterDays: 14 },
-      { pesterDays: '3' }, { pesterDays: null }, { pesterHours: 0 }, { pesterHours: 5 }, { pesterHours: 24 }, { pesterHours: '3' },
+      { pesterDays: '3' }, { pesterDays: null }, { pesterHours: 0 }, { pesterHours: 5 }, { pesterHours: 25 }, { pesterHours: '3' },
     ]) {
       expect(ok(UpdateGroupInput, group(bad))).toBe(false);
     }

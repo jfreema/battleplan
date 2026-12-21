@@ -491,6 +491,29 @@ class FakeGroupRepository implements GroupRepository {
     if (g != null) setGroup(g.copyWith(pesterHours: hours));
   }
 
+  /// What the next special edition scheme write throws (#208), as the
+  /// server would refuse one from a team whose plan hasn't got them.
+  AppFailure? specialSchemeFailure;
+
+  /// The time the fake turns a special edition scheme on at (#208).
+  DateTime specialSchemeNow = DateTime.utc(2026, 12, 21, 18);
+
+  /// Turns a special edition scheme on or off (#208), as
+  /// `setTeamSpecialScheme` would: on again changes nothing.
+  @override
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme) async {
+    if (specialSchemeFailure != null) throw specialSchemeFailure!;
+    updates.add('specialScheme ${scheme?.value}');
+    final g = groups[id.value];
+    if (g == null || g.specialScheme == scheme) return;
+    setGroup(
+      g.copyWith(
+        specialScheme: scheme,
+        specialSchemeSince: scheme == null ? null : specialSchemeNow,
+      ),
+    );
+  }
+
   @override
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) async =>
       'groups/${id.value}/theme/bg.jpg';

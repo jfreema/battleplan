@@ -133,11 +133,19 @@ class TeamEditor {
       ? _admin.updateGroup(id, pesterDays: days)
       : _groups.setPesterDays(id, days);
 
-  /// Sets how many hours before an event Pester mode's hourly pushes
-  /// start (#202), the same two ways.
+  /// Sets how many hours before an event Pester mode's hourly pushes and
+  /// emails start (#202, #207), the same two ways.
   Future<void> setPesterHours(GroupId id, int hours) => asSuperAdmin
       ? _admin.updateGroup(id, pesterHours: hours)
       : _groups.setPesterHours(id, hours);
+
+  /// Turns a special edition color scheme on for the team, or off with
+  /// null (#208): its admins through `setTeamSpecialScheme`, and a super
+  /// admin who isn't one of them through the panel's own op (#200). Both
+  /// are audited.
+  Future<void> setSpecialScheme(GroupId id, TeamScheme? scheme) => asSuperAdmin
+      ? _admin.setSpecialScheme(id, scheme)
+      : _groups.setSpecialScheme(id, scheme);
 
   Future<String> uploadChatBackground(GroupId id, Uint8List jpegBytes) =>
       _groups.uploadChatBackground(id, jpegBytes);

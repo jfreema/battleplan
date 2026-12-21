@@ -84,16 +84,26 @@ Future<FakeGroupRepository> _settings(
 
 void main() {
   test('the times the help texts name are the ones the server uses', () {
-    // pesterDailyHelp says "each morning at 9", pesterHourlyHelp "between
-    // 9 PM and 8 AM"; the server reads the same limits.
+    // pesterDailyHelp says the event's time of day, else 8 AM, 8 PM, or
+    // 9 AM for an all-day event (#207), and pesterHourlyHelp "between 9 PM
+    // and 8 AM"; the server reads the same limits.
     expect(Limits.pesterDailyHour, 9);
     expect(Limits.pesterFromHour, 8);
     expect(Limits.pesterUntilHour, 21);
     final l10n = AppLocalizationsEn();
-    expect(l10n.pesterDailyHelp, contains('each morning at 9'));
+    expect(
+      l10n.pesterDailyHelp,
+      contains(
+        'at the time of day the event starts: 8 AM for one that starts '
+        'earlier, 8 PM for one that starts later, and 9 AM for an all-day '
+        'event',
+      ),
+    );
+    expect(l10n.pesterHourlyHelp, contains('a notification and an email'));
     expect(l10n.pesterHourlyHelp, contains('between 9 PM and 8 AM'));
     expect(pesterDayChoices, [1, 2, 3, 5, 7]);
-    expect(pesterHourChoices, [1, 2, 3, 4, 6]);
+    // Up to 24 hours (#207).
+    expect(pesterHourChoices, [1, 2, 3, 4, 6, 8, 12, 24]);
     expect(pesterDayChoices, contains(Limits.pesterDaysDefault));
     expect(pesterHourChoices, contains(Limits.pesterHoursDefault));
   });
@@ -159,8 +169,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(_switch()).value, isTrue);
       expect(find.text('Pester mode: daily reminders'), findsOneWidget);
-      expect(find.text('Pester mode: hourly notifications'), findsOneWidget);
-      expect(find.textContaining('each morning at 9'), findsOneWidget);
+      expect(find.text('Pester mode: hourly reminders'), findsOneWidget);
+      expect(
+        find.textContaining('at the time of day the event starts'),
+        findsOneWidget,
+      );
       expect(find.textContaining('between 9 PM and 8 AM'), findsOneWidget);
       // 3 days and 3 hours to start.
       ChoiceChip chip(String key) =>
@@ -174,17 +187,18 @@ void main() {
       expect(label('pester-days-7'), '7 days before');
       expect(label('pester-hours-1'), '1 hour before');
       expect(label('pester-hours-6'), '6 hours before');
+      expect(label('pester-hours-24'), '24 hours before');
 
       await tester.ensureVisible(find.byKey(const ValueKey('pester-days-5')));
       await tester.tap(find.byKey(const ValueKey('pester-days-5')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('pester-hours-1')));
-      await tester.tap(find.byKey(const ValueKey('pester-hours-1')));
+      await tester.ensureVisible(find.byKey(const ValueKey('pester-hours-24')));
+      await tester.tap(find.byKey(const ValueKey('pester-hours-24')));
       await tester.pumpAndSettle();
       expect(chip('pester-days-5').selected, isTrue);
-      expect(chip('pester-hours-1').selected, isTrue);
+      expect(chip('pester-hours-24').selected, isTrue);
       expect(groups.groups['a']!.pesterDays, 5);
-      expect(groups.groups['a']!.pesterHours, 1);
+      expect(groups.groups['a']!.pesterHours, 24);
 
       await tester.ensureVisible(_switch());
       await tester.tap(_switch());
@@ -193,7 +207,7 @@ void main() {
       expect(groups.updates, [
         'pesterMode true',
         'pesterDays 5',
-        'pesterHours 1',
+        'pesterHours 24',
         'pesterMode false',
       ]);
       // Its times are kept for next time.
