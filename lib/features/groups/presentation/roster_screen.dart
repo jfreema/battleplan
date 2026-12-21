@@ -764,6 +764,13 @@ class MemberCard extends ConsumerWidget {
         ) ??
         true;
     final coach = hasPlayers && member.isCoach;
+    // Who sees a person's account email (TEAM-3, task 621; the owner,
+    // 2026-12-21: "The card for members and coaches should show their
+    // email address", then "for team admins and coaches"): the team's
+    // admins and coaches, and super admins. The server (`memberEmail`)
+    // tells no one else, so nobody else asks.
+    final seesAccountEmail =
+        viewerIsAdmin || (hasPlayers && (viewer?.isCoach ?? false));
     // A play maker (#63): admins make plays anyway, so only for others.
     final canMakePlays = hasPlayers && !member.isAdmin;
     final playMaker = canMakePlays && member.playMaker;
@@ -834,7 +841,20 @@ class MemberCard extends ConsumerWidget {
                 ],
               ),
             if (!isSelf) const SizedBox(height: Space.md),
-            _SharedContact(member: member, isSelf: isSelf),
+            _SharedContact(
+              member: member,
+              isSelf: isSelf,
+              accountEmail: seesAccountEmail
+                  ? ref
+                        .watch(
+                          memberAccountEmailProvider(
+                            member.groupId,
+                            member.uid,
+                          ),
+                        )
+                        .value
+                  : null,
+            ),
             if (canPromote)
               ListTile(
                 title: Text(l10n.makeAdmin),
@@ -1012,11 +1032,18 @@ class MemberCard extends ConsumerWidget {
 /// and stopping. Sharing needs an open team; stopping always works. They
 /// come from their own record, which the rules hide when the roster hides
 /// the person (#45); a membership from before that still carries them.
+/// Under them, for the team's admins and coaches, the email of their
+/// account (TEAM-3, task 621).
 class _SharedContact extends ConsumerWidget {
-  const new({required this.member, required this.isSelf});
+  const new({required this.member, required this.isSelf, this.accountEmail});
 
   final Membership member;
   final bool isSelf;
+
+  /// The email of their account, which only the team's admins and
+  /// coaches and super admins are given (`memberEmail`), or null for
+  /// everyone else, and while it loads.
+  final String? accountEmail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1041,6 +1068,13 @@ class _SharedContact extends ConsumerWidget {
             leading: const Icon(AppIcons.call),
             title: Text(phone),
             subtitle: Text(l10n.contactPhoneLabel),
+            // The number itself opens the phone's dialer with it ready to
+            // call, as Call does (task 621; the owner, 2026-12-21: "show
+            // phone number on the member and coach cards as well with a
+            // link that will open it on a phone and get it ready to
+            // dial").
+            onTap: () =>
+                unawaited(launch(Uri(scheme: 'tel', path: dialable(phone)))),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1064,8 +1098,23 @@ class _SharedContact extends ConsumerWidget {
         if (contact.email case final email?)
           ListTile(
             leading: const Icon(AppIcons.email),
-            title: Text(email),
+            title: _EmailText(email),
             subtitle: Text(l10n.contactEmailLabel),
+            trailing: IconButton(
+              tooltip: l10n.emailContact(name),
+              icon: const Icon(AppIcons.send),
+              onPressed: () =>
+                  unawaited(launch(Uri(scheme: 'mailto', path: email))),
+            ),
+          ),
+        // Left out when it's the email they share, just above, which
+        // everyone who sees the card sees anyway.
+        if (accountEmail case final email?
+            when email.toLowerCase() != contact.email?.toLowerCase())
+          ListTile(
+            leading: const Icon(AppIcons.email),
+            title: _EmailText(email),
+            subtitle: Text(l10n.accountEmailLabel),
             trailing: IconButton(
               tooltip: l10n.emailContact(name),
               icon: const Icon(AppIcons.send),
@@ -1160,6 +1209,22 @@ class _SharedContact extends ConsumerWidget {
   }
 }
 
+/// An email address on a card, which wraps after its @ when the line is
+/// too narrow, "sam.rivera@" over "example.com", rather than wherever a
+/// letter runs out of room (task 621: at larger text on a phone, "...co"
+/// over "m"). A zero-width space after the @ is the place to wrap; it
+/// doesn't show, screen readers hear the address as it is, and the email
+/// button opens the real one.
+class _EmailText extends StatelessWidget {
+  const new(this.email);
+
+  final String email;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(email.replaceFirst('@', '@\u200B'), semanticsLabel: email);
+}
+
 /// My phone and email for this team (TEAM-10), either left blank to keep
 /// it to myself. Pops the two (null for blank), or both null for Stop
 /// sharing.
@@ -1242,6 +1307,10 @@ class _ContactDialogState extends State<_ContactDialog> {
               decoration: InputDecoration(
                 labelText: l10n.contactEmailLabel,
                 counterText: '',
+                // Blank keeps it from the team, but not the account's
+                // own, which its admins and coaches see (TEAM-3, task 621).
+                helperText: l10n.contactEmailAccountNote,
+                helperMaxLines: 3,
               ),
               validator: (v) => v == null || v.trim().isEmpty
                   ? null

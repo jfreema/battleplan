@@ -196,6 +196,13 @@ abstract interface class MemberRepository {
   /// Sends a fresh setup email to someone not joined yet (AUTH-6).
   Future<void> resendSetupEmail(GroupId groupId, UserId uid);
 
+  /// The email of [uid]'s account, for their card (TEAM-3, ROADMAP task
+  /// 621): the one on their profile, else their sign-in's, else null. Only
+  /// for the team's admins and super admins, through `memberEmail`, since
+  /// the rules keep a profile to its person; anyone else gets
+  /// PermissionDenied.
+  Future<String?> accountEmail(GroupId groupId, UserId uid);
+
   /// Marks the team's chat read up to now, or up to [upTo] (the newest
   /// message on screen while reading partway up, CHAT-9). Syncs to every
   /// device through the membership's `lastReadAt`.

@@ -955,6 +955,25 @@ class FakeMemberRepository implements MemberRepository {
     if (resendLimited) throw const RateLimited('email-not-sent');
   }
 
+  /// Account emails by uid (TEAM-3, task 621), as `memberEmail` gives them
+  /// to a team's admins: none until a test sets them.
+  final Map<String, String> accountEmails = {};
+
+  /// Set to make asking for an account email fail, as for a member, or
+  /// offline.
+  AppFailure? accountEmailFails;
+
+  /// Whose account email was asked for, kept apart from [calls] since an
+  /// admin's card asks each time it opens.
+  final List<String> accountEmailAsks = [];
+
+  @override
+  Future<String?> accountEmail(GroupId groupId, UserId uid) async {
+    accountEmailAsks.add(uid.value);
+    if (accountEmailFails case final failure?) throw failure;
+    return accountEmails[uid.value];
+  }
+
   @override
   Stream<List<Membership>> watchMyMemberships(UserId uid) async* {
     // Teams only, as the query asks for team roles (CHAT-19).

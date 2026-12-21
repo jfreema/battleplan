@@ -19,12 +19,13 @@ import { postSystemMessage } from '../chat/service.js';
 import { groupMemberId } from '../shared/ids.js';
 import {
   requireOpenTeam,
+  requirePlayersTeam,
   requireRoomForAnotherTeam,
   requireTeamAdmin,
   requireTeamOwner,
   roleOf,
 } from '../shared/roles.js';
-import { displayNameOf, sendSetupEmail } from '../accounts/service.js';
+import { accountEmailOf, displayNameOf, sendSetupEmail } from '../accounts/service.js';
 import { resendApiKey } from '../email/service.js';
 import { trySend } from '../notify/service.js';
 import { hideReportsAbout } from '../safety/service.js';
@@ -631,6 +632,36 @@ export const resendSetupEmail = onCall({ secrets: [resendApiKey] }, async (reque
   // Most often the day's email limit: the app says to try again tomorrow.
   if (!sent) throw new HttpsError('resource-exhausted', 'email-not-sent');
   return { ok: true };
+});
+
+/**
+ * A member's account email, for their card (TEAM-3, ROADMAP task 621; the
+ * owner, 2026-12-21: "The card for members and coaches should show their
+ * email address", and of who sees what on it: "for team admins and
+ * coaches"): `{ email }`, their profile's, else their sign-in's, else null.
+ * Only the team's owner and admins, its coaches (marked Coach, on a team
+ * with players: a basic group has none, TEAM-14), and super admins, on a
+ * team they can read, archived ones too; [uid] must be on the team
+ * (`not-found`, `no-member`). It only reads, so nothing is audited. The
+ * rules keep `users/{uid}` to the person and super admins, so this is the
+ * only way anyone on a team sees the address.
+ */
+export const memberEmail = onCall(async (request) => {
+  const uid = requireAuth(request);
+  const input = parse(z.object({ groupId: z.string().min(1), uid: z.string().min(1) }), request.data);
+  const superAdmin = request.auth?.token.superAdmin === true;
+  const membersOf = db().collection(Collections.groupMembers);
+  const me = superAdmin ? null : await membersOf.doc(groupMemberId(input.groupId, uid)).get();
+  const role = me?.get('role');
+  const staff = role === 'owner' || role === 'admin';
+  if (me && !staff && me.get('coach') !== true) {
+    throw new HttpsError('permission-denied', 'Team admins and coaches only.');
+  }
+  const group = await requireOpenTeam(input.groupId, superAdmin, { allowArchived: true });
+  if (me && !staff) requirePlayersTeam(group);
+  const member = await membersOf.doc(groupMemberId(input.groupId, input.uid)).get();
+  if (!member.exists) throw new HttpsError('not-found', 'no-member');
+  return { email: await accountEmailOf(input.uid) };
 });
 
 // ---- Team storage (STORE-5, STORE-6, ARCH §6.11) ----------------------------

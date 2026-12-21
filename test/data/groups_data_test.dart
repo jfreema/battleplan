@@ -1073,6 +1073,29 @@ void main() {
         });
         await repo.removeMember(_g, const UserId('sam'));
         await repo.resendSetupEmail(_g, const UserId('sam'));
+        // A member's account email for an admin (TEAM-3, task 621).
+        functions.handlers['memberEmail'] = (_) => {'email': 'sam@example.com'};
+        expect(
+          await repo.accountEmail(_g, const UserId('sam')),
+          'sam@example.com',
+        );
+        expect(functions.lastData('memberEmail'), {
+          'groupId': 'g1',
+          'uid': 'sam',
+        });
+        for (final none in [
+          {'email': null},
+          {'email': ''},
+          <String, Object?>{},
+        ]) {
+          functions.handlers['memberEmail'] = (_) => none;
+          expect(await repo.accountEmail(_g, const UserId('sam')), isNull);
+        }
+        functions.fail('memberEmail', 'permission-denied');
+        await expectLater(
+          repo.accountEmail(_g, const UserId('sam')),
+          throwsA(isA<PermissionDenied>()),
+        );
         // Reset for everyone (SET-2, #73): how many picks it took back.
         functions.handlers['resetColorSchemes'] = (_) => {'reset': 3};
         expect(await repo.resetColorSchemes(_g), 3);

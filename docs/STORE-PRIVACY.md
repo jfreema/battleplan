@@ -9,7 +9,7 @@ If the app starts collecting something new, change the Privacy Policy, the priva
 | Data | Where it comes from | Why | Required? |
 |---|---|---|---|
 | Name | Sign-in and setup; admins who add someone | Shown to the person's teams | Yes |
-| Email address | Sign-in; admins and members who invite or add someone; an admin's or coach's Apple Cash email in How to pay (DUES-3) | Sign-in, setup links, invites, security notices; showing the team how to pay | Yes |
+| Email address | Sign-in; admins and members who invite or add someone; an admin's or coach's Apple Cash email in How to pay (DUES-3) | Sign-in, setup links, invites, security notices; showing the team how to pay; shown to their teams' admins and coaches on the person's card (TEAM-3, task 621; App functionality, already declared) | Yes |
 | Phone number | A person who keeps one on their profile, private to them until they share it, or shares one with a team (TEAM-10, #157); players' emergency contacts (PLAYER-12); an admin's or coach's Apple Cash phone number in How to pay (DUES-3) | Shown to that team, or to the player's admins and linked people | No |
 | Photos | Chat photos, profile photos, team logos and backgrounds | Shown to the team | No |
 | Files and documents | Team documents | Shown to the team | No |

@@ -713,6 +713,24 @@ export async function requireAccount(uid: string): Promise<UserRecord> {
   }
 }
 
+/**
+ * Where to reach an account by email (TEAM-3, ROADMAP task 621): the email
+ * on its profile, which follows a verified change of the sign-in email
+ * (AUTH-8), else its sign-in's in Firebase Auth, else null (an account with
+ * no email, or one that's gone). An added account not joined yet (AUTH-6)
+ * has the address it was added with.
+ */
+export async function accountEmailOf(uid: string): Promise<string | null> {
+  const saved = (await db().collection(Collections.users).doc(uid).get()).get('email');
+  if (typeof saved === 'string' && saved) return saved;
+  try {
+    return (await auth().getUser(uid)).email ?? null;
+  } catch (e) {
+    if (isUserNotFound(e)) return null;
+    throw e;
+  }
+}
+
 /** The account's sign-in email in Firebase Auth, or `not-found` / `no-email`. */
 export async function authEmailOf(uid: string): Promise<string> {
   const email = (await requireAccount(uid)).email;

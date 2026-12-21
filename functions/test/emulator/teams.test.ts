@@ -113,6 +113,7 @@ describe('a suspended team takes no changes from anyone on it (§3)', () => {
     ['removeMember', teams.removeMember, (g) => ({ groupId: g, uid: 'sam' })],
     ['addMemberByEmail', teams.addMemberByEmail, (g) => ({ groupId: g, entries: [{ email: 'new@example.com' }] })],
     ['resendSetupEmail', teams.resendSetupEmail, (g) => ({ groupId: g, uid: 'sam' })],
+    ['memberEmail', teams.memberEmail, (g) => ({ groupId: g, uid: 'sam' })],
     ['transferOwnership', teams.transferOwnership, (g) => ({ groupId: g, uid: 'ada' })],
     ['archiveGroup', teams.archiveGroup, (g) => ({ groupId: g, archived: true })],
     ['setTeamSpecialScheme', teams.setTeamSpecialScheme, (g) => ({ groupId: g, scheme: null })],
@@ -1728,5 +1729,65 @@ describe("a team's admins turn a special edition theme on and off (#208)", () =>
     }
     await expect(on('root', 'open', ROOT)).resolves.toEqual({ scheme: 'uglysweatergreen' });
     expect(await specialOf()).toMatchObject({ by: 'root' });
+  });
+});
+
+describe("a member's account email on their card, for the team's admins and coaches (TEAM-3, task 621)", () => {
+  const emailOf = (caller: string, uid: string, groupId = 'open', token: object = VERIFIED) =>
+    run(teams.memberEmail, caller, { groupId, uid }, token);
+
+  it("the team's owner and admins read anyone's on the team, their own too", async () => {
+    for (const caller of ['pat', 'ada']) {
+      await expect(emailOf(caller, 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+      await expect(emailOf(caller, 'pat')).resolves.toEqual({ email: 'pat@example.com' });
+    }
+    await expect(emailOf('ada', 'ada')).resolves.toEqual({ email: 'ada@example.com' });
+  });
+
+  it("the profile's email wins, else the sign-in's, else none", async () => {
+    // A verified change of the sign-in email reaches the profile (AUTH-8).
+    await db().collection(Collections.users).doc('sam').update({ email: 'sam.rivera@example.com' });
+    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: 'sam.rivera@example.com' });
+    await db().collection(Collections.users).doc('sam').update({ email: null });
+    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+    // An account with no email at all (a phone sign-in, say), or one that's gone.
+    await auth().createUser({ uid: 'kit', displayName: 'Kit' });
+    await db().collection(Collections.users).doc('kit').set({ displayName: 'Kit', status: 'active' });
+    await members().doc('open_kit').set({ groupId: 'open', uid: 'kit', role: 'member', displayName: 'Kit' });
+    await expect(emailOf('pat', 'kit')).resolves.toEqual({ email: null });
+    await auth().deleteUser('sam');
+    await db().collection(Collections.users).doc('sam').delete();
+    await expect(emailOf('pat', 'sam')).resolves.toEqual({ email: null });
+  });
+
+  it("its coaches read them too, on a team with players", async () => {
+    await members().doc('open_sam').update({ coach: true });
+    await expect(emailOf('sam', 'ada')).resolves.toEqual({ email: 'ada@example.com' });
+    await expect(emailOf('sam', 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+    // A basic group has no coaches (TEAM-14), whatever its memberships say.
+    await groups().doc('open').update({ kind: 'group' });
+    await expect(emailOf('sam', 'ada')).rejects.toMatchObject({ code: 'failed-precondition', message: 'no-players' });
+    await expect(emailOf('ada', 'sam')).resolves.toEqual({ email: 'sam@example.com' });
+    // No longer a coach, no longer told.
+    await groups().doc('open').update({ kind: 'team' });
+    await members().doc('open_sam').update({ coach: false });
+    await expect(emailOf('sam', 'ada')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it("isn't for members, or about someone off the team, or on another team", async () => {
+    await expect(emailOf('sam', 'pat')).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(emailOf('sam', 'sam')).rejects.toMatchObject({ code: 'permission-denied' });
+    // lee is on no team: an admin of this one can't look anyone up by uid.
+    await expect(emailOf('lee', 'sam')).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(emailOf('pat', 'lee')).rejects.toMatchObject({ code: 'not-found', message: 'no-member' });
+    // No such team: not theirs, which says nothing of whether it exists.
+    await expect(emailOf('pat', 'sam', 'nope')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('reads on an archived team; super admins read any team, suspended or hidden too', async () => {
+    await expect(emailOf('ada', 'sam', 'archived')).resolves.toEqual({ email: 'sam@example.com' });
+    for (const g of ['open', 'suspended', 'hidden']) {
+      await expect(emailOf('root', 'sam', g, ROOT)).resolves.toEqual({ email: 'sam@example.com' });
+    }
   });
 });

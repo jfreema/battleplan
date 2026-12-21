@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -73,6 +74,20 @@ Stream<Membership?> member(Ref ref, GroupId groupId, UserId uid) =>
 @riverpod
 Stream<SharedContact?> memberContact(Ref ref, GroupId groupId, UserId uid) =>
     ref.watch(memberRepositoryProvider).watchContact(groupId, uid);
+
+/// The email of someone's account, for their card (TEAM-3, ROADMAP task
+/// 621), or null. The card asks only when I'm one of the team's admins or a
+/// super admin, the only people the server tells (`memberEmail`). Null too
+/// when the server can't say, offline or from before it had `memberEmail`,
+/// so the card just leaves the row out rather than showing an error.
+@riverpod
+Future<String?> memberAccountEmail(Ref ref, GroupId groupId, UserId uid) async {
+  try {
+    return await ref.watch(memberRepositoryProvider).accountEmail(groupId, uid);
+  } on AppFailure {
+    return null;
+  }
+}
 
 /// A team, live. One you can't read (removed, deleted, or suspended)
 /// reads as null, and its read ends there. A suspension can be lifted with

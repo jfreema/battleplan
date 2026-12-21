@@ -391,6 +391,105 @@ final class MemberContactFamily extends $Family
   String toString() => r'memberContactProvider';
 }
 
+/// The email of someone's account, for their card (TEAM-3, ROADMAP task
+/// 621), or null. The card asks only when I'm one of the team's admins or a
+/// super admin, the only people the server tells (`memberEmail`). Null too
+/// when the server can't say, offline or from before it had `memberEmail`,
+/// so the card just leaves the row out rather than showing an error.
+
+@ProviderFor(memberAccountEmail)
+final memberAccountEmailProvider = MemberAccountEmailFamily._();
+
+/// The email of someone's account, for their card (TEAM-3, ROADMAP task
+/// 621), or null. The card asks only when I'm one of the team's admins or a
+/// super admin, the only people the server tells (`memberEmail`). Null too
+/// when the server can't say, offline or from before it had `memberEmail`,
+/// so the card just leaves the row out rather than showing an error.
+
+final class MemberAccountEmailProvider
+    extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
+    with $FutureModifier<String?>, $FutureProvider<String?> {
+  /// The email of someone's account, for their card (TEAM-3, ROADMAP task
+  /// 621), or null. The card asks only when I'm one of the team's admins or a
+  /// super admin, the only people the server tells (`memberEmail`). Null too
+  /// when the server can't say, offline or from before it had `memberEmail`,
+  /// so the card just leaves the row out rather than showing an error.
+  MemberAccountEmailProvider._({
+    required MemberAccountEmailFamily super.from,
+    required (GroupId, UserId) super.argument,
+  }) : super(
+         retry: null,
+         name: r'memberAccountEmailProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$memberAccountEmailHash();
+
+  @override
+  String toString() {
+    return r'memberAccountEmailProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<String?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<String?> create(Ref ref) {
+    final argument = this.argument as (GroupId, UserId);
+    return memberAccountEmail(ref, argument.$1, argument.$2);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is MemberAccountEmailProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$memberAccountEmailHash() =>
+    r'7b7f6a7e0018fa4bd111a377d70b18e169ddbb5f';
+
+/// The email of someone's account, for their card (TEAM-3, ROADMAP task
+/// 621), or null. The card asks only when I'm one of the team's admins or a
+/// super admin, the only people the server tells (`memberEmail`). Null too
+/// when the server can't say, offline or from before it had `memberEmail`,
+/// so the card just leaves the row out rather than showing an error.
+
+final class MemberAccountEmailFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<String?>, (GroupId, UserId)> {
+  MemberAccountEmailFamily._()
+    : super(
+        retry: null,
+        name: r'memberAccountEmailProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The email of someone's account, for their card (TEAM-3, ROADMAP task
+  /// 621), or null. The card asks only when I'm one of the team's admins or a
+  /// super admin, the only people the server tells (`memberEmail`). Null too
+  /// when the server can't say, offline or from before it had `memberEmail`,
+  /// so the card just leaves the row out rather than showing an error.
+
+  MemberAccountEmailProvider call(GroupId groupId, UserId uid) =>
+      MemberAccountEmailProvider._(argument: (groupId, uid), from: this);
+
+  @override
+  String toString() => r'memberAccountEmailProvider';
+}
+
 /// A team, live. One you can't read (removed, deleted, or suspended)
 /// reads as null, and its read ends there. A suspension can be lifted with
 /// nothing to tell its members, so while it's null the read starts over:

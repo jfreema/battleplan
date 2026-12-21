@@ -151,6 +151,7 @@ BattlePlan is a messaging and scheduling app for sports teams, doing in one app 
 | Send messages and photos, react, vote; RSVP for self | ✓ | ✓ | ✓ | in teams they've joined |
 | Delete own messages | ✓ | ✓ | ✓ | ✓ |
 | Share your own phone and email with the team (TEAM-10) | ✓ | ✓ | ✓ | in teams they've joined |
+| See each person's account email on their card (TEAM-3) | coaches | ✓ | ✓ | ✓ any team |
 | **Delete anyone's message** | — | ✓ | ✓ | ✓ |
 | Mention people with @ (CHAT-14) | ✓ | ✓ | ✓ | in teams they've joined |
 | Message someone you share a team with, one to one (CHAT-19) | ✓ | ✓ | ✓ | on teams they've joined |
@@ -496,8 +497,10 @@ Each requirement has an ID, a release tag, and a short description. IDs are stab
   - Admins see pending players and claims at the top, with Approve and Decline (PLAYER-4).
   - Each person row shows a photo or initials, name, title, role badge (Owner/Admin), and "Not joined yet" for added accounts.
   - Search by name.
-  - Tap a person to open their card: photo, name, title, role, Coach, their players, and only the actions you're allowed. Actions: Make admin / Remove admin, Edit title, Coach (on or off), Remove from team, Resend setup email, Report, Block.
+  - Tap a person to open their card: photo, name, title, role, Coach, their players, what they share (TEAM-10), their account email for admins and coaches, and only the actions you're allowed. Actions: Make admin / Remove admin, Edit title, Coach (on or off), Remove from team, Resend setup email, Report, Block.
   - Someone else's card also has **Message** (CHAT-19), when they've joined and you haven't blocked them, and **Profile**, their page (TEAM-15).
+  - **Account email** (ROADMAP task 621; the owner, 2026-12-21: "The card for members and coaches should show their email address", then of who sees it: "for team admins and coaches"): the team's admins and coaches (on a team with players, TEAM-14) and super admins see the email of each person's account on their card, their own too, under the email they share (TEAM-10): "jacob@example.com", with "Account email · only admins and coaches see this" under it and an email button, as the shared one has. It's the email on their profile, which follows a verified change of their sign-in email (AUTH-8), else their sign-in's; a person added by email who hasn't joined yet has the address they were added with. When it's the same as the email they share (letter case aside), only the shared one shows, since everyone who sees the card sees that. Nobody else sees it, play makers included, and the database never shows it to them: it comes from the server (`memberEmail`), which tells only the team's admins, its coaches and super admins, about someone on that team, on an archived team too. A card with none (an account with no email), or one the server can't answer for (offline, or before the server had it), leaves the row out. The Contact info dialog says so under Email: "Admins and coaches see your account's email either way."
+  - **Phone** (task 621; the owner, 2026-12-21: "for team admins and coaches, show phone number on the member and coach cards as well with a link that will open it on a phone and get it ready to dial"): a phone someone shares (TEAM-10) shows on their card for everyone who sees the card, with Call and Text; tapping the number itself also opens the phone's dialer with it ready to call. A number on someone's profile that they haven't shared with the team never shows, to admins and coaches either: the privacy policy promises "No team sees your profile's number until you share it with that team" (set aside 2026-12-21, flagged to the owner).
   - Tap a player to open the player card (PLAYER-2).
 - **TEAM-4 · MVP · Team admins.**
   - The owner and admins run the team (§3).
