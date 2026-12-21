@@ -232,6 +232,8 @@ abstract final class Symbols {
       IconData(0xe037, fontFamily: 'MaterialSymbolsRounded');
   static const IconData poll_rounded =
       IconData(0xf0cc, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData power_settings_new_rounded =
+      IconData(0xf8c7, fontFamily: 'MaterialSymbolsRounded');
   static const IconData push_pin_rounded =
       IconData(0xf10d, fontFamily: 'MaterialSymbolsRounded');
   static const IconData qr_code_scanner_rounded =

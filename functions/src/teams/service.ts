@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { createHash, randomUUID } from 'node:crypto';
 import { findOrProvisionUser, sendSetupEmail } from '../accounts/service.js';
+import { KILL_SWITCH_CODES, readKillSwitches, requireSwitchOff, stops } from '../admin/kill_switches.js';
 import { tryDeleteCalendarLinksOf } from '../calendar/service.js';
 import { joinedLine, nameJoinLines, postSystemMessage } from '../chat/service.js';
 import { deleteDuesAdmin } from '../dues/admins.js';
@@ -1000,12 +1001,20 @@ export async function notifyAddedToTeam(
 /**
  * Adds people to a team by email (TEAM-7): people with accounts are added
  * and told; new emails get an added account and a setup email (AUTH-6).
+ * The kill switches (#206) stop it for anyone but a super admin
+ * ([options.superAdmin]): while joins are off, nobody is added
+ * (`joins-off`), and while signups are off, an email with no account is
+ * left out, "lee@example.com (signups-off)" among the problems.
  */
 export async function addMembersByEmail(
   groupId: string,
   actor: { uid: string; name: string },
   entries: { name?: string | null; email: string }[],
+  options: { superAdmin: boolean },
 ): Promise<AddMembersResult> {
+  const switches = await readKillSwitches();
+  await requireSwitchOff('teamJoins', options.superAdmin, switches);
+  const refuseNew = stops(switches, 'signups', options.superAdmin) ? ('signups' as const) : undefined;
   const result: AddMembersResult = {
     added: 0,
     invited: 0,
@@ -1023,7 +1032,7 @@ export async function addMembersByEmail(
   const addedUids: string[] = [];
   for (const entry of entries) {
     try {
-      const user = await findOrProvisionUser(entry.email, entry.name ?? null);
+      const user = await findOrProvisionUser(entry.email, entry.name ?? null, { refuseNew });
       const ref = db().collection(Collections.groupMembers).doc(groupMemberId(groupId, user.uid));
       if ((await ref.get()).exists) {
         result.alreadyMembers++;
@@ -1082,8 +1091,10 @@ export async function addMembersByEmail(
         result.added++;
         result.addedPeople.push(person);
       }
-    } catch {
-      result.problems.push(entry.email);
+    } catch (e) {
+      // Signups off (#206) says why; anything else just lists the email.
+      const off = e instanceof HttpsError && e.message === KILL_SWITCH_CODES.signups;
+      result.problems.push(off ? `${entry.email} (${e.message})` : entry.email);
     }
   }
   await refreshMemberCount(groupId);

@@ -25,6 +25,7 @@ import { resendApiKey } from '../email/service.js';
 import { alertTeamDeleted, alertTeamsDeleted } from './alerts.js';
 import { editTags, listTags } from './tags.js';
 import { SaveDueTagsInput, saveDueTags } from './due_tags.js';
+import { SetKillSwitchInput, setKillSwitch } from './kill_switches.js';
 import { minVersionsView, setMinVersions } from './min_versions_service.js';
 import {
   ResetCampThemeInput,
@@ -128,7 +129,9 @@ async function addToTeam(
 ): Promise<void> {
   await requireTeam(groupId);
   if (await roleOf(groupId, uid)) throw new HttpsError('failed-precondition', 'already-member');
-  const result = await addMembersByEmail(groupId, { uid: actor, name: await actorName(actor) }, [{ email }]);
+  const result = await addMembersByEmail(groupId, { uid: actor, name: await actorName(actor) }, [{ email }], {
+    superAdmin: true,
+  });
   if (result.problems.length) throw new HttpsError('internal', 'Could not add them to the team.');
   if (role === 'admin') await setMemberRole(groupId, uid, 'admin');
 }
@@ -542,9 +545,12 @@ async function adminCreateUser(actor: string, data: unknown) {
     await requireTeam(input.groupId);
     // The team's flow creates the account, adds them, and sends the
     // setup email that names the team.
-    const result = await addMembersByEmail(input.groupId, { uid: actor, name: await actorName(actor) }, [
-      { name: input.displayName, email: input.email },
-    ]);
+    const result = await addMembersByEmail(
+      input.groupId,
+      { uid: actor, name: await actorName(actor) },
+      [{ name: input.displayName, email: input.email }],
+      { superAdmin: true },
+    );
     uid = (await uidForEmail(input.email)) ?? '';
     if (result.problems.length || !uid) throw new HttpsError('internal', 'Could not create the account.');
     if (input.role === 'admin') await setMemberRole(input.groupId, uid, 'admin');
@@ -866,6 +872,32 @@ async function adminSaveDueTags(actor: string, data: unknown) {
   return { ok: true };
 }
 
+/**
+ * #206, ADMIN-20: turns one kill switch on or off. Audited when it moves,
+ * and when a save of the uploads switch marked or unmarked teams that a
+ * save before it missed.
+ */
+async function adminSetKillSwitch(actor: string, data: unknown) {
+  const input = parse(SetKillSwitchInput, data);
+  const r = await setKillSwitch(input, actor);
+  if (r.changed || r.teams > 0) {
+    await audit({
+      actorId: actor,
+      action: 'setKillSwitch',
+      targetType: 'config',
+      targetId: `killSwitches.${input.name}`,
+      before: { on: r.before !== null, since: r.before?.since ?? null, by: r.before?.by ?? null },
+      after: {
+        on: r.after !== null,
+        since: r.after?.since ?? null,
+        by: r.after?.by ?? null,
+        ...(input.name === 'uploads' ? { teams: r.teams } : {}),
+      },
+    });
+  }
+  return { ok: true, changed: r.changed, teams: r.teams };
+}
+
 /** ADMIN-13 (#193): each platform's minimum app version, and what it may be set to. */
 async function adminGetMinVersions() {
   return minVersionsView();
@@ -932,6 +964,7 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   resetCampTheme: adminResetCampTheme,
   saveCampCustomColors: adminSaveCampCustomColors,
   saveDueTags: adminSaveDueTags,
+  setKillSwitch: adminSetKillSwitch,
   getMinVersions: adminGetMinVersions,
   setMinVersions: adminSetMinVersions,
 };

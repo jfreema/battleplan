@@ -9,6 +9,7 @@ export 'backups_screen.dart' show AdminBackupsScreen, AdminTeamBackupsScreen;
 export 'dashboard_screen.dart' show AdminDashboardScreen;
 export 'due_tags_screen.dart' show AdminDueTagsScreen;
 export 'email_problems_screen.dart' show AdminEmailProblemsScreen;
+export 'kill_switches_screen.dart' show AdminKillSwitchesScreen;
 export 'min_versions_screen.dart' show AdminMinVersionsScreen;
 export 'plans_screen.dart' show AdminPlanScreen, AdminPlansScreen;
 export 'platform_settings_screen.dart' show PlatformSettingsScreen;

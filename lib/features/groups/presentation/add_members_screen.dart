@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/results_screen.dart';
@@ -110,6 +111,8 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
           content: Text(switch (e) {
             EmailNotVerified() => l10n.addByEmailNeedsVerified,
             RateLimited() => l10n.signInRateLimited,
+            // Nobody can be added to a team for now (#206).
+            SwitchedOff(:final which) => switchedOffText(l10n, which),
             _ => l10n.errorAddMembers,
           }),
         ),

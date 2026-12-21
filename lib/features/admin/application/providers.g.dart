@@ -753,6 +753,106 @@ final class PlansProvider extends $FunctionalProvider<Plans, Plans, Plans>
 
 String _$plansHash() => r'664170db29cb7619738c8b59b918bbbf26afca2b';
 
+/// Whether the kill switch [which] stops the signed-in person right now
+/// (#206, ADMIN-20): it's on, and isn't one that lets super admins through
+/// when they're one. Live, so a switch reaches every open app at once.
+/// Off signed out, where `config/app` can't be read.
+
+@ProviderFor(switchedOff)
+final switchedOffProvider = SwitchedOffFamily._();
+
+/// Whether the kill switch [which] stops the signed-in person right now
+/// (#206, ADMIN-20): it's on, and isn't one that lets super admins through
+/// when they're one. Live, so a switch reaches every open app at once.
+/// Off signed out, where `config/app` can't be read.
+
+final class SwitchedOffProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether the kill switch [which] stops the signed-in person right now
+  /// (#206, ADMIN-20): it's on, and isn't one that lets super admins through
+  /// when they're one. Live, so a switch reaches every open app at once.
+  /// Off signed out, where `config/app` can't be read.
+  SwitchedOffProvider._({
+    required SwitchedOffFamily super.from,
+    required KillSwitch super.argument,
+  }) : super(
+         retry: null,
+         name: r'switchedOffProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$switchedOffHash();
+
+  @override
+  String toString() {
+    return r'switchedOffProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    final argument = this.argument as KillSwitch;
+    return switchedOff(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is SwitchedOffProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$switchedOffHash() => r'292f2dddc5e6f1b8e49c8ade9d61ec87701ad8d6';
+
+/// Whether the kill switch [which] stops the signed-in person right now
+/// (#206, ADMIN-20): it's on, and isn't one that lets super admins through
+/// when they're one. Live, so a switch reaches every open app at once.
+/// Off signed out, where `config/app` can't be read.
+
+final class SwitchedOffFamily extends $Family
+    with $FunctionalFamilyOverride<bool, KillSwitch> {
+  SwitchedOffFamily._()
+    : super(
+        retry: null,
+        name: r'switchedOffProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether the kill switch [which] stops the signed-in person right now
+  /// (#206, ADMIN-20): it's on, and isn't one that lets super admins through
+  /// when they're one. Live, so a switch reaches every open app at once.
+  /// Off signed out, where `config/app` can't be read.
+
+  SwitchedOffProvider call(KillSwitch which) =>
+      SwitchedOffProvider._(argument: which, from: this);
+
+  @override
+  String toString() => r'switchedOffProvider';
+}
+
 /// Where people write for help (ADMIN-7): the platform setting, or the
 /// default address.
 

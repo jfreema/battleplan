@@ -155,6 +155,9 @@ abstract final class AppIcons {
 
   /// The Super Admin Panel's Plans (#205), which only super admins see.
   static const IconData plans = Symbols.workspace_premium_rounded;
+
+  /// The Super Admin Panel's Kill switches (#206).
+  static const IconData killSwitches = Symbols.power_settings_new_rounded;
   static const IconData tune = Symbols.tune_rounded;
   static const IconData back = Symbols.arrow_back_rounded;
   static const IconData suspend = Symbols.pause_circle_rounded;

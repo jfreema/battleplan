@@ -110,6 +110,14 @@ bool sessionRevoked(DateTime? authTime, DateTime? revokedAt) {
 /// stamp newer than its own sign-in. The app watches it while running.
 @Riverpod(keepAlive: true)
 void sessionRevocationWatcher(Ref ref) {
+  // A sign-in the server turned away (#206): new accounts, or this way of
+  // signing in, are turned off for now. The sign-in screen says which.
+  ref.listen(turnedAwaySignInProvider, (_, which) {
+    if (which != null && ref.read(authUserProvider).value != null) {
+      Log.debug('Signed out: ${which.value} is turned off');
+      unawaited(ref.read(sessionServiceProvider).signOut());
+    }
+  });
   ref.listen(myProfileProvider, (_, next) {
     final user = ref.read(authUserProvider).value;
     if (sessionRevoked(user?.authTime, next.value?.sessionsRevokedAt)) {

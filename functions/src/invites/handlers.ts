@@ -6,6 +6,7 @@ import { logger } from 'firebase-functions/v2';
 import { HttpsError, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { audit } from '../audit/service.js';
+import { callerIsSuperAdmin, readKillSwitches, stops } from '../admin/kill_switches.js';
 import { db } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
 import { runOp } from '../shared/ops.js';
@@ -187,11 +188,18 @@ async function redeemInviteOp(request: CallableRequest) {
   await consumeRateLimit(uid, 'redeemInvite', Limits.inviteRedeemsPerUserPerHour, 'hour');
   const teams = await teamCountOf(uid);
   const profile = (await db().collection(Collections.users).doc(uid).get()).data();
-  const result = await redeem(normalizeCode(code), uid, request.auth?.token.email ?? null, {
-    displayName: (profile?.displayName as string | undefined) ?? 'New member',
-    photoPath: (profile?.photoPath as string | null | undefined) ?? null,
-    avatarColor: (profile?.avatarColor as string | null | undefined) ?? null,
-  });
+  const result = await redeem(
+    normalizeCode(code),
+    uid,
+    request.auth?.token.email ?? null,
+    {
+      displayName: (profile?.displayName as string | undefined) ?? 'New member',
+      photoPath: (profile?.photoPath as string | null | undefined) ?? null,
+      avatarColor: (profile?.avatarColor as string | null | undefined) ?? null,
+    },
+    // Nobody new joins while joins are off (#206), but a super admin.
+    { joinsOff: stops(await readKillSwitches(), 'teamJoins', callerIsSuperAdmin(request)) },
+  );
   if (typeof result === 'string') throw new HttpsError('not-found', result);
   if (!result.alreadyMember) {
     if (teams >= Limits.groupsPerUserMax) {

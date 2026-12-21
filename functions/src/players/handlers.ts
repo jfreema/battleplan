@@ -12,6 +12,7 @@ import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam, requireRoomForAnotherTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { displayNameOf, findOrProvisionUser, sendSetupEmail } from '../accounts/service.js';
+import { readKillSwitches, stops, switchedOff } from '../admin/kill_switches.js';
 import { resendApiKey, sendEmail } from '../email/service.js';
 import { addedToTeamEmail } from '../email/templates.js';
 import { teamUrl } from '../links/service.js';
@@ -104,7 +105,9 @@ export const addPlayers = onCall({ secrets: [resendApiKey] }, async (request) =>
   // Players' and guardians' emails add people by email: a verified email first (AUTH-3).
   if (emails > 0) requireVerifiedEmail(request);
   await consumeRateLimit(input.groupId, 'addByEmail', Limits.addByEmailPerGroupPerDay, 'day', Math.max(emails, 1));
-  const { result, newMembers } = await add(input.groupId, uid, input.players);
+  const { result, newMembers } = await add(input.groupId, uid, input.players, {
+    superAdmin: request.auth?.token.superAdmin === true,
+  });
   await audit({
     actorId: uid,
     action: 'addPlayers',
@@ -506,11 +509,20 @@ export const inviteGuardian = onCall({ secrets: [resendApiKey] }, async (request
     return linkTeamMemberAsGuardian(input.groupId, input.playerId, input.uid, actor, String(player.get('displayName') ?? ''));
   }
   const email = input.email ?? '';
+  // The kill switches (#206), which never stop a super admin: while joins
+  // are off nobody new comes onto the team this way (a new account
+  // couldn't be on it, so none is made), and while signups are off no new
+  // account is made.
+  const switches = await readKillSwitches();
+  const joinsOff = stops(switches, 'teamJoins', superAdmin);
   await consumeRateLimit(input.groupId, 'addByEmail', Limits.addByEmailPerGroupPerDay);
-  const user = await findOrProvisionUser(email, input.name ?? null);
+  const user = await findOrProvisionUser(email, input.name ?? null, {
+    refuseNew: joinsOff ? 'teamJoins' : stops(switches, 'signups', superAdmin) ? 'signups' : undefined,
+  });
   const wasMember = (
     await db().collection(Collections.groupMembers).doc(groupMemberId(input.groupId, user.uid)).get()
   ).exists;
+  if (!wasMember && joinsOff) throw switchedOff('teamJoins');
   // A person can be on up to 100 teams (TEAM-2).
   if (!wasMember) await requireRoomForAnotherTeam(user.uid, Limits.groupsPerUserMax);
   // The player themselves can't also be their own guardian.

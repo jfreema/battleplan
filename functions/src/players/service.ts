@@ -3,6 +3,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { findOrProvisionUser } from '../accounts/service.js';
+import { KILL_SWITCH_CODES, readKillSwitches, stops } from '../admin/kill_switches.js';
 import { joinedLine, postSystemMessage } from '../chat/service.js';
 import { playerLabel, renameDueCharges } from '../dues/service.js';
 import { db } from '../shared/admin.js';
@@ -122,7 +123,15 @@ export interface AddPlayersResult {
 }
 
 /** Link refusals the results name (PLAYER-3). */
-const LINK_PROBLEMS = new Set(['already-a-player', 'player-already-claimed', 'too-many-guardians', 'already-linked']);
+const LINK_PROBLEMS = new Set([
+  'already-a-player',
+  'player-already-claimed',
+  'too-many-guardians',
+  'already-linked',
+  // The kill switches (#206).
+  KILL_SWITCH_CODES.teamJoins,
+  KILL_SWITCH_CODES.signups,
+]);
 
 /**
  * An admin adds players to a team (PLAYER-1), each with the player's own
@@ -136,7 +145,16 @@ export async function addPlayers(
   groupId: string,
   actorUid: string,
   players: PlayerInput[],
+  options: { superAdmin: boolean },
 ): Promise<{ result: AddPlayersResult; newMembers: string[] }> {
+  // The kill switches (#206), which never stop a super admin: the players
+  // are still added, but nobody new comes onto the team with them while
+  // joins are off, and no new account is made while signups are; each
+  // email left out is a problem that says why ("Sam: lee@example.com
+  // (joins-off)").
+  const switches = await readKillSwitches();
+  const joinsOff = stops(switches, 'teamJoins', options.superAdmin);
+  const refuseNew = joinsOff ? 'teamJoins' : stops(switches, 'signups', options.superAdmin) ? 'signups' : undefined;
   const result: AddPlayersResult = {
     playersAdded: 0,
     guardiansLinked: 0,
@@ -182,10 +200,14 @@ export async function addPlayers(
     }
     for (const person of people) {
       try {
-        const user = await findOrProvisionUser(person.email, person.name);
+        const user = await findOrProvisionUser(person.email, person.name, { refuseNew });
         // A person can be on up to 100 teams (TEAM-2).
         const member = await db().collection(Collections.groupMembers).doc(groupMemberId(groupId, user.uid)).get();
         if (!member.exists) {
+          if (joinsOff) {
+            result.problems.push(`${name}: ${person.email} (${KILL_SWITCH_CODES.teamJoins})`);
+            continue;
+          }
           if ((await teamCountOf(user.uid)) >= Limits.groupsPerUserMax) {
             result.problems.push(`${name}: ${person.email} (too-many-teams)`);
             continue;

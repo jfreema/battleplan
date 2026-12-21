@@ -51,6 +51,8 @@ import { copyTeamForSeason, seasonCopyId } from './season.js';
 import { removeGuardianFromTeam } from '../players/service.js';
 import { planOf, planQuotaMb, readPlans } from './plans.js';
 import { defaultQuotaMbOf, setGroupQuota, updateStorageAlert } from './storage.js';
+import { markNewGroup } from './uploads.js';
+import { requireSwitchOff } from '../admin/kill_switches.js';
 
 const CreateGroupInput = z.object({
   name: z.string().trim().min(1).max(Limits.groupNameMax),
@@ -117,6 +119,8 @@ export const createGroup = onCall({ secrets: [resendApiKey] }, async (request) =
     if ((e as { code?: number }).code === 6 && (await alreadyMade())) return { groupId: madeId };
     throw e;
   }
+  // Made while uploads are off (#206): closed to them like every team.
+  await markNewGroup(groupId, config.killSwitches.uploads !== undefined);
   // ADMIN-9: super admins hear about every new team.
   await alertTeamCreated({
     groupId,
@@ -185,6 +189,7 @@ export const startNewSeason = onCall({ secrets: [resendApiKey], timeoutSeconds: 
   const old = await groups.doc(input.groupId).get();
   const oldName = String(old.get('name') ?? '');
   const copy = await copyTeamForSeason(input.groupId, newId, uid, input.name, input, config.plans, config.defaultStorageQuotaMb);
+  await markNewGroup(newId, config.killSwitches.uploads !== undefined);
   const name = await displayNameOf(uid, 'The owner');
   const newName = input.name.trim();
   // The lines' IDs come from the new team's, so a retry posts each once.
@@ -543,12 +548,16 @@ export const addMemberByEmail = onCall({ secrets: [resendApiKey] }, async (reque
   if (request.auth?.token.email_verified !== true) {
     throw new HttpsError('failed-precondition', 'email-not-verified');
   }
+  // Refused before it counts toward the day while joins are off (#206).
+  await requireSwitchOff('teamJoins', request.auth?.token.superAdmin === true);
   await consumeRateLimit(input.groupId, 'addByEmail', Limits.addByEmailPerGroupPerDay, 'day', input.entries.length);
   const profile = (await db().collection(Collections.users).doc(uid).get()).data();
   const result = await addMembersByEmail(
     input.groupId,
     { uid, name: (profile?.displayName as string | undefined) ?? 'A team admin' },
     input.entries,
+    // The kill switches never stop a super admin (#206).
+    { superAdmin: request.auth?.token.superAdmin === true },
   );
   await audit({
     actorId: uid,

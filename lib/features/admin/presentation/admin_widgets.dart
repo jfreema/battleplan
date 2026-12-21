@@ -36,6 +36,7 @@ enum AdminSection {
   themes('/admin/themes'),
   dues('/admin/dues-tags'),
   backups('/admin/backups'),
+  killSwitches('/admin/kill-switches'),
   settings('/admin/settings');
 
   new(this.path);
@@ -77,6 +78,7 @@ class AdminScaffold extends StatelessWidget {
     AdminSection.themes => AppIcons.colorScheme,
     AdminSection.dues => AppIcons.payments,
     AdminSection.backups => AppIcons.backup,
+    AdminSection.killSwitches => AppIcons.killSwitches,
     AdminSection.settings => AppIcons.tune,
   };
 
@@ -214,6 +216,7 @@ String adminSectionLabel(AppLocalizations l10n, AdminSection s) => switch (s) {
   AdminSection.themes => l10n.adminThemes,
   AdminSection.dues => l10n.adminDueTags,
   AdminSection.backups => l10n.adminBackups,
+  AdminSection.killSwitches => l10n.adminKillSwitches,
   AdminSection.settings => l10n.adminSettings,
 };
 

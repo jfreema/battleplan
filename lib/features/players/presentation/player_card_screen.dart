@@ -8,6 +8,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
@@ -364,6 +365,8 @@ class PlayerCardScreen extends ConsumerWidget {
         InvalidInput(message: 'already-linked') => l10n.guardianAlreadyLinked,
         RateLimited() => l10n.signInRateLimited,
         EmailNotVerified() => l10n.addByEmailNeedsVerified,
+        // Nobody new joins a team, or no new accounts, for now (#206).
+        SwitchedOff(:final which) => switchedOffText(l10n, which),
         _ => l10n.errorAddGuardian,
       };
 

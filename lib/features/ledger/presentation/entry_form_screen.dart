@@ -11,7 +11,7 @@ import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
-import 'package:battleplan/features/admin/admin.dart' show fitsUploadLimit;
+import 'package:battleplan/features/admin/admin.dart' show mayUpload;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart'
     show dayKey, parseDollars;
@@ -150,7 +150,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
             .read(fileChooserProvider)
             .pickFile(extensions: const ['pdf']);
         if (f == null || !mounted) return;
-        if (!fitsUploadLimit(context, ref, f.size)) return;
+        if (!mayUpload(context, ref, f.size)) return;
         files.add((
           name: f.name,
           bytes: await f.readBytes(),
@@ -166,7 +166,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
       );
     }
     for (final f in take) {
-      if (!fitsUploadLimit(context, ref, f.bytes.length)) continue;
+      if (!mayUpload(context, ref, f.bytes.length)) continue;
       unawaited(_upload(f.name, f.bytes, f.type));
     }
   }

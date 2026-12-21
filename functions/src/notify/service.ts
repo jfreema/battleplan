@@ -4,6 +4,7 @@
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import type { BaseMessage, BatchResponse, TokenMessage } from 'firebase-admin/messaging';
 import { logger } from 'firebase-functions/v2';
+import { readKillSwitchesOrNone, stops } from '../admin/kill_switches.js';
 import { appUrl } from '../links/service.js';
 import { db, messaging } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
@@ -466,9 +467,18 @@ async function run(
     if (uids.length) await noteProgress(marker, { centerDone: true });
   }
 
-  // 4. Deliver, to the people not pushed yet.
+  // 4. Deliver, to the people not pushed yet, unless a super admin has
+  // pushes turned off (#206, ADMIN-20): then nothing goes to FCM, and the
+  // center items above are all anyone gets. Read only when there's a push
+  // to send, and fresh, so the switch works at once.
   const waiting = uids.filter((uid) => !claim.pushed.has(uid));
-  if (waiting.length) await deliver(input, waiting, teamName, marker, startedAt);
+  if (waiting.length) {
+    if (stops(await readKillSwitchesOrNone(), 'pushes')) {
+      logger.info('push_switched_off', { kind: input.kind, groupId: input.groupId, recipients: waiting.length });
+    } else {
+      await deliver(input, waiting, teamName, marker, startedAt);
+    }
+  }
   return finish(uids);
 }
 

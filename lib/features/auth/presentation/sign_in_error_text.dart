@@ -1,4 +1,6 @@
 import 'package:battleplan/core/design/tokens.dart';
+import 'package:battleplan/core/kill_switches.dart';
+import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/presentation/sign_in_controller.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,4 +77,30 @@ void listenForDisabledAccount(BuildContext context, WidgetRef ref) {
       context.go('/disabled');
     }
   });
+}
+
+/// Why the last sign-in was turned away (#206), under the sign-in buttons:
+/// new accounts, or signing in with Google, Apple or email, turned off for
+/// now by a super admin. Nothing when it wasn't, and gone at the next try.
+class TurnedAwayText extends ConsumerWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final which = ref.watch(turnedAwaySignInProvider);
+    if (which == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.lg),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          switchedOffText(AppLocalizations.of(context), which),
+          key: const Key('turned-away'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: theme.colorScheme.error),
+        ),
+      ),
+    );
+  }
 }

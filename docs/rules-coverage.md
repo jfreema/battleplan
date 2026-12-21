@@ -10,7 +10,7 @@ Reviewed 2026-10-12, and updated the same day for one team type (pending players
 
 **Value lists:** the rules write out by hand the values a field may hold (the sports, event types, RSVP answers, color schemes, team and bubble colors, document types, and the rest), since they can't read `shared/constants.json`. `functions/test/unit/rules_lists.test.ts` (#46, 2026-11-29; a unit test in `npm --prefix functions test`, no emulator) finds every `in [...]` and value `hasOnly([...])` in both files, 33 lists, and checks each against its master list in `shared/constants.json` or the app, so a value added to one and not the other fails there, with the rules line and the value, instead of in the app as permission-denied, and a list it doesn't know fails until it's added to its table. The tables below count only the emulator tests. The three lists of color schemes (a profile's, a team's default, a member's pick) leave out the special edition schemes (#200, `specialSchemes` in the constants), which nobody picks: the test compares them with every scheme but those.
 
-**Test files:** F `firestore.test.ts`, T `teams.test.ts`, A `admin.test.ts`, P `polls.test.ts`, S `schedule.test.ts`, D `documents.test.ts`, N `notifications.test.ts`, U `users.test.ts`, St `storage.test.ts`, PD `player_details.test.ts`, As `assignments.test.ts`, Du `dues.test.ts`, Ld `ledger.test.ts`, C `coverage.test.ts`.
+**Test files:** F `firestore.test.ts`, T `teams.test.ts`, A `admin.test.ts`, P `polls.test.ts`, S `schedule.test.ts`, D `documents.test.ts`, N `notifications.test.ts`, U `users.test.ts`, St `storage.test.ts`, PD `player_details.test.ts`, As `assignments.test.ts`, Du `dues.test.ts`, Ld `ledger.test.ts`, Dm `direct.test.ts`, C `coverage.test.ts`.
 
 ## Bugs found and fixed
 
@@ -68,6 +68,7 @@ Only those three tests fail against the old rules; they pass against the new one
 | | update pin fields (`pinMessage` only) | · | · | ✗ | = | = | = | · | F |
 | | create or update `hidden`, `hiddenAt`, `hiddenBy` or `hideAt` (CHAT-22, #190: `hideMessage` and the tick only; a hidden message is still read, and still takes reactions) | · | · | ✗ | = | ✗ | = | · | F |
 | | create or update `seenReminderAt` or `seenReminderBy` (CHAT-23, #50: `remindUnseen` only) | · | · | ✗ | = | ✗ | = | · | F |
+| | create in a direct conversation while private messages are off (ADMIN-20, #206: the `config/privateMessagesOff` marker; team chat goes on, and the conversation still reads) | · | · | ✗ | = | = | = | ✓ in their own | Dm |
 | | delete | ✗\* | · | ✗\* | · | · | ✗\* | ✗\* | C |
 | `polls` | get, list | ✗\* | ✗ | ✓\* | = | = | = | ✓ | A, C |
 | | create (with its message) | ✗\* | ✗ | ✓ | = | = | ✓ | ✗ / ✓ on the team (setting off too) | P |
@@ -159,7 +160,7 @@ Players and RSVPs under one team type: members list players with `status == 'act
 | `teamTags`, `userTags` (#203, ADMIN-18: a super admin's tags) | any | ✗ | ✗ (the person they're on) | ✗ (the team's owner) | ✗ (Functions only; the panel reads them through the admin callable) | C |
 | `config/app` | get | ✗ | ✓ | · | ✓ | A |
 | | write | ✗\* | ✗ | · | ✗ | A |
-| `config/*` (others) | any | · | ✗ | · | ✗ | A |
+| `config/*` (others; the kill switches' markers, #206) | any | · | ✗ | · | ✗ | A, Dm |
 | `invites` | any | ✗ | · | ✗ (owner) | ✗\* | T, F, C |
 | `rateLimits` | any | ✗\* | ✗ | · | ✗\* | F, T, C |
 
@@ -185,7 +186,7 @@ Players and RSVPs under one team type: members list players with `status == 'act
 | | upload (photos and PDFs, ≤ 10 MB) | · | ✗ | ✗ / ✓ Read and write | ✗ admin / ✓ owner or Read and write | ✗ | Ld |
 | | delete | · | · | ✗ | ✗ | · | Ld |
 
-Every upload under `groups/{g}/` is refused on a full team (St, D, A), an archived team (C), and, for members, a suspended team or one archived from the Super Admin Panel (C, `closed(g)`). A guardian is a member here; Storage has no player paths.
+Every upload under `groups/{g}/` is refused on a full team (St, D, A), an archived team (C), and, for members, a suspended team or one archived from the Super Admin Panel (C, `closed(g)`). While file uploads are turned off (ADMIN-20, #206), every upload, profile photos included, is refused but a super admin's, by the team's `uploadsOff` and the `config/uploadsOff` marker; other switches leave uploads alone (St). A guardian is a member here; Storage has no player paths.
 
 ## Remaining gaps
 

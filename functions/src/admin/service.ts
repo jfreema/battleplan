@@ -25,6 +25,7 @@ import { hasPlanQuota, planOf, plansOf, type Plans } from '../teams/plans.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
 import { allTags, taggedIds, tagKey, tagsOf } from './tags.js';
+import { killSwitchesOf, switchMarker, type KillSwitches } from './kill_switches.js';
 import { placeUseToday } from '../schedule/place_usage.js';
 import {
   configFields,
@@ -1202,7 +1203,11 @@ export async function updateConfig(input: AppConfigInput): Promise<{
   const fields = configFields(input);
   const before = await db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    tx.set(ref, { ...fields, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    // A panel from before the kill switches (#206) letting anyone create
+    // teams again turns teamCreation off too, which took its place.
+    const reopen = input.allowUserGroupCreation === true ? { killSwitches: { teamCreation: FieldValue.delete() } } : {};
+    tx.set(ref, { ...fields, ...reopen, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (input.allowUserGroupCreation === true) tx.delete(switchMarker('teamCreation'));
     return snap.data() ?? {};
   });
   const pick = (data: Record<string, unknown>) =>
@@ -1225,11 +1230,17 @@ export async function groupCreationConfig(): Promise<{
   maxGroupsCreatedPerUserPerDay: number;
   defaultStorageQuotaMb: number;
   plans: Plans;
+  /** The kill switches that are on (#206): teamCreation is the first line, and a new team is marked while uploads are off. */
+  killSwitches: KillSwitches;
 }> {
   const config = (await db().collection(Collections.config).doc('app').get()).data() ?? {};
   const positive = (v: unknown, fallback: number) => (typeof v === 'number' && v > 0 ? v : fallback);
+  const killSwitches = killSwitchesOf(config);
   return {
-    allowUserGroupCreation: config.allowUserGroupCreation !== false,
+    // The kill switch that took Platform settings' switch over (#206),
+    // which also reads that switch turned off.
+    allowUserGroupCreation: killSwitches.teamCreation === undefined,
+    killSwitches,
     maxGroupsCreatedPerUserPerDay: positive(config.maxGroupsCreatedPerUserPerDay, Limits.groupsCreatedPerUserPerDay),
     defaultStorageQuotaMb: defaultQuotaMbOf(config),
     plans: plansOf(config),

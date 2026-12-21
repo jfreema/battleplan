@@ -54,6 +54,8 @@ const ADMIN_OPS_SINCE = [
   'setPlan', 'savePlan', 'planCounts',
   // Archiving teams from the panel, owners' emails, and tags (#203).
   'setGroupHidden', 'alertTeamsDeleted', 'ownerEmails', 'listTags', 'editTags',
+  // Kill switches (#206).
+  'setKillSwitch',
 ];
 const ADMIN_OPS_THEN = () => Object.keys(ADMIN_OPS).filter((op) => !ADMIN_OPS_SINCE.includes(op));
 

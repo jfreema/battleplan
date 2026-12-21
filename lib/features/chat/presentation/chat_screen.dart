@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/color_math.dart';
 import 'package:battleplan/core/design/fonts.dart';
@@ -284,6 +285,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return false;
     if (ref.read(viewingAsSuperAdminProvider(widget.groupId))) return false;
     final group = ref.read(groupProvider(widget.groupId)).value;
+    // No composer in a conversation while private messages are off (#206).
+    if (group != null &&
+        group.isDirect &&
+        ref.read(switchedOffProvider(KillSwitch.privateMessages))) {
+      return false;
+    }
     return group != null && !group.isArchived && !_blockedOther(group);
   }
 
@@ -558,6 +565,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // A super admin viewing the team reads it and moderates, nothing more
     // (ADMIN-3): no composer, replies, or reactions.
     final viewing = ref.watch(viewingAsSuperAdminProvider(widget.groupId));
+    // Kill switches a super admin turned on (#206): no messages in a
+    // direct conversation, and no photos anywhere, for now.
+    final privateOff =
+        direct && ref.watch(switchedOffProvider(KillSwitch.privateMessages));
+    final uploadsOff = ref.watch(switchedOffProvider(KillSwitch.uploads));
     // The team's chat look (CHAT-18): my bubble color and the background.
     // No color chosen means the theme's "you" color (coral), so changing
     // only the background never changes the bubbles;
@@ -995,6 +1007,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ],
               ),
             )
+          else if (privateOff)
+            Padding(
+              padding: const EdgeInsets.all(Space.lg),
+              child: Text(
+                l10n.privateMessagesOffNotice,
+                key: const Key('private-messages-off'),
+                textAlign: TextAlign.center,
+              ),
+            )
           else
             Composer(
               // "Message Thunder…", or the other person's name.
@@ -1056,7 +1077,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       onRemove: ref
                           .read(photoTrayProvider(widget.groupId).notifier)
                           .remove,
-                      onAddMore: storageFull
+                      onAddMore: storageFull || uploadsOff
                           ? null
                           : () => unawaited(_pickPhotos(picker)),
                     ),
@@ -1065,7 +1086,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onCreatePoll: !direct && (isAdmin || group.membersCanCreatePolls)
                   ? () => unawaited(_createPoll(controller))
                   : null,
-              onAttachBlocked: storageFull ? _showFull : null,
+              onAttachBlocked: storageFull
+                  ? _showFull
+                  : uploadsOff
+                  ? () {
+                      switchAllows(context, ref, KillSwitch.uploads);
+                    }
+                  : null,
             ),
         ],
       ),
@@ -1088,7 +1115,7 @@ extension on _ChatScreenState {
   List<PickedPhoto> _withinLimit(List<PickedPhoto> photos) {
     final max = ref.read(maxUploadBytesProvider);
     final big = photos.where((p) => p.bytes.length > max).firstOrNull;
-    if (big != null && mounted) fitsUploadLimit(context, ref, big.bytes.length);
+    if (big != null && mounted) mayUpload(context, ref, big.bytes.length);
     return [
       for (final p in photos)
         if (p.bytes.length <= max) p,
@@ -1104,6 +1131,8 @@ extension on _ChatScreenState {
   /// box (CHAT-3, #26), uploading meanwhile, until Send: nothing reaches
   /// the team before. Up to 10 in a message; more say so.
   Future<void> _addToTray(FutureOr<List<PickedPhoto>> picked) async {
+    // Dropped or pasted while uploads are off (#206): said so, not sent.
+    if (!switchAllows(context, ref, KillSwitch.uploads)) return;
     final photos = _withinLimit(await picked);
     if (photos.isEmpty || !mounted || _fullAfterPicking()) return;
     final left = ref.read(photoTrayProvider(widget.groupId).notifier).add([

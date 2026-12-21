@@ -190,7 +190,7 @@ describe('where people send email', () => {
     const result = await addMembersByEmail(G, { uid: 'coach', name: 'Coach Kim' }, [
       { name: 'Ann Lee', email: 'ann.budget@example.com' },
       { name: 'Bo Diaz', email: 'bo.budget@example.com' },
-    ]);
+    ], { superAdmin: false });
     expect(result.invited).toBe(2);
     expect(result.emailFailed).toEqual(['bo.budget@example.com']);
     expect(result.emailLimited).toEqual(['bo.budget@example.com']);

@@ -18,6 +18,8 @@ class SignInController extends _$SignInController {
   /// Runs [attempt], keeping it for [retry].
   Future<void> _run(Future<void> Function() attempt) async {
     _last = attempt;
+    // A new try: why the last one was turned away (#206) no longer shows.
+    ref.read(turnedAwaySignInProvider.notifier).set(null);
     state = const AsyncLoading();
     state = await AsyncValue.guard(attempt);
   }

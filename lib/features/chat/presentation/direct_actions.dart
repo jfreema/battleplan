@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/widgets/button_spinner.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -34,6 +35,8 @@ Future<({GroupId? id, String? error})> findDirectChat(
     return (
       id: null,
       error: switch (e) {
+        // Private messages turned off for now (#206).
+        SwitchedOff(:final which) => switchedOffText(l10n, which),
         PermissionDenied() => l10n.directNoSharedTeam,
         InvalidInput(message: 'blocked') => l10n.directBlocked,
         InvalidInput() => l10n.directNotAvailable,

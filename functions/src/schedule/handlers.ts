@@ -1,5 +1,6 @@
 // Thin entry points for the schedule domain (ARCH §6.4).
 import { z } from 'zod';
+import { readKillSwitches, stops } from '../admin/kill_switches.js';
 import { onCall } from '../shared/callable.js';
 import { requireAuth } from '../shared/guards.js';
 import { parse } from '../shared/validate.js';
@@ -45,10 +46,14 @@ const PlaceAddressInput = z.object({ placeId: z.string().regex(PLACE_ID_PATTERN)
  * signed in (SCHED-3, #165): `{ address: { full, short } }`, or
  * `{ address: null }` when Google has none. Never saved: the app asks again
  * the next time it's opened. `resource-exhausted` once the day's lookups
- * are used up.
+ * are used up, and no address at all while Google Maps is off (#206).
  */
 export const placeAddress = onCall({ secrets: [geocodingApiKey] }, async (request) => {
   const uid = requireAuth(request);
   const input = parse(PlaceAddressInput, request.data);
+  // Google Maps turned off with the kill switch (#206, ADMIN-20): Google
+  // isn't asked, and the answer is "no address", which every app shows as
+  // the place's name alone and doesn't ask again while it's open.
+  if (stops(await readKillSwitches(), 'maps')) return { address: null };
   return { address: await lookUpPlaceAddress(uid, input.placeId) };
 });

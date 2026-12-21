@@ -47,7 +47,7 @@ final class SignInControllerProvider
   }
 }
 
-String _$signInControllerHash() => r'b4b4493d71f3f24dccd8e3a05991f2fcc6ec5d7f';
+String _$signInControllerHash() => r'fdf0d39305a433bf7fb2048b9ac371f8ab78063c';
 
 /// State for the sign-in screen: idle, loading, or the last error.
 /// Navigation after success is the router's job (it watches the auth user).

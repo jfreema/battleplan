@@ -741,6 +741,13 @@ GoRouter router(Ref ref) {
               ),
             ],
           ),
+          // Kill switches (#206): each turns something off for everyone
+          // at once.
+          GoRoute(
+            path: 'kill-switches',
+            builder: (_, _) =>
+                _AdminPanel(() => admin_panel.AdminKillSwitchesScreen()),
+          ),
           // The dues tags' words, colors and days, for everyone (#176).
           GoRoute(
             path: 'dues-tags',

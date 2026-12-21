@@ -156,7 +156,7 @@ class _CreateTeamScreenState extends ConsumerState<CreateTeamScreen> {
   Future<void> _pickLogo() async {
     final bytes = await ref.read(photoPickerProvider).pickProfilePhoto();
     if (bytes == null || !mounted) return;
-    if (!fitsUploadLimit(context, ref, bytes.length)) return;
+    if (!mayUpload(context, ref, bytes.length)) return;
     setState(() => _logo = bytes);
   }
 

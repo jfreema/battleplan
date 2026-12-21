@@ -6,6 +6,7 @@ import 'package:battleplan/core/design/gumdrop_buttons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/links.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/app_store_badge.dart';
@@ -35,6 +36,8 @@ String inviteProblemMessage(AppLocalizations l10n, AppFailure failure) =>
       RateLimited() => l10n.inviteTooManyTries,
       TooManyTeams() => l10n.tooManyTeams,
       Offline() => l10n.signInOffline,
+      // Nobody new joins a team for now (#206).
+      SwitchedOff(:final which) => switchedOffText(l10n, which),
       _ => l10n.errorUseInvite,
     };
 

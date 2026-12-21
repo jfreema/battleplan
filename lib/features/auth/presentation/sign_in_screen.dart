@@ -150,6 +150,7 @@ class SignInScreen extends ConsumerWidget {
                     const SizedBox(height: Space.lg),
                     SignInErrorText(error: error, onRetry: controller.retry),
                   ],
+                  const TurnedAwayText(),
                   const SizedBox(height: Space.lg),
                   // The other page, keeping where to go back to.
                   TextButton(

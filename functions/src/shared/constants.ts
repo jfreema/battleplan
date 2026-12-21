@@ -289,6 +289,9 @@ export type TeamPlan = (typeof teamPlanValues)[number];
 export const planFeatureValues = ['specialSchemes', 'pesterMode'] as const;
 export type PlanFeature = (typeof planFeatureValues)[number];
 
+export const killSwitchValues = ['pushes', 'emails', 'teamCreation', 'privateMessages', 'signups', 'googleLogins', 'appleLogins', 'emailLogins', 'teamJoins', 'uploads', 'maps'] as const;
+export type KillSwitch = (typeof killSwitchValues)[number];
+
 export const sportValues = ['baseball', 'basketball', 'football', 'hockey', 'lacrosse', 'soccer', 'softball', 'volleyball', 'other'] as const;
 export type Sport = (typeof sportValues)[number];
 

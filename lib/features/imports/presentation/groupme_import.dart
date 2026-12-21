@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/button_spinner.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
+import 'package:battleplan/features/admin/application/providers.dart'
+    show switchedOffProvider;
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart' show formatBytes;
 import 'package:battleplan/features/imports/application/groupme_import.dart';
@@ -163,6 +167,13 @@ class _GroupMeImportState extends ConsumerState<GroupMeImportForm> {
     final export = _export;
     if (group == null || export == null) return;
     final l10n = AppLocalizations.of(context);
+    // Photos and files wait while uploads are turned off (#206); the rest
+    // can come without them.
+    if ((_photos || _documents) &&
+        ref.read(switchedOffProvider(KillSwitch.uploads))) {
+      setState(() => _error = switchedOffText(l10n, KillSwitch.uploads));
+      return;
+    }
     final importer = GroupMeImporter(
       ref.read(importRepositoryProvider),
       widget.groupId,

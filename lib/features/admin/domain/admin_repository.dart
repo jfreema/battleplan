@@ -87,6 +87,13 @@ abstract interface class AdminRepository {
   /// How many teams and basic groups are on each plan (#205).
   Future<Map<TeamPlan, int>> planCounts();
 
+  /// Turns the kill switch [which] on ([on], which stops what it names) or
+  /// off (#206, ADMIN-20), for everyone at once. One that's already where
+  /// it's asked to be stays as it is, keeping when it went on. Audited.
+  /// The result is how many teams and conversations were marked or
+  /// unmarked, for uploads.
+  Future<int> setKillSwitch(KillSwitch which, {required bool on});
+
   /// Permanently deletes the team; [confirmName] must match its name.
   /// With [alert] false, super admins aren't emailed about it (ADMIN-9):
   /// a delete of several (#203) sends one email at the end, with

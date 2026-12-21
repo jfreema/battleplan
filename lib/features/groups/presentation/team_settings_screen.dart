@@ -402,7 +402,7 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
   Future<void> _changeLogo(GroupId id) async {
     final bytes = await ref.read(photoPickerProvider).pickProfilePhoto();
     if (bytes == null || !mounted) return;
-    if (!fitsUploadLimit(context, ref, bytes.length)) return;
+    if (!mayUpload(context, ref, bytes.length)) return;
     // Storage filled while the picker was open: say so rather than upload
     // into a refusal (STORE-4).
     if (ref.read(groupProvider(id)).value?.storageFull ?? false) {

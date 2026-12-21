@@ -1,3 +1,6 @@
+import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/features/admin/application/providers.dart'
+    show switchedOffProvider;
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
@@ -61,9 +64,12 @@ class GoogleMapsCredit extends StatelessWidget {
 /// ask, and when Google has none or can't be asked just now. For the
 /// event's page: no card shows an address, the schedule's since #188 and
 /// the chat's since #196, so a list of cards asks Google nothing.
+///
+/// Nothing is asked while a super admin has Google Maps turned off (#206);
+/// the server would answer none then anyway.
 PlaceAddress? googleAddressOf(WidgetRef ref, EventLocation? location) {
   final placeId = placeIdToLookUp(location);
-  return placeId == null
+  return placeId == null || ref.watch(switchedOffProvider(KillSwitch.maps))
       ? null
       : ref.watch(placeAddressProvider(placeId)).value;
 }

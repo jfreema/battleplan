@@ -115,6 +115,9 @@ String describeAddProblem(AppLocalizations l10n, String problem) {
     'player-already-claimed': l10n.problemPlayerAlreadyClaimed,
     'too-many-guardians': l10n.problemTooManyGuardians,
     'already-linked': l10n.problemAlreadyLinked,
+    // Kill switches a super admin turned on (#206).
+    'joins-off': l10n.problemJoinsOff,
+    'signups-off': l10n.problemSignupsOff,
   };
   for (final MapEntry(key: code, value: say) in reasons.entries) {
     final suffix = ' ($code)';

@@ -6,6 +6,7 @@ import 'package:battleplan/core/camp_theme.dart';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/services/browser_info.dart';
 import 'package:battleplan/core/services/calendar.dart';
 import 'package:battleplan/core/services/file_chooser.dart';
@@ -1386,12 +1387,17 @@ class FakeUserRepository implements UserRepository {
   @override
   Future<String?> photoUrl(String path) async => null;
 
+  /// The server turns the session away with this (#206): a kill switch
+  /// that stops new accounts, or this way of signing in.
+  AppFailure? turnAway;
+
   @override
   Future<void> ensureProfile({
     String? displayName,
     bool finishSetup = false,
     bool signInChosen = false,
   }) async {
+    if (turnAway case final failure?) throw failure;
     if (signInChosen) {
       chooseSignIn = false;
       _changes.add(null);
@@ -4417,6 +4423,31 @@ class FakeAdminRepository implements AdminRepository {
       plans: Plans(saved: {..._config.plans.saved, plan: settings}),
     );
     return saveResult;
+  }
+
+  /// How many teams [setKillSwitch] says it marked (#206).
+  int killSwitchTeams = 0;
+
+  /// Who turns a switch on: the scenes' super admin.
+  String killSwitchBy = 'boss';
+
+  /// Turns a kill switch on or off (#206), as `killSwitch uploads on`, in
+  /// `config/app` for everyone watching, as the server does: one that's on
+  /// keeps its time.
+  @override
+  Future<int> setKillSwitch(KillSwitch which, {required bool on}) async {
+    await _act('killSwitch ${which.value} ${on ? 'on' : 'off'}');
+    final now = {..._config.killSwitches};
+    if (on) {
+      now.putIfAbsent(
+        which,
+        () => KillSwitchState(since: DateTime.now(), by: killSwitchBy),
+      );
+    } else {
+      now.remove(which);
+    }
+    config = _config.copyWith(killSwitches: now);
+    return killSwitchTeams;
   }
 
   /// How many teams are on each plan (#205).

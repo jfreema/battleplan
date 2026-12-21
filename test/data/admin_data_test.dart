@@ -2,6 +2,7 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/data/functions_admin_repository.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
@@ -1172,7 +1173,11 @@ void main() {
       },
     });
     final config = await repo.watchConfig().first;
-    expect(config.allowUserGroupCreation, isFalse);
+    // Platform settings' older "Anyone can create teams" turned off reads
+    // as the team creation kill switch on (#206).
+    expect(config.killSwitches, {
+      KillSwitch.teamCreation: const KillSwitchState(),
+    });
     expect(config.maxUploadMb, 5);
     expect(config.emailAdminAlerts, isFalse);
     expect(const AppConfig().emailAdminAlerts, isTrue);
@@ -1212,6 +1217,8 @@ void main() {
     expect(sent['websiteScheme'], 'sky');
     expect(sent['defaultScheme'], isNull);
     expect(sent['emailAdminAlerts'], isFalse);
+    // The kill switch took its place (#206): never sent from here.
+    expect(sent.containsKey('allowUserGroupCreation'), isFalse);
     expect(
       (sent['announcementBanner'] as Map)['expiresAt'],
       '2026-11-01T00:00:00.000Z',
@@ -1229,6 +1236,56 @@ void main() {
     };
     expect(await repo.updateConfig(const AppConfig()), 4);
   });
+
+  // #206, the owner 2026-12-21: "add a kill switch section to the super
+  // admin panel ... I would like individual kill switch toggles".
+  test(
+    'reads the kill switches that are on, and turns one on and off (#206)',
+    () async {
+      final at = DateTime.utc(2026, 12, 21, 15, 5);
+      await db.doc('config/app').set({
+        'allowUserGroupCreation': true,
+        'killSwitches': {
+          'uploads': {'since': Timestamp.fromDate(at), 'by': 'root'},
+          'maps': <String, Object?>{},
+          // Not a switch this app knows, or not a map: left out.
+          'logins': {'since': Timestamp.fromDate(at), 'by': 'root'},
+          'pushes': true,
+        },
+      });
+      final config = await repo.watchConfig().first;
+      expect(config.killSwitches, {
+        KillSwitch.uploads: KillSwitchState(since: at.toLocal(), by: 'root'),
+        KillSwitch.maps: const KillSwitchState(),
+      });
+      // Pushes, emails and Google Maps stop super admins too; the rest don't.
+      expect(config.stops(KillSwitch.maps, superAdmin: true), isTrue);
+      expect(config.stops(KillSwitch.uploads, superAdmin: true), isFalse);
+      expect(config.stops(KillSwitch.uploads, superAdmin: false), isTrue);
+      expect(config.stops(KillSwitch.pushes, superAdmin: false), isFalse);
+
+      functions.handlers['admin.setKillSwitch'] = (_) => {
+        'ok': true,
+        'changed': true,
+        'teams': 12,
+      };
+      expect(await repo.setKillSwitch(KillSwitch.uploads, on: true), 12);
+      expect(functions.lastData('admin.setKillSwitch'), {
+        'name': 'uploads',
+        'on': true,
+      });
+      functions.handlers['admin.setKillSwitch'] = (_) => {
+        'ok': true,
+        'changed': false,
+        'teams': 0,
+      };
+      expect(await repo.setKillSwitch(KillSwitch.googleLogins, on: false), 0);
+      expect(functions.lastData('admin.setKillSwitch'), {
+        'name': 'googleLogins',
+        'on': false,
+      });
+    },
+  );
 
   test("reads the first theme editor's themes (#82)", () async {
     await db.doc('config/app').set({

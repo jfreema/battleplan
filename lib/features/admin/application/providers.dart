@@ -153,6 +153,19 @@ int maxUploadBytes(Ref ref) =>
 Plans plans(Ref ref) =>
     ref.watch(appConfigProvider.select((c) => c.value?.plans ?? const Plans()));
 
+/// Whether the kill switch [which] stops the signed-in person right now
+/// (#206, ADMIN-20): it's on, and isn't one that lets super admins through
+/// when they're one. Live, so a switch reaches every open app at once.
+/// Off signed out, where `config/app` can't be read.
+@riverpod
+bool switchedOff(Ref ref, KillSwitch which) {
+  final config = ref.watch(appConfigProvider).value ?? const AppConfig();
+  final superAdmin = ref.watch(
+    authUserProvider.select((a) => a.value?.isSuperAdmin ?? false),
+  );
+  return config.stops(which, superAdmin: superAdmin);
+}
+
 /// Where people write for help (ADMIN-7): the platform setting, or the
 /// default address.
 @riverpod

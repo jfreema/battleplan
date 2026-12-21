@@ -398,6 +398,22 @@ describe('starting a new season (TEAM-16)', () => {
     expect(pro).toMatchObject({ plan: 'pro', pesterMode: false, pesterDays: 3, pesterHours: 2 });
   });
 
+  it('follows the kill switches: none while team creation is off, and closed to uploads while they are (#206)', async () => {
+    const config = db().collection(Collections.config).doc('app');
+    await config.set({ killSwitches: { teamCreation: { since: Timestamp.now(), by: 'root' } } });
+    await expect(start()).rejects.toMatchObject({ code: 'permission-denied', message: 'group-creation-off' });
+    await config.set({ killSwitches: { uploads: { since: Timestamp.now(), by: 'root' } } });
+    // The old team was made before the switch went on: the new one is
+    // marked anyway.
+    expect((await groups().doc('fall').get()).data()).not.toHaveProperty('uploadsOff');
+    const { groupId } = await start();
+    expect((await groups().doc(groupId).get()).get('uploadsOff')).toBe(true);
+    await config.set({});
+    await groups().doc('fall').update({ archivedAt: null, status: 'active' });
+    const open = (await groups().doc((await start({ name: 'Thunder Summer' })).groupId).get()).data()!;
+    expect(open).not.toHaveProperty('uploadsOff');
+  });
+
   it('a group brings no players or plays, even when asked (TEAM-14)', async () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),

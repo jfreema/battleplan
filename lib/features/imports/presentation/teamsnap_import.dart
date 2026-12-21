@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/services/file_chooser.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/button_spinner.dart';
+import 'package:battleplan/features/admin/application/providers.dart'
+    show switchedOffProvider;
 import 'package:battleplan/features/documents/domain/document_rules.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart' show formatBytes;
@@ -269,6 +273,14 @@ class _TeamSnapImportState extends ConsumerState<TeamSnapImportForm> {
   Future<void> _import() async {
     final l10n = AppLocalizations.of(context);
     final g = widget.groupId;
+    // Files wait while uploads are turned off (#206); the rest can come
+    // without them.
+    if (_documents &&
+        _newFiles.isNotEmpty &&
+        ref.read(switchedOffProvider(KillSwitch.uploads))) {
+      setState(() => _error = switchedOffText(l10n, KillSwitch.uploads));
+      return;
+    }
     setState(() => _error = null);
     _setBusy(true);
     final lines = <String>[];

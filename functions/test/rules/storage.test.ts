@@ -209,6 +209,55 @@ describe('only real photo types (#131)', () => {
   });
 });
 
+// #206, ADMIN-20, the owner 2026-12-21: "disable file uploads". The server
+// marks every team with uploadsOff while it's on; profile photos read the
+// switch in config/app itself.
+describe('file uploads turned off (#206)', () => {
+  const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+  const switchOn = () =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('config/app').set({ killSwitches: { uploads: { since: now(), by: 'root' } } });
+      await ctx.firestore().doc('config/uploadsOff').set({ since: now(), by: 'root' });
+      await ctx.firestore().doc('groups/roomy').update({ uploadsOff: true });
+      await ctx.firestore().doc('groupMembers/roomy_root').set({ groupId: 'roomy', uid: 'root', role: 'member', displayName: 'Root', photoPath: null });
+    });
+  const rootPut = (path: string, bytes: Uint8Array, contentType = 'image/jpeg') =>
+    env.authenticatedContext('root', { superAdmin: true }).storage().ref(path).put(bytes, { contentType }).then(() => undefined);
+
+  it('takes no chat photo, logo, background, document, receipt or profile photo', async () => {
+    await switchOn();
+    await assertFails(put('bob', 'groups/roomy/messages/m1/0.jpg', jpeg));
+    await assertFails(put('alice', 'groups/roomy/avatar/1.jpg', jpeg));
+    await assertFails(put('alice', 'groups/roomy/theme/1.jpg', jpeg));
+    await assertFails(put('alice', 'groups/roomy/documents/d1/roster.pdf', pdf, 'application/pdf'));
+    await assertFails(put('alice', 'groups/roomy/ledger/e1/receipt.jpg', jpeg));
+    await assertFails(put('alice', 'users/alice/avatar/1.jpg', jpeg));
+  });
+
+  it('a super admin still uploads, and everyone again once it is off', async () => {
+    await switchOn();
+    await assertSucceeds(rootPut('groups/roomy/messages/m1/0.jpg', jpeg));
+    await assertSucceeds(rootPut('groups/roomy/avatar/1.jpg', jpeg));
+    await assertSucceeds(rootPut('users/root/avatar/1.jpg', jpeg));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('config/app').set({ killSwitches: {} });
+      await ctx.firestore().doc('config/uploadsOff').delete();
+      await ctx.firestore().doc('groups/roomy').update({ uploadsOff: firebase.firestore.FieldValue.delete() });
+    });
+    await assertSucceeds(put('bob', 'groups/roomy/messages/m1/1.jpg', jpeg));
+    await assertSucceeds(put('alice', 'users/alice/avatar/1.jpg', jpeg));
+  });
+
+  it('other switches leave uploads alone', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('config/app').set({ killSwitches: { pushes: { since: now(), by: 'root' } } });
+      await ctx.firestore().doc('config/pushesOff').set({ since: now(), by: 'root' });
+    });
+    await assertSucceeds(put('bob', 'groups/roomy/messages/m1/0.jpg', jpeg));
+    await assertSucceeds(put('alice', 'users/alice/avatar/1.jpg', jpeg));
+  });
+});
+
 describe('profile photos (SET-1, SET-8)', () => {
   const del = (uid: string, path: string) => env.authenticatedContext(uid).storage().ref(path).delete().then(() => undefined);
 

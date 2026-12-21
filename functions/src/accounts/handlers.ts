@@ -27,12 +27,24 @@ const EnsureInput = z.object({
 /**
  * Creates the caller's profile at first sign-in; with `setup`, finishes
  * AUTH-5. It also brings a verified email change into the profile and
- * emails the security notice (AUTH-8), so it needs the email secret.
+ * emails the security notice (AUTH-8), so it needs the email secret. While
+ * a super admin has signups, or the way this session signed in, turned off
+ * (#206), it turns the sign-in away (`failed-precondition`, `signups-off`,
+ * `google-logins-off`, `apple-logins-off` or `email-logins-off`) and the
+ * app signs out.
  */
 export const ensureUserProfile = onCall({ secrets: [resendApiKey] }, async (request) => {
   const uid = requireAuth(request);
   const input = parse(EnsureInput, request.data ?? {});
-  const result = await ensure(uid, input.setup, { signInChosen: input.signInChosen });
+  const result = await ensure(uid, input.setup, {
+    signInChosen: input.signInChosen,
+    // For the signups and sign-in kill switches (#206).
+    caller: {
+      superAdmin: request.auth?.token.superAdmin === true,
+      authTime: request.auth?.token.auth_time,
+      signInProvider: request.auth?.token.firebase?.sign_in_provider,
+    },
+  });
   return { created: result.created, needsSetup: result.needsSetup };
 });
 

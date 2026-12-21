@@ -431,7 +431,10 @@ export const websiteSchemeValues = [
 ] as const;
 
 export const UpdateConfigInput = z.object({
-  allowUserGroupCreation: z.boolean(),
+  // Whether anyone can create teams. Kill switches' teamCreation took it
+  // over (#206): a panel from before them still sends it, and it's kept
+  // in step with the switch; one from after leaves it out.
+  allowUserGroupCreation: z.boolean().optional(),
   // Nobody can be on more than groupsPerUserMax teams, so a higher daily
   // limit would mean nothing.
   maxGroupsCreatedPerUserPerDay: z.number().int().min(1).max(Limits.groupsPerUserMax),
@@ -466,9 +469,10 @@ export type AppConfigInput = z.infer<typeof UpdateConfigInput>;
 
 /** config/app's fields for [input] (ARCH §6.2), with the banner's end as a Timestamp. */
 export function configFields(input: AppConfigInput): Record<string, unknown> {
-  const { emailAdminAlerts, emailsPerDay, defaultScheme, websiteScheme, ...rest } = input;
+  const { allowUserGroupCreation, emailAdminAlerts, emailsPerDay, defaultScheme, websiteScheme, ...rest } = input;
   return {
     ...rest,
+    ...(allowUserGroupCreation === undefined ? {} : { allowUserGroupCreation }),
     ...(emailAdminAlerts === undefined ? {} : { emailAdminAlerts }),
     ...(emailsPerDay === undefined ? {} : { emailsPerDay }),
     ...(defaultScheme === undefined ? {} : { defaultScheme }),

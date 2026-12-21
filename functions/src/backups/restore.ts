@@ -28,6 +28,7 @@ import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/fi
 import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { findOrProvisionUser } from '../accounts/service.js';
+import { readKillSwitches } from '../admin/kill_switches.js';
 import { anonymizeAuthor } from '../chat/service.js';
 import { anonymizeUploader } from '../documents/service.js';
 import { removeAccountFromDues } from '../dues/service.js';
@@ -353,6 +354,10 @@ export async function restoreTeam(backups: Backups, input: RestoreInput): Promis
     const group = decodeValue(mapStrings(dropIf(!sameEnv, snapshot.group), remap)) as Record<string, unknown>;
     delete group.deletingAt;
     delete group.deletingBy;
+    // The upload mark follows the kill switch as it is now, not as it was
+    // when the backup was taken (#206, ADMIN-20).
+    delete group.uploadsOff;
+    if ((await readKillSwitches()).uploads !== undefined) group.uploadsOff = true;
     if (copy) {
       group.name = newName;
       group.nameLower = newName.toLowerCase();

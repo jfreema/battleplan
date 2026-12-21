@@ -1,3 +1,5 @@
+import 'package:battleplan/core/constants.g.dart';
+
 /// The one failure type repositories return (ARCH §5.2 rule 5).
 ///
 /// Firebase exceptions are mapped to these inside `data/` and never leave it.
@@ -193,6 +195,18 @@ final class ActionRefused extends AppFailure {
 
   @override
   String get code => 'actionRefused';
+}
+
+/// Something a super admin has turned off for now with a kill switch
+/// (#206, ADMIN-20): [which] says what. The server refuses it with
+/// `failed-precondition` and the switch's code (`killSwitchForCode`).
+final class SwitchedOff extends AppFailure {
+  const new(this.which, [super.message]);
+
+  final KillSwitch which;
+
+  @override
+  String get code => 'switchedOff';
 }
 
 /// A callable's refusal as the server wrote it ("too-many-players"). The

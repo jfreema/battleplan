@@ -43,6 +43,18 @@ service firebase.storage {
       return group.storageBytes < group.storageQuotaBytes
         && group.get('archivedAt', null) == null;
     }
+    // Uploads a super admin turned off with the kill switch (#206,
+    // ADMIN-20): the server puts uploadsOff on every team and conversation
+    // while it's on, since a rule here reads only the team and the
+    // membership. Super admins still upload a team's logo and background.
+    function uploadsOpen(g) {
+      return superAdmin() || team(g).get('uploadsOff', false) != true;
+    }
+    // The same switch for profile photos, which read no team: the
+    // document the server keeps while it's on, config/uploadsOff.
+    function avatarUploadsOpen() {
+      return superAdmin() || !firestore.exists(/databases/(default)/documents/config/uploadsOff);
+    }
     // The photo types the app uploads (#131), shared/constants.json's
     // photoContentTypes: not every image/*, since an SVG can carry its own
     // script and open in a browser from a Storage address.
@@ -76,24 +88,26 @@ service firebase.storage {
 
     match /users/{uid}/avatar/{file} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid && isImage(10);
+      allow create, update: if signedIn() && request.auth.uid == uid && isImage(10) && avatarUploadsOpen();
       // Remove photo and a new photo delete the old file (SET-8). A delete
       // has no request.resource, so it can't go through isImage.
       allow delete: if signedIn() && request.auth.uid == uid;
     }
     match /groups/{g}/avatar/{file} {
       allow read: if canRead(g);
-      allow write: if (superAdmin() || isAdmin(g)) && isImage(10) && underQuota(g) && uploaderOk();
+      allow write: if (superAdmin() || isAdmin(g)) && isImage(10) && underQuota(g) && uploaderOk()
+        && uploadsOpen(g);
     }
     // The chat background photo (CHAT-18), set by the team's admins (or a
     // super admin, ADMIN-3).
     match /groups/{g}/theme/{file} {
       allow read: if canRead(g);
-      allow write: if (superAdmin() || isAdmin(g)) && isImage(10) && underQuota(g) && uploaderOk();
+      allow write: if (superAdmin() || isAdmin(g)) && isImage(10) && underQuota(g) && uploaderOk()
+        && uploadsOpen(g);
     }
     match /groups/{g}/messages/{messageId}/{allPaths=**} {
       allow read: if canRead(g);
-      allow create: if isMember(g) && isImage(10) && underQuota(g);
+      allow create: if isMember(g) && isImage(10) && underQuota(g) && uploadsOpen(g);
     }
     // A document's file (DOC-2), uploaded before its groupDocuments record,
     // which must name this path. A team that never set membersCanUploadDocs
@@ -104,7 +118,7 @@ service firebase.storage {
     // was never created.
     match /groups/{g}/documents/{docId}/{file} {
       allow read: if canRead(g);
-      allow create: if isMember(g) && underQuota(g) && isDocument(10)
+      allow create: if isMember(g) && underQuota(g) && isDocument(10) && uploadsOpen(g)
         && (superAdmin() || isAdmin(g)
             || team(g).settings.get('membersCanUploadDocs', true) == true);
     }
@@ -137,6 +151,7 @@ service firebase.storage {
         && (team(g).get('ownerId', null) == request.auth.uid
             || (hasLedgerAccess(g) && ledgerAccess(g) == 'readWrite'))
         && underQuota(g)
+        && uploadsOpen(g)
         && request.resource.size <= 10 * 1024 * 1024
         && (isPhoto(request.resource.contentType)
             || request.resource.contentType == 'application/pdf');

@@ -184,6 +184,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
                         ),
                         const SizedBox(height: Space.md),
                       ],
+                      const TurnedAwayText(),
                       FilledButton(
                         onPressed: loading ? null : _submit,
                         child: Text(

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/live_pages.dart';
 import 'package:battleplan/core/url_cache.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -83,6 +84,10 @@ class FirestoreGroupRepository implements GroupRepository {
           .call<Map<String, dynamic>>({'uid': other.value});
       return GroupId(result.data['groupId'] as String);
     } on FirebaseFunctionsException catch (e) {
+      // A kill switch a super admin turned on (#206).
+      if (e.code == 'failed-precondition') {
+        if (switchedOffFrom(e.message) case final off?) throw off;
+      }
       final message = serverMessage(e.message);
       throw switch (e.code) {
         'failed-precondition' || 'invalid-argument' => InvalidInput(message),
@@ -751,6 +756,10 @@ class FirestoreMemberRepository implements MemberRepository {
         ],
       );
     } on FirebaseFunctionsException catch (e) {
+      // A kill switch a super admin turned on (#206).
+      if (e.code == 'failed-precondition') {
+        if (switchedOffFrom(e.message) case final off?) throw off;
+      }
       final message = serverMessage(e.message);
       throw switch ((e.code, message)) {
         ('failed-precondition', 'email-not-verified') => EmailNotVerified(

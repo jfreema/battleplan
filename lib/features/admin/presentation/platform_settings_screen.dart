@@ -41,7 +41,6 @@ class _PlatformSettingsScreenState
   final _emails = TextEditingController();
   final _support = TextEditingController();
   final _bannerText = TextEditingController();
-  bool _allowCreation = true;
   bool _emailAlerts = true;
   bool _bannerOn = false;
   BannerSeverity _severity = BannerSeverity.info;
@@ -73,7 +72,6 @@ class _PlatformSettingsScreenState
 
   void _load(AppConfig c) {
     _loaded = true;
-    _allowCreation = c.allowUserGroupCreation;
     _emailAlerts = c.emailAdminAlerts;
     // As the Boot Camp Mix scheme it's drawn in; one the app doesn't
     // offer anymore shows as that.
@@ -97,7 +95,6 @@ class _PlatformSettingsScreenState
   }
 
   AppConfig _read() => AppConfig(
-    allowUserGroupCreation: _allowCreation,
     maxGroupsCreatedPerUserPerDay: int.tryParse(_perDay.text.trim()) ?? 0,
     defaultStorageQuotaMb: int.tryParse(_quota.text.trim()) ?? 0,
     maxUploadMb: int.tryParse(_upload.text.trim()) ?? 0,
@@ -220,12 +217,14 @@ class _PlatformSettingsScreenState
                 AdminSectionCard(
                   title: l10n.adminTeams,
                   children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.adminAllowCreation),
-                      subtitle: Text(l10n.adminAllowCreationHelp),
-                      value: _allowCreation,
-                      onChanged: (v) => setState(() => _allowCreation = v),
+                    // Whether anyone may create teams moved to Kill
+                    // switches (#206), as Disable new team/group creations.
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Space.md),
+                      child: Text(
+                        l10n.adminTeamCreationMoved,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                     number(
                       _perDay,

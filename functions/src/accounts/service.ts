@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { UserRecord } from 'firebase-admin/auth';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { auth, db, storage } from '../shared/admin.js';
-import { Collections, Limits, notificationPrefValues, type NotificationPref } from '../shared/constants.js';
+import { Collections, Limits, notificationPrefValues, type KillSwitch, type NotificationPref } from '../shared/constants.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { anonymizeAuthor, joinedLine, postSystemMessage } from '../chat/service.js';
@@ -30,6 +30,7 @@ import {
 import { recordEmailFailure, type EmailContext } from '../email/failures.js';
 import { sendEmail } from '../email/service.js';
 import { alertNewAccount } from '../admin/alerts.js';
+import { loginSwitchFor, loginTurnedAway, readKillSwitches, switchedOff } from '../admin/kill_switches.js';
 import { noteSignUp } from '../admin/signup_bursts.js';
 import { activateUrl, appUrl } from '../links/service.js';
 import { projectId } from '../shared/project.js';
@@ -78,6 +79,56 @@ export interface ProfileResult {
 export interface EnsureOptions {
   /** An added account answered "How do you want to sign in next time?" (AUTH-6). */
   signInChosen?: boolean;
+  /**
+   * Who is signing in, for the signups and sign-in kill switches (#206):
+   * whether they're a super admin, whom none of them stops, when their
+   * session signed in (the ID token's auth_time, in seconds), and how (its
+   * firebase.sign_in_provider). Only the callable passes it; without it the
+   * switches aren't looked at.
+   */
+  caller?: { superAdmin: boolean; authTime?: number; signInProvider?: string };
+}
+
+/**
+ * How new an account with no profile may be for a refused sign-in to take
+ * it away again (#206): one Firebase Auth made just now, at this sign-in.
+ */
+export const UNMADE_ACCOUNT_MS = 10 * 60 * 1000;
+
+/**
+ * The signups and sign-in kill switches (#206, ADMIN-20) at a sign-in: a
+ * session that signed in with Google, Apple or email since that one's
+ * switch went on is turned away (`google-logins-off`, `apple-logins-off`,
+ * `email-logins-off`), and so is an account with no profile yet while
+ * signups are off (`signups-off`); super admins never are. A refused
+ * account that Firebase Auth made at this very sign-in, with nothing of
+ * BattlePlan's behind it, is deleted again, so no half-made account is
+ * left over. An account an admin added (AUTH-6) has its profile already,
+ * so it can still sign in for the first time while signups are off, but
+ * not with a way of signing in that's switched off.
+ */
+async function checkSignInSwitches(
+  user: UserRecord,
+  hasProfile: () => Promise<boolean>,
+  caller: NonNullable<EnsureOptions['caller']>,
+): Promise<void> {
+  if (caller.superAdmin) return;
+  const switches = await readKillSwitches();
+  const way = loginSwitchFor(caller.signInProvider);
+  const loginsOff = way !== null && loginTurnedAway(switches[way], caller.authTime);
+  if (!loginsOff && switches.signups === undefined) return;
+  if (await hasProfile()) {
+    if (loginsOff) throw switchedOff(way);
+    return;
+  }
+  const made = Date.parse(user.metadata.creationTime);
+  if (Date.now() - made < UNMADE_ACCOUNT_MS) {
+    await auth()
+      .deleteUser(user.uid)
+      .then(() => logger.info('account_not_made', { uid: user.uid }))
+      .catch((e) => logger.warn('account_not_made_failed', { uid: user.uid, error: String(e) }));
+  }
+  throw switchedOff(loginsOff ? way : 'signups');
 }
 
 /**
@@ -103,6 +154,7 @@ export async function ensureUserProfile(
     providerIds: user.providerData.map((p) => p.providerId),
   };
   const ref = db().collection(Collections.users).doc(uid);
+  if (options.caller) await checkSignInSwitches(user, async () => (await ref.get()).exists, options.caller);
 
   const result = await db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -405,9 +457,16 @@ export interface FoundUser {
  * The account for [email], creating an added ("local") account if there is
  * none (AUTH-6): a Firebase Auth user with no password and a users doc with
  * status "provisioned". Nobody ever sets or sees its password; the person
- * gets in through a setup email.
+ * gets in through a setup email. With [options.refuseNew], a kill switch
+ * that's on for the caller (#206: signups, or teamJoins when a new account
+ * couldn't be on the team anyway), an email with no account is refused with
+ * that switch's code instead, and nothing is made.
  */
-export async function findOrProvisionUser(email: string, name: string | null): Promise<FoundUser> {
+export async function findOrProvisionUser(
+  email: string,
+  name: string | null,
+  options: { refuseNew?: KillSwitch } = {},
+): Promise<FoundUser> {
   const address = email.trim().toLowerCase();
   try {
     const existing = await auth().getUserByEmail(address);
@@ -422,6 +481,7 @@ export async function findOrProvisionUser(email: string, name: string | null): P
   } catch (e) {
     if ((e as { code?: string }).code !== 'auth/user-not-found') throw e;
   }
+  if (options.refuseNew) throw switchedOff(options.refuseNew);
   const displayName = (name?.trim() || address.split('@')[0]).slice(0, 50);
   const user = await auth().createUser({ email: address, displayName, emailVerified: false });
   const now = FieldValue.serverTimestamp();

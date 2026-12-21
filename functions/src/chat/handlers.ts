@@ -10,7 +10,9 @@ import { consumeRateLimit } from '../shared/rate_limit.js';
 import { groupMemberId } from '../shared/ids.js';
 import { requireOpenTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
+import { callerIsSuperAdmin, readKillSwitches, requireSwitchOff, type KillSwitches } from '../admin/kill_switches.js';
 import { openDirectChat as open } from '../teams/direct.js';
+import { markNewGroup } from '../teams/uploads.js';
 import { eraseMessage, remindUnseen as remind, setMessageHidden, setPinned } from './service.js';
 
 /**
@@ -22,9 +24,16 @@ import { eraseMessage, remindUnseen as remind, setMessageHidden, setPinned } fro
 export const openDirectChat = onCall(async (request) => {
   const uid = requireAuth(request);
   const { uid: other } = parse(z.object({ uid: z.string().min(1).max(128).regex(/^[^/_]+$/) }), request.data);
-  const { groupId } = await open(uid, other, () =>
-    consumeRateLimit(uid, 'openDirectChat', Limits.directChatsPerUserPerDay),
-  );
+  let switches: KillSwitches = {};
+  const { groupId, created } = await open(uid, other, async () => {
+    // No new conversations while private messages are off (#206), but for
+    // a super admin; one that's already there still opens, to read.
+    switches = await readKillSwitches();
+    await requireSwitchOff('privateMessages', callerIsSuperAdmin(request), switches);
+    await consumeRateLimit(uid, 'openDirectChat', Limits.directChatsPerUserPerDay);
+  });
+  // Made while uploads are off (#206): closed to photos like the rest.
+  if (created) await markNewGroup(groupId, switches.uploads !== undefined);
   return { groupId };
 });
 

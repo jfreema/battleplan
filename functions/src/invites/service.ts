@@ -7,6 +7,7 @@ import { groupMemberId } from '../shared/ids.js';
 import { memberSnapshotOf, newMemberLevelOf } from '../teams/service.js';
 import { formatCode, newInviteCode } from './codes.js';
 import { closedToMembers } from '../teams/status.js';
+import { switchedOff } from '../admin/kill_switches.js';
 
 export interface LinkOptions {
   expiresInDays?: 1 | 7 | 30 | null;
@@ -215,12 +216,15 @@ export async function previewInvite(code: string): Promise<InvitePreview | Invit
 /**
  * Uses an invite: adds the person to the team, counts the use, and returns
  * the team (INV-5). People already on the team just get the team back.
+ * With [options.joinsOff] (the kill switch, #206), anyone else is refused
+ * (`failed-precondition`, `joins-off`) and the invite isn't counted.
  */
 export async function redeem(
   code: string,
   uid: string,
   email: string | null,
   member: { displayName: string; photoPath: string | null; avatarColor?: string | null },
+  options: { joinsOff?: boolean } = {},
 ): Promise<{ groupId: string; alreadyMember: boolean } | InviteProblem> {
   const inviteRef = db().collection(Collections.invites).doc(code);
   return db().runTransaction(async (tx) => {
@@ -234,6 +238,7 @@ export async function redeem(
       const existing = await tx.get(memberRef);
       if (existing.exists) return { groupId, alreadyMember: true };
     }
+    if (options.joinsOff) throw switchedOff('teamJoins');
     const problem = problemWith(data, email);
     if (problem || !groupId || !memberRef) return problem ?? 'unknown';
     const group = await tx.get(db().collection(Collections.groups).doc(groupId));

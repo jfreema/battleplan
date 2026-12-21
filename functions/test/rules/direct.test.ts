@@ -201,6 +201,74 @@ describe('writing in a conversation (CHAT-19)', () => {
   });
 });
 
+// #206, ADMIN-20, the owner 2026-12-21: "disable new private messages".
+describe('private messages turned off (#206)', () => {
+  // As setKillSwitch keeps them: each in config/app, and a document for each that's on.
+  const turn = (switches: Record<string, object>) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc('config/app').set({ killSwitches: switches });
+      for (const name of ['privateMessages', 'uploads', 'teamJoins']) {
+        if (name in switches) await db.doc(`config/${name}Off`).set(switches[name]);
+        else await db.doc(`config/${name}Off`).delete();
+      }
+    });
+
+  it('nobody sends in a conversation, while team chat goes on and the conversation still reads', async () => {
+    await turn({ privateMessages: { since: now(), by: 'root' } });
+    await assertFails(send('alice', 'Alice', 'm1'));
+    await assertFails(send('bob', 'Bob', 'm2'));
+    await assertSucceeds(send('alice', 'Alice', 'm3', {}, 'teamA'));
+    await assertSucceeds(as('bob').doc('messages/d1').get());
+    await turn({});
+    await assertSucceeds(send('alice', 'Alice', 'm4'));
+  });
+
+  it('a super admin still sends in a conversation of their own', async () => {
+    const dm = 'dmAliceRoot';
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc(`groups/${dm}`).set({
+        name: '', nameLower: '', sport: 'other', kind: 'direct', uids: ['alice', 'root'],
+        people: { alice: { name: 'Alice', photoPath: null }, root: { name: 'Root', photoPath: null } },
+        settings: { membersCanCreatePolls: false, membersCanUploadDocs: false, filterLanguage: true, defaultReminderOffsets: [] },
+        storageBytes: 0, storageQuotaBytes: 50 * MB, storageQuotaCustom: true,
+      });
+      await db.doc(`groupMembers/${dm}_alice`).set({ groupId: dm, uid: 'alice', role: 'participant', displayName: 'Alice', photoPath: null, otherUid: 'root' });
+      await db.doc(`groupMembers/${dm}_root`).set({ groupId: dm, uid: 'root', role: 'participant', displayName: 'Root', photoPath: null, otherUid: 'alice' });
+    });
+    await turn({ privateMessages: { since: now(), by: 'root' } });
+    const db = root();
+    const batch = db.batch();
+    batch.set(db.doc('messages/r1'), {
+      groupId: dm, authorId: 'root', authorName: 'Root', authorPhotoPath: null, type: 'text', text: 'Checking', createdAt: now(),
+    });
+    batch.update(db.doc(`groupMembers/${dm}_root`), { lastPostedAt: now(), lastPostedMessageId: 'r1' });
+    await assertSucceeds(batch.commit());
+    await assertFails(send('alice', 'Alice', 'a1', {}, dm));
+  });
+
+  it("nobody reads or writes the switches' markers, super admins included: only the server does", async () => {
+    await turn({ privateMessages: { since: now(), by: 'root' } });
+    await assertFails(as('alice').doc('config/privateMessagesOff').get());
+    await assertFails(as('alice').doc('config/privateMessagesOff').delete());
+    await assertFails(root().doc('config/privateMessagesOff').get());
+    await assertFails(root().doc('config/privateMessagesOff').delete());
+    await assertFails(root().doc('config/uploadsOff').set({ since: now(), by: 'root' }));
+  });
+
+  it('other switches leave conversations alone, ten photos with every field included (the costliest path)', async () => {
+    await turn({ uploads: { since: now(), by: 'root' }, teamJoins: { since: now(), by: 'root' } });
+    await assertSucceeds(send('alice', 'Alice', 'm1'));
+    const ten = Array.from({ length: 10 }, (_, i) => ({
+      path: `groups/${DM}/messages/m10/${i}.jpg`, contentType: 'image/jpeg', width: 2048, height: 1536, size: 345678,
+    }));
+    await assertSucceeds(
+      send('bob', 'Bob', 'm10', { type: 'image', text: 'From the game', attachments: ten, authorAvatarColor: null }),
+    );
+  });
+});
+
 describe("a conversation's photos (CHAT-19)", () => {
   const storageOf = (uid: string, superAdmin = false) =>
     env.authenticatedContext(uid, superAdmin ? { superAdmin: true } : {}).storage();

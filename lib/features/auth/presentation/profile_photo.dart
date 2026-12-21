@@ -21,7 +21,7 @@ Future<bool> changeProfilePhoto(
   if (picked == null || !context.mounted) return false;
   final cropped = await cropProfilePhoto(context, picked);
   if (cropped == null || !context.mounted) return false;
-  if (!fitsUploadLimit(context, ref, cropped.length)) return false;
+  if (!mayUpload(context, ref, cropped.length)) return false;
   try {
     await ref.read(userRepositoryProvider).uploadPhoto(uid, cropped);
     return true;

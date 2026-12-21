@@ -232,6 +232,7 @@ describe('only super admins (ADMIN-8)', () => {
     ['saveCampCustomColors', { scheme: 'dark', colors: ['#F45B5B', null, null, null, null, null, null, null, null, null, null, null] }],
     ['setGroupQuota', { groupId: 'thunder', quotaMb: 2048 }],
     ['saveDueTags', { soonDays: 7, pastDueDays: 10 }],
+    ['setKillSwitch', { name: 'pushes', on: true }],
     ['getMinVersions', {}],
     ['setMinVersions', { ios: '0.0.0', android: '0.0.0', web: '0.0.0' }],
     ['setSpecialScheme', { groupId: 'thunder', scheme: 'uglysweatergreen' }],

@@ -2,6 +2,7 @@ import 'package:battleplan/core/camp_theme.dart';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/admin_repository.dart';
@@ -350,6 +351,12 @@ class FunctionsAdminRepository implements AdminRepository {
       _call('setPlan', {'groupId': id.value, 'plan': plan.value});
 
   @override
+  Future<int> setKillSwitch(KillSwitch which, {required bool on}) async {
+    final r = await _call('setKillSwitch', {'name': which.value, 'on': on});
+    return (r['teams'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
   Future<PlanSaveResult> savePlan(TeamPlan plan, PlanSettings settings) async {
     final r = await _call('savePlan', planToCallable(plan, settings));
     final off = _map(r['turnedOff']);
@@ -676,8 +683,9 @@ class FunctionsAdminRepository implements AdminRepository {
   @override
   Future<int> updateConfig(AppConfig config) async {
     final banner = config.announcementBanner;
+    // "Anyone can create teams" isn't sent: the team creation kill switch
+    // took its place (#206), and the server keeps the two in step.
     final result = await _call('updateConfig', {
-      'allowUserGroupCreation': config.allowUserGroupCreation,
       'maxGroupsCreatedPerUserPerDay': config.maxGroupsCreatedPerUserPerDay,
       'defaultStorageQuotaMb': config.defaultStorageQuotaMb,
       'maxUploadMb': config.maxUploadMb,
@@ -789,8 +797,6 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
   final banner = d['announcementBanner'];
   final expires = banner is Map ? _date(banner['expiresAt']) : null;
   return AppConfig(
-    allowUserGroupCreation:
-        d['allowUserGroupCreation'] as bool? ?? defaults.allowUserGroupCreation,
     maxGroupsCreatedPerUserPerDay:
         (d['maxGroupsCreatedPerUserPerDay'] as num?)?.toInt() ??
         defaults.maxGroupsCreatedPerUserPerDay,
@@ -818,6 +824,11 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
     campCustomColors: campCustomColorsFromConfig(d['campCustomColors']),
     dueTags: dueTagsFromConfig(d['dueTags']),
     plans: plansFromConfig(d['plans']),
+    killSwitches: killSwitchesFromConfig(
+      d['killSwitches'],
+      date: _date,
+      allowUserGroupCreation: d['allowUserGroupCreation'],
+    ),
   );
 }
 

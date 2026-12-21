@@ -78,6 +78,15 @@ service cloud.firestore {
     }
     // Archived teams are read-only (TEAM-9).
     function active(g) { return get(groupPath(g)).data.get('archivedAt', null) == null; }
+    // A kill switch (#206, ADMIN-20) that a super admin has turned on.
+    // config/app.killSwitches is where the app reads them; the server also
+    // keeps a document for each one that's on, config/{name}Off, which a
+    // rule only has to find: a message with ten photos is close to the
+    // 1,000 expressions a write may take, and reading the switch out of
+    // config/app would go over. Looked at only where a switch applies.
+    function switchedOff(name) {
+      return exists(/databases/$(database)/documents/config/$(name + 'Off'));
+    }
 
     // List queries must be bounded (ARCH §10.2 rule 1).
     function boundedQuery() { return request.query.limit != null && request.query.limit <= 100; }
@@ -765,12 +774,15 @@ service cloud.firestore {
     // A direct conversation (CHAT-19) takes text and photos, without
     // @mentions, and nothing to someone I blocked (SAFE-2). The team doc is
     // already fetched; the block costs one lookup, and only here.
+    // While private messages are off (#206), nobody but a super admin
+    // sends one; the conversations stay there to read.
     function directOk(m) {
       return !isDirect(m.groupId)
         || (m.type in ['text', 'image']
             && m.get('mentions', []).size() == 0
             && m.get('mentionsEveryone', false) == false
-            && !iBlocked(otherIn(m.groupId)));
+            && !iBlocked(otherIn(m.groupId))
+            && (!switchedOff('privateMessages') || superAdmin()));
     }
 
     // The author fields must equal the sender's own membership snapshot.

@@ -2,6 +2,7 @@
 // Firebase Auth sends verification and password-reset emails itself.
 import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/v2';
+import { readKillSwitchesOrNone, stops } from '../admin/kill_switches.js';
 import { emailTier, takeEmailSlot, type EmailKind } from './budget.js';
 import { recordEmailFailure, type EmailContext } from './failures.js';
 
@@ -34,6 +35,14 @@ export interface Email {
  * emails aren't failures.
  */
 export async function sendEmail(email: Email, about: EmailKind, who: EmailContext = {}): Promise<boolean> {
+  // A super admin turned outbound email off (#206, ADMIN-20): nothing goes
+  // out, of any kind, and nothing counts toward the day's budget. It isn't
+  // an email problem (ADMIN-14): they know, so it's only logged. Read
+  // fresh, so the switch works at once.
+  if (stops(await readKillSwitchesOrNone(), 'emails')) {
+    logger.info('email_switched_off', { about });
+    return false;
+  }
   let key = '';
   try {
     key = resendApiKey.value();

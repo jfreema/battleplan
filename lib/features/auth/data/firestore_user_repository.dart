@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/url_cache.dart';
 import 'package:battleplan/features/auth/domain/app_open.dart';
 import 'package:battleplan/features/auth/domain/user_profile.dart';
@@ -47,6 +48,11 @@ class FirestoreUserRepository implements UserRepository {
           },
       });
     } on FirebaseFunctionsException catch (e) {
+      // Signups, or this way of signing in, turned off (#206): the app
+      // signs out and says so.
+      if (e.code == 'failed-precondition') {
+        if (switchedOffFrom(e.message) case final off?) throw off;
+      }
       final message = serverMessage(e.message);
       throw switch (e.code) {
         'invalid-argument' => InvalidInput(message),

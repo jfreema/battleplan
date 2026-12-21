@@ -16,6 +16,8 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/event_time_picker.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/features/admin/application/providers.dart'
+    show switchedOffProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -687,14 +689,20 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final deadline = d.deadline;
     final title = _isNew ? l10n.eventNew : l10n.eventEditTitle;
     // The places the team's events have been at (#139).
-    // Desktop has no place search: its form has the two boxes alone.
-    final canSearch = ref.watch(placeSearchRepositoryProvider).canSearch;
+    // Desktop has no place search: its form has the two boxes alone; nor
+    // does anyone while a super admin has Google Maps turned off (#206).
+    final canSearch =
+        ref.watch(placeSearchRepositoryProvider).canSearch &&
+        !ref.watch(switchedOffProvider(KillSwitch.maps));
     final pastPlaces =
         ref.watch(pastPlacesProvider(widget.group.id)).value ??
         const <EventLocation>[];
     final missingDate = d.date == null;
     // The address Google has for the pin, while none is typed (#165).
-    final askGoogle = d.locationPlaceId != null && _address.text.trim().isEmpty
+    final askGoogle =
+        d.locationPlaceId != null &&
+            _address.text.trim().isEmpty &&
+            !ref.watch(switchedOffProvider(KillSwitch.maps))
         ? ref.watch(placeAddressProvider(d.locationPlaceId!))
         : null;
     final fromGoogle = askGoogle?.value;

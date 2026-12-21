@@ -1,6 +1,7 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/live_pages.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/domain/player_details.dart';
@@ -369,6 +370,10 @@ class FirestorePlayerRepository implements PlayerRepository {
           .call<Map<String, dynamic>>(data);
       return result.data;
     } on FirebaseFunctionsException catch (e) {
+      // A kill switch a super admin turned on (#206).
+      if (e.code == 'failed-precondition') {
+        if (switchedOffFrom(e.message) case final off?) throw off;
+      }
       final message = serverMessage(e.message);
       throw switch ((e.code, message)) {
         (

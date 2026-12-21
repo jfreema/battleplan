@@ -190,12 +190,18 @@ String _$userRepositoryHash() => r'2514308090efaa25862553395f53a6e0804f4ac7';
 
 /// The signed-in person's BattlePlan profile. Creating it at first sign-in
 /// is idempotent, so it's requested whenever the signed-in user changes.
+/// When the server turns the sign-in away, because a super admin turned
+/// off new accounts or this way of signing in (#206), [TurnedAwaySignIn]
+/// says which, and `sessionRevocationWatcher` signs out.
 
 @ProviderFor(myProfile)
 final myProfileProvider = MyProfileProvider._();
 
 /// The signed-in person's BattlePlan profile. Creating it at first sign-in
 /// is idempotent, so it's requested whenever the signed-in user changes.
+/// When the server turns the sign-in away, because a super admin turned
+/// off new accounts or this way of signing in (#206), [TurnedAwaySignIn]
+/// says which, and `sessionRevocationWatcher` signs out.
 
 final class MyProfileProvider
     extends
@@ -207,6 +213,9 @@ final class MyProfileProvider
     with $FutureModifier<UserProfile?>, $StreamProvider<UserProfile?> {
   /// The signed-in person's BattlePlan profile. Creating it at first sign-in
   /// is idempotent, so it's requested whenever the signed-in user changes.
+  /// When the server turns the sign-in away, because a super admin turned
+  /// off new accounts or this way of signing in (#206), [TurnedAwaySignIn]
+  /// says which, and `sessionRevocationWatcher` signs out.
   MyProfileProvider._()
     : super(
         from: null,
@@ -233,7 +242,73 @@ final class MyProfileProvider
   }
 }
 
-String _$myProfileHash() => r'928a546b913ec5c33498da8f335b8224c3debe88';
+String _$myProfileHash() => r'b1f522847665c88381713e9ad078b4760bcd7e11';
+
+/// The kill switch that turned the last sign-in away (#206): new accounts,
+/// or signing in with Google, Apple or email, turned off for now. The
+/// sign-in screens say so until the next try.
+
+@ProviderFor(TurnedAwaySignIn)
+final turnedAwaySignInProvider = TurnedAwaySignInProvider._();
+
+/// The kill switch that turned the last sign-in away (#206): new accounts,
+/// or signing in with Google, Apple or email, turned off for now. The
+/// sign-in screens say so until the next try.
+final class TurnedAwaySignInProvider
+    extends $NotifierProvider<TurnedAwaySignIn, KillSwitch?> {
+  /// The kill switch that turned the last sign-in away (#206): new accounts,
+  /// or signing in with Google, Apple or email, turned off for now. The
+  /// sign-in screens say so until the next try.
+  TurnedAwaySignInProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'turnedAwaySignInProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$turnedAwaySignInHash();
+
+  @$internal
+  @override
+  TurnedAwaySignIn create() => TurnedAwaySignIn();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(KillSwitch? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<KillSwitch?>(value),
+    );
+  }
+}
+
+String _$turnedAwaySignInHash() => r'a2b9ab1cf26d69e6ee019bcfea76e7d899e105dd';
+
+/// The kill switch that turned the last sign-in away (#206): new accounts,
+/// or signing in with Google, Apple or email, turned off for now. The
+/// sign-in screens say so until the next try.
+
+abstract class _$TurnedAwaySignIn extends $Notifier<KillSwitch?> {
+  KillSwitch? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<KillSwitch?, KillSwitch?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<KillSwitch?, KillSwitch?>,
+              KillSwitch?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
 
 /// A URL for the signed-in person's profile photo, or null.
 

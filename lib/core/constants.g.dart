@@ -577,6 +577,32 @@ enum PlanFeature {
   }
 }
 
+enum KillSwitch {
+  pushes('pushes'),
+  emails('emails'),
+  teamCreation('teamCreation'),
+  privateMessages('privateMessages'),
+  signups('signups'),
+  googleLogins('googleLogins'),
+  appleLogins('appleLogins'),
+  emailLogins('emailLogins'),
+  teamJoins('teamJoins'),
+  uploads('uploads'),
+  maps('maps');
+
+  const KillSwitch(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static KillSwitch? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
 enum Sport {
   baseball('baseball'),
   basketball('basketball'),

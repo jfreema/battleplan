@@ -257,7 +257,9 @@ describe('a failed email is kept and told (ADMIN-14)', () => {
 
   it("what it's about: Add people by email, and a password reset from the Super Admin Panel", async () => {
     provider = badAddress;
-    const result = await addMembersByEmail(G, { uid: 'sam', name: 'Sam Rivera' }, [{ name: 'Nia Cole', email: 'nia@example.com' }]);
+    const result = await addMembersByEmail(G, { uid: 'sam', name: 'Sam Rivera' }, [{ name: 'Nia Cole', email: 'nia@example.com' }], {
+      superAdmin: false,
+    });
     // Still added, and the admin is still told whose email failed (TEAM-7).
     expect([result.invited, result.emailFailed]).toEqual([1, ['nia@example.com']]);
     await sendPasswordReset('pat', { uid: 'root', name: 'Root' });

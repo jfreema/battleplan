@@ -1,6 +1,7 @@
 import 'package:battleplan/core/camp_theme.dart';
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/kill_switches.dart';
 import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/dues/domain/due_tags.dart';
@@ -597,7 +598,6 @@ abstract class Announcement with _$Announcement {
 @freezed
 abstract class AppConfig with _$AppConfig {
   const factory({
-    @Default(true) bool allowUserGroupCreation,
     @Default(Limits.groupsCreatedPerUserPerDay)
     int maxGroupsCreatedPerUserPerDay,
     @Default(Limits.defaultStorageQuotaMb) int defaultStorageQuotaMb,
@@ -652,9 +652,22 @@ abstract class AppConfig with _$AppConfig {
     /// each as the app ships until set. Saved apart from the rest, by
     /// savePlan, one plan at a time.
     @Default(Plans()) Plans plans,
+
+    /// The kill switches that are on (#206, ADMIN-20),
+    /// `config/app.killSwitches`: each stops what it names for everyone at
+    /// once, until a super admin turns it off. Platform settings' older
+    /// "Anyone can create teams" turned off reads as team creation on.
+    /// Saved apart from the rest, by setKillSwitch, one at a time.
+    @Default(<KillSwitch, KillSwitchState>{})
+    Map<KillSwitch, KillSwitchState> killSwitches,
   }) = _AppConfig;
 
   const new _();
+
+  /// Whether [which] stops someone who is ([superAdmin]) or isn't a super
+  /// admin right now.
+  bool stops(KillSwitch which, {required bool superAdmin}) =>
+      switchStops(killSwitches, which, superAdmin: superAdmin);
 
   /// The largest file anyone may upload right now, in bytes: [maxUploadMb],
   /// never more than [Limits.maxUploadMb], the storage rules' own cap.

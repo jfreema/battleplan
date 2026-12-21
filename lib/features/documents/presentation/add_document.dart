@@ -89,7 +89,7 @@ Future<void> uploadDocument(
     return;
   }
   // The limit is the platform setting (ADMIN-7).
-  if (!fitsUploadLimit(context, ref, picked.size)) return;
+  if (!mayUpload(context, ref, picked.size)) return;
   final done = await showAdaptiveSheet<bool>(
     context,
     builder: (_) => UploadForm(
