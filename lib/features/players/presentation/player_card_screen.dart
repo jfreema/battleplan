@@ -912,7 +912,16 @@ class _ClaimState extends ConsumerState<_Claim> {
         );
       }
     } on AppFailure catch (e) {
-      if (mounted) showAppSnackBar(context, playerRequestFailure(l10n, e));
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          playerRequestFailure(
+            l10n,
+            e,
+            playersMax: ref.read(teamPlayersMaxProvider(widget.player.groupId)),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

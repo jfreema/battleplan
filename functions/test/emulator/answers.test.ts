@@ -212,6 +212,13 @@ describe("Email people who haven't RSVP'd", () => {
     await expect(emailService('game', coach, false, tomorrow)).rejects.toMatchObject({ message: 'emailed-this-week' });
   });
 
+  it("as many a day as the team's plan has (#205)", async () => {
+    const coach = { uid: 'coach', superAdmin: false };
+    await db().collection(Collections.config).doc('app').set({ plans: { free: { rsvpEmailsPerDay: 2 } } });
+    expect(await emailService('game', coach, false, NOW)).toMatchObject({ people: 2, skipped: 1 });
+    await expect(emailService('game', coach, false, NOW)).rejects.toMatchObject({ message: 'email-limit' });
+  });
+
   it('is for team admins and whoever made the event', async () => {
     await expect(send('pat')).rejects.toMatchObject({ code: 'permission-denied' });
     await game('pats', { createdBy: 'pat' });

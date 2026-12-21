@@ -2,7 +2,8 @@
 // "it sends daily emails, notifications and chat reminders to those who
 // havent RSVP'd daily when a certain threshold of number of days from the
 // event happens. also, it sends hourly pushes within a certain threshold
-// of hours before an event"). A team on Premium (#201) turns it on in
+// of hours before an event"). A team whose plan has it (#201, #205;
+// Premium as the app ships) turns it on in
 // Admin settings and picks the days and the hours. An hourly job reads
 // the teams with it on and, for each event still taking answers:
 //
@@ -30,6 +31,7 @@ import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { rateLimitDocId } from '../shared/rate_limit.js';
 import { pesterOf, type PesterSettings } from '../teams/service.js';
+import { readPlans, teamPlanSettings, type Plans } from '../teams/plans.js';
 import { dateInZone, knownZone, zoneOffsetMs } from './recurrence.js';
 import {
   eventAudience,
@@ -135,16 +137,18 @@ export function pesterEmailRoom(bulkLimit: number, sentToday: number): number {
 /**
  * Who of [want] gets today's email (#202), in the order given: nobody
  * already emailed today ([emailed]), and no more than the room left in the
- * team's 15 RSVP emails a day ([used.team], which "Email people who
- * haven't RSVP'd" counts toward too) and in [used.room] ([pesterEmailRoom]).
+ * team's RSVP emails a day ([max], its plan's, 15 as the app ships, #205;
+ * [used.team] has those sent, which "Email people who haven't RSVP'd"
+ * counts toward too) and in [used.room] ([pesterEmailRoom]).
  */
 export function planPesterEmails(
   want: string[],
   emailed: ReadonlySet<string>,
   used: { team: number; room: number },
+  max: number = Limits.rsvpEmailsPerTeamPerDay,
 ): { send: string[]; skipped: number } {
   const due = want.filter((uid) => !emailed.has(uid));
-  const room = Math.max(0, Math.min(Limits.rsvpEmailsPerTeamPerDay - used.team, used.room));
+  const room = Math.max(0, Math.min(max - used.team, used.room));
   const send = due.slice(0, room);
   return { send, skipped: due.length - send.length };
 }
@@ -182,10 +186,12 @@ interface DailyEvent {
  */
 export async function runPester(nowMs = Date.now()): Promise<PesterResult> {
   const teams = await db().collection(Collections.groups).where('pesterMode', '==', true).limit(Limits.pesterTeamsMax).get();
+  // What each plan has (#205), read once for the run.
+  const { plans } = await readPlans();
   const total = nothing();
   for (const team of teams.docs) {
     try {
-      const did = await pesterTeam(team, nowMs);
+      const did = await pesterTeam(team, nowMs, plans);
       for (const key of Object.keys(total) as (keyof PesterResult)[]) total[key] += did[key];
     } catch (e) {
       logger.error('pester_team_failed', { groupId: team.id, error: String(e) });
@@ -196,14 +202,19 @@ export async function runPester(nowMs = Date.now()): Promise<PesterResult> {
 }
 
 /**
- * One team's reminders for this hour (#202). Nothing for a team that
- * isn't on Premium any more, a basic group, or one that's archived,
- * suspended or being deleted, and nothing at night in its zone.
+ * One team's reminders for this hour (#202). Nothing for a team whose
+ * plan no longer has Pester mode in [plans] (#205), a basic group, or one
+ * that's archived, suspended or being deleted, and nothing at night in
+ * its zone.
  */
-export async function pesterTeam(team: FirebaseFirestore.DocumentSnapshot, nowMs: number): Promise<PesterResult> {
+export async function pesterTeam(
+  team: FirebaseFirestore.DocumentSnapshot,
+  nowMs: number,
+  plans: Plans,
+): Promise<PesterResult> {
   const did = nothing();
   const group = team.data();
-  const settings = pesterOf(group);
+  const settings = pesterOf(group, plans);
   if (!group || !settings.on) return did;
   // Nothing for a team that's read-only, closed to its people (suspended,
   // or archived by a super admin, #203), or being deleted.
@@ -262,7 +273,7 @@ export async function pesterTeam(team: FirebaseFirestore.DocumentSnapshot, nowMs
     reminded.push({ id: doc.id, data, view });
   }
   if (reminded.length) {
-    const emails = await sendPesterEmails(team, reminded, today, nowMs);
+    const emails = await sendPesterEmails(team, reminded, today, nowMs, teamPlanSettings(group, plans).rsvpEmailsPerDay);
     did.emails = emails.sent;
     did.emailsSkipped = emails.skipped;
   }
@@ -338,6 +349,7 @@ async function sendPesterEmails(
   events: DailyEvent[],
   today: string,
   nowMs: number,
+  maxPerDay: number,
 ): Promise<{ sent: number; skipped: number }> {
   const groupId = team.id;
   // Each person's events, soonest first, with the players they answer for.
@@ -388,6 +400,7 @@ async function sendPesterEmails(
         team: count(counter),
         room: process.env.FUNCTIONS_EMULATOR === 'true' ? Infinity : pesterEmailRoom(bulkLimit, count(budget)),
       },
+      maxPerDay,
     );
     if (plan.send.length) {
       tx.set(

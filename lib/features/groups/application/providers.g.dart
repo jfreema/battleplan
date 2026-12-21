@@ -605,6 +605,101 @@ final class SettledGroupFamily extends $Family
   String toString() => r'settledGroupProvider';
 }
 
+/// The most players [id] can have (#205): its plan's limit, which the
+/// server holds it to, so "A team can have up to 150 players." says the
+/// one that stopped it. [Limits.playersPerGroupMax] until the team's read.
+
+@ProviderFor(teamPlayersMax)
+final teamPlayersMaxProvider = TeamPlayersMaxFamily._();
+
+/// The most players [id] can have (#205): its plan's limit, which the
+/// server holds it to, so "A team can have up to 150 players." says the
+/// one that stopped it. [Limits.playersPerGroupMax] until the team's read.
+
+final class TeamPlayersMaxProvider extends $FunctionalProvider<int, int, int>
+    with $Provider<int> {
+  /// The most players [id] can have (#205): its plan's limit, which the
+  /// server holds it to, so "A team can have up to 150 players." says the
+  /// one that stopped it. [Limits.playersPerGroupMax] until the team's read.
+  TeamPlayersMaxProvider._({
+    required TeamPlayersMaxFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'teamPlayersMaxProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$teamPlayersMaxHash();
+
+  @override
+  String toString() {
+    return r'teamPlayersMaxProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<int> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  int create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return teamPlayersMax(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TeamPlayersMaxProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$teamPlayersMaxHash() => r'e14ed6c7a9892155ff8d12791b39b5fa60766f15';
+
+/// The most players [id] can have (#205): its plan's limit, which the
+/// server holds it to, so "A team can have up to 150 players." says the
+/// one that stopped it. [Limits.playersPerGroupMax] until the team's read.
+
+final class TeamPlayersMaxFamily extends $Family
+    with $FunctionalFamilyOverride<int, GroupId> {
+  TeamPlayersMaxFamily._()
+    : super(
+        retry: null,
+        name: r'teamPlayersMaxProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The most players [id] can have (#205): its plan's limit, which the
+  /// server holds it to, so "A team can have up to 150 players." says the
+  /// one that stopped it. [Limits.playersPerGroupMax] until the team's read.
+
+  TeamPlayersMaxProvider call(GroupId id) =>
+      TeamPlayersMaxProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'teamPlayersMaxProvider';
+}
+
 /// The switcher's list: one group read per membership (ARCH §6.2 query
 /// table), most recent activity first, archived teams last.
 

@@ -27,6 +27,7 @@ import {
   type AnswerStatus,
   type EventLines,
 } from './page.js';
+import { readPlans, teamPlanSettings } from '../teams/plans.js';
 import { closedToMembers } from '../teams/status.js';
 
 const STATUSES: readonly AnswerStatus[] = ['going', 'maybe', 'not_going'];
@@ -123,7 +124,8 @@ const DAY_MS = 86_400_000;
 /**
  * Who [want] can email now (SCHED-14): each person at most once a week per
  * event ([emailedAt] is when each was last emailed about it), and within
- * today's limits: 15 RSVP emails a team, and the bulk room left in the
+ * today's limits: [max] RSVP emails a team (its plan's, 15 as the app
+ * ships, #205), and the bulk room left in the
  * day's one email budget ([bulkLeft], #47), which keeps the rest for setup
  * and account emails. Throws `emailed-this-week` when everyone was emailed
  * in the last week, and `email-limit` when today's are used up. [recent] is
@@ -134,13 +136,14 @@ export function planRsvpEmails(
   emailedAt: Record<string, number>,
   used: { team: number; bulkLeft: number },
   nowMs: number,
+  max: number = Limits.rsvpEmailsPerTeamPerDay,
 ): { send: string[]; skipped: number; recent: Record<string, number> } {
   const recent = Object.fromEntries(
     Object.entries(emailedAt).filter(([, at]) => nowMs - at < Limits.rsvpEmailRepeatDays * DAY_MS),
   );
   const due = want.filter((uid) => !(uid in recent));
   if (want.length && !due.length) throw new HttpsError('resource-exhausted', 'emailed-this-week');
-  const room = Math.max(0, Math.min(Limits.rsvpEmailsPerTeamPerDay - used.team, used.bulkLeft));
+  const room = Math.max(0, Math.min(max - used.team, used.bulkLeft));
   if (due.length && !room) throw new HttpsError('resource-exhausted', 'email-limit');
   const send = due.slice(0, room);
   return { send, skipped: due.length - send.length, recent };
@@ -200,6 +203,8 @@ export async function emailRsvpReminder(
   const teamRef = limits.doc(rateLimitDocId({ key: groupId, action: 'rsvpEmail', max: 0 }, now));
   const budgetRef = limits.doc(emailBudgetDocId(now));
   const bulkLimit = bulkLimitOf(await dailyEmailBudget());
+  // The team's RSVP emails a day are its plan's (#205).
+  const maxPerDay = teamPlanSettings(team.data(), (await readPlans()).plans).rsvpEmailsPerDay;
   type Get = (ref: FirebaseFirestore.DocumentReference) => Promise<FirebaseFirestore.DocumentSnapshot>;
   const plan = async (get: Get) => {
     const [log, team, budget] = await Promise.all([get(logRef), get(teamRef), get(budgetRef)]);
@@ -220,6 +225,7 @@ export async function emailRsvpReminder(
         bulkLeft: process.env.FUNCTIONS_EMULATOR === 'true' ? Infinity : Math.max(0, bulkLimit - count(budget)),
       },
       nowMs,
+      maxPerDay,
     );
   };
   const counted = (n: number) => ({

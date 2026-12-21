@@ -11,6 +11,7 @@ import 'package:battleplan/features/admin/domain/grid_layout.dart';
 import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -143,6 +144,15 @@ Map<TeamScheme, CampTheme> campThemes(Ref ref) =>
 int maxUploadBytes(Ref ref) =>
     (ref.watch(appConfigProvider).value ?? const AppConfig()).maxUploadBytes;
 
+/// What each plan has (#205): its features and limits, from
+/// `config/app.plans`, each as the app ships until a super admin changes
+/// it. Watched by what a plan decides (Pester mode's switch, the players
+/// limit), so a change in the Super Admin Panel's Plans reaches every app
+/// at once. As shipped signed out.
+@Riverpod(keepAlive: true)
+Plans plans(Ref ref) =>
+    ref.watch(appConfigProvider.select((c) => c.value?.plans ?? const Plans()));
+
 /// Where people write for help (ADMIN-7): the platform setting, or the
 /// default address.
 @riverpod
@@ -215,6 +225,12 @@ Future<AdminTeamDetail> adminTeam(Ref ref, GroupId groupId) =>
 @riverpod
 Future<List<AdminSpecialTeam>> adminSpecialTeams(Ref ref) =>
     ref.watch(adminRepositoryProvider).specialTeams();
+
+/// How many teams and basic groups are on each plan (#205), read when the
+/// Plans page or a plan's page opens.
+@riverpod
+Future<Map<TeamPlan, int>> adminPlanCounts(Ref ref) =>
+    ref.watch(adminRepositoryProvider).planCounts();
 
 /// Every tag on teams or on people (#203), A to Z with how many have it:
 /// the tag filter's choices and the tag picker's suggestions. Read when

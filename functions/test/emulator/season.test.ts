@@ -10,6 +10,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth, db, storage } from '../../src/shared/admin.js';
 import { Collections, Limits } from '../../src/shared/constants.js';
 import * as teams from '../../src/teams/handlers.js';
+import { plansOf } from '../../src/teams/plans.js';
 import { copyTeamForSeason, seasonCopyId } from '../../src/teams/season.js';
 import { teamIdFor } from '../../src/teams/service.js';
 
@@ -443,7 +444,7 @@ describe('starting a new season (TEAM-16)', () => {
     const requestId = 'season-attempt-1';
     const groupId = teamIdFor('pat', requestId);
     // The first attempt copied the team and stopped before archiving.
-    await copyTeamForSeason('fall', groupId, 'pat', 'Thunder Spring', ALL, 200);
+    await copyTeamForSeason('fall', groupId, 'pat', 'Thunder Spring', ALL, plansOf(undefined), 200);
     await db().collection(Collections.groupMembers).doc('fall_una').delete();
     expect((await start({ requestId })).groupId).toBe(groupId);
     const old = (await groups().doc('fall').get()).data()!;

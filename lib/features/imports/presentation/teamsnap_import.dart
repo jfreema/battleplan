@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
@@ -262,7 +261,7 @@ class _TeamSnapImportState extends ConsumerState<TeamSnapImportForm> {
 
   String _failureText(AppLocalizations l10n, AppFailure e) => switch (e) {
     InvalidInput(message: 'too-many-players') => l10n.tooManyPlayers(
-      Limits.playersPerGroupMax,
+      ref.read(teamPlayersMaxProvider(widget.groupId)),
     ),
     _ => importFailureText(l10n, e, _source),
   };

@@ -186,11 +186,6 @@ export function defaultQuotaMbOf(config: FirebaseFirestore.DocumentData | undefi
   return Math.min(typeof mb === 'number' && mb > 0 ? mb : Limits.defaultStorageQuotaMb, Limits.storageQuotaMaxMb);
 }
 
-/** [defaultQuotaMbOf] for the platform settings as they are now. */
-export async function defaultQuotaMb(): Promise<number> {
-  return defaultQuotaMbOf((await db().collection(Collections.config).doc('app').get()).data());
-}
-
 /** A team's limit in bytes; teams written before the limit existed get the default (STORE-1). */
 export function quotaBytesOf(data: FirebaseFirestore.DocumentData | undefined): number {
   const quota = data?.storageQuotaBytes;
@@ -264,24 +259,44 @@ export async function updateStorageAlert(groupId: string): Promise<StorageAlert 
 
 /**
  * Gives one team its own storage limit (STORE-6, super admins), or with a
- * null [quotaMb] puts it back on the default (ADMIN-7). Its own limit is
- * marked (storageQuotaCustom), so a change to the default leaves it alone.
- * Returns the limit before and after, in bytes, for the audit log; the
- * caller then updates the team's warning.
+ * null [quotaMb] puts it back on the default: what [defaultMbOf] says for
+ * the team, its plan's limit or the platform's (ADMIN-7, #205). Its own
+ * limit is marked (storageQuotaCustom), so a change to the default leaves
+ * it alone. Returns the limit before and after, in bytes, for the audit
+ * log; the caller then updates the team's warning.
  */
 export async function setGroupQuota(
   groupId: string,
   quotaMb: number | null,
+  defaultMbOf: (group: FirebaseFirestore.DocumentData | undefined) => number,
 ): Promise<{ before: number; after: number; custom: boolean }> {
   const ref = db().collection(Collections.groups).doc(groupId);
   const custom = quotaMb !== null;
-  const after = (quotaMb ?? (await defaultQuotaMb())) * MB;
   return db().runTransaction(async (tx) => {
     const group = await tx.get(ref);
     if (!group.exists) throw new HttpsError('not-found', 'No such team.');
+    const after = (quotaMb ?? defaultMbOf(group.data())) * MB;
     tx.update(ref, { storageQuotaBytes: after, storageQuotaCustom: custom, updatedAt: FieldValue.serverTimestamp() });
     return { before: quotaBytesOf(group.data()), after, custom };
   });
+}
+
+/**
+ * Whether a team follows a default storage limit (STORE-1, ADMIN-7, #205),
+ * from its `storageQuotaBytes` and `storageQuotaCustom` in [team]:
+ * `custom` when a super admin gave it its own limit (STORE-6); `follows`
+ * when it has no limit yet, or one of the defaults it could be on
+ * ([defaultsMb], or the old built-in 500 MB); and `mark` for any other,
+ * set before the mark existed, which keeps its limit and gets the mark.
+ */
+export function followsDefaultQuota(
+  team: FirebaseFirestore.DocumentData | undefined,
+  defaultsMb: number[],
+): 'follows' | 'custom' | 'mark' {
+  if (team?.storageQuotaCustom === true) return 'custom';
+  const quota: unknown = team?.storageQuotaBytes;
+  const onDefault = new Set([...defaultsMb, LEGACY_DEFAULT_MB].map((mb) => mb * MB));
+  return typeof quota === 'number' && !onDefault.has(quota) ? 'mark' : 'follows';
 }
 
 /**
@@ -290,24 +305,29 @@ export async function setGroupQuota(
  * limit, not only new ones'. A team has its own limit when a super admin
  * set it (storageQuotaCustom); one set before that mark existed, neither
  * [previousDefaultMb] nor the old built-in 500 MB, keeps its limit and
- * gets the mark. A team already using more than the new limit is full
- * until it frees space, and its admins are told, as at any limit
- * (STORE-3, STORE-4). Returns how many teams' limits changed.
+ * gets the mark. A team [hasPlanQuota] says follows its plan's own limit
+ * instead (#205) is left alone. A team already using more than the new
+ * limit is full until it frees space, and its admins are told, as at any
+ * limit (STORE-3, STORE-4). Returns how many teams' limits changed.
  */
-export async function applyDefaultQuota(defaultMb: number, previousDefaultMb: number): Promise<number> {
+export async function applyDefaultQuota(
+  defaultMb: number,
+  previousDefaultMb: number,
+  hasPlanQuota: (team: FirebaseFirestore.DocumentData) => boolean = () => false,
+): Promise<number> {
   const target = defaultMb * MB;
-  const onDefault = new Set([previousDefaultMb * MB, LEGACY_DEFAULT_MB * MB, target]);
   const changed: string[] = [];
   await forEachPage(
-    db().collection(Collections.groups).select('storageQuotaBytes', 'storageQuotaCustom'),
+    db().collection(Collections.groups).select('kind', 'plan', 'storageQuotaBytes', 'storageQuotaCustom'),
     (batch, team) => {
-      if (team.get('storageQuotaCustom') === true) return;
-      const quota = team.get('storageQuotaBytes') as unknown;
-      if (typeof quota === 'number' && !onDefault.has(quota)) {
+      if (hasPlanQuota(team.data())) return;
+      const follows = followsDefaultQuota(team.data(), [previousDefaultMb, defaultMb]);
+      if (follows === 'custom') return;
+      if (follows === 'mark') {
         batch.update(team.ref, { storageQuotaCustom: true });
         return;
       }
-      if (quota === target) return;
+      if (team.get('storageQuotaBytes') === target) return;
       batch.update(team.ref, { storageQuotaBytes: target, updatedAt: FieldValue.serverTimestamp() });
       changed.push(team.id);
     },

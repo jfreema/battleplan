@@ -49,7 +49,8 @@ import { deleteDuesAdmin } from '../dues/admins.js';
 import { canReadLedger, deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
 import { copyTeamForSeason, seasonCopyId } from './season.js';
 import { removeGuardianFromTeam } from '../players/service.js';
-import { setGroupQuota, updateStorageAlert } from './storage.js';
+import { planOf, planQuotaMb, readPlans } from './plans.js';
+import { defaultQuotaMbOf, setGroupQuota, updateStorageAlert } from './storage.js';
 
 const CreateGroupInput = z.object({
   name: z.string().trim().min(1).max(Limits.groupNameMax),
@@ -106,8 +107,9 @@ export const createGroup = onCall({ secrets: [resendApiKey] }, async (request) =
         avatarColor: (profile?.avatarColor as string | null | undefined) ?? null,
       },
       input,
-      // New teams start at the platform's default limit (STORE-1, ADMIN-7).
-      config.defaultStorageQuotaMb,
+      // New teams start on Free, at its limit, which is the platform's
+      // default unless Free has its own (STORE-1, ADMIN-7, #205).
+      planQuotaMb('free', config.plans, config.defaultStorageQuotaMb),
       madeId,
     );
   } catch (e) {
@@ -182,7 +184,7 @@ export const startNewSeason = onCall({ secrets: [resendApiKey], timeoutSeconds: 
 
   const old = await groups.doc(input.groupId).get();
   const oldName = String(old.get('name') ?? '');
-  const copy = await copyTeamForSeason(input.groupId, newId, uid, input.name, input, config.defaultStorageQuotaMb);
+  const copy = await copyTeamForSeason(input.groupId, newId, uid, input.name, input, config.plans, config.defaultStorageQuotaMb);
   const name = await displayNameOf(uid, 'The owner');
   const newName = input.name.trim();
   // The lines' IDs come from the new team's, so a retry posts each once.
@@ -601,7 +603,7 @@ const SetQuotaInput = z.object({
 
 /**
  * Gives one team its own storage limit, higher or lower, or puts it back
- * on the default (STORE-6). Super admins only, and the option isn't shown
+ * on the default, its plan's or the platform's (STORE-6, #205). Super admins only, and the option isn't shown
  * to anyone else. Audited, and the team's warning follows the new limit
  * right away.
  */
@@ -609,7 +611,11 @@ export async function adminSetGroupQuota(actor: string, data: unknown) {
   const input = parse(SetQuotaInput, data);
   // Teams only: a direct conversation keeps its own limit (CHAT-19).
   await requireOpenTeam(input.groupId, true, { allowArchived: true });
-  const { before, after, custom } = await setGroupQuota(input.groupId, input.quotaMb);
+  // Back on the default is its plan's limit, else the platform's (#205).
+  const { plans, config } = await readPlans();
+  const { before, after, custom } = await setGroupQuota(input.groupId, input.quotaMb, (group) =>
+    planQuotaMb(planOf(group), plans, defaultQuotaMbOf(config)),
+  );
   await audit({
     actorId: actor,
     action: 'setGroupQuota',

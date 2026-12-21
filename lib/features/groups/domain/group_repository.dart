@@ -50,7 +50,7 @@ abstract interface class GroupRepository {
   Future<void> setCoachesRsvp(GroupId id, {required bool on});
 
   /// Turns Pester mode on or off (#202). Admins only, on a team whose
-  /// plan has it (`Group.canPester`); off is always taken.
+  /// plan has it (`Group.canPester`, #205); off is always taken.
   Future<void> setPesterMode(GroupId id, {required bool on});
 
   /// Sets how many days before an event Pester mode's daily reminders

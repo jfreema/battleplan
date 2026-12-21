@@ -18,7 +18,8 @@ import { db, storage } from '../shared/admin.js';
 import { Collections, Limits, hereForValues } from '../shared/constants.js';
 import { compositeId, groupMemberId } from '../shared/ids.js';
 import { teamCountOf } from '../shared/roles.js';
-import { DEFAULT_SETTINGS, newMemberLevelOf, pesterOf, planOf, refreshMemberCount, specialSchemeOf } from './service.js';
+import { DEFAULT_SETTINGS, newMemberLevelOf, pesterOf, refreshMemberCount, specialSchemeOf } from './service.js';
+import { planOf, planQuotaMb, type Plans } from './plans.js';
 import { maxUploadBytes } from './storage.js';
 import { seasonDuesAdmins } from '../dues/admins.js';
 import { ledgerTotalsOf, seasonLedgerAccess, startingBalanceLine } from '../ledger/service.js';
@@ -158,7 +159,8 @@ export async function copyTeamForSeason(
   uid: string,
   name: string,
   choices: SeasonChoices,
-  defaultQuotaMb: number,
+  plans: Plans,
+  platformMb: number,
 ): Promise<SeasonCopy> {
   const groups = db().collection(Collections.groups);
   const old = (await groups.doc(oldGroupId).get()).data() ?? {};
@@ -264,16 +266,17 @@ export async function copyTeamForSeason(
       ...(planOf(old) === 'free' ? {} : { plan: planOf(old) }),
       // Pester mode as the admins set it (#202), if they did: on only
       // where the plan still has it, and the days and hours they picked.
-      ...(typeof old.pesterMode === 'boolean' ? { pesterMode: pesterOf(old).on } : {}),
-      ...(typeof old.pesterDays === 'number' ? { pesterDays: pesterOf(old).days } : {}),
-      ...(typeof old.pesterHours === 'number' ? { pesterHours: pesterOf(old).hours } : {}),
+      ...(typeof old.pesterMode === 'boolean' ? { pesterMode: pesterOf(old, plans).on } : {}),
+      ...(typeof old.pesterDays === 'number' ? { pesterDays: pesterOf(old, plans).days } : {}),
+      ...(typeof old.pesterHours === 'number' ? { pesterHours: pesterOf(old, plans).hours } : {}),
       memberCount: uids.size,
       playerCount: comingPlayers.length,
       lastMessageAt: null,
       lastMessagePreview: null,
       storageBytes: 0,
-      // A limit a super admin gave the team (STORE-6) carries on.
-      storageQuotaBytes: custom ? old.storageQuotaBytes : defaultQuotaMb * 1024 * 1024,
+      // A limit a super admin gave the team (STORE-6) carries on; else
+      // its plan's, or the platform's default (#205, ADMIN-7).
+      storageQuotaBytes: custom ? old.storageQuotaBytes : planQuotaMb(planOf(old), plans, platformMb) * 1024 * 1024,
       ...(custom ? { storageQuotaCustom: true } : {}),
       storageAlert: 'none',
       archivedAt: null,

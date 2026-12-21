@@ -115,7 +115,7 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
           content: Text(switch (e) {
             RateLimited() => l10n.signInRateLimited,
             InvalidInput(message: 'too-many-players') => l10n.tooManyPlayers(
-              Limits.playersPerGroupMax,
+              ref.read(teamPlayersMaxProvider(widget.groupId)),
             ),
             InvalidInput() => l10n.tooManyRosterLines(
               Limits.pastedRosterLinesMax,
@@ -154,7 +154,16 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
       );
       _leave();
     } on AppFailure catch (e) {
-      if (mounted) showAppSnackBar(context, playerRequestFailure(l10n, e));
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          playerRequestFailure(
+            l10n,
+            e,
+            playersMax: ref.read(teamPlayersMaxProvider(widget.groupId)),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

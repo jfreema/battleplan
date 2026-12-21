@@ -237,6 +237,8 @@ describe('only super admins (ADMIN-8)', () => {
     ['setSpecialScheme', { groupId: 'thunder', scheme: 'uglysweatergreen' }],
     ['listSpecialTeams', {}],
     ['setPlan', { groupId: 'thunder', plan: 'premium' }],
+    ['savePlan', { plan: 'pro', features: { specialSchemes: false, pesterMode: false }, storageMb: null, playersMax: 200, rsvpEmailsPerDay: 15 }],
+    ['planCounts', {}],
     ['setGroupHidden', { groupId: 'thunder', hidden: true }],
     ['alertTeamsDeleted', { groupIds: ['thunder'] }],
     ['ownerEmails', { groupIds: ['thunder'] }],
@@ -1043,7 +1045,7 @@ describe('special edition color schemes (#200)', () => {
   it('only a team on Premium takes one (#201); turning one off is always allowed', async () => {
     for (const plan of [undefined, 'pro', 'free', 'gold']) {
       await groups().doc('thunder').update({ plan: plan ?? FieldValue.delete() });
-      await expect(on()).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-premium' });
+      await expect(on()).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-in-plan' });
       expect(await thunder()).not.toHaveProperty('specialScheme');
     }
     expect(await audits('setSpecialScheme')).toEqual([]);
@@ -1268,6 +1270,190 @@ describe('plans (#201)', () => {
   });
 });
 
+// #205, the owner 2026-12-21: "add a plans page to the super admin panel
+// that lets me adjust limits and features on the different plans like free,
+// pro, and premium."
+describe("what each plan has (#205, ADMIN-19)", () => {
+  const config = async () => (await db().collection(Collections.config).doc('app').get()).data();
+  const data = async (id: string) => (await groups().doc(id).get()).data()!;
+  type Settings = { features: Record<string, boolean>; storageMb: number | null; playersMax: number; rsvpEmailsPerDay: number };
+  const shipped = (plan: string): Settings => ({
+    features: { specialSchemes: plan === 'premium', pesterMode: plan === 'premium' },
+    storageMb: null,
+    playersMax: 200,
+    rsvpEmailsPerDay: 15,
+  });
+  const save = (plan: string, edit: Partial<Settings> = {}) =>
+    asRoot<{ turnedOff: Record<string, number>; storage: number }>(adminOp('savePlan'), { plan, ...shipped(plan), ...edit });
+  const counts = () => asRoot<Record<string, number>>(adminOp('planCounts'));
+
+  it('every plan starts as shipped; saving it as shipped writes and audits nothing', async () => {
+    await groups().doc('dm').set({ kind: 'direct', name: '', memberIds: ['pat', 'sam'] });
+    await groups().doc('thunder').update({ plan: 'premium' });
+    expect(await counts()).toEqual({ free: 1, pro: 0, premium: 1 });
+    for (const plan of ['free', 'pro', 'premium']) await save(plan);
+    expect(await config()).toBeUndefined();
+    expect(await audits('savePlan')).toEqual([]);
+  });
+
+  it('saves a plan whole, audited, and as shipped again takes its entry away', async () => {
+    await save('pro', { features: { specialSchemes: true, pesterMode: false }, storageMb: 1000, playersMax: 50, rsvpEmailsPerDay: 30 });
+    expect((await config())!.plans).toEqual({
+      pro: { specialSchemes: true, pesterMode: false, storageMb: 1000, playersMax: 50, rsvpEmailsPerDay: 30 },
+    });
+    // Back on the platform default: storageMb goes, the rest is kept.
+    await save('pro', { features: { specialSchemes: true, pesterMode: false }, playersMax: 50, rsvpEmailsPerDay: 30 });
+    expect((await config())!.plans).toEqual({ pro: { specialSchemes: true, pesterMode: false, playersMax: 50, rsvpEmailsPerDay: 30 } });
+    await save('pro');
+    expect((await config())!.plans).toEqual({});
+    const entries = await audits('savePlan');
+    expect(entries).toHaveLength(3);
+    expect(entries[0]).toMatchObject({
+      actorId: 'root', targetType: 'config', targetId: 'plans.pro',
+      before: shipped('pro'),
+      after: { features: { specialSchemes: true, pesterMode: false }, storageMb: 1000, playersMax: 50, rsvpEmailsPerDay: 30 },
+    });
+    expect(entries[2]).toMatchObject({ after: shipped('pro') });
+  });
+
+  it("a plan given a feature lets its teams have it, and one that hasn't got it refuses", async () => {
+    await groups().doc('thunder').update({ plan: 'pro' });
+    const scheme = () => asRoot(adminOp('setSpecialScheme'), { groupId: 'thunder', scheme: 'uglysweatergreen' });
+    const pester = () => asRoot(adminOp('updateGroup'), { groupId: 'thunder', pesterMode: true });
+    await expect(scheme()).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-in-plan' });
+    await expect(pester()).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-in-plan' });
+    await save('pro', { features: { specialSchemes: true, pesterMode: true } });
+    await scheme();
+    await pester();
+    expect(await data('thunder')).toMatchObject({ specialScheme: { scheme: 'uglysweatergreen' }, pesterMode: true });
+    // Premium without them refuses its teams too.
+    await team('aces', 'Aces', { plan: 'premium' });
+    await save('premium', { features: { specialSchemes: false, pesterMode: false } });
+    await expect(asRoot(adminOp('setSpecialScheme'), { groupId: 'aces', scheme: 'uglysweatergreen' }))
+      .rejects.toMatchObject({ message: 'not-in-plan' });
+  });
+
+  it("taking a feature away turns it off on that plan's teams, and only theirs; giving it back turns nothing on", async () => {
+    await save('pro', { features: { specialSchemes: true, pesterMode: true } });
+    await team('aces', 'Aces', { plan: 'premium', pesterMode: true, pesterDays: 5 });
+    await groups().doc('thunder').update({ plan: 'premium', colorScheme: 'navy' });
+    await asRoot(adminOp('setSpecialScheme'), { groupId: 'thunder', scheme: 'uglysweatergreen' });
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', pesterMode: true });
+    await groups().doc('hawks').update({ plan: 'pro', pesterMode: true });
+    await asRoot(adminOp('setSpecialScheme'), { groupId: 'hawks', scheme: 'uglysweatergreen' });
+
+    const res = await save('premium', { features: { specialSchemes: false, pesterMode: false } });
+    expect(res).toMatchObject({ turnedOff: { specialSchemes: 1, pesterMode: 2 } });
+    expect(await data('thunder')).not.toHaveProperty('specialScheme');
+    expect(await data('thunder')).toMatchObject({ pesterMode: false, colorScheme: 'navy' });
+    expect(await data('aces')).toMatchObject({ pesterMode: false, pesterDays: 5 });
+    // Pro's teams keep theirs.
+    expect(await data('hawks')).toMatchObject({ pesterMode: true, specialScheme: { scheme: 'uglysweatergreen' } });
+    expect((await audits('savePlan'))[1]).toMatchObject({
+      targetId: 'plans.premium',
+      after: { turnedOff: { specialSchemes: ['thunder'], pesterMode: expect.arrayContaining(['thunder', 'aces']) } },
+    });
+    // Each team's history has it too.
+    expect((await audits('planFeatureOff')).map((a) => [a.groupId, a.before, a.after])).toEqual(
+      expect.arrayContaining([
+        ['thunder', { plan: 'premium', specialScheme: 'uglysweatergreen' }, { specialScheme: null }],
+        ['thunder', { plan: 'premium', pesterMode: true }, { pesterMode: false }],
+        ['aces', { plan: 'premium', pesterMode: true }, { pesterMode: false }],
+      ]),
+    );
+
+    await save('premium');
+    expect(await data('thunder')).toMatchObject({ pesterMode: false });
+    expect(await data('thunder')).not.toHaveProperty('specialScheme');
+  });
+
+  it("a plan's storage limit is every team's on it without its own, and the platform default is the rest's", async () => {
+    await team('aces', 'Aces', { plan: 'pro', storageQuotaBytes: 200 * MB });
+    await asRoot(adminOp('setGroupQuota'), { groupId: 'hawks', quotaMb: 5000 });
+    // thunder is on Free with the old built-in 500 MB; hawks has its own.
+    const res = await save('free', { storageMb: 1000 });
+    expect(res.storage).toBe(1);
+    expect((await data('thunder')).storageQuotaBytes).toBe(1000 * MB);
+    expect((await data('hawks')).storageQuotaBytes).toBe(5000 * MB);
+    expect((await data('aces')).storageQuotaBytes).toBe(200 * MB);
+
+    // The platform default moves Pro's teams and leaves Free's, which have their plan's.
+    await asRoot(adminOp('updateConfig'), {
+      allowUserGroupCreation: true, maxGroupsCreatedPerUserPerDay: 5, defaultStorageQuotaMb: 300, maxUploadMb: 10,
+      supportEmail: 'support@getbattleplan.app', announcementBanner: null,
+    });
+    expect((await data('thunder')).storageQuotaBytes).toBe(1000 * MB);
+    expect((await data('aces')).storageQuotaBytes).toBe(300 * MB);
+
+    // Back on the platform default, Free's teams follow it again.
+    await save('free');
+    expect((await data('thunder')).storageQuotaBytes).toBe(300 * MB);
+    expect((await data('hawks')).storageQuotaBytes).toBe(5000 * MB);
+
+    // A team put back on the default gets its plan's.
+    await save('pro', { storageMb: 2000 });
+    expect((await data('aces')).storageQuotaBytes).toBe(2000 * MB);
+    await groups().doc('hawks').update({ plan: 'pro' });
+    await asRoot(adminOp('setGroupQuota'), { groupId: 'hawks', quotaMb: null });
+    expect(await data('hawks')).toMatchObject({ storageQuotaBytes: 2000 * MB, storageQuotaCustom: false });
+  });
+
+  it("a team that's over a smaller limit is full and its admins are told", async () => {
+    // thunder uses 300 MB.
+    await save('free', { storageMb: 250 });
+    expect(await data('thunder')).toMatchObject({ storageQuotaBytes: 250 * MB, storageAlert: 'full' });
+  });
+
+  it("moving a team to another plan turns off what that plan hasn't got and gives it that plan's storage", async () => {
+    await save('pro', { storageMb: 2000 });
+    await groups().doc('thunder').update({ plan: 'premium' });
+    await asRoot(adminOp('setSpecialScheme'), { groupId: 'thunder', scheme: 'uglysweatergreen' });
+    await asRoot(adminOp('setPlan'), { groupId: 'thunder', plan: 'pro' });
+    expect(await data('thunder')).toMatchObject({ plan: 'pro', storageQuotaBytes: 2000 * MB });
+    expect(await data('thunder')).not.toHaveProperty('specialScheme');
+    expect((await audits('setPlan'))[0]).toMatchObject({
+      before: { plan: 'premium', specialScheme: 'uglysweatergreen', storageMb: 500 },
+      after: { plan: 'pro', specialScheme: null, storageMb: 2000 },
+    });
+    // A plan that has the features keeps them on: Pro with special editions, then Premium.
+    await save('pro', { storageMb: 2000, features: { specialSchemes: true, pesterMode: false } });
+    await asRoot(adminOp('setSpecialScheme'), { groupId: 'thunder', scheme: 'uglysweatergreen' });
+    await asRoot(adminOp('setPlan'), { groupId: 'thunder', plan: 'premium' });
+    expect(await data('thunder')).toMatchObject({ plan: 'premium', specialScheme: { scheme: 'uglysweatergreen' } });
+    // Premium has no storage of its own: the platform default, 200 MB.
+    expect((await data('thunder')).storageQuotaBytes).toBe(200 * MB);
+    // A team with its own limit keeps it.
+    await asRoot(adminOp('setGroupQuota'), { groupId: 'thunder', quotaMb: 4000 });
+    await asRoot(adminOp('setPlan'), { groupId: 'thunder', plan: 'pro' });
+    expect((await data('thunder')).storageQuotaBytes).toBe(4000 * MB);
+  });
+
+  it('refuses anything out of range, and an unknown plan or feature', async () => {
+    const bad: object[] = [
+      { plan: 'gold' },
+      { playersMax: 0 }, { playersMax: 201 }, { playersMax: 2.5 },
+      { rsvpEmailsPerDay: 0 }, { rsvpEmailsPerDay: 101 },
+      { storageMb: 0 }, { storageMb: 51201 }, { storageMb: '100' },
+      { features: { specialSchemes: true } },
+      { features: { specialSchemes: true, pesterMode: true, dues: true } },
+      { features: { specialSchemes: 'yes', pesterMode: true } },
+    ];
+    for (const edit of bad) {
+      await expect(asRoot(adminOp('savePlan'), { ...shipped('pro'), plan: 'pro', ...edit }))
+        .rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    expect(await config()).toBeUndefined();
+  });
+
+  it('counts each plan without direct conversations, archived teams among them', async () => {
+    await team('aces', 'Aces', { plan: 'pro' });
+    await team('bees', 'Bees', { plan: 'premium', kind: 'group' });
+    await team('cubs', 'Cubs', { plan: 'gold' });
+    await groups().doc('dm').set({ kind: 'direct', name: '', memberIds: ['pat', 'sam'] });
+    expect(await counts()).toEqual({ free: 3, pro: 1, premium: 1 });
+  });
+});
+
 describe('Pester mode through updateGroup (#202)', () => {
   const thunder = async () => (await groups().doc('thunder').get()).data()!;
   const update = (edit: object, groupId = 'thunder') => asRoot(adminOp('updateGroup'), { groupId, ...edit });
@@ -1291,7 +1477,7 @@ describe('Pester mode through updateGroup (#202)', () => {
     for (const plan of [undefined, 'pro']) {
       await groups().doc('thunder').update({ plan: plan ?? FieldValue.delete() });
       for (const edit of [{ pesterMode: true }, { pesterDays: 5 }, { pesterHours: 2 }]) {
-        await expect(update(edit)).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-premium' });
+        await expect(update(edit)).rejects.toMatchObject({ code: 'failed-precondition', message: 'not-in-plan' });
       }
       await update({ pesterMode: false });
       expect(await thunder()).toMatchObject({ pesterMode: false });

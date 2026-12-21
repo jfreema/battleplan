@@ -5983,7 +5983,11 @@ mixin _$AppConfig {
  Map<TeamScheme, CampCustomColors> get campCustomColors;/// The dues tags' words, colors and days as super admins set them for
 /// everyone (#176), `config/app.dueTags`; as the app ships until set.
 /// Saved apart from the rest, by saveDueTags.
- DueTagSettings get dueTags;
+ DueTagSettings get dueTags;/// What each plan has (#205), `config/app.plans`: its features and
+/// limits, as super admins set them in the Super Admin Panel's Plans;
+/// each as the app ships until set. Saved apart from the rest, by
+/// savePlan, one plan at a time.
+ Plans get plans;
 /// Create a copy of AppConfig
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -5995,20 +5999,20 @@ $AppConfigCopyWith<AppConfig> get copyWith => _$AppConfigCopyWithImpl<AppConfig>
 @override
 bool operator ==(Object other) {
   final _this = this as AppConfig;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppConfig&&(identical(other.allowUserGroupCreation, _this.allowUserGroupCreation) || other.allowUserGroupCreation == _this.allowUserGroupCreation)&&(identical(other.maxGroupsCreatedPerUserPerDay, _this.maxGroupsCreatedPerUserPerDay) || other.maxGroupsCreatedPerUserPerDay == _this.maxGroupsCreatedPerUserPerDay)&&(identical(other.defaultStorageQuotaMb, _this.defaultStorageQuotaMb) || other.defaultStorageQuotaMb == _this.defaultStorageQuotaMb)&&(identical(other.maxUploadMb, _this.maxUploadMb) || other.maxUploadMb == _this.maxUploadMb)&&(identical(other.supportEmail, _this.supportEmail) || other.supportEmail == _this.supportEmail)&&(identical(other.emailAdminAlerts, _this.emailAdminAlerts) || other.emailAdminAlerts == _this.emailAdminAlerts)&&(identical(other.emailsPerDay, _this.emailsPerDay) || other.emailsPerDay == _this.emailsPerDay)&&(identical(other.defaultScheme, _this.defaultScheme) || other.defaultScheme == _this.defaultScheme)&&(identical(other.websiteScheme, _this.websiteScheme) || other.websiteScheme == _this.websiteScheme)&&(identical(other.announcementBanner, _this.announcementBanner) || other.announcementBanner == _this.announcementBanner)&&const DeepCollectionEquality().equals(other.themes, _this.themes)&&const DeepCollectionEquality().equals(other.campThemes, _this.campThemes)&&const DeepCollectionEquality().equals(other.campCustomColors, _this.campCustomColors)&&(identical(other.dueTags, _this.dueTags) || other.dueTags == _this.dueTags));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppConfig&&(identical(other.allowUserGroupCreation, _this.allowUserGroupCreation) || other.allowUserGroupCreation == _this.allowUserGroupCreation)&&(identical(other.maxGroupsCreatedPerUserPerDay, _this.maxGroupsCreatedPerUserPerDay) || other.maxGroupsCreatedPerUserPerDay == _this.maxGroupsCreatedPerUserPerDay)&&(identical(other.defaultStorageQuotaMb, _this.defaultStorageQuotaMb) || other.defaultStorageQuotaMb == _this.defaultStorageQuotaMb)&&(identical(other.maxUploadMb, _this.maxUploadMb) || other.maxUploadMb == _this.maxUploadMb)&&(identical(other.supportEmail, _this.supportEmail) || other.supportEmail == _this.supportEmail)&&(identical(other.emailAdminAlerts, _this.emailAdminAlerts) || other.emailAdminAlerts == _this.emailAdminAlerts)&&(identical(other.emailsPerDay, _this.emailsPerDay) || other.emailsPerDay == _this.emailsPerDay)&&(identical(other.defaultScheme, _this.defaultScheme) || other.defaultScheme == _this.defaultScheme)&&(identical(other.websiteScheme, _this.websiteScheme) || other.websiteScheme == _this.websiteScheme)&&(identical(other.announcementBanner, _this.announcementBanner) || other.announcementBanner == _this.announcementBanner)&&const DeepCollectionEquality().equals(other.themes, _this.themes)&&const DeepCollectionEquality().equals(other.campThemes, _this.campThemes)&&const DeepCollectionEquality().equals(other.campCustomColors, _this.campCustomColors)&&(identical(other.dueTags, _this.dueTags) || other.dueTags == _this.dueTags)&&(identical(other.plans, _this.plans) || other.plans == _this.plans));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AppConfig;
-  return Object.hash(runtimeType,_this.allowUserGroupCreation,_this.maxGroupsCreatedPerUserPerDay,_this.defaultStorageQuotaMb,_this.maxUploadMb,_this.supportEmail,_this.emailAdminAlerts,_this.emailsPerDay,_this.defaultScheme,_this.websiteScheme,_this.announcementBanner,const DeepCollectionEquality().hash(_this.themes),const DeepCollectionEquality().hash(_this.campThemes),const DeepCollectionEquality().hash(_this.campCustomColors),_this.dueTags);
+  return Object.hash(runtimeType,_this.allowUserGroupCreation,_this.maxGroupsCreatedPerUserPerDay,_this.defaultStorageQuotaMb,_this.maxUploadMb,_this.supportEmail,_this.emailAdminAlerts,_this.emailsPerDay,_this.defaultScheme,_this.websiteScheme,_this.announcementBanner,const DeepCollectionEquality().hash(_this.themes),const DeepCollectionEquality().hash(_this.campThemes),const DeepCollectionEquality().hash(_this.campCustomColors),_this.dueTags,_this.plans);
 }
 
 @override
 String toString() {
   final _this = this as AppConfig;
-  return 'AppConfig(allowUserGroupCreation: ${_this.allowUserGroupCreation}, maxGroupsCreatedPerUserPerDay: ${_this.maxGroupsCreatedPerUserPerDay}, defaultStorageQuotaMb: ${_this.defaultStorageQuotaMb}, maxUploadMb: ${_this.maxUploadMb}, supportEmail: ${_this.supportEmail}, emailAdminAlerts: ${_this.emailAdminAlerts}, emailsPerDay: ${_this.emailsPerDay}, defaultScheme: ${_this.defaultScheme}, websiteScheme: ${_this.websiteScheme}, announcementBanner: ${_this.announcementBanner}, themes: ${_this.themes}, campThemes: ${_this.campThemes}, campCustomColors: ${_this.campCustomColors}, dueTags: ${_this.dueTags})';
+  return 'AppConfig(allowUserGroupCreation: ${_this.allowUserGroupCreation}, maxGroupsCreatedPerUserPerDay: ${_this.maxGroupsCreatedPerUserPerDay}, defaultStorageQuotaMb: ${_this.defaultStorageQuotaMb}, maxUploadMb: ${_this.maxUploadMb}, supportEmail: ${_this.supportEmail}, emailAdminAlerts: ${_this.emailAdminAlerts}, emailsPerDay: ${_this.emailsPerDay}, defaultScheme: ${_this.defaultScheme}, websiteScheme: ${_this.websiteScheme}, announcementBanner: ${_this.announcementBanner}, themes: ${_this.themes}, campThemes: ${_this.campThemes}, campCustomColors: ${_this.campCustomColors}, dueTags: ${_this.dueTags}, plans: ${_this.plans})';
 }
 
 
@@ -6019,11 +6023,11 @@ abstract mixin class $AppConfigCopyWith<$Res>  {
   factory $AppConfigCopyWith(AppConfig value, $Res Function(AppConfig) _then) = _$AppConfigCopyWithImpl;
 @useResult
 $Res call({
- bool allowUserGroupCreation, int maxGroupsCreatedPerUserPerDay, int defaultStorageQuotaMb, int maxUploadMb, String supportEmail, bool emailAdminAlerts, int? emailsPerDay, TeamScheme? defaultScheme, TeamScheme? websiteScheme, Announcement? announcementBanner, Map<TeamScheme, ThemeOverride> themes, Map<TeamScheme, CampTheme> campThemes, Map<TeamScheme, CampCustomColors> campCustomColors, DueTagSettings dueTags
+ bool allowUserGroupCreation, int maxGroupsCreatedPerUserPerDay, int defaultStorageQuotaMb, int maxUploadMb, String supportEmail, bool emailAdminAlerts, int? emailsPerDay, TeamScheme? defaultScheme, TeamScheme? websiteScheme, Announcement? announcementBanner, Map<TeamScheme, ThemeOverride> themes, Map<TeamScheme, CampTheme> campThemes, Map<TeamScheme, CampCustomColors> campCustomColors, DueTagSettings dueTags, Plans plans
 });
 
 
-$AnnouncementCopyWith<$Res>? get announcementBanner;$DueTagSettingsCopyWith<$Res> get dueTags;
+$AnnouncementCopyWith<$Res>? get announcementBanner;$DueTagSettingsCopyWith<$Res> get dueTags;$PlansCopyWith<$Res> get plans;
 
 }
 /// @nodoc
@@ -6036,7 +6040,7 @@ class _$AppConfigCopyWithImpl<$Res>
 
 /// Create a copy of AppConfig
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? allowUserGroupCreation = null,Object? maxGroupsCreatedPerUserPerDay = null,Object? defaultStorageQuotaMb = null,Object? maxUploadMb = null,Object? supportEmail = null,Object? emailAdminAlerts = null,Object? emailsPerDay = freezed,Object? defaultScheme = freezed,Object? websiteScheme = freezed,Object? announcementBanner = freezed,Object? themes = null,Object? campThemes = null,Object? campCustomColors = null,Object? dueTags = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? allowUserGroupCreation = null,Object? maxGroupsCreatedPerUserPerDay = null,Object? defaultStorageQuotaMb = null,Object? maxUploadMb = null,Object? supportEmail = null,Object? emailAdminAlerts = null,Object? emailsPerDay = freezed,Object? defaultScheme = freezed,Object? websiteScheme = freezed,Object? announcementBanner = freezed,Object? themes = null,Object? campThemes = null,Object? campCustomColors = null,Object? dueTags = null,Object? plans = null,}) {
   return _then(AppConfig(
 allowUserGroupCreation: null == allowUserGroupCreation ? _self.allowUserGroupCreation : allowUserGroupCreation // ignore: cast_nullable_to_non_nullable
 as bool,maxGroupsCreatedPerUserPerDay: null == maxGroupsCreatedPerUserPerDay ? _self.maxGroupsCreatedPerUserPerDay : maxGroupsCreatedPerUserPerDay // ignore: cast_nullable_to_non_nullable
@@ -6052,7 +6056,8 @@ as Announcement?,themes: null == themes ? _self.themes : themes // ignore: cast_
 as Map<TeamScheme, ThemeOverride>,campThemes: null == campThemes ? _self.campThemes : campThemes // ignore: cast_nullable_to_non_nullable
 as Map<TeamScheme, CampTheme>,campCustomColors: null == campCustomColors ? _self.campCustomColors : campCustomColors // ignore: cast_nullable_to_non_nullable
 as Map<TeamScheme, CampCustomColors>,dueTags: null == dueTags ? _self.dueTags : dueTags // ignore: cast_nullable_to_non_nullable
-as DueTagSettings,
+as DueTagSettings,plans: null == plans ? _self.plans : plans // ignore: cast_nullable_to_non_nullable
+as Plans,
   ));
 }
 /// Create a copy of AppConfig
@@ -6075,6 +6080,15 @@ $DueTagSettingsCopyWith<$Res> get dueTags {
   
   return $DueTagSettingsCopyWith<$Res>(_self.dueTags, (value) {
     return _then(_self.copyWith(dueTags: value));
+  });
+}/// Create a copy of AppConfig
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PlansCopyWith<$Res> get plans {
+  
+  return $PlansCopyWith<$Res>(_self.plans, (value) {
+    return _then(_self.copyWith(plans: value));
   });
 }
 }
@@ -6158,10 +6172,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool allowUserGroupCreation,  int maxGroupsCreatedPerUserPerDay,  int defaultStorageQuotaMb,  int maxUploadMb,  String supportEmail,  bool emailAdminAlerts,  int? emailsPerDay,  TeamScheme? defaultScheme,  TeamScheme? websiteScheme,  Announcement? announcementBanner,  Map<TeamScheme, ThemeOverride> themes,  Map<TeamScheme, CampTheme> campThemes,  Map<TeamScheme, CampCustomColors> campCustomColors,  DueTagSettings dueTags)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool allowUserGroupCreation,  int maxGroupsCreatedPerUserPerDay,  int defaultStorageQuotaMb,  int maxUploadMb,  String supportEmail,  bool emailAdminAlerts,  int? emailsPerDay,  TeamScheme? defaultScheme,  TeamScheme? websiteScheme,  Announcement? announcementBanner,  Map<TeamScheme, ThemeOverride> themes,  Map<TeamScheme, CampTheme> campThemes,  Map<TeamScheme, CampCustomColors> campCustomColors,  DueTagSettings dueTags,  Plans plans)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppConfig() when $default != null:
-return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay,_that.defaultStorageQuotaMb,_that.maxUploadMb,_that.supportEmail,_that.emailAdminAlerts,_that.emailsPerDay,_that.defaultScheme,_that.websiteScheme,_that.announcementBanner,_that.themes,_that.campThemes,_that.campCustomColors,_that.dueTags);case _:
+return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay,_that.defaultStorageQuotaMb,_that.maxUploadMb,_that.supportEmail,_that.emailAdminAlerts,_that.emailsPerDay,_that.defaultScheme,_that.websiteScheme,_that.announcementBanner,_that.themes,_that.campThemes,_that.campCustomColors,_that.dueTags,_that.plans);case _:
   return orElse();
 
 }
@@ -6179,10 +6193,10 @@ return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool allowUserGroupCreation,  int maxGroupsCreatedPerUserPerDay,  int defaultStorageQuotaMb,  int maxUploadMb,  String supportEmail,  bool emailAdminAlerts,  int? emailsPerDay,  TeamScheme? defaultScheme,  TeamScheme? websiteScheme,  Announcement? announcementBanner,  Map<TeamScheme, ThemeOverride> themes,  Map<TeamScheme, CampTheme> campThemes,  Map<TeamScheme, CampCustomColors> campCustomColors,  DueTagSettings dueTags)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool allowUserGroupCreation,  int maxGroupsCreatedPerUserPerDay,  int defaultStorageQuotaMb,  int maxUploadMb,  String supportEmail,  bool emailAdminAlerts,  int? emailsPerDay,  TeamScheme? defaultScheme,  TeamScheme? websiteScheme,  Announcement? announcementBanner,  Map<TeamScheme, ThemeOverride> themes,  Map<TeamScheme, CampTheme> campThemes,  Map<TeamScheme, CampCustomColors> campCustomColors,  DueTagSettings dueTags,  Plans plans)  $default,) {final _that = this;
 switch (_that) {
 case _AppConfig():
-return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay,_that.defaultStorageQuotaMb,_that.maxUploadMb,_that.supportEmail,_that.emailAdminAlerts,_that.emailsPerDay,_that.defaultScheme,_that.websiteScheme,_that.announcementBanner,_that.themes,_that.campThemes,_that.campCustomColors,_that.dueTags);case _:
+return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay,_that.defaultStorageQuotaMb,_that.maxUploadMb,_that.supportEmail,_that.emailAdminAlerts,_that.emailsPerDay,_that.defaultScheme,_that.websiteScheme,_that.announcementBanner,_that.themes,_that.campThemes,_that.campCustomColors,_that.dueTags,_that.plans);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -6199,10 +6213,10 @@ return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool allowUserGroupCreation,  int maxGroupsCreatedPerUserPerDay,  int defaultStorageQuotaMb,  int maxUploadMb,  String supportEmail,  bool emailAdminAlerts,  int? emailsPerDay,  TeamScheme? defaultScheme,  TeamScheme? websiteScheme,  Announcement? announcementBanner,  Map<TeamScheme, ThemeOverride> themes,  Map<TeamScheme, CampTheme> campThemes,  Map<TeamScheme, CampCustomColors> campCustomColors,  DueTagSettings dueTags)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool allowUserGroupCreation,  int maxGroupsCreatedPerUserPerDay,  int defaultStorageQuotaMb,  int maxUploadMb,  String supportEmail,  bool emailAdminAlerts,  int? emailsPerDay,  TeamScheme? defaultScheme,  TeamScheme? websiteScheme,  Announcement? announcementBanner,  Map<TeamScheme, ThemeOverride> themes,  Map<TeamScheme, CampTheme> campThemes,  Map<TeamScheme, CampCustomColors> campCustomColors,  DueTagSettings dueTags,  Plans plans)?  $default,) {final _that = this;
 switch (_that) {
 case _AppConfig() when $default != null:
-return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay,_that.defaultStorageQuotaMb,_that.maxUploadMb,_that.supportEmail,_that.emailAdminAlerts,_that.emailsPerDay,_that.defaultScheme,_that.websiteScheme,_that.announcementBanner,_that.themes,_that.campThemes,_that.campCustomColors,_that.dueTags);case _:
+return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay,_that.defaultStorageQuotaMb,_that.maxUploadMb,_that.supportEmail,_that.emailAdminAlerts,_that.emailsPerDay,_that.defaultScheme,_that.websiteScheme,_that.announcementBanner,_that.themes,_that.campThemes,_that.campCustomColors,_that.dueTags,_that.plans);case _:
   return null;
 
 }
@@ -6214,7 +6228,7 @@ return $default(_that.allowUserGroupCreation,_that.maxGroupsCreatedPerUserPerDay
 
 
 class _AppConfig extends AppConfig {
-  const _AppConfig({this.allowUserGroupCreation = true, this.maxGroupsCreatedPerUserPerDay = Limits.groupsCreatedPerUserPerDay, this.defaultStorageQuotaMb = Limits.defaultStorageQuotaMb, this.maxUploadMb = Limits.maxUploadMb, this.supportEmail = '', this.emailAdminAlerts = true, this.emailsPerDay, this.defaultScheme, this.websiteScheme, this.announcementBanner,  Map<TeamScheme, ThemeOverride> themes = const <TeamScheme, ThemeOverride>{},  Map<TeamScheme, CampTheme> campThemes = const <TeamScheme, CampTheme>{},  Map<TeamScheme, CampCustomColors> campCustomColors = const <TeamScheme, CampCustomColors>{}, this.dueTags = const DueTagSettings()}): _themes = themes,_campThemes = campThemes,_campCustomColors = campCustomColors,super._();
+  const _AppConfig({this.allowUserGroupCreation = true, this.maxGroupsCreatedPerUserPerDay = Limits.groupsCreatedPerUserPerDay, this.defaultStorageQuotaMb = Limits.defaultStorageQuotaMb, this.maxUploadMb = Limits.maxUploadMb, this.supportEmail = '', this.emailAdminAlerts = true, this.emailsPerDay, this.defaultScheme, this.websiteScheme, this.announcementBanner,  Map<TeamScheme, ThemeOverride> themes = const <TeamScheme, ThemeOverride>{},  Map<TeamScheme, CampTheme> campThemes = const <TeamScheme, CampTheme>{},  Map<TeamScheme, CampCustomColors> campCustomColors = const <TeamScheme, CampCustomColors>{}, this.dueTags = const DueTagSettings(), this.plans = const Plans()}): _themes = themes,_campThemes = campThemes,_campCustomColors = campCustomColors,super._();
   
 
 @override@JsonKey() final  bool allowUserGroupCreation;
@@ -6282,6 +6296,11 @@ class _AppConfig extends AppConfig {
 /// everyone (#176), `config/app.dueTags`; as the app ships until set.
 /// Saved apart from the rest, by saveDueTags.
 @override@JsonKey() final  DueTagSettings dueTags;
+/// What each plan has (#205), `config/app.plans`: its features and
+/// limits, as super admins set them in the Super Admin Panel's Plans;
+/// each as the app ships until set. Saved apart from the rest, by
+/// savePlan, one plan at a time.
+@override@JsonKey() final  Plans plans;
 
 /// Create a copy of AppConfig
 /// with the given fields replaced by the non-null parameter values.
@@ -6293,18 +6312,18 @@ _$AppConfigCopyWith<_AppConfig> get copyWith => __$AppConfigCopyWithImpl<_AppCon
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppConfig&&(identical(other.allowUserGroupCreation, allowUserGroupCreation) || other.allowUserGroupCreation == allowUserGroupCreation)&&(identical(other.maxGroupsCreatedPerUserPerDay, maxGroupsCreatedPerUserPerDay) || other.maxGroupsCreatedPerUserPerDay == maxGroupsCreatedPerUserPerDay)&&(identical(other.defaultStorageQuotaMb, defaultStorageQuotaMb) || other.defaultStorageQuotaMb == defaultStorageQuotaMb)&&(identical(other.maxUploadMb, maxUploadMb) || other.maxUploadMb == maxUploadMb)&&(identical(other.supportEmail, supportEmail) || other.supportEmail == supportEmail)&&(identical(other.emailAdminAlerts, emailAdminAlerts) || other.emailAdminAlerts == emailAdminAlerts)&&(identical(other.emailsPerDay, emailsPerDay) || other.emailsPerDay == emailsPerDay)&&(identical(other.defaultScheme, defaultScheme) || other.defaultScheme == defaultScheme)&&(identical(other.websiteScheme, websiteScheme) || other.websiteScheme == websiteScheme)&&(identical(other.announcementBanner, announcementBanner) || other.announcementBanner == announcementBanner)&&const DeepCollectionEquality().equals(other.themes, _themes)&&const DeepCollectionEquality().equals(other.campThemes, _campThemes)&&const DeepCollectionEquality().equals(other.campCustomColors, _campCustomColors)&&(identical(other.dueTags, dueTags) || other.dueTags == dueTags));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppConfig&&(identical(other.allowUserGroupCreation, allowUserGroupCreation) || other.allowUserGroupCreation == allowUserGroupCreation)&&(identical(other.maxGroupsCreatedPerUserPerDay, maxGroupsCreatedPerUserPerDay) || other.maxGroupsCreatedPerUserPerDay == maxGroupsCreatedPerUserPerDay)&&(identical(other.defaultStorageQuotaMb, defaultStorageQuotaMb) || other.defaultStorageQuotaMb == defaultStorageQuotaMb)&&(identical(other.maxUploadMb, maxUploadMb) || other.maxUploadMb == maxUploadMb)&&(identical(other.supportEmail, supportEmail) || other.supportEmail == supportEmail)&&(identical(other.emailAdminAlerts, emailAdminAlerts) || other.emailAdminAlerts == emailAdminAlerts)&&(identical(other.emailsPerDay, emailsPerDay) || other.emailsPerDay == emailsPerDay)&&(identical(other.defaultScheme, defaultScheme) || other.defaultScheme == defaultScheme)&&(identical(other.websiteScheme, websiteScheme) || other.websiteScheme == websiteScheme)&&(identical(other.announcementBanner, announcementBanner) || other.announcementBanner == announcementBanner)&&const DeepCollectionEquality().equals(other.themes, _themes)&&const DeepCollectionEquality().equals(other.campThemes, _campThemes)&&const DeepCollectionEquality().equals(other.campCustomColors, _campCustomColors)&&(identical(other.dueTags, dueTags) || other.dueTags == dueTags)&&(identical(other.plans, plans) || other.plans == plans));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,allowUserGroupCreation,maxGroupsCreatedPerUserPerDay,defaultStorageQuotaMb,maxUploadMb,supportEmail,emailAdminAlerts,emailsPerDay,defaultScheme,websiteScheme,announcementBanner,const DeepCollectionEquality().hash(_themes),const DeepCollectionEquality().hash(_campThemes),const DeepCollectionEquality().hash(_campCustomColors),dueTags);
+    return Object.hash(runtimeType,allowUserGroupCreation,maxGroupsCreatedPerUserPerDay,defaultStorageQuotaMb,maxUploadMb,supportEmail,emailAdminAlerts,emailsPerDay,defaultScheme,websiteScheme,announcementBanner,const DeepCollectionEquality().hash(_themes),const DeepCollectionEquality().hash(_campThemes),const DeepCollectionEquality().hash(_campCustomColors),dueTags,plans);
 }
 
 @override
 String toString() {
-    return 'AppConfig(allowUserGroupCreation: $allowUserGroupCreation, maxGroupsCreatedPerUserPerDay: $maxGroupsCreatedPerUserPerDay, defaultStorageQuotaMb: $defaultStorageQuotaMb, maxUploadMb: $maxUploadMb, supportEmail: $supportEmail, emailAdminAlerts: $emailAdminAlerts, emailsPerDay: $emailsPerDay, defaultScheme: $defaultScheme, websiteScheme: $websiteScheme, announcementBanner: $announcementBanner, themes: $themes, campThemes: $campThemes, campCustomColors: $campCustomColors, dueTags: $dueTags)';
+    return 'AppConfig(allowUserGroupCreation: $allowUserGroupCreation, maxGroupsCreatedPerUserPerDay: $maxGroupsCreatedPerUserPerDay, defaultStorageQuotaMb: $defaultStorageQuotaMb, maxUploadMb: $maxUploadMb, supportEmail: $supportEmail, emailAdminAlerts: $emailAdminAlerts, emailsPerDay: $emailsPerDay, defaultScheme: $defaultScheme, websiteScheme: $websiteScheme, announcementBanner: $announcementBanner, themes: $themes, campThemes: $campThemes, campCustomColors: $campCustomColors, dueTags: $dueTags, plans: $plans)';
 }
 
 
@@ -6315,11 +6334,11 @@ abstract mixin class _$AppConfigCopyWith<$Res> implements $AppConfigCopyWith<$Re
   factory _$AppConfigCopyWith(_AppConfig value, $Res Function(_AppConfig) _then) = __$AppConfigCopyWithImpl;
 @override @useResult
 $Res call({
- bool allowUserGroupCreation, int maxGroupsCreatedPerUserPerDay, int defaultStorageQuotaMb, int maxUploadMb, String supportEmail, bool emailAdminAlerts, int? emailsPerDay, TeamScheme? defaultScheme, TeamScheme? websiteScheme, Announcement? announcementBanner, Map<TeamScheme, ThemeOverride> themes, Map<TeamScheme, CampTheme> campThemes, Map<TeamScheme, CampCustomColors> campCustomColors, DueTagSettings dueTags
+ bool allowUserGroupCreation, int maxGroupsCreatedPerUserPerDay, int defaultStorageQuotaMb, int maxUploadMb, String supportEmail, bool emailAdminAlerts, int? emailsPerDay, TeamScheme? defaultScheme, TeamScheme? websiteScheme, Announcement? announcementBanner, Map<TeamScheme, ThemeOverride> themes, Map<TeamScheme, CampTheme> campThemes, Map<TeamScheme, CampCustomColors> campCustomColors, DueTagSettings dueTags, Plans plans
 });
 
 
-@override $AnnouncementCopyWith<$Res>? get announcementBanner;@override $DueTagSettingsCopyWith<$Res> get dueTags;
+@override $AnnouncementCopyWith<$Res>? get announcementBanner;@override $DueTagSettingsCopyWith<$Res> get dueTags;@override $PlansCopyWith<$Res> get plans;
 
 }
 /// @nodoc
@@ -6332,7 +6351,7 @@ class __$AppConfigCopyWithImpl<$Res>
 
 /// Create a copy of AppConfig
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? allowUserGroupCreation = null,Object? maxGroupsCreatedPerUserPerDay = null,Object? defaultStorageQuotaMb = null,Object? maxUploadMb = null,Object? supportEmail = null,Object? emailAdminAlerts = null,Object? emailsPerDay = freezed,Object? defaultScheme = freezed,Object? websiteScheme = freezed,Object? announcementBanner = freezed,Object? themes = null,Object? campThemes = null,Object? campCustomColors = null,Object? dueTags = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? allowUserGroupCreation = null,Object? maxGroupsCreatedPerUserPerDay = null,Object? defaultStorageQuotaMb = null,Object? maxUploadMb = null,Object? supportEmail = null,Object? emailAdminAlerts = null,Object? emailsPerDay = freezed,Object? defaultScheme = freezed,Object? websiteScheme = freezed,Object? announcementBanner = freezed,Object? themes = null,Object? campThemes = null,Object? campCustomColors = null,Object? dueTags = null,Object? plans = null,}) {
   return _then(_AppConfig(
 allowUserGroupCreation: null == allowUserGroupCreation ? _self.allowUserGroupCreation : allowUserGroupCreation // ignore: cast_nullable_to_non_nullable
 as bool,maxGroupsCreatedPerUserPerDay: null == maxGroupsCreatedPerUserPerDay ? _self.maxGroupsCreatedPerUserPerDay : maxGroupsCreatedPerUserPerDay // ignore: cast_nullable_to_non_nullable
@@ -6348,7 +6367,8 @@ as Announcement?,themes: null == themes ? _self._themes : themes // ignore: cast
 as Map<TeamScheme, ThemeOverride>,campThemes: null == campThemes ? _self._campThemes : campThemes // ignore: cast_nullable_to_non_nullable
 as Map<TeamScheme, CampTheme>,campCustomColors: null == campCustomColors ? _self._campCustomColors : campCustomColors // ignore: cast_nullable_to_non_nullable
 as Map<TeamScheme, CampCustomColors>,dueTags: null == dueTags ? _self.dueTags : dueTags // ignore: cast_nullable_to_non_nullable
-as DueTagSettings,
+as DueTagSettings,plans: null == plans ? _self.plans : plans // ignore: cast_nullable_to_non_nullable
+as Plans,
   ));
 }
 
@@ -6372,6 +6392,15 @@ $DueTagSettingsCopyWith<$Res> get dueTags {
   
   return $DueTagSettingsCopyWith<$Res>(_self.dueTags, (value) {
     return _then(_self.copyWith(dueTags: value));
+  });
+}/// Create a copy of AppConfig
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PlansCopyWith<$Res> get plans {
+  
+  return $PlansCopyWith<$Res>(_self.plans, (value) {
+    return _then(_self.copyWith(plans: value));
   });
 }
 }

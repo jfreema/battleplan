@@ -6,6 +6,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/groups/data/firestore_group_repository.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:battleplan/features/groups/domain/season.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -493,7 +494,6 @@ void main() {
       expect(groupFromFirestore('x', const {'plan': 'pro'}).plan, TeamPlan.pro);
       final premium = groupFromFirestore('x', const {'plan': 'premium'});
       expect(premium.plan, TeamPlan.premium);
-      expect(premium.hasPremium, isTrue);
       for (final bad in <Object?>['gold', 'Premium', '', 2, true, null]) {
         expect(
           groupFromFirestore('x', {'plan': bad}).plan,
@@ -516,8 +516,8 @@ void main() {
         var team = (await repo.watchGroup(_g).first)!;
         expect(team.pesterMode, isFalse);
         expect((team.pesterDays, team.pesterHours), (3, 3));
-        expect(team.canPester, isTrue);
-        expect(team.pesters, isFalse);
+        expect(team.canPester(const Plans()), isTrue);
+        expect(team.pesters(const Plans()), isFalse);
 
         await repo.setPesterMode(_g, on: true);
         await repo.setPesterDays(_g, 7);
@@ -530,11 +530,11 @@ void main() {
         // Outside settings, which older apps overwrite whole.
         expect(d['settings'], isNull);
         team = (await repo.watchGroup(_g).first)!;
-        expect(team.pesters, isTrue);
+        expect(team.pesters(const Plans()), isTrue);
         expect((team.pesterDays, team.pesterHours), (7, 1));
         await repo.setPesterMode(_g, on: false);
         team = (await repo.watchGroup(_g).first)!;
-        expect(team.pesters, isFalse);
+        expect(team.pesters(const Plans()), isFalse);
         expect(team.pesterDays, 7);
 
         // Anything but true is off, and a time that isn't a choice reads as
@@ -564,9 +564,12 @@ void main() {
           groupFromFirestore('x', const {'pesterDays': 5.0}).pesterDays,
           5,
         );
-        // Not on Premium, or a basic group: there's none.
+        // Not on a plan with it (Premium, as it ships), or a basic group:
+        // there's none.
         expect(
-          groupFromFirestore('x', const {'pesterMode': true}).pesters,
+          groupFromFirestore('x', const {
+            'pesterMode': true,
+          }).pesters(const Plans()),
           isFalse,
         );
         expect(
@@ -574,7 +577,7 @@ void main() {
             'kind': 'group',
             'plan': 'premium',
             'pesterMode': true,
-          }).pesters,
+          }).pesters(const Plans()),
           isFalse,
         );
       },

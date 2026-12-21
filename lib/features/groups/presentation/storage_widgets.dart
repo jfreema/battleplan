@@ -79,7 +79,8 @@ String formatBytes(int bytes) {
 }
 
 /// Super admins give one team its own limit in MB, or put it back on the
-/// default (STORE-6), from Team settings or the admin panel (ADMIN-3).
+/// default (STORE-6): its plan's (#205) or the platform's. From Team
+/// settings or the admin panel (ADMIN-3).
 /// Says how it went. Returns true once it's saved.
 Future<bool> changeStorageQuota(
   BuildContext context,
@@ -89,9 +90,14 @@ Future<bool> changeStorageQuota(
   final l10n = AppLocalizations.of(context);
   final max = NumberFormat.decimalPattern(l10n.localeName)
       .format(Limits.storageQuotaMaxMb);
-  final defaultMb =
+  // The default is the team's plan's limit, or the platform's when its
+  // plan has none of its own (#205); a direct conversation has no plan.
+  final platformMb =
       ref.read(appConfigProvider).value?.defaultStorageQuotaMb ??
       Limits.defaultStorageQuotaMb;
+  final defaultMb = group.isDirect
+      ? platformMb
+      : group.planIn(ref.read(plansProvider)).storageMbOr(platformMb);
   final choice = await showCardDialog<_QuotaChoice>(
     context: context,
     builder: (_) => _QuotaDialog(

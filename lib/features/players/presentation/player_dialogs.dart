@@ -285,16 +285,19 @@ class _ProposePlayerFormState extends State<ProposePlayerForm> {
   }
 }
 
-/// What a failed claim or add says (PLAYER-3, PLAYER-4).
-String playerRequestFailure(AppLocalizations l10n, AppFailure e) => switch (e) {
+/// What a failed claim or add says (PLAYER-3, PLAYER-4). [playersMax] is
+/// the team's plan's players limit (#205), for a team that's full.
+String playerRequestFailure(
+  AppLocalizations l10n,
+  AppFailure e, {
+  int playersMax = Limits.playersPerGroupMax,
+}) => switch (e) {
   RateLimited() => l10n.guardianRequestsRateLimited,
   InvalidInput(message: 'player-already-claimed') => l10n.playerAlreadyClaimed,
   InvalidInput(message: 'already-a-player') => l10n.alreadyAPlayer,
   InvalidInput(message: 'already-linked') => l10n.alreadyLinked,
   InvalidInput(message: 'too-many-guardians') => l10n.tooManyGuardians,
-  InvalidInput(message: 'too-many-players') => l10n.tooManyPlayers(
-    Limits.playersPerGroupMax,
-  ),
+  InvalidInput(message: 'too-many-players') => l10n.tooManyPlayers(playersMax),
   PermissionDenied(message: 'team-archived') => l10n.teamArchived,
   NotFound() => l10n.playerNotFound,
   Offline() => l10n.signInOffline,

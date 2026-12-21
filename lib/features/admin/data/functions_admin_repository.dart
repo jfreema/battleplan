@@ -10,6 +10,7 @@ import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -347,6 +348,25 @@ class FunctionsAdminRepository implements AdminRepository {
   @override
   Future<void> setPlan(GroupId id, TeamPlan plan) =>
       _call('setPlan', {'groupId': id.value, 'plan': plan.value});
+
+  @override
+  Future<PlanSaveResult> savePlan(TeamPlan plan, PlanSettings settings) async {
+    final r = await _call('savePlan', planToCallable(plan, settings));
+    final off = _map(r['turnedOff']);
+    return (
+      turnedOff: {
+        for (final feature in PlanFeature.values)
+          feature: _int(off[feature.value]),
+      },
+      storage: _int(r['storage']),
+    );
+  }
+
+  @override
+  Future<Map<TeamPlan, int>> planCounts() async {
+    final r = await _call('planCounts');
+    return {for (final plan in TeamPlan.values) plan: _int(r[plan.value])};
+  }
 
   @override
   Future<List<AdminSpecialTeam>> specialTeams() async {
@@ -797,6 +817,7 @@ AppConfig appConfigFromFirestore(Map<String, dynamic> d) {
     campThemes: campThemesFromConfig(d['campThemes']),
     campCustomColors: campCustomColorsFromConfig(d['campCustomColors']),
     dueTags: dueTagsFromConfig(d['dueTags']),
+    plans: plansFromConfig(d['plans']),
   );
 }
 

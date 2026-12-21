@@ -709,7 +709,7 @@ void main() {
 
     // #201: "The only two things added to the premium tier is to add the
     // special edition themes, which includes the ugly sweater theme".
-    testWidgets('only a team on Premium can have one turned on', (
+    testWidgets('only a team whose plan has them can have one turned on', (
       tester,
     ) async {
       final (admin, _) = await open(
@@ -719,7 +719,7 @@ void main() {
       await tester.tap(find.text('Turn on for a team'));
       await tester.pumpAndSettle();
       // Lightning is on Free: listed, says why, and can't be picked.
-      expect(find.text('Not on Premium'), findsOneWidget);
+      expect(find.text('Not in its plan, Free'), findsOneWidget);
       expect(
         tester
             .widget<ListTile>(find.byKey(const ValueKey('pick-team-t2')))
@@ -740,7 +740,10 @@ void main() {
           .go('/admin/teams/t2');
       await tester.pumpAndSettle();
       expect(find.text('Special edition theme'), findsOneWidget);
-      expect(find.textContaining('come with Premium'), findsOneWidget);
+      expect(
+        find.textContaining("Its plan, Free, doesn't have special edition"),
+        findsOneWidget,
+      );
       expect(find.text('Turn on Ugliest Sweater Green'), findsNothing);
       expect(admin.calls, isEmpty);
     });

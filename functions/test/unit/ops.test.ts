@@ -50,8 +50,8 @@ const ADMIN_OPS_SINCE = [
   'saveCampCustomColors', 'saveDueTags', 'getMinVersions', 'setMinVersions',
   // Special edition color schemes (#200).
   'setSpecialScheme', 'listSpecialTeams',
-  // Plans (#201).
-  'setPlan',
+  // Plans (#201), and what each has (#205).
+  'setPlan', 'savePlan', 'planCounts',
   // Archiving teams from the panel, owners' emails, and tags (#203).
   'setGroupHidden', 'alertTeamsDeleted', 'ownerEmails', 'listTags', 'editTags',
 ];

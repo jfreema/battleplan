@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -142,6 +143,17 @@ const groupRetryMax = Duration(minutes: 10);
 AsyncValue<Group?> settledGroup(Ref ref, GroupId id) => ref.watch(
   groupProvider(id).select((g) => g.whenData((g) => g?.withoutNewestMessage())),
 );
+
+/// The most players [id] can have (#205): its plan's limit, which the
+/// server holds it to, so "A team can have up to 150 players." says the
+/// one that stopped it. [Limits.playersPerGroupMax] until the team's read.
+@riverpod
+int teamPlayersMax(Ref ref, GroupId id) =>
+    ref
+        .watch(settledGroupProvider(id))
+        .value
+        ?.playersMax(ref.watch(plansProvider)) ??
+    Limits.playersPerGroupMax;
 
 /// The switcher's list: one group read per membership (ARCH §6.2 query
 /// table), most recent activity first, archived teams last.

@@ -16,6 +16,7 @@ import { resendApiKey, sendEmail } from '../email/service.js';
 import { addedToTeamEmail } from '../email/templates.js';
 import { teamUrl } from '../links/service.js';
 import { trySend } from '../notify/service.js';
+import { playersMaxOf } from '../teams/plans.js';
 import { notifyAddedToTeam } from '../teams/service.js';
 import { groupMemberId } from '../shared/ids.js';
 import { validDateOfBirth, type Relation, type Title } from './roster.js';
@@ -95,7 +96,8 @@ export const addPlayers = onCall({ secrets: [resendApiKey] }, async (request) =>
   }
   const group = await db().collection(Collections.groups).doc(input.groupId).get();
   const players = await playersOnTeam(input.groupId);
-  if (players + input.players.length > Limits.playersPerGroupMax) {
+  // As many players as the team's plan allows (#205; 200 as the app ships).
+  if (players + input.players.length > (await playersMaxOf(group.data()))) {
     throw new HttpsError('failed-precondition', 'too-many-players');
   }
   const emails = input.players.flatMap((p) => [p.email, ...p.guardians.map((g) => g.email)].filter((e) => e)).length;
@@ -391,7 +393,8 @@ export const proposePlayer = onCall(async (request) => {
   const { role, teamName } = await requireTeamMember(input.groupId, uid, superAdmin, true);
   const admin = actsAsAdmin(role, superAdmin);
   if (!admin) await consumeRateLimit(uid, 'guardianRequest', Limits.guardianRequestsPerUserPerDay);
-  if ((await playersOnTeam(input.groupId)) >= Limits.playersPerGroupMax) {
+  const group = await db().collection(Collections.groups).doc(input.groupId).get();
+  if ((await playersOnTeam(input.groupId)) >= (await playersMaxOf(group.data()))) {
     throw new HttpsError('failed-precondition', 'too-many-players');
   }
   const result = await propose(input.groupId, uid, input, admin);

@@ -1,6 +1,7 @@
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/groups/domain/chat_colors.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'group.freezed.dart';
@@ -242,14 +243,14 @@ abstract class Group with _$Group {
     /// The team's plan (#201): Free unless a super admin put it on Pro or
     /// Premium. Only the server writes it, and only the Super Admin Panel
     /// names it: nothing a member or a team's admin sees says there are
-    /// plans. Premium adds the special edition color schemes and Pester
-    /// mode ([canPester]).
+    /// plans. What each plan has (features such as Pester mode, limits
+    /// such as players) is [Plans], which super admins change (#205).
     @Default(TeamPlan.free) TeamPlan plan,
 
     /// Pester mode (#202, TEAM-5): the team keeps reminding whoever hasn't
     /// RSVP'd, once a day from [pesterDays] days before an event and every
     /// hour from [pesterHours] hours before it. Off until the admins turn
-    /// it on; only a team on Premium has it ([pesters]).
+    /// it on; only a team whose plan has it has it ([pesters]).
     @Default(false) bool pesterMode,
 
     /// How many days before an event Pester mode's daily reminders start:
@@ -307,16 +308,21 @@ abstract class Group with _$Group {
   /// turned Coaches RSVP too on. In a basic group everyone already does.
   bool get asksCoaches => hasPlayers && coachesRsvp;
 
-  /// It's on Premium (#201), which has the special edition color schemes
-  /// (#200) and Pester mode (#202).
-  bool get hasPremium => plan == TeamPlan.premium;
+  /// What its plan has (#201, #205), from every plan's settings, [plans].
+  PlanSettings planIn(Plans plans) => plans.of(plan);
 
   /// Its admins may turn Pester mode on (#202): a team, not a basic
-  /// group, on Premium, as the rules and the server have it.
-  bool get canPester => hasPlayers && hasPremium;
+  /// group, whose plan has it in [plans] (#205; Premium as the app
+  /// ships), as the rules and the server have it.
+  bool canPester(Plans plans) =>
+      hasPlayers && planIn(plans).has(PlanFeature.pesterMode);
 
   /// Pester mode is on and running (#202).
-  bool get pesters => canPester && pesterMode;
+  bool pesters(Plans plans) => canPester(plans) && pesterMode;
+
+  /// How many players it may have (#205, PLAYER-1): its plan's limit in
+  /// [plans], 200 as the app ships, as the server checks.
+  int playersMax(Plans plans) => planIn(plans).playersMax;
 
   /// In a direct conversation, the person who isn't [me].
   String? otherThan(String? me) => uids.where((u) => u != me).firstOrNull;

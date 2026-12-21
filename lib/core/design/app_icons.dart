@@ -152,6 +152,9 @@ abstract final class AppIcons {
 
   /// Restoring a team from one of its backups (#162).
   static const IconData restoreBackup = Symbols.settings_backup_restore_rounded;
+
+  /// The Super Admin Panel's Plans (#205), which only super admins see.
+  static const IconData plans = Symbols.workspace_premium_rounded;
   static const IconData tune = Symbols.tune_rounded;
   static const IconData back = Symbols.arrow_back_rounded;
   static const IconData suspend = Symbols.pause_circle_rounded;

@@ -5,6 +5,7 @@ import 'package:battleplan/core/theme_override.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -645,6 +646,12 @@ abstract class AppConfig with _$AppConfig {
     /// everyone (#176), `config/app.dueTags`; as the app ships until set.
     /// Saved apart from the rest, by saveDueTags.
     @Default(DueTagSettings()) DueTagSettings dueTags,
+
+    /// What each plan has (#205), `config/app.plans`: its features and
+    /// limits, as super admins set them in the Super Admin Panel's Plans;
+    /// each as the app ships until set. Saved apart from the rest, by
+    /// savePlan, one plan at a time.
+    @Default(Plans()) Plans plans,
   }) = _AppConfig;
 
   const new _();

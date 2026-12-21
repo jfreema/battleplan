@@ -5,10 +5,12 @@ import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
+import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/button_spinner.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
+import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/roster_screen.dart';
@@ -21,19 +23,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// Why an admin's approval failed (PLAYER-3, PLAYER-4): [who] is a player
 /// on the team already, someone already is this player, the player's
-/// guardians are full, or the roster is.
+/// guardians are full, or the roster is: [playersMax], its plan's players
+/// limit (#205).
 String decisionFailure(
   AppLocalizations l10n,
   AppFailure e, {
   required String who,
+  int playersMax = Limits.playersPerGroupMax,
 }) => switch (e) {
   InvalidInput(message: 'already-a-player') => l10n.approveAlreadyAPlayer(who),
   InvalidInput(message: 'player-already-claimed') =>
     l10n.approvePlayerAlreadyClaimed,
   InvalidInput(message: 'too-many-guardians') => l10n.claimLimitReached,
-  InvalidInput(message: 'too-many-players') => l10n.tooManyPlayers(
-    Limits.playersPerGroupMax,
-  ),
+  InvalidInput(message: 'too-many-players') => l10n.tooManyPlayers(playersMax),
   _ => l10n.errorGuardianRequest,
 };
 
@@ -195,11 +197,13 @@ class RosterRequest {
     );
   }
 
+  /// The team it's on.
+  GroupId get groupId => pending?.groupId ?? claim!.groupId;
+
   /// The roster's player page for what was approved or claimed.
   String get _playerPath {
     final id = pending?.id ?? claim!.playerId;
-    final group = pending?.groupId ?? claim!.groupId;
-    return '/g/${group.value}/team/players/${id.value}';
+    return '/g/${groupId.value}/team/players/${id.value}';
   }
 }
 
@@ -225,7 +229,14 @@ Future<void> _run(
     );
     say(message, action);
   } on AppFailure catch (e) {
-    say(decisionFailure(l10n, e, who: request.requesterName));
+    say(
+      decisionFailure(
+        l10n,
+        e,
+        who: request.requesterName,
+        playersMax: ref.read(teamPlayersMaxProvider(request.groupId)),
+      ),
+    );
     rethrow;
   }
 }

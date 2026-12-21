@@ -10,6 +10,7 @@ export 'dashboard_screen.dart' show AdminDashboardScreen;
 export 'due_tags_screen.dart' show AdminDueTagsScreen;
 export 'email_problems_screen.dart' show AdminEmailProblemsScreen;
 export 'min_versions_screen.dart' show AdminMinVersionsScreen;
+export 'plans_screen.dart' show AdminPlanScreen, AdminPlansScreen;
 export 'platform_settings_screen.dart' show PlatformSettingsScreen;
 export 'special_themes_screen.dart' show AdminSpecialThemeScreen;
 export 'team_detail_screen.dart' show AdminTeamScreen;

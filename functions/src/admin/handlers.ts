@@ -39,10 +39,12 @@ import { closeReport, openReport, reopenReport } from '../safety/service.js';
 import { auth, db, storage } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
 import { runOp } from '../shared/ops.js';
-import { Collections } from '../shared/constants.js';
+import { Collections, type PlanFeature } from '../shared/constants.js';
 import { requireSuperAdmin } from '../shared/guards.js';
 import { roleOf } from '../shared/roles.js';
 import { adminSetGroupQuota } from '../teams/handlers.js';
+import { planCounts, samePlan, savePlan, SavePlanInput, type TurnedOff } from '../teams/plans.js';
+import { updateStorageAlert } from '../teams/storage.js';
 import { parse } from '../shared/validate.js';
 import {
   addMembersByEmail,
@@ -250,8 +252,8 @@ async function adminSetGroupHidden(actor: string, data: unknown) {
  * Turns a special edition color scheme on for a team, or off (#200): the
  * team is drawn in it for everyone, over its own default and each member's
  * pick, until it's turned off, which puts all of those back. A basic group
- * takes one as a team does, and either only on Premium (#201,
- * `not-premium`). Audited with the scheme before and after; turning on the
+ * takes one as a team does, and either only on a plan that has them
+ * (#201, #205, `not-in-plan`). Audited with the scheme before and after; turning on the
  * one that's on, or off when none is, writes nothing.
  */
 async function adminSetSpecialScheme(actor: string, data: unknown) {
@@ -274,9 +276,11 @@ async function adminSetSpecialScheme(actor: string, data: unknown) {
 
 /**
  * Puts a team on a plan (#201): Free, Pro or Premium, a basic group as a
- * team. Leaving Premium turns off the special edition scheme that's on and
- * Pester mode. Audited with the plan, and what that turned off, before and
- * after; the plan it's already on writes nothing.
+ * team. A feature the new plan hasn't got is turned off (the special
+ * edition scheme that's on, Pester mode), and a team without its own
+ * storage limit takes the new plan's, its warning following (#205).
+ * Audited with the plan, and what followed it, before and after; the plan
+ * it's already on writes nothing.
  */
 async function adminSetPlan(actor: string, data: unknown) {
   const input = parse(SetPlanInput, data);
@@ -293,7 +297,61 @@ async function adminSetPlan(actor: string, data: unknown) {
       after: { ...after },
     });
   }
+  if (after.storageMb !== undefined) await updateStorageAlert(input.groupId);
   return { ok: true };
+}
+
+/**
+ * Changes what a plan has (#205, ADMIN-19): its features and its limits,
+ * for every team on it at once (savePlan). Audited as `savePlan`, with the
+ * plan's settings before and after and the teams that followed; each team
+ * a feature was turned off for gets its own `planFeatureOff` entry, so its
+ * history says why. Saving what it has already writes and audits nothing,
+ * unless that finished turning a feature off. Returns how many teams each
+ * feature was turned off for, and how many teams' storage limits changed.
+ */
+async function adminSavePlan(actor: string, data: unknown) {
+  const input = parse(SavePlanInput, data);
+  const { before, after, followed } = await savePlan(input);
+  const turnedOff = Object.entries(followed.turnedOff) as [PlanFeature, TurnedOff[]][];
+  const any = turnedOff.some(([, teams]) => teams.length > 0);
+  if (!samePlan(before, after) || any || followed.storage > 0) {
+    await audit({
+      actorId: actor,
+      action: 'savePlan',
+      targetType: 'config',
+      targetId: `plans.${input.plan}`,
+      before: { ...before },
+      after: {
+        ...after,
+        turnedOff: Object.fromEntries(turnedOff.map(([f, teams]) => [f, teams.map((t) => t.id)])),
+        storageTeams: followed.storage,
+      },
+    });
+  }
+  for (const [feature, teams] of turnedOff) {
+    for (const team of teams) {
+      await audit({
+        actorId: actor,
+        action: 'planFeatureOff',
+        groupId: team.id,
+        targetType: 'group',
+        targetId: team.id,
+        before:
+          feature === 'specialSchemes' ? { plan: input.plan, specialScheme: team.was ?? null } : { plan: input.plan, pesterMode: true },
+        after: feature === 'specialSchemes' ? { specialScheme: null } : { pesterMode: false },
+      });
+    }
+  }
+  return {
+    turnedOff: Object.fromEntries(turnedOff.map(([f, teams]) => [f, teams.length])),
+    storage: followed.storage,
+  };
+}
+
+/** How many teams are on each plan (#205), for the Plans page. */
+async function adminPlanCounts() {
+  return planCounts();
 }
 
 /** The teams with a special edition color scheme on (#200), by name. */
@@ -309,7 +367,8 @@ async function adminListSpecialTeams() {
  * reminders (#190), how close to an event a player's Can't go tells
  * the coaches (#197), Coaches RSVP too on a team (#199,
  * `not-a-team` in a basic group), and Pester mode with its days and hours
- * on a team on Premium (#202, `not-a-team`, `not-premium`), validated as the
+ * on a team whose plan has it (#202, #205, `not-a-team`, `not-in-plan`),
+ * validated as the
  * rules validate its admins' writes. A new logo or
  * background is uploaded first; its path must name a file there
  * (`no-such-file`). An archived team is `archived`. Audited with each
@@ -846,6 +905,8 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   updateGroup: adminUpdateGroup,
   setSpecialScheme: adminSetSpecialScheme,
   setPlan: adminSetPlan,
+  savePlan: adminSavePlan,
+  planCounts: adminPlanCounts,
   listSpecialTeams: adminListSpecialTeams,
   updatePlayer: adminUpdatePlayer,
   deleteGroup: adminDeleteGroup,

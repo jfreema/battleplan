@@ -720,6 +720,27 @@ GoRouter router(Ref ref) {
               ),
             ],
           ),
+          // Plans (#205): Free, Pro and Premium, then one plan's features
+          // and limits. Any other plan's address goes to the list.
+          GoRoute(
+            path: 'plans',
+            builder: (_, _) =>
+                _AdminPanel(() => admin_panel.AdminPlansScreen()),
+            routes: [
+              GoRoute(
+                path: ':plan',
+                redirect: (_, state) =>
+                    TeamPlan.tryParse(state.pathParameters['plan']) == null
+                    ? '/admin/plans'
+                    : null,
+                builder: (_, state) => _AdminPanel(
+                  () => admin_panel.AdminPlanScreen(
+                    plan: TeamPlan.tryParse(state.pathParameters['plan'])!,
+                  ),
+                ),
+              ),
+            ],
+          ),
           // The dues tags' words, colors and days, for everyone (#176).
           GoRoute(
             path: 'dues-tags',

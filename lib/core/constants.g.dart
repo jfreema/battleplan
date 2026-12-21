@@ -197,6 +197,7 @@ abstract final class Limits {
   static const int calendarFetchedEveryMinutes = 60;
   static const int rsvpEmailPeopleMax = 100;
   static const int rsvpEmailsPerTeamPerDay = 15;
+  static const int rsvpEmailsPerTeamPerDayMax = 100;
   static const int rsvpEmailRepeatDays = 7;
   static const int answerLinkTriesPerHour = 20;
   static const int pesterDaysDefault = 3;
@@ -552,6 +553,23 @@ enum TeamPlan {
   final String value;
 
   static TeamPlan? tryParse(String? value) {
+    for (final e in values) {
+      if (e.value == value) return e;
+    }
+    return null;
+  }
+}
+
+enum PlanFeature {
+  specialSchemes('specialSchemes'),
+  pesterMode('pesterMode');
+
+  const PlanFeature(this.value);
+
+  /// The string stored in Firestore.
+  final String value;
+
+  static PlanFeature? tryParse(String? value) {
     for (final e in values) {
       if (e.value == value) return e;
     }

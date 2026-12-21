@@ -930,12 +930,12 @@ mixin _$Group {
  DateTime? get coachesRsvpSince;/// The team's plan (#201): Free unless a super admin put it on Pro or
 /// Premium. Only the server writes it, and only the Super Admin Panel
 /// names it: nothing a member or a team's admin sees says there are
-/// plans. Premium adds the special edition color schemes and Pester
-/// mode ([canPester]).
+/// plans. What each plan has (features such as Pester mode, limits
+/// such as players) is [Plans], which super admins change (#205).
  TeamPlan get plan;/// Pester mode (#202, TEAM-5): the team keeps reminding whoever hasn't
 /// RSVP'd, once a day from [pesterDays] days before an event and every
 /// hour from [pesterHours] hours before it. Off until the admins turn
-/// it on; only a team on Premium has it ([pesters]).
+/// it on; only a team whose plan has it has it ([pesters]).
  bool get pesterMode;/// How many days before an event Pester mode's daily reminders start:
 /// one of [pesterDayChoices], 3 until the admins pick another.
  int get pesterDays;/// How many hours before an event Pester mode's hourly pushes start:
@@ -1324,13 +1324,13 @@ class _Group extends Group {
 /// The team's plan (#201): Free unless a super admin put it on Pro or
 /// Premium. Only the server writes it, and only the Super Admin Panel
 /// names it: nothing a member or a team's admin sees says there are
-/// plans. Premium adds the special edition color schemes and Pester
-/// mode ([canPester]).
+/// plans. What each plan has (features such as Pester mode, limits
+/// such as players) is [Plans], which super admins change (#205).
 @override@JsonKey() final  TeamPlan plan;
 /// Pester mode (#202, TEAM-5): the team keeps reminding whoever hasn't
 /// RSVP'd, once a day from [pesterDays] days before an event and every
 /// hour from [pesterHours] hours before it. Off until the admins turn
-/// it on; only a team on Premium has it ([pesters]).
+/// it on; only a team whose plan has it has it ([pesters]).
 @override@JsonKey() final  bool pesterMode;
 /// How many days before an event Pester mode's daily reminders start:
 /// one of [pesterDayChoices], 3 until the admins pick another.

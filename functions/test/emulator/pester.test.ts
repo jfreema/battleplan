@@ -10,6 +10,7 @@ import type { Email } from '../../src/email/service.js';
 import { pester } from '../../src/ops/jobs.js';
 import { wallTimeToMs } from '../../src/schedule/recurrence.js';
 import { pesterTeam, runPester } from '../../src/schedule/pester.js';
+import { plansOf } from '../../src/teams/plans.js';
 import { db } from '../../src/shared/admin.js';
 import { Collections } from '../../src/shared/constants.js';
 import { groupMemberId } from '../../src/shared/ids.js';
@@ -82,7 +83,8 @@ async function answer(eventId: string, playerId: string, status = 'going'): Prom
 }
 
 const team = async () => (await db().collection(Collections.groups).doc(G).get());
-const run = async (nowMs: number) => pesterTeam(await team(), nowMs);
+// Every plan as it ships (#205): Pester mode on Premium alone.
+const run = async (nowMs: number) => pesterTeam(await team(), nowMs, plansOf(undefined));
 const cards = async () =>
   (await db().collection(Collections.messages).where('type', '==', 'event').get()).docs.sort((a, b) => a.id.localeCompare(b.id));
 /** Who has a center item for [key], sorted. */
@@ -317,6 +319,19 @@ describe('which teams Pester mode runs for (#202, #201)', () => {
     expect(mail.sent).toEqual([]);
   });
 
+  // #205: what each plan has is config/app.plans, which the job reads.
+  it("follows what each plan has: Pro given it runs, Premium without it doesn't", async () => {
+    await event('e1', at('2027-01-13', '18:00'));
+    const plans = (saved: object) => db().collection(Collections.config).doc('app').set({ plans: saved });
+    await db().collection(Collections.groups).doc(G).update({ plan: 'pro' });
+    expect(await runPester(nineMonday)).toMatchObject({ teams: 0 });
+    await plans({ pro: { pesterMode: true } });
+    expect(await runPester(nineMonday)).toMatchObject({ teams: 1, cards: 1 });
+    await db().collection(Collections.groups).doc(G).update({ plan: 'premium' });
+    await plans({ premium: { pesterMode: false } });
+    expect(await runPester(nineMonday + 60 * 60_000)).toMatchObject({ teams: 0, hourly: 0 });
+  });
+
   it('runs every team with it on, each on its own time zone, and the scheduled job goes by its scheduled hour', async () => {
     await event('e1', at('2027-01-13', '18:00'));
     // Tigers in New York: 9 AM there is 8 AM in Chicago.
@@ -349,5 +364,14 @@ describe("Pester mode's emails and the day's limits (#202)", () => {
     expect(again).toMatchObject({ emails: 0 });
     expect(mail.sent).toHaveLength(2);
     expect((await db().collection(Collections.emailFailures).get()).empty).toBe(true);
+  });
+
+  it("stops at the team's plan's RSVP emails a day (#205)", async () => {
+    await event('e1', at('2027-01-13', '18:00'));
+    await db().collection(Collections.config).doc('app').set({ plans: { premium: { rsvpEmailsPerDay: 3 } } });
+    const today = new Date(nineMonday).toISOString().slice(0, 10);
+    await db().collection(Collections.rateLimits).doc(`${G}_rsvpEmail_${today}`).set({ count: 2 });
+    const did = await pesterTeam(await team(), nineMonday, plansOf((await db().collection(Collections.config).doc('app').get()).data()));
+    expect(did).toMatchObject({ emails: 1, emailsSkipped: 3 });
   });
 });

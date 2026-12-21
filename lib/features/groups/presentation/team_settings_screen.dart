@@ -18,6 +18,8 @@ import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/core/widgets/time_zone_picker.dart';
 import 'package:battleplan/features/admin/admin.dart';
+import 'package:battleplan/features/admin/application/providers.dart'
+    show plansProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/auth.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -458,6 +460,9 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
     // A super admin who isn't one of its admins saves through the audited
     // admin callable (ADMIN-3).
     final repo = ref.watch(teamEditorProvider(group.id));
+    // What the team's plan has (#205), which says whether Pester mode is
+    // here.
+    final plans = ref.watch(plansProvider);
     // Full storage turns off a new logo too, with the one message (STORE-4).
     final full = group.storageFull;
     void setSettings(GroupSettings next) => unawaited(
@@ -893,10 +898,10 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                       ),
                       // Pester mode (#202): the team keeps reminding
                       // whoever hasn't RSVP'd. Only a team whose plan has
-                      // it gets the switch (#201), and nothing here says
-                      // why: plans are never named outside the Super
+                      // it gets the switch (#201, #205), and nothing here
+                      // says why: plans are never named outside the Super
                       // Admin Panel.
-                      if (group.canPester)
+                      if (group.canPester(plans))
                         switchRow(
                           title: l10n.pesterMode,
                           subtitle: l10n.pesterModeHelp,
@@ -913,7 +918,7 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                   // Pester mode's two times, while it's on (#202): how
                   // many days before an event the daily reminders start,
                   // and how many hours before it the hourly pushes do.
-                  if (group.pesters) ...[
+                  if (group.pesters(plans)) ...[
                     gap,
                     PageHeading(l10n.pesterDaily),
                     headingGap,

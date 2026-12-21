@@ -696,6 +696,63 @@ final class MaxUploadBytesProvider extends $FunctionalProvider<int, int, int>
 
 String _$maxUploadBytesHash() => r'4fab6562d1eb54acfab7cb65424e8e54f00300e7';
 
+/// What each plan has (#205): its features and limits, from
+/// `config/app.plans`, each as the app ships until a super admin changes
+/// it. Watched by what a plan decides (Pester mode's switch, the players
+/// limit), so a change in the Super Admin Panel's Plans reaches every app
+/// at once. As shipped signed out.
+
+@ProviderFor(plans)
+final plansProvider = PlansProvider._();
+
+/// What each plan has (#205): its features and limits, from
+/// `config/app.plans`, each as the app ships until a super admin changes
+/// it. Watched by what a plan decides (Pester mode's switch, the players
+/// limit), so a change in the Super Admin Panel's Plans reaches every app
+/// at once. As shipped signed out.
+
+final class PlansProvider extends $FunctionalProvider<Plans, Plans, Plans>
+    with $Provider<Plans> {
+  /// What each plan has (#205): its features and limits, from
+  /// `config/app.plans`, each as the app ships until a super admin changes
+  /// it. Watched by what a plan decides (Pester mode's switch, the players
+  /// limit), so a change in the Super Admin Panel's Plans reaches every app
+  /// at once. As shipped signed out.
+  PlansProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'plansProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$plansHash();
+
+  @$internal
+  @override
+  $ProviderElement<Plans> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  Plans create(Ref ref) {
+    return plans(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Plans value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Plans>(value),
+    );
+  }
+}
+
+String _$plansHash() => r'664170db29cb7619738c8b59b918bbbf26afca2b';
+
 /// Where people write for help (ADMIN-7): the platform setting, or the
 /// default address.
 
@@ -1172,6 +1229,55 @@ final class AdminSpecialTeamsProvider
 }
 
 String _$adminSpecialTeamsHash() => r'3355d5225bc0ccaef2385f9ba87d28204353b635';
+
+/// How many teams and basic groups are on each plan (#205), read when the
+/// Plans page or a plan's page opens.
+
+@ProviderFor(adminPlanCounts)
+final adminPlanCountsProvider = AdminPlanCountsProvider._();
+
+/// How many teams and basic groups are on each plan (#205), read when the
+/// Plans page or a plan's page opens.
+
+final class AdminPlanCountsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<TeamPlan, int>>,
+          Map<TeamPlan, int>,
+          FutureOr<Map<TeamPlan, int>>
+        >
+    with
+        $FutureModifier<Map<TeamPlan, int>>,
+        $FutureProvider<Map<TeamPlan, int>> {
+  /// How many teams and basic groups are on each plan (#205), read when the
+  /// Plans page or a plan's page opens.
+  AdminPlanCountsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminPlanCountsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminPlanCountsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Map<TeamPlan, int>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Map<TeamPlan, int>> create(Ref ref) {
+    return adminPlanCounts(ref);
+  }
+}
+
+String _$adminPlanCountsHash() => r'4b4c7f08d3601dba7294bff18e0792b29b13997d';
 
 /// Every tag on teams or on people (#203), A to Z with how many have it:
 /// the tag filter's choices and the tag picker's suggestions. Read when

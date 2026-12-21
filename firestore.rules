@@ -308,12 +308,21 @@ service cloud.firestore {
     }
 
     // Whether a team may have Pester mode (#202): a team, not a basic
-    // group, on the plan that has it (#201). A team's plan (groups.plan:
-    // 'pro' or 'premium', and Free with none) is set by a super admin
-    // through Functions and by nobody else: it's in no list of fields a
-    // client may change, like storageQuotaBytes and specialScheme.
+    // group, on a plan that has it (#201). A team's plan (groups.plan:
+    // 'pro' or 'premium', and Free with none or anything else) is set by a
+    // super admin through Functions and by nobody else: it's in no list of
+    // fields a client may change, like storageQuotaBytes and specialScheme.
+    // What each plan has is config/app.plans (#205), which super admins
+    // change in the Super Admin Panel's Plans: a plan with no pesterMode
+    // there, or one that isn't true or false, is as the app ships, on
+    // Premium alone (as functions/src/teams/plans.ts reads it).
     function hasPester(team) {
-      return team.get('kind', 'team') == 'team' && team.get('plan', 'free') == 'premium';
+      let raw = team.get('plan', 'free');
+      let plan = raw in ['pro', 'premium'] ? raw : 'free';
+      let shipped = plan == 'premium';
+      let path = /databases/$(database)/documents/config/app;
+      let saved = exists(path) ? get(path).data.get(['plans', plan, 'pesterMode'], shipped) : shipped;
+      return team.get('kind', 'team') == 'team' && (saved is bool ? saved : shipped);
     }
 
     // A team's chat look (CHAT-18), set by its admins: a bubble color from the

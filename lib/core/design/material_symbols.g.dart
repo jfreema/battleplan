@@ -336,4 +336,6 @@ abstract final class Symbols {
       IconData(0xf6d6, fontFamily: 'MaterialSymbolsRounded');
   static const IconData web_rounded =
       IconData(0xe681, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData workspace_premium_rounded =
+      IconData(0xe7af, fontFamily: 'MaterialSymbolsRounded');
 }

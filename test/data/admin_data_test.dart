@@ -8,6 +8,7 @@ import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -754,6 +755,106 @@ void main() {
     expect(functions.lastData('admin.updateGroup'), {
       'groupId': _g.value,
       'pesterMode': false,
+    });
+  });
+
+  group('what each plan has (#205)', () {
+    test(
+      'saves a plan whole, and says what it did to the teams on it',
+      () async {
+        functions.handlers['admin.savePlan'] = (_) => {
+          'turnedOff': {'specialSchemes': 1, 'pesterMode': 2},
+          'storage': 3,
+        };
+        final r = await repo.savePlan(
+          TeamPlan.pro,
+          const PlanSettings(
+            features: {PlanFeature.pesterMode},
+            storageMb: 1000,
+            playersMax: 50,
+            rsvpEmailsPerDay: 30,
+          ),
+        );
+        expect(functions.lastData('admin.savePlan'), {
+          'plan': 'pro',
+          'features': {'specialSchemes': false, 'pesterMode': true},
+          'storageMb': 1000,
+          'playersMax': 50,
+          'rsvpEmailsPerDay': 30,
+        });
+        expect(r.turnedOff, {
+          PlanFeature.specialSchemes: 1,
+          PlanFeature.pesterMode: 2,
+        });
+        expect(r.storage, 3);
+        // The platform default storage is sent as none; nothing back is
+        // nothing done.
+        functions.handlers['admin.savePlan'] = (_) => <String, Object?>{};
+        final none = await repo.savePlan(TeamPlan.free, const PlanSettings());
+        expect(
+          (functions.lastData('admin.savePlan')! as Map)['storageMb'],
+          isNull,
+        );
+        expect(none.turnedOff.values, everyElement(0));
+        expect(none.storage, 0);
+      },
+    );
+
+    test('counts the teams on each plan', () async {
+      functions.handlers['admin.planCounts'] = (_) => {
+        'free': 12,
+        'pro': 1,
+        'premium': 3,
+      };
+      expect(await repo.planCounts(), {
+        TeamPlan.free: 12,
+        TeamPlan.pro: 1,
+        TeamPlan.premium: 3,
+      });
+    });
+
+    test('reads config/app.plans over as the app ships, and never throws on '
+        'a bad value', () async {
+      expect(appConfigFromFirestore(const {}).plans, const Plans());
+      final plans = appConfigFromFirestore(const {
+        'plans': {
+          'pro': {
+            'specialSchemes': true,
+            'pesterMode': false,
+            'storageMb': 1000,
+            'playersMax': 50,
+            'rsvpEmailsPerDay': 30,
+          },
+          // A plan this build doesn't know is left out.
+          'gold': {'pesterMode': true},
+          // Anything but true or false, or a limit out of range or not a
+          // whole number, is as it ships.
+          'premium': {
+            'specialSchemes': 'yes',
+            'pesterMode': false,
+            'storageMb': 0,
+            'playersMax': 2.5,
+            'rsvpEmailsPerDay': 101,
+          },
+          'free': 'not a map',
+        },
+      }).plans;
+      expect(plans.saved.keys, {TeamPlan.pro, TeamPlan.premium});
+      expect(
+        plans.of(TeamPlan.pro),
+        const PlanSettings(
+          features: {PlanFeature.specialSchemes},
+          storageMb: 1000,
+          playersMax: 50,
+          rsvpEmailsPerDay: 30,
+        ),
+      );
+      expect(
+        plans.of(TeamPlan.premium),
+        const PlanSettings(features: {PlanFeature.specialSchemes}),
+      );
+      expect(plans.of(TeamPlan.free), const PlanSettings());
+      expect(plansFromConfig('plans'), const Plans());
     });
   });
 

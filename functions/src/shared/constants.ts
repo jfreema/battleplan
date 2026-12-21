@@ -194,6 +194,7 @@ export const Limits = {
   calendarFetchedEveryMinutes: 60,
   rsvpEmailPeopleMax: 100,
   rsvpEmailsPerTeamPerDay: 15,
+  rsvpEmailsPerTeamPerDayMax: 100,
   rsvpEmailRepeatDays: 7,
   answerLinkTriesPerHour: 20,
   pesterDaysDefault: 3,
@@ -284,6 +285,9 @@ export type GroupKind = (typeof groupKindValues)[number];
 
 export const teamPlanValues = ['free', 'pro', 'premium'] as const;
 export type TeamPlan = (typeof teamPlanValues)[number];
+
+export const planFeatureValues = ['specialSchemes', 'pesterMode'] as const;
+export type PlanFeature = (typeof planFeatureValues)[number];
 
 export const sportValues = ['baseball', 'basketball', 'football', 'hockey', 'lacrosse', 'soccer', 'softball', 'volleyball', 'other'] as const;
 export type Sport = (typeof sportValues)[number];

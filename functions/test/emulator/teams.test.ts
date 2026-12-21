@@ -708,6 +708,21 @@ describe('claims and pending players (PLAYER-3, PLAYER-4)', () => {
       .rejects.toMatchObject({ message: 'too-many-players' });
   });
 
+  it("counts toward the team's plan's players (#205)", async () => {
+    await db().collection(Collections.config).doc('app').set({ plans: { free: { playersMax: 3 } } });
+    const have = (await db().collection(Collections.players).where('groupId', '==', 'open').get()).size;
+    const room = 3 - have;
+    expect(room).toBeGreaterThanOrEqual(0);
+    await expect(run(players.addPlayers, 'pat', { groupId: 'open', players: Array.from({ length: room + 1 }, (_, i) => ({ name: `P${i}`, guardians: [] })) }))
+      .rejects.toMatchObject({ message: 'too-many-players' });
+    if (room > 0) await run(players.addPlayers, 'pat', { groupId: 'open', players: Array.from({ length: room }, (_, i) => ({ name: `P${i}`, guardians: [] })) });
+    await expect(run(players.proposePlayer, 'sam', { groupId: 'open', displayName: 'Leo', relation: 'guardian' }))
+      .rejects.toMatchObject({ message: 'too-many-players' });
+    // On Pro, which has the 200 it ships with, there's room.
+    await db().collection(Collections.groups).doc('open').update({ plan: 'pro' });
+    await run(players.proposePlayer, 'sam', { groupId: 'open', displayName: 'Leo', relation: 'guardian' });
+  });
+
   it("won't make the player their own guardian by email", async () => {
     await db().collection(Collections.playerGuardians).doc('open-p1_lee').set({ groupId: 'open', playerId: 'open-p1', uid: 'lee', relation: 'self' });
     await expect(run(players.inviteGuardian, 'pat', { groupId: 'open', playerId: 'open-p1', email: 'lee@example.com' }))

@@ -11,6 +11,7 @@ import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
+import 'package:battleplan/features/admin/presentation/team_plan_card.dart';
 import 'package:battleplan/features/admin/presentation/theme_editor_screen.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -242,6 +243,7 @@ class _TeamPickerState extends ConsumerState<_TeamPicker> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final teams = ref.watch(adminTeamsProvider(_query));
+    final plans = ref.watch(plansProvider);
     return AlertDialog(
       title: Text(l10n.adminSpecialPickTeam),
       content: SizedBox(
@@ -273,14 +275,16 @@ class _TeamPickerState extends ConsumerState<_TeamPicker> {
                         contentPadding: EdgeInsets.zero,
                         enabled:
                             !widget.on.contains(t.id) &&
-                            t.plan == TeamPlan.premium,
+                            plans.of(t.plan).has(PlanFeature.specialSchemes),
                         title: Text(t.name),
                         subtitle: Text(
                           widget.on.contains(t.id)
                               ? l10n.adminSpecialAlreadyOn
-                              : t.plan == TeamPlan.premium
+                              : plans.of(t.plan).has(PlanFeature.specialSchemes)
                               ? t.ownerName
-                              : l10n.adminSpecialNotPremium,
+                              : l10n.adminSpecialNotInPlan(
+                                  planName(l10n, t.plan),
+                                ),
                         ),
                         onTap: () => Navigator.of(context).pop(t),
                       ),
@@ -308,9 +312,9 @@ class _TeamPickerState extends ConsumerState<_TeamPicker> {
 
 /// A team's Special edition theme card on its page in the panel (#200):
 /// which special edition scheme is on for it and since when, with Turn
-/// off; or none, with a button to turn each one on. They come with
-/// Premium (#201): a team on another plan has no buttons, and is told to
-/// change its plan first.
+/// off; or none, with a button to turn each one on. They come with a plan
+/// that has them (#201; Premium as the app ships, #205): a team on another
+/// plan has no buttons, and is told to change its plan, or the plan.
 class TeamSpecialThemeCard extends ConsumerWidget {
   const new({required this.group, super.key});
 
@@ -320,6 +324,10 @@ class TeamSpecialThemeCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final on = group.specialScheme;
+    // They come with a plan that has them (#201, #205).
+    final hasThem = group
+        .planIn(ref.watch(plansProvider))
+        .has(PlanFeature.specialSchemes);
 
     Future<void> turn(TeamScheme scheme, {required bool on}) =>
         turnSpecialScheme(
@@ -336,9 +344,9 @@ class TeamSpecialThemeCard extends ConsumerWidget {
       children: [
         Text(
           on == null
-              ? group.hasPremium
+              ? hasThem
                     ? l10n.adminSpecialNone
-                    : l10n.adminSpecialNeedsPremium
+                    : l10n.adminSpecialNeedsPlan(planName(l10n, group.plan))
               : l10n.adminSpecialOnSince(
                   on.label(l10n),
                   adminDate(
@@ -359,7 +367,7 @@ class TeamSpecialThemeCard extends ConsumerWidget {
                 icon: const Icon(AppIcons.colorScheme),
                 label: Text(l10n.adminSpecialTurnOffNamed(on.label(l10n))),
               )
-            else if (group.hasPremium)
+            else if (hasThem)
               for (final scheme in specialEditionSchemes)
                 OutlinedButton.icon(
                   key: ValueKey('special-on-${scheme.value}'),

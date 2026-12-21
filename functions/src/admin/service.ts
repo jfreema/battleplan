@@ -21,7 +21,7 @@ import {
   type DevicePlatform,
   type TeamPlan,
 } from '../shared/constants.js';
-import { planOf } from '../teams/service.js';
+import { hasPlanQuota, planOf, plansOf, type Plans } from '../teams/plans.js';
 import { teamMembershipsOf } from '../shared/roles.js';
 import { emailsToday } from '../email/budget.js';
 import { allTags, taggedIds, tagKey, tagsOf } from './tags.js';
@@ -1188,8 +1188,8 @@ const CONFIG_KEYS = [
  * Saves the platform settings (ADMIN-7) to config/app, which every
  * signed-in app reads (the announcement banner) and createGroup enforces
  * (who may create teams, how many a day). The storage limit is every
- * team's that doesn't have its own, so saving puts those teams on it
- * (applyDefaultQuota). Other fields (maxImageMb) are kept. Returns the
+ * team's that doesn't have its own or its plan's (#205), so saving puts
+ * those teams on it (applyDefaultQuota). Other fields (maxImageMb) are kept. Returns the
  * edited fields before and after, as plain JSON, and how many teams' limits
  * changed.
  */
@@ -1207,18 +1207,24 @@ export async function updateConfig(input: AppConfigInput): Promise<{
   });
   const pick = (data: Record<string, unknown>) =>
     plain(Object.fromEntries(CONFIG_KEYS.map((k) => [k, data[k] ?? null]))) as Record<string, unknown>;
-  const teamsUpdated = await applyDefaultQuota(defaultQuotaMbOf(fields), defaultQuotaMbOf(before));
+  // A team whose plan has its own storage limit keeps it (#205).
+  const plans = plansOf(before);
+  const teamsUpdated = await applyDefaultQuota(defaultQuotaMbOf(fields), defaultQuotaMbOf(before), (team) =>
+    hasPlanQuota(team, plans),
+  );
   return { before: pick(before), after: pick(fields), teamsUpdated };
 }
 
 /**
  * The platform settings createGroup enforces (ADMIN-7, Q3), with the
- * built-in defaults for anything config/app doesn't set.
+ * built-in defaults for anything config/app doesn't set, and what each
+ * plan has (#205), which a new team's storage limit follows.
  */
 export async function groupCreationConfig(): Promise<{
   allowUserGroupCreation: boolean;
   maxGroupsCreatedPerUserPerDay: number;
   defaultStorageQuotaMb: number;
+  plans: Plans;
 }> {
   const config = (await db().collection(Collections.config).doc('app').get()).data() ?? {};
   const positive = (v: unknown, fallback: number) => (typeof v === 'number' && v > 0 ? v : fallback);
@@ -1226,5 +1232,6 @@ export async function groupCreationConfig(): Promise<{
     allowUserGroupCreation: config.allowUserGroupCreation !== false,
     maxGroupsCreatedPerUserPerDay: positive(config.maxGroupsCreatedPerUserPerDay, Limits.groupsCreatedPerUserPerDay),
     defaultStorageQuotaMb: defaultQuotaMbOf(config),
+    plans: plansOf(config),
   };
 }

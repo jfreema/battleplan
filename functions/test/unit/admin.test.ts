@@ -55,7 +55,8 @@ import {
   teamPlanValues,
   teamSchemeValues,
 } from '../../src/shared/constants.js';
-import { hasPremium, pesterOf, planOf, specialSchemeOf } from '../../src/teams/service.js';
+import { pesterOf, specialSchemeOf } from '../../src/teams/service.js';
+import { planOf, plansOf } from '../../src/teams/plans.js';
 import { closedToMembers, hiddenMarkOf, isHidden } from '../../src/teams/status.js';
 import { mergeTags, normalizeTag, tagKey, tagsIn } from '../../src/admin/tags.js';
 
@@ -352,43 +353,52 @@ describe('plans (#201)', () => {
   it('planOf reads Free for a team with none, or with anything it does not know', () => {
     for (const group of [undefined, {}, { plan: null }, { plan: 'free' }, { plan: 'gold' }, { plan: 'Premium' }, { plan: 2 }, { plan: true }]) {
       expect(planOf(group)).toBe('free');
-      expect(hasPremium(group)).toBe(false);
     }
     expect(planOf({ plan: 'pro' })).toBe('pro');
-    expect(hasPremium({ plan: 'pro' })).toBe(false);
     expect(planOf({ plan: 'premium' })).toBe('premium');
-    expect(hasPremium({ plan: 'premium' })).toBe(true);
   });
 });
 
 // #202, the owner 2026-12-20: "When a team is a premium tier team they get
 // the option to enable 'Pester mode'".
 describe('Pester mode settings (#202)', () => {
-  it('is on only for a team on Premium that turned it on', () => {
-    expect(pesterOf({ plan: 'premium', pesterMode: true }).on).toBe(true);
-    expect(pesterOf({ plan: 'premium', pesterMode: true, kind: 'team' }).on).toBe(true);
+  // Every plan as the app ships it (#205): Pester mode on Premium alone.
+  const shipped = plansOf(undefined);
+
+  it('is on only for a team on Premium, as it ships, that turned it on', () => {
+    expect(pesterOf({ plan: 'premium', pesterMode: true }, shipped).on).toBe(true);
+    expect(pesterOf({ plan: 'premium', pesterMode: true, kind: 'team' }, shipped).on).toBe(true);
     for (const group of [
       undefined, {}, { plan: 'premium' }, { plan: 'premium', pesterMode: false }, { plan: 'premium', pesterMode: 'true' },
       { plan: 'premium', pesterMode: 1 }, { pesterMode: true }, { plan: 'pro', pesterMode: true }, { plan: 'free', pesterMode: true },
       { plan: 'premium', pesterMode: true, kind: 'group' }, { plan: 'premium', pesterMode: true, kind: 'direct' },
     ]) {
-      expect(pesterOf(group).on).toBe(false);
+      expect(pesterOf(group, shipped).on).toBe(false);
     }
+  });
+
+  // #205: what each plan has is config/app.plans.
+  it('follows what each plan has', () => {
+    const plans = plansOf({ plans: { pro: { pesterMode: true }, premium: { pesterMode: false } } });
+    expect(pesterOf({ plan: 'pro', pesterMode: true }, plans).on).toBe(true);
+    expect(pesterOf({ plan: 'premium', pesterMode: true }, plans).on).toBe(false);
+    expect(pesterOf({ pesterMode: true }, plans).on).toBe(false);
+    expect(pesterOf({ plan: 'pro', pesterMode: true, kind: 'group' }, plans).on).toBe(false);
   });
 
   it('has the days and hours the admins picked, or 3 and 3', () => {
     expect(PESTER_DAYS).toEqual([1, 2, 3, 5, 7]);
     expect(PESTER_HOURS).toEqual([1, 2, 3, 4, 6]);
-    expect(pesterOf(undefined)).toEqual({ on: false, days: 3, hours: 3 });
-    expect(pesterOf({})).toMatchObject({ days: Limits.pesterDaysDefault, hours: Limits.pesterHoursDefault });
-    for (const days of PESTER_DAYS) expect(pesterOf({ pesterDays: days }).days).toBe(days);
-    for (const hours of PESTER_HOURS) expect(pesterOf({ pesterHours: hours }).hours).toBe(hours);
+    expect(pesterOf(undefined, shipped)).toEqual({ on: false, days: 3, hours: 3 });
+    expect(pesterOf({}, shipped)).toMatchObject({ days: Limits.pesterDaysDefault, hours: Limits.pesterHoursDefault });
+    for (const days of PESTER_DAYS) expect(pesterOf({ pesterDays: days }, shipped).days).toBe(days);
+    for (const hours of PESTER_HOURS) expect(pesterOf({ pesterHours: hours }, shipped).hours).toBe(hours);
     for (const bad of [0, 14, -1, '3', null, true, 2.5]) {
-      expect(pesterOf({ pesterDays: bad, pesterHours: bad })).toMatchObject({ days: 3, hours: 3 });
+      expect(pesterOf({ pesterDays: bad, pesterHours: bad }, shipped)).toMatchObject({ days: 3, hours: 3 });
     }
     // 5 is a day but not an hour, and 4 an hour but not a day.
-    expect(pesterOf({ pesterDays: 5, pesterHours: 5 })).toMatchObject({ days: 5, hours: 3 });
-    expect(pesterOf({ pesterDays: 4, pesterHours: 4 })).toMatchObject({ days: 3, hours: 4 });
+    expect(pesterOf({ pesterDays: 5, pesterHours: 5 }, shipped)).toMatchObject({ days: 5, hours: 3 });
+    expect(pesterOf({ pesterDays: 4, pesterHours: 4 }, shipped)).toMatchObject({ days: 3, hours: 4 });
   });
 
   it("a super admin's edit takes the switch and only the choices", () => {

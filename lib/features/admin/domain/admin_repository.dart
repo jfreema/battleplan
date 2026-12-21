@@ -6,6 +6,7 @@ import 'package:battleplan/features/admin/domain/min_versions.dart';
 import 'package:battleplan/features/chat/domain/message.dart' show PageCursor;
 import 'package:battleplan/features/dues/domain/due_tags.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 
 /// Owns `auditLogs`, `config`, and the admin callables (ARCH §5.2). Every
 /// call but [watchConfig] is for super admins only; the server checks the
@@ -71,10 +72,20 @@ abstract interface class AdminRepository {
   /// The teams with a special edition color scheme on (#200), by name.
   Future<List<AdminSpecialTeam>> specialTeams();
 
-  /// Puts the team on [plan] (#201): Free, Pro or Premium. Leaving
-  /// Premium turns off the special edition color scheme that's on and
-  /// Pester mode. Audited.
+  /// Puts the team on [plan] (#201): Free, Pro or Premium. A feature the
+  /// new plan hasn't got is turned off (the special edition color scheme
+  /// that's on, Pester mode), and a team without its own storage limit
+  /// takes the new plan's (#205). Audited.
   Future<void> setPlan(GroupId id, TeamPlan plan);
+
+  /// Changes what [plan] has (#205): [settings]' features and limits, for
+  /// every team on it at once. A feature it no longer has is turned off on
+  /// its teams that have it on, and its storage limit is every team's on
+  /// it without its own. Audited.
+  Future<PlanSaveResult> savePlan(TeamPlan plan, PlanSettings settings);
+
+  /// How many teams and basic groups are on each plan (#205).
+  Future<Map<TeamPlan, int>> planCounts();
 
   /// Permanently deletes the team; [confirmName] must match its name.
   /// With [alert] false, super admins aren't emailed about it (ADMIN-9):

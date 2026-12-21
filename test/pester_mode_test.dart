@@ -17,6 +17,7 @@ import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:battleplan/l10n/gen/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -98,18 +99,31 @@ void main() {
   });
 
   test('a team starts on Free with Pester mode off, at 3 days and 3 hours, '
-      'and only a team on Premium with players has it', () {
+      'and only a team with players whose plan has it has it', () {
+    const shipped = Plans();
     final g = testGroup('a', 'Thunder');
     expect(g.plan, TeamPlan.free);
-    expect(g.hasPremium, isFalse);
     expect(g.pesterMode, isFalse);
     expect((g.pesterDays, g.pesterHours), (3, 3));
-    expect(g.canPester, isFalse);
-    expect(_team().canPester, isTrue);
-    expect(_team().pesters, isFalse);
-    expect(_team(on: true).pesters, isTrue);
-    expect(_team(plan: TeamPlan.pro, on: true).pesters, isFalse);
-    expect(_team(on: true).copyWith(kind: GroupKind.group).pesters, isFalse);
+    expect(g.canPester(shipped), isFalse);
+    expect(_team().canPester(shipped), isTrue);
+    expect(_team().pesters(shipped), isFalse);
+    expect(_team(on: true).pesters(shipped), isTrue);
+    expect(_team(plan: TeamPlan.pro, on: true).pesters(shipped), isFalse);
+    expect(
+      _team(on: true).copyWith(kind: GroupKind.group).pesters(shipped),
+      isFalse,
+    );
+    // As each plan has it (#205): Pro given it, Premium without.
+    const changed = Plans(
+      saved: {
+        TeamPlan.pro: PlanSettings(features: {PlanFeature.pesterMode}),
+        TeamPlan.premium: PlanSettings(),
+      },
+    );
+    expect(_team(plan: TeamPlan.pro, on: true).pesters(changed), isTrue);
+    expect(_team(on: true).pesters(changed), isFalse);
+    expect(_team().canPester(changed), isFalse);
   });
 
   group('Admin settings: Pester mode (TEAM-5)', () {
@@ -202,6 +216,32 @@ void main() {
       }
     });
 
+    testWidgets('follows what each plan has (#205): Pro given it has the '
+        'switch, Premium without it has none', (tester) async {
+      const changed = AppConfig(
+        plans: Plans(
+          saved: {
+            TeamPlan.pro: PlanSettings(features: {PlanFeature.pesterMode}),
+            TeamPlan.premium: PlanSettings(),
+          },
+        ),
+      );
+      await _settings(
+        tester,
+        _team(plan: TeamPlan.pro),
+        admin: FakeAdminRepository(config: changed),
+      );
+      expect(_switch(), findsOneWidget);
+      await _settings(
+        tester,
+        _team(on: true),
+        admin: FakeAdminRepository(config: changed),
+      );
+      expect(find.text('RSVPs'), findsOneWidget);
+      expect(_switch(), findsNothing);
+      expect(find.text('Pester mode: daily reminders'), findsNothing);
+    });
+
     testWidgets('a basic group has none, on Premium too', (tester) async {
       await _settings(tester, _team(on: true).copyWith(kind: GroupKind.group));
       expect(find.text('Member permissions'), findsOneWidget);
@@ -279,15 +319,28 @@ void main() {
         tester.widget<ChoiceChip>(find.byKey(ValueKey('plan-${plan.value}')));
 
     testWidgets("a team's page shows its plan, Free to start, with what "
-        'each adds, above the special edition card', (tester) async {
+        'each has, above the special edition card', (tester) async {
       await open(tester, testGroup('t1', 'Thunder'));
       expect(find.text('Plan'), findsOneWidget);
       expect(find.textContaining('Only super admins see plans'), findsOne);
       expect(chip(tester, TeamPlan.free).selected, isTrue);
       expect(chip(tester, TeamPlan.pro).selected, isFalse);
       expect(chip(tester, TeamPlan.premium).selected, isFalse);
-      expect(find.text('Free: everything every team has.'), findsOneWidget);
-      expect(find.textContaining('Premium: special edition themes'), findsOne);
+      // What each has now (#205), as it ships.
+      expect(
+        find.text(
+          'Free: no extra features; up to 200 players and 15 RSVP emails a '
+          'day; 200 MB of storage.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Premium: special edition themes and Pester mode; ',
+        ),
+        findsOne,
+      );
+      expect(find.text('Change what plans have'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Plan')).dy,
         lessThan(tester.getTopLeft(find.text('Special edition theme')).dy),
@@ -327,7 +380,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('plan-pro')));
       await tester.pumpAndSettle();
       expect(find.text('Put Thunder on Pro?'), findsOneWidget);
-      expect(find.textContaining('It loses what Premium adds'), findsOne);
+      expect(
+        find.textContaining(
+          "The special edition theme that's on turns off, so the team goes "
+          'back to its own colors. Pester mode turns off; its days and hours '
+          'are kept. Nobody on the team is told.',
+        ),
+        findsOne,
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Put on Pro'));
       await tester.pumpAndSettle();
       expect(admin.calls, ['plan t1 pro']);
@@ -335,7 +395,10 @@ void main() {
       expect(t.plan, TeamPlan.pro);
       expect(t.specialScheme, isNull);
       expect(t.pesterMode, isFalse);
-      expect(find.textContaining('come with Premium'), findsOneWidget);
+      expect(
+        find.textContaining("Its plan, Pro, doesn't have special edition"),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Free to Pro says only that nobody is told; Cancel and the '

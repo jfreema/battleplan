@@ -201,6 +201,11 @@ const TABLE: Entry[] = [
   { file: F, subject: 'e.direction', from: 'enums.ledgerDirection', values: () => en('ledgerDirection') },
   { file: F, subject: 'e.category', from: 'enums.ledgerCategory', values: () => en('ledgerCategory') },
   { file: F, subject: 'e.method', from: 'enums.ledgerMethod', values: () => en('ledgerMethod') },
+
+  // A team's plan, as hasPester reads it to find its entry in
+  // config/app.plans (#205): Pro and Premium, anything else being Free.
+  { file: F, subject: 'raw', from: 'enums.teamPlan', values: () => en('teamPlan'),
+    part: "Free is what's left: absent, 'free' or anything else" },
 ];
 
 // ---- Finding the lists ----

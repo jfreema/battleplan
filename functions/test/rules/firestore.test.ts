@@ -1031,6 +1031,36 @@ describe('Pester mode turned on or off (#202, TEAM-5)', () => {
     }
   });
 
+  // #205: what each plan has is config/app.plans, which super admins change.
+  it("follows what each plan has: a plan given it lets its teams' admins turn it on, and one without refuses", async () => {
+    const plans = (saved: unknown) =>
+      env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('config/app').set({ plans: saved }));
+    const plan = (p: unknown) => env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groups/teamA').update({ plan: p }));
+    await plan('pro');
+    await assertFails(set('alice', { pesterMode: true }));
+    await plans({ pro: { pesterMode: true } });
+    await assertSucceeds(set('alice', { pesterMode: true }));
+    await assertSucceeds(set('alice', { pesterDays: 5, pesterHours: 2 }));
+    // A team with no plan, or one the rules don't know, is on Free.
+    for (const p of [firebase.firestore.FieldValue.delete(), 'gold']) {
+      await plan(p);
+      await assertFails(set('alice', { pesterHours: 3 }));
+    }
+    await plans({ free: { pesterMode: true } });
+    await assertSucceeds(set('alice', { pesterHours: 3 }));
+    // Premium without it refuses, and turning it off is always allowed.
+    await plan('premium');
+    await plans({ premium: { pesterMode: false } });
+    await assertSucceeds(set('alice', { pesterMode: false }));
+    await assertFails(set('alice', { pesterMode: true }));
+    await assertFails(set('alice', { pesterDays: 2 }));
+    // Anything but true or false there is as it ships: Premium has it.
+    await plans({ premium: { pesterMode: 'no', playersMax: 30 } });
+    await assertSucceeds(set('alice', { pesterMode: true }));
+    await plans({ pro: { specialSchemes: true } });
+    await assertSucceeds(set('alice', { pesterDays: 7 }));
+  });
+
   it('refuses members, other teams, a super admin from a client, and anything but the choices', async () => {
     await premium();
     await assertFails(set('bob', { pesterMode: true }));

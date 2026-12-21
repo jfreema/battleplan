@@ -38,6 +38,7 @@ import 'package:battleplan/features/groups/domain/invite_repository.dart';
 import 'package:battleplan/features/groups/domain/media.dart';
 import 'package:battleplan/features/groups/domain/media_repository.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
+import 'package:battleplan/features/groups/domain/plans.dart';
 import 'package:battleplan/features/groups/domain/season.dart';
 import 'package:battleplan/features/imports/domain/chat_import.dart';
 import 'package:battleplan/features/imports/domain/event_import.dart';
@@ -4376,9 +4377,9 @@ class FakeAdminRepository implements AdminRepository {
     return [...special]..sort((a, b) => a.name.compareTo(b.name));
   }
 
-  /// Puts a team on a plan (#201), as `plan t1 premium`. Leaving Premium
-  /// turns off the special edition that's on and Pester mode, as the
-  /// server does.
+  /// Puts a team on a plan (#201), as `plan t1 premium`. A plan without
+  /// special edition themes or Pester mode (#205) turns off the one
+  /// that's on, as the server does.
   @override
   Future<void> setPlan(GroupId id, TeamPlan plan) async {
     await _act('plan ${id.value} ${plan.value}');
@@ -4387,16 +4388,44 @@ class FakeAdminRepository implements AdminRepository {
     }
     final g = groups?.groups[id.value];
     if (g == null) return;
-    final leaving = g.hasPremium && plan != TeamPlan.premium;
-    if (leaving) special.removeWhere((t) => t.id == id);
+    final to = _config.plans.of(plan);
+    final noSpecial = !to.has(PlanFeature.specialSchemes);
+    if (noSpecial) special.removeWhere((t) => t.id == id);
     groups!.setGroup(
       g.copyWith(
         plan: plan,
-        specialScheme: leaving ? null : g.specialScheme,
-        specialSchemeSince: leaving ? null : g.specialSchemeSince,
-        pesterMode: !leaving && g.pesterMode,
+        specialScheme: noSpecial ? null : g.specialScheme,
+        specialSchemeSince: noSpecial ? null : g.specialSchemeSince,
+        pesterMode: to.has(PlanFeature.pesterMode) && g.pesterMode,
       ),
     );
+  }
+
+  /// What [savePlan] says it did to the teams on the plan (#205).
+  PlanSaveResult saveResult = (turnedOff: const {}, storage: 0);
+
+  /// The plans saved, in order (#205).
+  final List<(TeamPlan, PlanSettings)> savedPlans = [];
+
+  /// Saves what a plan has (#205), as `savePlan premium`, into `config/app`
+  /// for everyone watching, as the server does.
+  @override
+  Future<PlanSaveResult> savePlan(TeamPlan plan, PlanSettings settings) async {
+    await _act('savePlan ${plan.value}');
+    savedPlans.add((plan, settings));
+    config = _config.copyWith(
+      plans: Plans(saved: {..._config.plans.saved, plan: settings}),
+    );
+    return saveResult;
+  }
+
+  /// How many teams are on each plan (#205).
+  Map<TeamPlan, int> planCountsValue = const {};
+
+  @override
+  Future<Map<TeamPlan, int>> planCounts() async {
+    _read();
+    return planCountsValue;
   }
 
   /// `delete t1 Thunder`, with ` (no email)` for one of a delete of
