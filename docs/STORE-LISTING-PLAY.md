@@ -167,7 +167,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.17** (ROADMAP task 623; 174 characters so far: the easier-to-read look and Plays on a phone's whole screen (625, #209). The Super Admin Panel's checkboxes on the Users list (624) are for super admins only, so they have no line. It follows `742 (1.5.16)` (`7e2a2de7`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.18** (ROADMAP task 628; 0 characters so far. It follows `748 (1.5.17)` (`0c089874`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+
+```
+(no lines yet)
+```
+
+**1.5.17** (ROADMAP task 623; 174 characters, sent as `748 (1.5.17)` on 2026-12-22: the easier-to-read look and Plays on a phone's whole screen (625, #209). The Super Admin Panel's checkboxes on the Users list (624) are for super admins only, so they have no line. It follows `742 (1.5.16)` (`7e2a2de7`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • An easier-to-read look: bigger words, thinner lines, and calmer pages, in every color scheme
