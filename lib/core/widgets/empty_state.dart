@@ -68,8 +68,8 @@ class EmptyState extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
-                height: 21 / 15,
+                fontSize: 16,
+                height: 22 / 16,
                 fontWeight: AppFonts.reading,
                 color: scheme.onSurfaceVariant,
               ),

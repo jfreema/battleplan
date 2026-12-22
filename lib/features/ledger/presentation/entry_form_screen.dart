@@ -389,7 +389,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     l10n.ledgerDuesHint,
-                    style: ledgerMuted(c).copyWith(fontSize: 14),
+                    style: ledgerMuted(c).copyWith(fontSize: 16),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -508,7 +508,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   l10n.ledgerReceiptsHelp(Limits.ledgerReceiptsMax),
-                  style: ledgerMuted(c).copyWith(fontSize: 14),
+                  style: ledgerMuted(c).copyWith(fontSize: 16),
                 ),
               ),
               if (_error case final e?) ...[

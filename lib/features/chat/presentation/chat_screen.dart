@@ -916,7 +916,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     // On the page's dot grid (#85).
-    return PageDots(
+    return PageGround(
       child: Column(
         children: [
           // A team's next event, with Going and Not going while it waits on
@@ -1361,8 +1361,8 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
                         style: TextStyle(
                           fontFamily: AppFonts.body,
                           fontWeight: AppFonts.reading,
-                          fontSize: 15,
-                          height: 20 / 15,
+                          fontSize: 16,
+                          height: 21 / 16,
                           color: c.textMutedOnPage,
                         ),
                       ),
@@ -1396,8 +1396,8 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
       final body = TextStyle(
         fontFamily: AppFonts.body,
         fontWeight: AppFonts.reading,
-        fontSize: 15,
-        height: 20 / 15,
+        fontSize: 16,
+        height: 21 / 16,
         color: c.textOnPage,
       );
       row = Padding(

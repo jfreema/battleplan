@@ -152,7 +152,7 @@ abstract final class AppTheme {
       width: g.surfaceBorderWidth,
     );
     final label = textTheme.labelLarge!;
-    // A push button's lettering: the plain face's Black at 15.
+    // A push button's lettering: the plain face's Black at 16.
     final button = label.copyWith(fontSize: TypeScale.button);
 
     final base = ThemeData(
@@ -184,10 +184,10 @@ abstract final class AppTheme {
         centerTitle: false,
         // Pushed screens' plain app bars: the 28 px chevron in a 48 px tap
         // area by the edge, as on the pushed-screen bar, and the title in
-        // the bubbly letters at 23 just after it.
+        // the bubbly letters at 24 just after it.
         leadingWidth: 52,
         titleSpacing: 8,
-        titleTextStyle: textTheme.titleLarge?.copyWith(fontSize: 23),
+        titleTextStyle: textTheme.titleLarge?.copyWith(fontSize: 24),
         iconTheme: IconThemeData(color: text),
         actionsIconTheme: IconThemeData(color: text),
         // The status bar sits on the camouflage (#85), so its icons go by
@@ -211,11 +211,14 @@ abstract final class AppTheme {
         filled: true,
         fillColor: inputFill,
         // Boot Camp Mix (#85): fields outlined in ink, like panels.
-        border: outline(inputBorder, 2.5),
-        enabledBorder: outline(inputBorder, 2.5),
-        disabledBorder: outline(inputBorder.withValues(alpha: 0.5), 2.5),
+        border: outline(inputBorder, InkLine.width),
+        enabledBorder: outline(inputBorder, InkLine.width),
+        disabledBorder: outline(
+          inputBorder.withValues(alpha: 0.5),
+          InkLine.width,
+        ),
         focusedBorder: outline(text, 3),
-        errorBorder: outline(g.cherry.text, 2.5),
+        errorBorder: outline(g.cherry.text, InkLine.width),
         focusedErrorBorder: outline(g.cherry.text, 3),
         hintStyle: textTheme.bodyLarge?.copyWith(color: muted),
         labelStyle: textTheme.bodyLarge?.copyWith(color: muted),
@@ -231,7 +234,7 @@ abstract final class AppTheme {
       ),
       chipTheme: _chipTheme(g, style, label),
       filledButtonTheme: FilledButtonThemeData(
-        // The coral gumdrop: the plain face's Black at 15, in ink.
+        // The coral gumdrop: the plain face's Black at 16, in ink.
         style: buttons.accent(g.you, textStyle: button),
       ),
       // The licorice gumdrop: the same lettering.
@@ -241,7 +244,7 @@ abstract final class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: buttons.secondary(textStyle: button),
       ),
-      // Text buttons are plain text: the plain face's Bold at 15 in the
+      // Text buttons are plain text: the plain face's Bold at 16 in the
       // text color, like a row that's a link.
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
@@ -262,7 +265,7 @@ abstract final class AppTheme {
                 : null,
           ),
           textStyle: WidgetStatePropertyAll(
-            label.copyWith(fontSize: 15, fontWeight: AppFonts.bold),
+            label.copyWith(fontSize: 16, fontWeight: AppFonts.bold),
           ),
           minimumSize: const WidgetStatePropertyAll(Size(48, 44)),
           padding: const WidgetStatePropertyAll(
@@ -324,7 +327,7 @@ abstract final class AppTheme {
         // The extended one ("3 new messages") is a 52 px pill on its lip.
         extendedSizeConstraints: const BoxConstraints.tightFor(height: 56),
         // Its label ("3 new messages"): Black at 14.5.
-        extendedTextStyle: label.copyWith(fontSize: 14.5),
+        extendedTextStyle: label.copyWith(fontSize: 16),
       ),
       // Boot Camp Mix (#85): the picked choice on a mustard tile in ink.
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -340,12 +343,12 @@ abstract final class AppTheme {
           iconColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? g.ink : muted,
           ),
-          // Bold at 15, and the picked one Black at 14.5, as the
+          // Bold at 16, and the picked one Black at 16, as the
           // schedule's views are.
           textStyle: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected)
-                ? label.copyWith(fontSize: 14.5)
-                : label.copyWith(fontSize: 15, fontWeight: AppFonts.bold),
+                ? label.copyWith(fontSize: 16)
+                : label.copyWith(fontSize: 16, fontWeight: AppFonts.bold),
           ),
           shape: const WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -386,8 +389,7 @@ abstract final class AppTheme {
             color: s.contains(WidgetState.selected) ? g.you.face : muted,
           ),
         ),
-        // Tab names: the plain face's Bold at 12 (#132; 11 before), a
-        // little spaced.
+        // Tab names: the plain face's Bold at 14, a little spaced.
         labelTextStyle: WidgetStateProperty.resolveWith(
           (s) => label.copyWith(
             fontSize: TypeScale.label,
@@ -403,17 +405,17 @@ abstract final class AppTheme {
         indicatorColor: g.accentMark,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(10)),
-          side: BorderSide(color: g.ink, width: 2.5),
+          side: BorderSide(color: g.ink, width: InkLine.width),
         ),
         selectedIconTheme: IconThemeData(color: g.ink, size: 24),
         unselectedIconTheme: IconThemeData(color: muted, size: 24),
         selectedLabelTextStyle: label.copyWith(
-          fontSize: 12,
+          fontSize: 14,
           fontWeight: AppFonts.bold,
           color: text,
         ),
         unselectedLabelTextStyle: label.copyWith(
-          fontSize: 12,
+          fontSize: 14,
           fontWeight: AppFonts.bold,
           color: muted,
         ),
@@ -422,11 +424,11 @@ abstract final class AppTheme {
       tabBarTheme: TabBarThemeData(
         labelColor: text,
         unselectedLabelColor: muted,
-        // Bold at 15, and the picked tab Black at 14.5, as the schedule's
-        // views are.
-        labelStyle: label.copyWith(fontSize: 14.5),
+        // Bold at 16, and the picked tab Black, as the schedule's views
+        // are.
+        labelStyle: label.copyWith(fontSize: 16),
         unselectedLabelStyle: label.copyWith(
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: AppFonts.bold,
         ),
         indicatorColor: g.accentMark,
@@ -482,11 +484,11 @@ abstract final class AppTheme {
         iconColor: text,
         selectedColor: primary,
         titleTextStyle: textTheme.bodyLarge?.copyWith(
-          fontSize: 16,
+          fontSize: 18,
           color: text,
         ),
         subtitleTextStyle: textTheme.bodyMedium?.copyWith(
-          fontSize: 14,
+          fontSize: 16,
           color: muted,
         ),
       ),
@@ -500,7 +502,7 @@ abstract final class AppTheme {
       badgeTheme: BadgeThemeData(
         backgroundColor: g.cherry.face,
         textColor: g.inkOn(g.cherry),
-        // A count: the plain face's Black at 12 (#132; 11 before).
+        // A count: the plain face's Black at 14.
         textStyle: label.copyWith(fontSize: TypeScale.label),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -519,8 +521,8 @@ abstract final class AppTheme {
         backgroundColor: high,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        titleTextStyle: textTheme.titleLarge?.copyWith(fontSize: 23),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(fontSize: 15),
+        titleTextStyle: textTheme.titleLarge?.copyWith(fontSize: 24),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(fontSize: 16),
         shape: style.cardShape(22, side: cardSide),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -534,12 +536,12 @@ abstract final class AppTheme {
         backgroundColor: inverseSurface,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: onInverseSurface,
-          fontSize: 15,
+          fontSize: 16,
         ),
         actionTextColor: onInverseSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: g.ink, width: 2.5),
+          side: BorderSide(color: g.ink, width: InkLine.width),
         ),
       ),
       tooltipTheme: TooltipThemeData(
@@ -599,10 +601,10 @@ abstract final class AppTheme {
       titleSmall: heading(TypeScale.smallTitle, 1.2, color: text),
       bodyLarge: reading(TypeScale.body),
       bodyMedium: reading(TypeScale.secondary),
-      bodySmall: reading(14),
-      // Labels: Black at 14 and 12. A push button's is 15
+      bodySmall: reading(15),
+      // Labels: Black at 16 and 14. A push button's is 16
       // ([TypeScale.button]), set on the button themes.
-      labelLarge: label(14, height: 1),
+      labelLarge: label(16, height: 1),
       labelMedium: label(14, height: 1),
       labelSmall: label(TypeScale.label, height: 1),
     );
@@ -631,16 +633,16 @@ abstract final class AppTheme {
             ? BorderSide(color: g.you.lip, width: 2)
             : BorderSide(color: g.outline, width: 1.5),
       ),
-      // Bold at 13.5; the picked one's ink is the candy's.
+      // Bold at 15; the picked one's ink is the candy's.
       labelStyle: label.copyWith(
-        fontSize: 13.5,
+        fontSize: 15,
         fontWeight: AppFonts.bold,
         color: WidgetStateColor.resolveWith(
           (s) => selected(s) ? youInk : g.textPrimary,
         ),
       ),
       secondaryLabelStyle: label.copyWith(
-        fontSize: 13.5,
+        fontSize: 15,
         fontWeight: AppFonts.bold,
         color: youInk,
       ),

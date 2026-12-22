@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/core/widgets/header_patterns.dart';
 import 'package:battleplan/core/widgets/sweater_knit.dart';
@@ -14,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 /// (#98, [SprinkleLayer], off the clock, the title, and the buttons) unless
 /// the theme editor turned them off for the scheme (in the Super Admin
 /// Panel too) or the scheme comes without them (Noir and Nightfall, #151),
-/// and a 3 px ink line under it. The pattern is our own, drawn here, never
+/// and a 2 px ink line under it. The pattern is our own, drawn here, never
 /// a real one.
 ///
 /// The team header, Teams, Profile, and every pushed screen's top bar sit
@@ -42,7 +43,9 @@ class CampHeader extends StatelessWidget {
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: p.ink, width: 3)),
+          border: Border(
+            bottom: BorderSide(color: p.ink, width: InkLine.width),
+          ),
         ),
         child: CustomPaint(
           // The theme editor's header background, if it set one (#91); the
@@ -149,12 +152,12 @@ class CamoPainter extends CustomPainter {
       return;
     }
     // A scheme with plain headers (True Royal, #117; Noir and Nightfall,
-    // #151): the page's color under the page's dots, with no blotches and
-    // no halftone.
+    // #151): the page's color, with no blotches, no halftone, and since
+    // Fresh Coat (#209) no dots under its words.
     if (palette.touches.plainHeader) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = palette.page);
-      DotGridPainter(color: palette.pageDots).paint(canvas, size);
-      canvas.restore();
+      canvas
+        ..drawRect(Offset.zero & size, Paint()..color = palette.page)
+        ..restore();
       return;
     }
     // The ground under the blotches, so it's whole wherever it's drawn
@@ -243,9 +246,10 @@ class _Blot {
   }
 }
 
-/// A grid of round dots (#85, SPEC §7.4): the page's 8 px grid
-/// (`CampPalette.pageDots`), or the halftone on a colored block, like an
-/// event's header or date pennant. Drawn over whatever is under it.
+/// A grid of round dots (#85, SPEC §7.4): the halftone on an event's date
+/// pennant, the one place words still sit on dots (Fresh Coat, #209, took
+/// them off the page, the plain headers and the chat's event cards). Drawn
+/// over whatever is under it.
 class DotGridPainter extends CustomPainter {
   new({required this.color, this.spacing = 8, this.radius = 1.15});
 
@@ -275,10 +279,11 @@ class DotGridPainter extends CustomPainter {
       old.color != color || old.spacing != spacing || old.radius != radius;
 }
 
-/// [child] on the page's 8 px dot grid (#85), drawn behind it; on Sugar
-/// Rush its candy dots (#98, [CandyDotsPainter]); on Ugliest Sweater Green
-/// the page knitted (#200, [KnitPainter]).
-class PageDots extends StatelessWidget {
+/// [child] on what the scheme's page is made of: on Ugliest Sweater Green
+/// the page knitted (#200, [KnitPainter]); on every other scheme nothing
+/// more than its color. Until Fresh Coat (#209) the others had a grid of
+/// dots here, and Sugar Rush its candy dots, under everything to be read.
+class PageGround extends StatelessWidget {
   const new({required this.child, super.key});
 
   final Widget child;
@@ -286,53 +291,12 @@ class PageDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = GumdropColors.of(context).roles.palette;
-    return CustomPaint(
-      painter: palette.touches.sweater
-          ? KnitPainter(palette)
-          : palette.touches.candyDots
-          ? const CandyDotsPainter()
-          : DotGridPainter(color: palette.pageDots),
-      child: child,
-    );
+    if (!palette.touches.sweater) return child;
+    return CustomPaint(painter: KnitPainter(palette), child: child);
   }
 }
 
-/// Sugar Rush's page dots (#98): four candy colors on an 18 px grid, each
-/// 1.7 across the middle: pink at its corner, sky 9 to the right, lemon 9
-/// down, and mint 9 across from it.
-class CandyDotsPainter extends CustomPainter {
-  const new();
-
-  static const List<(Offset, Color)> _dots = [
-    (Offset.zero, Color(0x3DFF5FA8)),
-    (Offset(9, 0), Color(0x3D35B0FF)),
-    (Offset(0, 9), Color(0x52FFC400)),
-    (Offset(9, 9), Color(0x3D46C85F)),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const step = 18.0;
-    canvas
-      ..save()
-      ..clipRect(Offset.zero & size);
-    for (final (at, color) in _dots) {
-      final paint = Paint()..color = color;
-      for (var y = at.dy + 4.5; y < size.height; y += step) {
-        for (var x = at.dx + 4.5; x < size.width; x += step) {
-          canvas.drawCircle(Offset(x, y), 1.7, paint);
-        }
-      }
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(CandyDotsPainter old) => false;
-}
-
-/// Candy stripes over a colored block (#98, Sugar Rush's date pennants and
-/// chat game header): white at 20%, 7 wide every 18, rising at 45°.
+/// Candy stripes over a colored block (#98, Sugar Rush's date pennants): white at 20%, 7 wide every 18, rising at 45°.
 class CandyStripesPainter extends CustomPainter {
   const new();
 

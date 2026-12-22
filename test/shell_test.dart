@@ -1258,18 +1258,17 @@ void main() {
         ('/g/a/settings', 'Admin settings', find.text('Member permissions')),
       ]) {
         await scenes.goTo(tester, route);
-        // Within a few pixels: the big title is turned a little (#85), so a
-        // two-line one's corner leans past the gutter.
+        // Straight on the gutter, since nothing is turned (Fresh Coat,
+        // #209), but for the title's own outline.
         expect(
           left(tester, find.text(title).last),
           closeTo(20, 3),
           reason: route,
         );
-        // Within a pixel: the schedule's tile is turned a little.
         expect(left(tester, first), closeTo(20, 1), reason: '$route body');
       }
       // The Team tab, under the team's header: its card and the roster's
-      // panel on the gutter, and the rows inside the panel's 3 px outline
+      // panel on the gutter, and the rows inside the panel's 2 px outline
       // and 8 px inset (#85), not 16 px more.
       await scenes.goTo(tester, '/g/a/team');
       expect(left(tester, find.byType(SettingsPanel).first), 20);
@@ -1283,7 +1282,7 @@ void main() {
       final lead = find
           .descendant(of: tile, matching: find.byType(Container))
           .first;
-      expect(left(tester, lead), 31);
+      expect(left(tester, lead), 30);
     });
 
     // #14 step 4: its title is "Notifications" for every team, so the back
@@ -1519,10 +1518,14 @@ void main() {
       await back();
       expect(path(), '/teams');
 
-      // Saved plays, a tab's own page: back to Plays, then out.
+      // Saved plays, a tab's own page: back to Plays, which fills a phone
+      // (#209), so back to the tab I came from, then out.
+      await scenes.goTo(tester, '/g/a/schedule');
       await scenes.goTo(tester, '/g/a/plays/saved');
       await back();
       expect(path(), '/g/a/plays');
+      await back();
+      expect(path(), '/g/a/schedule');
       await back();
       expect(path(), '/teams');
 

@@ -3,14 +3,15 @@ import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_shape.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Button styles in the gumdrop recipe (design §3.1), for any Material
 /// button's `style:`. Since the candy finish (#98, SPEC §7.4) they're
-/// glossy gumdrops: a 3 px ink outline, corners of 17 (14 on small ones),
+/// glossy gumdrops: a 2 px ink outline, corners of 17 (14 on small ones),
 /// on a lip of a darker shade of the face 7 px deep with the ink carried
 /// round under it, a white highlight along the top and a shine streak at
-/// the top left; round icon buttons are glossy balls in a 2.5 px outline on
+/// the top left; round icon buttons are glossy balls in a 2 px outline on
 /// a 4 px lip. The theme already gives FilledButton the accent style in
 /// the "you" color, and OutlinedButton, TextButton, and ElevatedButton the
 /// secondary style (a licorice gumdrop in the panel color); use these for
@@ -52,7 +53,7 @@ class GumdropButtons {
   /// face.
   final Color focusRing;
 
-  /// A candy-colored push button: [accent]'s face, a 3 px ink outline on
+  /// A candy-colored push button: [accent]'s face, a 2 px ink outline on
   /// its lip, and ink lettering. [height] includes the lip
   /// ([GumdropShape.depthFor]).
   ButtonStyle accent(
@@ -154,7 +155,7 @@ class GumdropButtons {
       textStyle: WidgetStatePropertyAll(
         (textStyle ??
                 style.label(
-                  const TextStyle(fontSize: 15, fontWeight: AppFonts.bold),
+                  const TextStyle(fontSize: 16, fontWeight: AppFonts.bold),
                 ))
             .copyWith(
               decoration: TextDecoration.underline,
@@ -165,7 +166,7 @@ class GumdropButtons {
   }
 
   /// A round icon button [size] px across (38 in headers, 46 in the
-  /// composer), secondary, or in [accent]: a glossy ball in a 2.5 px ink
+  /// composer), secondary, or in [accent]: a glossy ball in a 2 px ink
   /// outline on a 4 px lip, its shine a tilted oval (#98). Its tap target
   /// stays 48.
   ButtonStyle icon({double size = 38, GumdropAccent? accent}) {
@@ -194,7 +195,7 @@ class GumdropButtons {
             ? BorderSide(color: focusRing, width: 3)
             : s.contains(WidgetState.disabled)
             ? BorderSide.none
-            : BorderSide(color: colors.ink, width: 2.5),
+            : BorderSide(color: colors.ink, width: InkLine.width),
       ),
     );
   }

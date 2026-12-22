@@ -8,6 +8,7 @@ import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/camp_lettering.dart';
+import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/chat/presentation/chat_screen.dart';
 import 'package:battleplan/features/chat/presentation/message_tile.dart';
@@ -287,12 +288,13 @@ void main() {
         'with the menu on long-press', (tester) async {
       final handle = tester.ensureSemantics();
       await openChat(tester, [
-        msg('m3', 3, text: 'save me a cone'),
+        // Short enough for one line in the test's square letters.
+        msg('m3', 3, text: 'me too'),
         msg('m2', 2, text: 'on my way'),
         msg('m1', 1, text: 'ok'),
       ]);
       final a = tester.getRect(find.text('on my way'));
-      final b = tester.getRect(find.text('save me a cone'));
+      final b = tester.getRect(find.text('me too'));
       // 48 px balloons, 3 + 3 between them.
       expect(b.top - a.top, closeTo(54, 0.5));
       final data = tester
@@ -354,10 +356,14 @@ void main() {
       expect(area.left, closeTo(text.left, 0.5));
       // The tap area reaches up over the balloon's bottom (11 under the
       // text), so the chips overlap its edge.
-      expect(area.top, closeTo(text.bottom - 12, 0.5));
+      expect(area.top, closeTo(text.bottom - 9, 0.5));
+      // The chip itself starts under the words, not on the tail of a "y"
+      // (#209).
+      final drawn = find.descendant(of: chip, matching: find.byType(CandyBox));
+      expect(tester.getRect(drawn).top, greaterThanOrEqualTo(text.bottom));
       final next = tester.getRect(find.text('next one'));
       // The chips take only what shows under the balloon.
-      expect(next.top - text.bottom, lessThan(60));
+      expect(next.top - text.bottom, lessThan(63));
       // The reaction gets the tap there, and gives my reaction.
       await tester.tapAt(Offset(area.left + 8, area.top + 3));
       await tester.pumpAndSettle();
@@ -573,7 +579,7 @@ void main() {
       final name = line.children!.first as TextSpan;
       expect(name.style?.fontFamily, 'Battleplan Sans');
       expect(name.style?.fontWeight, FontWeight.w900);
-      expect(name.style?.fontSize, 14.5);
+      expect(name.style?.fontSize, 16);
       // The question is in the bubbly letters, in their one weight.
       final question = tester.widget<Text>(find.text('Is Noah going?').first);
       expect(question.style?.fontFamily, 'Lilita One');

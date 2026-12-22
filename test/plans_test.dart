@@ -457,7 +457,7 @@ void main() {
         200,
         scrollable: find
             .ancestor(
-              of: find.text('Features'),
+              of: find.byType(SwitchListTile).first,
               matching: find.byType(Scrollable),
             )
             .first,

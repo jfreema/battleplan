@@ -471,7 +471,7 @@ class _Heading extends StatelessWidget {
               style: TextStyle(
                 fontFamily: AppFonts.body,
                 fontWeight: AppFonts.bold,
-                fontSize: 13,
+                fontSize: 15,
                 height: 1.2,
                 color: c.textMuted,
               ),

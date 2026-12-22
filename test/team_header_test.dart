@@ -42,15 +42,15 @@ Future<TeamNameFit> _fit(
 
 void main() {
   group('a long team name (#13)', () {
-    // The bubbly letters' sizes (Team Shirt, #104; the stencil's were 32
-    // down to 22): 31 down to 21 on one line, then two lines at 21 or 18,
+    // The bubbly letters' sizes (Team Shirt, #104; Fresh Coat, #209, from
+    // 31): 29 down to 21 on one line, then two lines at 21 or 18,
     // spaced 0.01 em, so a name of n letters is n × 1.01 em in the test
     // font.
-    testWidgets('one line while one fits, from 31 down to 21', (tester) async {
+    testWidgets('one line while one fits, from 29 down to 21', (tester) async {
       var fit = await _fit(tester, 'Hawks', 200);
-      expect((fit.lines, fit.style.fontSize), (1, 31));
-      // 5 × 21 × 1.01 = 106; at 24 it would be 121.
-      fit = await _fit(tester, 'Hawks', 120);
+      expect((fit.lines, fit.style.fontSize), (1, 29));
+      // 5 × 21 × 1.01 = 106; at 23 it would be 116.
+      fit = await _fit(tester, 'Hawks', 115);
       expect((fit.lines, fit.style.fontSize), (1, 21));
       // The bubbly letters in their one weight, never a faked bold.
       expect(fit.style.fontFamily, 'Lilita One');
@@ -109,7 +109,6 @@ void main() {
               child: const TeamTitle(
                 name: 'Android App Testers',
                 eyebrow: 'Team chat',
-                eyebrowStyle: TextStyle(fontSize: 12),
               ),
             ),
           ),

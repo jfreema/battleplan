@@ -638,7 +638,7 @@ class _RecordPaymentDialogState extends ConsumerState<_RecordPaymentDialog> {
             ),
             Text(
               l10n.duesPaymentNoteWho,
-              style: duesMuted(c).copyWith(fontSize: 14),
+              style: duesMuted(c).copyWith(fontSize: 16),
             ),
             if (_error case final e?) ...[
               const SizedBox(height: 8),
@@ -798,7 +798,7 @@ class _WaivePartDialogState extends ConsumerState<_WaivePartDialog> {
             ),
             Text(
               l10n.duesPaymentNoteWho,
-              style: duesMuted(c).copyWith(fontSize: 14),
+              style: duesMuted(c).copyWith(fontSize: 16),
             ),
             if (_error case final e?) ...[
               const SizedBox(height: 8),

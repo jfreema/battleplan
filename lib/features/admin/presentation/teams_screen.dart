@@ -489,16 +489,21 @@ class _TeamTile extends StatelessWidget {
         semanticLabel: l10n.adminSelectTeam(team.name),
         onChanged: (on) => onToggle(on ?? false),
       ),
-      title: Row(
+      title: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Space.sm,
+        runSpacing: 2,
         children: [
-          Icon(AppIcons.sport(team.sport), size: 20),
-          const SizedBox(width: Space.xs),
-          Flexible(child: Text(team.name)),
-          // A label only (#204), as in the table.
-          if (team.playTest) ...[
-            const SizedBox(width: Space.sm),
-            PlayTestTag(note: l10n.adminPlayTestTeamNote),
-          ],
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(AppIcons.sport(team.sport), size: 20),
+              const SizedBox(width: Space.xs),
+              Flexible(child: Text(team.name)),
+            ],
+          ),
+          // A label only (#204), as in the table; under a long name.
+          if (team.playTest) PlayTestTag(note: l10n.adminPlayTestTeamNote),
         ],
       ),
       subtitle: Column(

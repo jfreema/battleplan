@@ -198,8 +198,8 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
       style: TextStyle(
         fontFamily: AppFonts.body,
         fontWeight: AppFonts.reading,
-        fontSize: 15,
-        height: 20 / 15,
+        fontSize: 16,
+        height: 21 / 16,
         color: c.textOnPage,
       ),
     );
@@ -324,8 +324,8 @@ class _AnswerFor extends StatelessWidget {
             style: TextStyle(
               fontFamily: AppFonts.body,
               fontWeight: AppFonts.bold,
-              fontSize: 14,
-              height: 18 / 14,
+              fontSize: 16,
+              height: 21 / 16,
               color: c.textOnPage,
             ),
           ),
@@ -384,7 +384,7 @@ class _AnswerTag extends StatelessWidget {
             statusLabel(l10n, status),
             // The plain face's Black, as a small answer button (#104).
             style: GumdropStyle.of(context)
-                .label(TextStyle(fontSize: 13.5, height: 1.2, color: ink)),
+                .label(TextStyle(fontSize: 15, height: 1.2, color: ink)),
           ),
         ],
       ),
@@ -412,7 +412,7 @@ class _QuietTag extends StatelessWidget {
         child: Text(
           label,
           style: GumdropStyle.of(context).label(
-            TextStyle(fontSize: 13.5, height: 1.2, color: c.textMutedOnPage),
+            TextStyle(fontSize: 15, height: 1.2, color: c.textMutedOnPage),
           ),
         ),
       ),
@@ -457,8 +457,8 @@ class TeamCardNextLine extends ConsumerWidget {
     final muted = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 15,
-      height: 19 / 15,
+      fontSize: 16,
+      height: 20 / 16,
       letterSpacing: -0.2,
       color: c.textMuted,
     );

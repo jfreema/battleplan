@@ -325,6 +325,9 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).last,
     );
+    // And the line under the button.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
     final add = find.ancestor(
       of: find.text('Add assignment'),
       matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),

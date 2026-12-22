@@ -8,7 +8,6 @@ import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/time_zones.dart';
-import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -68,19 +67,19 @@ class EventCard extends ConsumerWidget {
 
   /// The date's starburst at the usual text size, and the room between it
   /// and the title.
-  static const double burstWidth = 86;
-  static const double _burstHeight = 62;
-  static const double _burstGap = 11;
+  static const double burstWidth = 92;
+  static const double _burstHeight = 74;
+  static const double _burstGap = 9;
 
-  /// The weekday and month on the burst ("MON · OCT"): 11.5 (#132; 10.5
-  /// before), the one lettering in the app under 12, as the burst holds
-  /// no more; it grows with the text size from there.
-  static const double dateSize = 11.5;
+  /// The weekday on the burst ("SAT"), over the day: 17 (Fresh Coat, #209).
+  /// It was the weekday and the month at 11.5, the smallest words in the
+  /// app; the month is before the time where it isn't this one.
+  static const double dateSize = 17;
 
   /// What the title beside the burst needs of the header's width at the
-  /// usual text size: "vs. Eagles" at 28 in its outline, about 122 px. A
+  /// usual text size: "vs. Eagles" at 29 in its outline, about 127 px. A
   /// longer one is drawn smaller to fit, as it was.
-  static const double titleNeeds = 125;
+  static const double titleNeeds = 130;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -133,8 +132,14 @@ class EventCard extends ConsumerWidget {
     final accent = typeAccent(context, event.type);
     final day = ZonedTime.wallClock(zone, event.startAt);
     final where = placeLabel(l10n, event.location);
-    // The event panel (#85, SPEC §5.4): a header in the event's color under
-    // a halftone, with the date on a starburst and the kind on a mustard
+    // The burst says the weekday and the day; an event in another month
+    // says which, before its time ("Apr 13 · 9:00–10:30 AM").
+    final today = ZonedTime.wallClock(zone, DateTime.now());
+    final monthShown = day.year == today.year && day.month == today.month
+        ? null
+        : DateFormat.MMMd(l10n.localeName).format(day);
+    // The event panel (#85, SPEC §5.4): a header in the event's
+    // color, with the date on a starburst and the kind on a mustard
     // tag over the title in outlined bubbly letters; then the time and
     // place, and the answers. Team Shirt (#104): the weekday and the tag
     // keep the stencil, the date and the title are bubbly.
@@ -153,13 +158,13 @@ class EventCard extends ConsumerWidget {
             final muted = TextStyle(
               fontFamily: AppFonts.body,
               fontWeight: AppFonts.reading,
-              fontSize: 14.5,
-              height: 20 / 14.5,
+              fontSize: 17,
+              height: 23 / 17,
               color: card.textMuted,
             );
             final strong = muted.copyWith(
-              fontSize: 15.5,
-              height: 20 / 15.5,
+              fontSize: 18,
+              height: 24 / 18,
               color: card.textPrimary,
             );
             final stencil = TextStyle(
@@ -170,128 +175,110 @@ class EventCard extends ConsumerWidget {
             final header = DecoratedBox(
               decoration: BoxDecoration(
                 color: accent.face,
-                border: Border(bottom: BorderSide(color: card.ink, width: 3)),
+                border: Border(
+                  bottom: BorderSide(color: card.ink, width: InkLine.width),
+                ),
               ),
-              child: CustomPaint(
-                // Sugar Rush's candy stripes under the halftone (#98).
-                painter: card.roles.palette.touches.stripes
-                    ? const CandyStripesPainter()
-                    : null,
-                child: CustomPaint(
-                  painter: DotGridPainter(
-                    color: const Color(0x2B17131C),
-                    radius: 1.5,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(9, 5, 10, 4),
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        // The date's burst grows with the text size (#132,
-                        // [StickerScale]), as far as the title beside it
-                        // keeps the room it needs.
-                        final grown = StickerScale.within(
-                          StickerScale.of(context),
-                          spare:
-                              box.maxWidth -
-                              burstWidth -
-                              _burstGap -
-                              titleNeeds * StickerScale.wordsOf(context),
-                          grows: burstWidth,
-                        );
-                        final dateScaler = TextScaler.linear(grown);
-                        return Row(
-                          children: [
-                            // The date's burst, with two twinkles, inside the
-                            // card's edge (#98).
-                            Twinkled(
-                              spots: [
-                                const TwinkleSpot(
-                                  size: 20,
-                                  right: -10,
-                                  top: -4,
-                                ),
-                                TwinkleSpot(
-                                  size: 14,
-                                  right: -16,
-                                  top: 17 * grown,
-                                  second: true,
-                                ),
-                              ],
-                              child: Starburst(
-                                width: burstWidth * grown,
-                                height: _burstHeight * grown,
-                                points: 12,
-                                inner: 0.8,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '${DateFormat.E(l10n.localeName).format(day)} · '
-                                      '${DateFormat.MMM(l10n.localeName).format(day)}',
-                                      maxLines: 1,
-                                      textScaler: dateScaler,
-                                      // 11.5 on the 12 px line it had (#132;
-                                      // 10.5 before): the one size under 12,
-                                      // as big as the burst holds.
-                                      style: stencil.copyWith(
-                                        fontSize: dateSize,
-                                        height: 12 / dateSize,
-                                        letterSpacing: dateSize * 0.07,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${day.day}',
-                                      maxLines: 1,
-                                      textScaler: dateScaler,
-                                      style: TextStyle(
-                                        fontFamily: AppFonts.bubbly,
-                                        fontWeight: AppFonts.displayWeight,
-                                        fontSize: 23,
-                                        height: 1,
-                                        letterSpacing: 0,
-                                        color: card.ink,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: _burstGap),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  CampTag(eventKindLabel(l10n, event)),
-                                  const SizedBox(height: 3),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: OutlinedText(
-                                      event.title,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        height: 37 / 28,
-                                        letterSpacing: AppFonts.bubblySpacing(
-                                          28,
-                                        ),
-                                        decoration: event.isCanceled
-                                            ? TextDecoration.lineThrough
-                                            : null,
-                                        decorationColor: card.ink,
-                                        decorationThickness: 2,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+              // The color alone behind the title (Fresh Coat, #209; it had a
+              // halftone, and candy stripes on Sugar Rush).
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(7, 5, 10, 9),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    // The date's burst grows with the text size (#132,
+                    // [StickerScale]), as far as the title beside it
+                    // keeps the room it needs.
+                    final grown = StickerScale.within(
+                      StickerScale.of(context),
+                      spare:
+                          box.maxWidth -
+                          burstWidth -
+                          _burstGap -
+                          titleNeeds * StickerScale.wordsOf(context),
+                      grows: burstWidth,
+                    );
+                    final dateScaler = TextScaler.linear(grown);
+                    return Row(
+                      children: [
+                        // The date's burst, with two twinkles, inside the
+                        // card's edge (#98).
+                        Twinkled(
+                          spots: [
+                            const TwinkleSpot(size: 20, right: -10, top: -4),
+                            TwinkleSpot(
+                              size: 14,
+                              right: -16,
+                              top: 17 * grown,
+                              second: true,
                             ),
                           ],
-                        );
-                      },
-                    ),
-                  ),
+                          child: Starburst(
+                            width: burstWidth * grown,
+                            height: _burstHeight * grown,
+                            points: 12,
+                            inner: 0.8,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  DateFormat.E(l10n.localeName).format(day),
+                                  maxLines: 1,
+                                  textScaler: dateScaler,
+                                  style: stencil.copyWith(
+                                    fontSize: dateSize,
+                                    height: 1,
+                                    letterSpacing: dateSize * 0.05,
+                                  ),
+                                ),
+                                Text(
+                                  '${day.day}',
+                                  maxLines: 1,
+                                  textScaler: dateScaler,
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.bubbly,
+                                    fontWeight: AppFonts.displayWeight,
+                                    fontSize: 27,
+                                    height: 1,
+                                    letterSpacing: 0,
+                                    color: card.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: _burstGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CampTag(eventKindLabel(l10n, event)),
+                              const SizedBox(height: 5),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: OutlinedText(
+                                  event.title,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 29,
+                                    height: 36 / 29,
+                                    letterSpacing: AppFonts.bubblySpacing(29),
+                                    decoration: event.isCanceled
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    decorationColor: card.ink,
+                                    decorationThickness: 2,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             );
@@ -303,7 +290,7 @@ class EventCard extends ConsumerWidget {
                 // Off: said across the card, right under its name (#196).
                 if (event.isCanceled) const _CanceledBand(),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 6, 11, 11),
+                  padding: const EdgeInsets.fromLTRB(13, 9, 13, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -316,7 +303,7 @@ class EventCard extends ConsumerWidget {
                             children: [
                               Icon(
                                 AppIcons.notifications,
-                                size: 16,
+                                size: 18,
                                 color: card.textPrimary,
                               ),
                               const SizedBox(width: Space.xs),
@@ -342,20 +329,41 @@ class EventCard extends ConsumerWidget {
                             style: muted,
                           ),
                         ),
-                      // The time, and the place beside it in muted type.
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: timeRange(l10n, event, zone),
-                              style: strong,
-                            ),
-                            if (where != null) TextSpan(text: '  · $where'),
-                          ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: muted,
+                      // The time, and the place beside it in muted type, or
+                      // under it where both don't fit on a line (#209), so
+                      // neither the dot nor half the place is left at the
+                      // end of the first.
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          TextSpan line(String? place) => TextSpan(
+                            style: muted,
+                            children: [
+                              TextSpan(
+                                text: [
+                                  ?monthShown,
+                                  timeRange(l10n, event, zone),
+                                ].join(' · '),
+                                style: strong,
+                              ),
+                              if (place != null) TextSpan(text: place),
+                            ],
+                          );
+                          if (where == null) return Text.rich(line(null));
+                          final beside = line('  · $where');
+                          final painter = TextPainter(
+                            text: beside,
+                            maxLines: 1,
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                          )..layout(maxWidth: box.maxWidth);
+                          final fits = !painter.didExceedMaxLines;
+                          painter.dispose();
+                          return Text.rich(
+                            fits ? beside : line('\n$where'),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          );
+                        },
                       ),
                       // Where exactly, on a line of its own: "Field 2"
                       // (#163). No address, the coach's or Google's with
@@ -417,7 +425,9 @@ class _CanceledBand extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.cherry.face,
-        border: Border(bottom: BorderSide(color: c.ink, width: 3)),
+        border: Border(
+          bottom: BorderSide(color: c.ink, width: InkLine.width),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(11, 5, 11, 4),
@@ -529,8 +539,8 @@ class _CardRsvps extends ConsumerWidget {
     final muted = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 14,
-      height: 18 / 14,
+      fontSize: 16,
+      height: 21 / 16,
       color: GumdropColors.of(context).textMuted,
     );
     // The question in the bubbly letters ("Is Noah going?", #104), then
@@ -543,16 +553,16 @@ class _CardRsvps extends ConsumerWidget {
       children: [
         if (mine.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 5),
+            padding: const EdgeInsets.only(top: 6, bottom: 3),
             child: Text(
               rsvpHeading(l10n, mine),
               style: TextStyle(
                 fontFamily: AppFonts.bubbly,
                 fontFamilyFallback: AppFonts.bubblyFallback,
                 fontWeight: AppFonts.displayWeight,
-                fontSize: 18,
-                height: 22 / 18,
-                letterSpacing: AppFonts.bubblySpacing(18),
+                fontSize: 23,
+                height: 28 / 23,
+                letterSpacing: AppFonts.bubblySpacing(23),
                 color: card.textPrimary,
               ),
             ),

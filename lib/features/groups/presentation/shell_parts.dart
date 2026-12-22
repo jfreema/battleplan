@@ -4,7 +4,6 @@ import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
-import 'package:battleplan/core/widgets/team_switcher_button.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -36,11 +35,6 @@ abstract final class HeaderEyebrow {
     // The Team tab: a team's roster, a group's people (SPEC §5.3).
     _ => group ? l10n.stickerGroupPeople : l10n.stickerTeam,
   };
-
-  /// The eyebrow's text style: the stencil 12/14, spaced 0.18 em, in the
-  /// page's muted text, the switcher's. It was coral until #12
-  /// (2026-11-16): a label, not "you" or a warning.
-  static TextStyle style(GumdropColors c) => TeamSwitcherButton.eyebrowStyle(c);
 }
 
 /// One tab of `OpenFieldTabBar` or `OpenFieldRail`: its icon (and the icon
@@ -124,10 +118,12 @@ class OpenFieldTabBar extends StatelessWidget {
       explicitChildNodes: true,
       // A Material, so the tabs' ink draws over the fill. The rule goes
       // under the tabs, so the current tab's coral bar covers it.
-      // Boot Camp Mix (#85): a 3 px ink line on top.
+      // Boot Camp Mix (#85): a 2 px ink line on top.
       child: Material(
         color: c.tabBar,
-        shape: Border(top: BorderSide(color: c.tabBarLine, width: 3)),
+        shape: Border(
+          top: BorderSide(color: c.tabBarLine, width: InkLine.width),
+        ),
         borderOnForeground: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(6, 0, 6, bottom),
@@ -301,10 +297,14 @@ class _Tab extends StatelessWidget {
     this.lines = 1,
   });
 
-  /// A label's size before the text size scales it: 12 (#132; 11 before).
-  /// "Schedule", the longest of a team's five, still fits its tab at this
-  /// size on a 320-point phone.
+  /// A label's size before the text size scales it: 14 (Fresh Coat, #209;
+  /// 12 before). "Schedule", the longest of a team's five, is a little
+  /// under it on a 320-point phone, with the four others (#64).
   static const double labelSize = TypeScale.label;
+
+  /// A tab's icon is drawn a little heavier than the rest, to be read at a
+  /// glance beside its label (Fresh Coat, #209).
+  static const double _iconWeight = 600;
 
   /// A label's style, before the text size scales it: the plain face's
   /// Bold, spaced 0.01 em (Team Shirt, #104).
@@ -312,8 +312,7 @@ class _Tab extends StatelessWidget {
       GumdropStyle.of(context).label(
         TextStyle(
           fontSize: labelSize,
-          // The 16 px line it had at 11.
-          height: 16 / labelSize,
+          height: 17 / labelSize,
           fontWeight: AppFonts.bold,
           letterSpacing: labelSize * 0.01,
           color: color,
@@ -382,12 +381,16 @@ class _Tab extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // The current tab's icon on a mustard tile, turned a
-                    // little, on its lip (#85, #98).
+                    // The current tab's icon on a mustard tile on its lip
+                    // (#85, #98).
                     if (selected)
                       _TabTile(
                         child: IconTheme.merge(
-                          data: IconThemeData(size: 24, color: c.ink),
+                          data: IconThemeData(
+                            size: 24,
+                            weight: _iconWeight,
+                            color: c.ink,
+                          ),
                           child: tab.selectedIcon,
                         ),
                       )
@@ -395,7 +398,11 @@ class _Tab extends StatelessWidget {
                       SizedBox(
                         height: 32,
                         child: IconTheme.merge(
-                          data: IconThemeData(size: 24, color: c.textOnPage),
+                          data: IconThemeData(
+                            size: 24,
+                            weight: _iconWeight,
+                            color: c.textOnPage,
+                          ),
                           child: tab.icon,
                         ),
                       ),
@@ -444,9 +451,10 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// The current tab's mustard tile (#85): 48 by 32, a 2.5 px ink outline,
-/// turned 3 degrees left. A lemon drop (#98): corners of 14, on a lip of a
-/// darker mustard [depth] px deep, with a shine at its top left.
+/// The current tab's mustard tile (#85): 48 by 32, a 2 px ink outline,
+/// sitting straight (Fresh Coat, #209). A lemon drop (#98): corners of 13,
+/// on a lip of a darker mustard [depth] px deep, with a shine at its top
+/// left.
 class _TabTile extends StatelessWidget {
   const new({required this.child});
 
@@ -458,18 +466,15 @@ class _TabTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
-    return Transform.rotate(
-      angle: -3 * 3.141592653589793 / 180,
-      child: CandyBox(
-        color: c.accentMark,
-        radius: 14,
-        depth: depth,
-        shine: const Rect.fromLTWH(7, 3.5, 11, 4),
-        width: 48,
-        height: 32,
-        alignment: Alignment.center,
-        child: child,
-      ),
+    return CandyBox(
+      color: c.accentMark,
+      radius: 13,
+      depth: depth,
+      shine: const Rect.fromLTWH(7, 3.5, 11, 4),
+      width: 48,
+      height: 32,
+      alignment: Alignment.center,
+      child: child,
     );
   }
 }

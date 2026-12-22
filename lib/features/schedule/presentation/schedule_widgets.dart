@@ -5,6 +5,7 @@ import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/team_theme.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
@@ -19,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 /// block, the going bar, answer discs, stat tiles, and the RSVP gumdrops.
 
 /// A tappable Boot Camp Mix panel (#85, SPEC §7.3): the panel color, a 3 px
-/// ink outline on a hard 4/4 shadow, corners of 15 (#98), and its [child]
+/// ink outline on a hard 3/3 shadow, corners of 15 (#98), and its [child]
 /// in the card's colors ([GumdropSurface]). [edge], when given, is a 5 px stripe down its
 /// left side (the event type's color). A [footer] sits under it on the
 /// card, outside what a tap opens: buttons of its own, like the answers.
@@ -45,7 +46,7 @@ class TapCard extends StatefulWidget {
   final double? radius;
   final EdgeInsetsGeometry padding;
 
-  /// The footer as its own band (#85): this color under a 3 px ink rule,
+  /// The footer as its own band (#85): this color under a 2 px ink rule,
   /// across the whole card, as the schedule's answer row is.
   final Color? footerBand;
 
@@ -81,7 +82,9 @@ class _TapCardState extends State<TapCard> {
           DecoratedBox(
             decoration: BoxDecoration(
               color: band,
-              border: Border(top: BorderSide(color: c.ink, width: 3)),
+              border: Border(
+                top: BorderSide(color: c.ink, width: InkLine.width),
+              ),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 2, 9, 4),
@@ -163,7 +166,7 @@ class DatePennant extends StatelessWidget {
   final double? scale;
 
   /// The pennant's width, to its point, at the usual text size.
-  static const double width = 75;
+  static const double width = 78;
 
   /// How much wider it is for each 1.0 its lettering grows: the widest
   /// date's own width ("30" at 34), so a bigger date keeps the room it
@@ -205,9 +208,9 @@ class DatePennant extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: AppFonts.stencil,
                     fontWeight: FontWeight.w900,
-                    fontSize: 12.5,
-                    height: 14 / 12.5,
-                    letterSpacing: 12.5 * 0.09,
+                    fontSize: 17,
+                    height: 18 / 17,
+                    letterSpacing: 17 * 0.04,
                     color: c.inkOn(
                       GumdropAccent(face: color, lip: c.ink, text: color),
                     ),
@@ -239,7 +242,8 @@ class DatePennant extends StatelessWidget {
 
 /// The pennant: an ink shape with the color 4 px inside its point, the
 /// halftone over the color, and a glossy candy face (#98): a soft white
-/// oval, 10 by 26, near its top left.
+/// oval, 7 by 24, near its left edge, clear of the weekday (#209: 10 by
+/// 26 lay over the W of "WED").
 class _PennantPainter extends CustomPainter {
   new({required this.color, required this.ink, this.stripes = false});
 
@@ -275,7 +279,7 @@ class _PennantPainter extends CustomPainter {
     if (stripes) CandyStripesPainter.paintStripes(canvas, size);
     canvas
       ..drawOval(
-        Rect.fromCenter(center: const Offset(13, 26), width: 10, height: 26),
+        Rect.fromCenter(center: const Offset(8.5, 25), width: 7, height: 24),
         Paint()..color = const Color(0x8CFFFFFF),
       )
       ..restore();
@@ -288,8 +292,12 @@ class _PennantPainter extends CustomPainter {
 
 /// My answer stamped on a schedule panel (#85): "GOING!" with a check on
 /// green, "MAYBE" on orange, or "CAN'T GO" on salmon, in ink stencil in a
-/// 2.5 px ink outline, turned -5°. A candy drop (#98): corners of 10, on a
-/// lip of its own darker shade 5 px deep, with a shine at its top left.
+/// 2 px ink outline. A candy drop (#98): corners of 10, on a lip of its
+/// own darker shade 5 px deep, with a shine at its top left.
+///
+/// Only a card with no answer buttons has it (Fresh Coat, #209): one whose
+/// answers have closed, where nothing else says mine. Under the buttons the
+/// picked one says it, larger, and the stamp said it twice.
 ///
 /// Its lettering and check grow with the person's text size, and the
 /// stamp around them (#132, [StickerScale]).
@@ -326,9 +334,8 @@ class AnswerStamp extends StatelessWidget {
 
   /// How far down a panel it reaches with its lettering at [scale], set
   /// 8 px from the panel's top: its line of lettering and what's around
-  /// it, its lip, and its low end (it's turned), with 3 px to spare: 47
-  /// px at the usual size, just past a card's second line.
-  static double reachAt(double scale) => 29 + 18.4 * scale;
+  /// it, and its lip, with 3 px to spare: 43 px at the usual size.
+  static double reachAt(double scale) => 25 + 18.4 * scale;
 
   @override
   Widget build(BuildContext context) {
@@ -376,21 +383,18 @@ class AnswerStamp extends StatelessWidget {
         ],
       ),
     );
-    return Transform.rotate(
-      angle: -5 * 3.141592653589793 / 180,
-      child: twinkle && status == RsvpStatus.going
-          ? Twinkled(
-              spots: const [TwinkleSpot(size: 17, right: -8, top: -7)],
-              child: stamp,
-            )
-          : stamp,
-    );
+    return twinkle && status == RsvpStatus.going
+        ? Twinkled(
+            spots: const [TwinkleSpot(size: 17, right: -8, top: -7)],
+            child: stamp,
+          )
+        : stamp;
   }
 }
 
 /// A month's label in the schedule (#85): its name in mustard bubbly
 /// letters (Team Shirt, #104), as it's written, on an ink block with
-/// corners of 8 (#98), a mustard star before it, turned -1.2°.
+/// corners of 9 (#98), a mustard star before it.
 class MonthLabel extends StatelessWidget {
   const new({required this.month, super.key});
 
@@ -406,41 +410,38 @@ class MonthLabel extends StatelessWidget {
       header: true,
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Transform.rotate(
-          angle: -1.2 * 3.141592653589793 / 180,
-          child: Container(
-            decoration: BoxDecoration(
-              color: c.ink,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.fromLTRB(9, 1, 11, 1),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CustomPaint(
-                  painter: _StarPainter(mustard),
-                  size: const Size(12, 12),
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    DateFormat.MMMM(l10n.localeName).format(month),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // The month in the bubbly letters (Team Shirt, #104).
-                    style: TextStyle(
-                      fontFamily: AppFonts.bubbly,
-                      fontFamilyFallback: AppFonts.bubblyFallback,
-                      fontWeight: AppFonts.displayWeight,
-                      fontSize: 16,
-                      height: 22 / 16,
-                      letterSpacing: 16 * 0.03,
-                      color: mustard,
-                    ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.ink,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          padding: const EdgeInsets.fromLTRB(11, 3, 13, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CustomPaint(
+                painter: _StarPainter(mustard),
+                size: const Size(15, 15),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  DateFormat.MMMM(l10n.localeName).format(month),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  // The month in the bubbly letters (Team Shirt, #104).
+                  style: TextStyle(
+                    fontFamily: AppFonts.bubbly,
+                    fontFamilyFallback: AppFonts.bubblyFallback,
+                    fontWeight: AppFonts.displayWeight,
+                    fontSize: 20,
+                    height: 26 / 20,
+                    letterSpacing: 20 * 0.03,
+                    color: mustard,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -483,9 +484,9 @@ class _StarPainter extends CustomPainter {
 
 /// The RSVP choice: Going, Maybe, and Can't go in equal parts, built on
 /// [SegmentedButton] so it keeps its selection semantics and keyboard
-/// behavior: candy push buttons (#85, #98), 50 tall on an 8 px lip on the
+/// behavior: candy push buttons (#85, #98), 56 tall on an 8 px lip on the
 /// event's page, and on the schedule and chat cards ([compact], SPEC §7.3)
-/// 36 tall in a 48 px tap height, the picked one in its answer's color sunk
+/// 40 tall in a 52 px tap height, the picked one in its answer's color sunk
 /// onto its lip. On the cards an answer nobody picked is a flat outlined
 /// pill (#133), so a list of events shows one candy per person, not a shine
 /// on every button.
@@ -517,11 +518,14 @@ class RsvpChoice extends StatelessWidget {
 
   static const double _gap = 10;
 
+  /// The room between a card's three.
+  static const double cardGap = 8;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final height = compact ? 48.0 : 58.0;
-    final gap = compact ? 9.0 : _gap;
+    final height = compact ? 52.0 : 64.0;
+    final gap = compact ? cardGap : _gap;
     final enabled = onChanged != null;
     if (!enabled) {
       return _LockedAnswer(status: current, height: height, compact: compact);
@@ -613,10 +617,12 @@ class _LockedAnswer extends StatelessWidget {
     if (answer == null) {
       final muted = c.onCard ? c.textMuted : c.textMutedOnPage;
       tag = Container(
-        constraints: const BoxConstraints(minHeight: 36),
+        constraints: BoxConstraints(minHeight: compact ? 38 : 42),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: ShapeDecoration(
-          shape: StadiumBorder(side: BorderSide(color: c.outline, width: 1.5)),
+          shape: StadiumBorder(
+            side: BorderSide(color: c.outline, width: InkLine.width),
+          ),
         ),
         child: Center(
           widthFactor: 1,
@@ -625,11 +631,7 @@ class _LockedAnswer extends StatelessWidget {
             maxLines: 1,
             // Lettered as the answer buttons it stands in for (#104).
             style: GumdropStyle.of(context).label(
-              TextStyle(
-                fontSize: compact ? 13.5 : 15,
-                height: 1.2,
-                color: muted,
-              ),
+              TextStyle(fontSize: compact ? 16 : 18, height: 1.2, color: muted),
             ),
           ),
         ),
@@ -644,11 +646,11 @@ class _LockedAnswer extends StatelessWidget {
         RsvpStatus.notGoing => (AppIcons.notGoing, compact ? 14.0 : 16.0),
       };
       tag = Container(
-        constraints: const BoxConstraints(minHeight: 36),
+        constraints: BoxConstraints(minHeight: compact ? 38 : 42),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: accent.face,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(21),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -662,7 +664,7 @@ class _LockedAnswer extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: GumdropStyle.of(context).label(
                   TextStyle(
-                    fontSize: compact ? 13.5 : 15,
+                    fontSize: compact ? 16 : 18,
                     height: 1.2,
                     color: ink,
                   ),
@@ -690,9 +692,9 @@ class _LockedAnswer extends StatelessWidget {
 /// in an ink outline; picked, its answer's color (green, orange, or Can't
 /// go's salmon) on its own lip with the answer's icon, sunk onto its lip.
 /// The label is in the plain face's Black (#104), ink on a picked one. On
-/// the event's page ([page]) 50 tall, corners of 20, a 3 px outline on an
-/// 8 px lip, sinking 4; on the cards 36 tall, corners of 14, 2.5 on 6,
-/// sinking 3, in a 48 px tap height. Picked, the lip under it is 4 deep.
+/// the event's page ([page]) 56 tall, corners of 18, on an 8 px lip,
+/// sinking 4; on the cards a pill 40 tall on a 6 px lip, sinking 3, in a 52
+/// px tap height (#209). Picked, the lip under it is 4 deep.
 ///
 /// On the cards, an unpicked one is flat (#133, owner's go 2026-11-30: "do
 /// #133"): a pill in the page's outline color, no fill, lip, raise, or
@@ -724,16 +726,12 @@ class _RsvpPush extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
     final accent = statusAccent(context, status);
-    final face = page ? 50.0 : 36.0;
-    final border = page ? 3.0 : 2.5;
+    final face = page ? 56.0 : 40.0;
     final depth = page ? 8.0 : 6.0;
     final sink = page ? 4.0 : 3.0;
-    // Pills on Sugar Rush (#98).
-    final corners = GumdropStyle.of(context).pills
-        ? face / 2
-        : page
-        ? 20.0
-        : 14.0;
+    // The cards' are pills, as the ones not picked are (Fresh Coat, #209);
+    // the page's too on Sugar Rush (#98).
+    final corners = !page || GumdropStyle.of(context).pills ? face / 2 : 18.0;
     final radius = BorderRadius.circular(corners);
     final fill = selected ? accent.face : c.surface;
     // On the panel color, so in the panel's lettering, on a card or on the
@@ -750,7 +748,7 @@ class _RsvpPush extends StatelessWidget {
       RsvpStatus.notGoing => AppIcons.notGoing,
     };
     final labelStyle = GumdropStyle.of(context)
-        .label(TextStyle(fontSize: page ? 18 : 13.5, height: 1, color: text));
+        .label(TextStyle(fontSize: page ? 19 : 16, height: 1, color: text));
     if (!page && !selected) {
       return SizedBox(
         width: double.infinity,
@@ -766,7 +764,7 @@ class _RsvpPush extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: ShapeDecoration(
                   shape: StadiumBorder(
-                    side: BorderSide(color: c.outline, width: 1.5),
+                    side: BorderSide(color: c.outline, width: InkLine.width),
                   ),
                 ),
                 child: Center(
@@ -787,14 +785,13 @@ class _RsvpPush extends StatelessWidget {
         color: fill,
         lip: selected ? accent.lip : c.raisedLip,
         radius: corners,
-        outline: border,
         depth: selected ? 4 : depth,
         shine: page
             ? const Rect.fromLTWH(12, 5, 20, 5)
             : const Rect.fromLTWH(9, 3, 12, 3.5),
         shineColor: Candy.streakOn(fill),
         height: face,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: EdgeInsets.symmetric(horizontal: page ? 6 : 4),
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -802,8 +799,8 @@ class _RsvpPush extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (selected) ...[
-                  Icon(glyph, size: page ? 20 : 16, weight: 700, color: text),
-                  const SizedBox(width: 4),
+                  Icon(glyph, size: page ? 21 : 17, weight: 700, color: text),
+                  const SizedBox(width: 3),
                 ],
                 Text(
                   label,

@@ -263,8 +263,8 @@ class _TeamRow extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
-                                    fontSize: 14,
-                                    height: 19 / 14,
+                                    fontSize: 16,
+                                    height: 22 / 16,
                                     fontWeight: AppFonts.reading,
                                     color: quiet,
                                   ),

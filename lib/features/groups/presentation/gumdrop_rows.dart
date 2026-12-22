@@ -258,7 +258,7 @@ class PageList extends StatelessWidget {
 
 /// A page's big title (SPEC §7.3; Boot Camp Mix, #85): white bubbly
 /// letters (Team Shirt, #104) in a thick ink outline on a hard shadow
-/// (`OutlinedText`), 45 stepping down to fit, turned -2°, 20 px from the
+/// (`OutlinedText`), 45 stepping down to fit, 20 px from the
 /// left, on up to two lines ("Notifications for this team"), as it scrolls
 /// away rather than holding the top. The route's heading for screen
 /// readers.
@@ -323,20 +323,17 @@ class PageTitle extends StatelessWidget {
           // split in two.
           final lines = size >= 0 || wordsFit(styleAt(sizes.last)) ? 2 : 1;
           final at = size < 0 ? sizes.last : size;
-          return Transform.rotate(
-            angle: -2 * math.pi / 180,
-            alignment: const Alignment(-1, 0.4),
-            child: OutlinedText(
-              title,
-              header: true,
-              namesRoute: true,
-              maxLines: lines,
-              overflow: TextOverflow.ellipsis,
-              // The outline and shadow grow with the size.
-              stroke: at * 0.11,
-              shadow: at >= 36 ? 4 : 3,
-              style: styleAt(at),
-            ),
+          // Straight, on a thinner line than Boot Camp Mix's (Fresh Coat,
+          // #209; it was turned 2 degrees).
+          return OutlinedText(
+            title,
+            header: true,
+            namesRoute: true,
+            maxLines: lines,
+            overflow: TextOverflow.ellipsis,
+            // The outline grows with the size.
+            stroke: at * 0.095,
+            style: styleAt(at),
           );
         },
       ),
@@ -489,7 +486,7 @@ String? backLabelFrom(BuildContext context, String usual) {
 }
 
 /// The top bar of Teams and Profile (SPEC §7.3): 52 px, the [title] in
-/// the bubbly letters at 31, outlined, 20 px from the left, and [actions]
+/// the bubbly letters at 34, outlined, 20 px from the left, and [actions]
 /// (48 px icon buttons) on the right.
 class TopLevelBar extends StatelessWidget {
   const new({
@@ -546,9 +543,9 @@ class TopLevelBar extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.headlineMedium!
                                   .copyWith(
-                                    fontSize: 31,
-                                    height: 37 / 31,
-                                    letterSpacing: AppFonts.bubblySpacing(31),
+                                    fontSize: 34,
+                                    height: 40 / 34,
+                                    letterSpacing: AppFonts.bubblySpacing(34),
                                   ),
                             ),
                           ),
@@ -604,8 +601,8 @@ class _TitleTwinkles extends StatelessWidget {
 }
 
 /// A list of rows in one ink panel (Boot Camp Mix, #85, SPEC §7.3): the
-/// panel color in a 3 px ink outline on a hard 4/4 shadow, corners of 15
-/// (#98), the rows split by 3 px ink lines, each set in 8 from the left and
+/// panel color in a 2 px ink outline on a hard 3/3 shadow, corners of 15
+/// (#98), the rows split by 2 px ink lines, each set in 8 from the left and
 /// 9 from the right.
 class PageRows extends StatelessWidget {
   const new({required this.children, super.key});
@@ -616,7 +613,7 @@ class PageRows extends StatelessWidget {
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
     final c = GumdropColors.of(context);
-    final line = Container(height: 3, color: c.ink);
+    final line = Container(height: InkLine.width, color: c.ink);
     final style = GumdropStyle.of(context);
     final corners = BorderRadius.circular(style.panelRadius);
     return DecoratedBox(
@@ -627,14 +624,14 @@ class PageRows extends StatelessWidget {
       child: Material(
         color: c.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: c.ink, width: 3),
+          side: BorderSide(color: c.ink, width: InkLine.width),
           borderRadius: corners,
         ),
         clipBehavior: Clip.antiAlias,
         child: GumdropSurface(
-          // Inside the 3 px outline, which the shape draws over its edge.
+          // Inside the outline, which the shape draws over its edge.
           child: Padding(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(InkLine.width),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -678,8 +675,8 @@ class PageListRow extends StatelessWidget {
 
 /// A row in a panel of rows (SPEC §7.3; Boot Camp Mix, #85): at least 52
 /// tall, its [icon] in ink on a 36 px mustard ball in an ink outline on a
-/// 4 px lip (#98) (or [leading]), the title in bold 16.5/21, the
-/// subtitle 14/17 muted, and a 20 px chevron when it opens
+/// 4 px lip (#98) (or [leading]), the title in bold 18/23, the
+/// subtitle 16/20 muted, and a 20 px chevron when it opens
 /// something. [destructive] puts the badge in the red and the title in the
 /// accent text.
 /// Screen readers hear the row as one item, or as [semanticsLabel] when
@@ -698,7 +695,7 @@ class PageRow extends StatelessWidget {
     this.trailingActions = false,
     this.chevron = true,
     this.destructive = false,
-    this.subtitleMaxLines = 1,
+    this.subtitleMaxLines = 2,
     this.subtitleSpan,
     this.bold = false,
     this.titleColor,
@@ -716,7 +713,8 @@ class PageRow extends StatelessWidget {
   final bool bold;
   final Color? titleColor;
 
-  /// Null lets the subtitle wrap (an address).
+  /// Two lines unless told, so the bigger letters (#209) don't cut short
+  /// what fit on one; null lets the subtitle wrap (an address).
   final int? subtitleMaxLines;
   final IconData? icon;
   final Widget? leading;
@@ -813,8 +811,8 @@ class PageRow extends StatelessWidget {
                           Text(
                             title,
                             style: text.bodyLarge?.copyWith(
-                              fontSize: 16.5,
-                              height: 21 / 16.5,
+                              fontSize: 18,
+                              height: 23 / 18,
                               // A row's title is a bold span in the plain
                               // face, whether unread or not (#104: Lato has
                               // no weight between Bold and Black).
@@ -830,8 +828,8 @@ class PageRow extends StatelessWidget {
                                   ? null
                                   : TextOverflow.ellipsis,
                               style: text.bodyMedium?.copyWith(
-                                fontSize: 14,
-                                height: 17 / 14,
+                                fontSize: 16,
+                                height: 20 / 16,
                                 color: c.textMutedOnPage,
                               ),
                             ),
@@ -883,7 +881,7 @@ class _Spoken extends StatelessWidget {
         );
 }
 
-/// A section heading on the page (SPEC §7.3): the bubbly letters at 18/25
+/// A section heading on the page (SPEC §7.3): the bubbly letters at 20/27
 /// (Team Shirt, #104), as it's written, in the text color ("Just for
 /// you").
 class SectionLabel extends StatelessWidget {
@@ -899,9 +897,9 @@ class SectionLabel extends StatelessWidget {
     child: Text(
       text,
       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-        fontSize: 18,
-        height: 25 / 18,
-        letterSpacing: AppFonts.bubblySpacing(18),
+        fontSize: 20,
+        height: 27 / 20,
+        letterSpacing: AppFonts.bubblySpacing(20),
         color: GumdropColors.of(context).textOnPage,
         shadows: const [],
       ),
@@ -910,7 +908,7 @@ class SectionLabel extends StatelessWidget {
 }
 
 /// A true card (SPEC §7.3): the team card, a player card, drawn as a Boot
-/// Camp Mix panel (#85): the panel color, a 3 px ink outline on a hard 4/4
+/// Camp Mix panel (#85): the panel color, a 2 px ink outline on a hard 3/3
 /// shadow, corners of 15 (#98), and its [child] in the card context. A
 /// [Material], so list tiles, switches, and ink inside draw on it.
 class SettingsPanel extends StatelessWidget {
@@ -932,7 +930,7 @@ class SettingsPanel extends StatelessWidget {
     final c = GumdropColors.of(context);
     final style = GumdropStyle.of(context);
     final corners = BorderRadius.circular(radius ?? style.panelRadius);
-    final rim = BorderSide(color: c.ink, width: 3);
+    final rim = BorderSide(color: c.ink, width: InkLine.width);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: corners,
@@ -994,7 +992,7 @@ class SettingsRow extends StatelessWidget {
     this.accent,
     this.titleColor,
     this.chevron = true,
-    this.subtitleLines = 1,
+    this.subtitleLines = 2,
     super.key,
   });
 
@@ -1038,17 +1036,17 @@ class SettingsRow extends StatelessWidget {
 }
 
 /// A permission row's text style (design §3.8, §3.11): the plain face's
-/// Bold at 15, in the card's text color (a switch row sits on a card).
+/// Bold at 16, in the card's text color (a switch row sits on a card).
 TextStyle? switchRowTitle(BuildContext context) =>
     Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: AppFonts.bold,
       // The panel's lettering: switch rows sit in a panel of rows (#85),
       // whose lettering is Candy Pop's navy on white (#86).
       color: GumdropColors.of(context).card.textPrimary,
     );
 
-/// A heading inside a card (SPEC §7.3): the bubbly letters at 18 in the
+/// A heading inside a card (SPEC §7.3): the bubbly letters at 22 in the
 /// text color, with no drop.
 class CardHeading extends StatelessWidget {
   const new(this.text, {super.key});
@@ -1064,7 +1062,7 @@ class CardHeading extends StatelessWidget {
       child: Text(
         text,
         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontSize: 18,
+          fontSize: 22,
           height: 1.1,
           color: c.headingTextOnCard,
           shadows: const [],
@@ -1074,7 +1072,7 @@ class CardHeading extends StatelessWidget {
   }
 }
 
-/// A section heading on the page (SPEC §7.3): the bubbly letters at 23/28
+/// A section heading on the page (SPEC §7.3): the bubbly letters at 25/30
 /// with the scheme's drop.
 class PageHeading extends StatelessWidget {
   const new(this.text, {super.key});
@@ -1088,13 +1086,13 @@ class PageHeading extends StatelessWidget {
     child: Text(
       text,
       style: Theme.of(context).textTheme.titleLarge
-          ?.copyWith(fontSize: 23, height: 28 / 23),
+          ?.copyWith(fontSize: 25, height: 30 / 25),
     ),
   );
 }
 
 /// A field with its caps label above it (design §3.13): the plain face's
-/// Black at 12 (#132; 11 before) on a 16 px line, spaced out, muted, 4 px
+/// Black at 14 (#209; 12 before) on an 18 px line, spaced out, muted, 4 px
 /// over the field. The label also names the field for screen readers.
 class LabeledField extends StatelessWidget {
   const new({required this.label, required this.child, super.key});
@@ -1117,7 +1115,7 @@ class LabeledField extends StatelessWidget {
             style: GumdropStyle.caps(
               TextStyle(
                 fontSize: TypeScale.label,
-                height: 16 / TypeScale.label,
+                height: 18 / TypeScale.label,
                 color: c.onCard ? c.textMuted : c.textMutedOnPage,
               ),
             ),
@@ -1131,7 +1129,7 @@ class LabeledField extends StatelessWidget {
 }
 
 /// The settings field look (design §3.13): 44 tall, 14 px corners, the
-/// plain face's Regular at 17. The fill and outline come from the theme.
+/// plain face's Regular at 18. The fill and outline come from the theme.
 InputDecoration gumdropField({String? hint, Widget? suffixIcon}) =>
     InputDecoration(
       hintText: hint,
@@ -1143,7 +1141,7 @@ InputDecoration gumdropField({String? hint, Widget? suffixIcon}) =>
 
 /// The settings field text: the plain face's Regular, as reading text is.
 TextStyle? gumdropFieldText(BuildContext context) =>
-    Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.2);
+    Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 18, height: 1.2);
 
 /// The team color picker (design §3.18): 34 px swatches in full rows, five
 /// across for the fifteen colors and four across with [allowNone]'s "No

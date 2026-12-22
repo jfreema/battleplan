@@ -656,7 +656,6 @@ class _WebsiteRow extends ConsumerWidget {
       icon: AppIcons.link,
       title: l10n.eventWebsite,
       subtitle: shown,
-      subtitleMaxLines: 2,
       semanticsLabel: l10n.eventWebsiteOpens(shown),
       // It leaves the app: the arrow out of the box, not the chevron.
       trailing: Icon(
@@ -672,9 +671,10 @@ class _WebsiteRow extends ConsumerWidget {
 /// The top of the event (SPEC §7.3; Boot Camp Mix, #85): the kind on a
 /// mustard tag ("GAME · HOME") with how soon on a starburst at the right,
 /// the opponent's initial on a round red badge beside the title in white
-/// bubbly letters in a thick ink outline, turned a little (or the title
-/// alone), and when, in an ink-outlined box, bubbly too (Team Shirt, #104;
-/// the tag and the starburst keep the stencil). A long word steps the size
+/// bubbly letters in an ink outline (or the title alone), and when, under
+/// it, bubbly too (Team Shirt, #104; the tag and the starburst keep the
+/// stencil; since Fresh Coat, #209, the title sits straight and the date
+/// line has no box). A long word steps the size
 /// down, so no word ever breaks in two (#74), and so does a longer title,
 /// to stay on a line or two and leave the screen to what's under it
 /// (#184).
@@ -684,10 +684,9 @@ class _Hero extends StatelessWidget {
   final Event event;
   final String zone;
 
-  /// The title's sizes, largest first (#74: no word broken in two). The
-  /// largest is nine tenths of the stencil's, as the bubbly letters are
-  /// wider (#104); 26 came with #184.
-  static const titleSizes = [46.0, 40.0, 34.0, 29.0, 26.0, 24.0];
+  /// The title's sizes, largest first (#74: no word broken in two); 26
+  /// came with #184, and 54, for the shortest, with Fresh Coat (#209).
+  static const titleSizes = [54.0, 46.0, 40.0, 34.0, 29.0, 26.0, 24.0];
 
   /// The lines the title may take at [size] (#184, the owner 2026-12-11,
   /// of "Scrimmage vs. CHEF middle school" at 46 on four lines of his
@@ -700,23 +699,12 @@ class _Hero extends StatelessWidget {
   /// one too long for two lines at the smallest size takes more.
   static int titleLines(double size) => size >= 34 ? 1 : 2;
 
-  /// How far the title is turned, 2 degrees up to the right.
-  static const double _titleTurn = 2 * math.pi / 180;
+  /// The countdown's starburst: how wide and tall at the usual text size.
+  /// It sits straight, as the title under it does (Fresh Coat, #209).
+  static const double _burstWidth = 112;
+  static const double _burstHeight = 49;
 
-  /// The room kept between the title's capitals and the row of the
-  /// countdown's starburst over them, whose spikes and lip hang a little
-  /// under it.
-  static const double _burstClear = 3;
-
-  /// The countdown's starburst: how wide and tall at the usual text size,
-  /// and how far it's turned, in degrees (its right end the lower one).
-  static const double _burstWidth = 104;
-  static const double _burstHeight = 47;
-  static const double _burstTurn = 7;
-
-  /// The tag's lettering, and the least room between the tag and the
-  /// countdown.
-  static const double _tagSize = 13.5;
+  /// The least room between the tag and the countdown.
   static const double _tagGap = 8;
 
   /// How far in from the header's edge the tag starts.
@@ -736,15 +724,11 @@ class _Hero extends StatelessWidget {
     spare:
         width -
         _tagInset -
-        CampTag.widthOf(context, eyebrow, size: _tagSize) -
+        CampTag.widthOf(context, eyebrow) -
         _tagGap -
         _burstWidth,
     grows: _burstWidth,
   );
-
-  /// The least room the tag takes at the left of the countdown's row
-  /// (three letters and its padding), so where the countdown can't be.
-  static const double _tagAtLeast = 40;
 
   /// The opponent's crest, a ball this wide, and the room between it and
   /// the title.
@@ -801,7 +785,6 @@ class _Hero extends StatelessWidget {
               color: c.tangerine.face,
               lip: c.tangerine.lip,
               radius: _crestSize / 2,
-              outline: 3,
               depth: 5,
               shine: const Rect.fromLTWH(8, 7, 13, 7),
               shineColor: Candy.ballShineOn(c.tangerine.face),
@@ -833,9 +816,8 @@ class _Hero extends StatelessWidget {
           decorationColor: c.ink,
           decorationThickness: 2,
         );
-        // Room for the outline and the turn: the title is sized for this
-        // width and wraps at it, so it's drawn on the lines it was sized
-        // by (#184).
+        // Room for the outline: the title is sized for this width and wraps
+        // at it, so it's drawn on the lines it was sized by (#184).
         const edge = 8.0;
         final width =
             box.maxWidth - (crest == null ? 0 : _crestSize + _crestGap) - edge;
@@ -851,67 +833,20 @@ class _Hero extends StatelessWidget {
           whole: (size) => TextSpan(text: shown, style: titleAt(size)),
           maxLines: titleLines,
         );
-        // The turn lifts the end of the first line, and a longer title's
-        // first line, smaller now, often runs on under the countdown
-        // (#184). So under one the title, with its crest, starts lower by
-        // as much of that lift as would bring its capitals, in their
-        // outline, within [_burstClear] of the countdown's row.
-        var drop = 0.0;
-        if (countdown) {
-          final scaler = MediaQuery.textScalerOf(context);
-          // The countdown as big as it's drawn (#132): a bigger one is
-          // wider, and its low end and its lip hang further under its
-          // row (about 14 px for each 1.0 it grows).
-          final grown = _burstScale(context, box.maxWidth, eyebrow);
-          final burstWidth = _burstWidth * grown;
-          final burstClear = _burstClear + 14 * (grown - 1);
-          final painter = TextPainter(
-            text: TextSpan(text: shown, style: titleAt(size)),
-            textDirection: Directionality.of(context),
-            textScaler: scaler,
-          )..layout(maxWidth: width);
-          final first = painter.computeLineMetrics().firstOrNull;
-          final height = painter.height;
-          painter.dispose();
-          if (first != null) {
-            final lift = first.width * math.sin(_titleTurn);
-            // From the line's top down to its capitals' top.
-            final inset =
-                first.ascent - AppFonts.bubblyCapHeight * scaler.scale(size);
-            // A title shorter than its crest sits lower already, centered
-            // beside it.
-            final beside = crest == null
-                ? 0.0
-                : math.max(0, (_crestSize - height) / 2);
-            // The countdown is right of its row's middle and of the tag,
-            // and higher toward its left, as it's turned: a first line
-            // that ends short of its middle has that much more room, so a
-            // short title stays where it was.
-            final end = box.maxWidth - width - edge + first.width;
-            final middle =
-                (box.maxWidth - burstWidth) / 2 + _tagAtLeast + burstWidth / 2;
-            final spare =
-                math.max(0, middle - end) *
-                math.tan(_burstTurn * math.pi / 180);
-            drop = math.max(
-              0,
-              lift - inset + size * 0.06 + burstClear - beside - spare,
-            );
-          }
-        }
+        // Under a countdown grown with the text size (#132), whose low
+        // points and lip hang further below its row, the title starts lower.
+        final drop = countdown
+            ? 14 * (_burstScale(context, box.maxWidth, eyebrow) - 1)
+            : 0.0;
         final lettering = Padding(
           padding: const EdgeInsets.only(right: edge),
-          child: Transform.rotate(
-            angle: -_titleTurn,
-            alignment: const Alignment(-1, 0.4),
-            child: OutlinedText(
-              shown,
-              semanticsLabel: event.title,
-              header: true,
-              stroke: size * 0.12,
-              shadow: size >= 34 ? 4 : 3,
-              style: titleAt(size),
-            ),
+          child: OutlinedText(
+            shown,
+            semanticsLabel: event.title,
+            header: true,
+            // Fresh Coat's thinner line (#209), in proportion.
+            stroke: size * 0.1,
+            style: titleAt(size),
           ),
         );
         return Padding(
@@ -945,8 +880,7 @@ class _Hero extends StatelessWidget {
           final free = header.maxWidth - _burstWidth * grown;
           // A pixel over, so a measure rounded down doesn't fade its last
           // letter.
-          final needs =
-              _tagInset + CampTag.widthOf(context, eyebrow, size: _tagSize) + 1;
+          final needs = _tagInset + CampTag.widthOf(context, eyebrow) + 1;
           if (needs > free / 2 && free > _tagGap) {
             final share = math.min(needs, free - _tagGap);
             tagShare = (share * 100).ceil();
@@ -964,7 +898,7 @@ class _Hero extends StatelessWidget {
                     flex: tagShare,
                     child: Padding(
                       padding: const EdgeInsets.only(left: _tagInset, top: 4),
-                      child: CampTag(eyebrow, size: _tagSize),
+                      child: CampTag(eyebrow),
                     ),
                   ),
                   Spacer(flex: spaceShare),
@@ -988,16 +922,15 @@ class _Hero extends StatelessWidget {
                       child: Starburst(
                         width: _burstWidth * grown,
                         height: _burstHeight * grown,
-                        turn: _burstTurn,
                         child: Text(
                           '${soon.toUpperCase()}!',
                           semanticsLabel: soon,
                           maxLines: 1,
                           textScaler: TextScaler.linear(grown),
                           style: stencil.copyWith(
-                            fontSize: 14.5,
+                            fontSize: 16,
                             height: 1,
-                            letterSpacing: 14.5 * 0.05,
+                            letterSpacing: 16 * 0.05,
                           ),
                         ),
                       ),
@@ -1008,39 +941,21 @@ class _Hero extends StatelessWidget {
             const SizedBox(height: 2),
             title,
             const SizedBox(height: 7),
-            // When, in an ink-outlined box with corners of 11 (#98) on a hard
-            // shadow, turned a little.
-            Transform.rotate(
-              angle: -1.2 * 3.141592653589793 / 180,
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 3, 11, 4),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: c.ink, width: 3),
-                  // Sugar Rush's sits on a 5 px lip (#98).
-                  boxShadow: GumdropStyle.of(context).panelShadows(
-                    shadow: c.pageShadow,
-                    ink: c.ink,
-                    lip: 3,
-                    depth: 5,
-                  ),
-                ),
-                child: Text(
-                  [
-                    if (!event.allDay)
-                      dayLabel(l10n, ZonedTime.wallClock(zone, event.startAt)),
-                    timeRange(l10n, event, zone, withDay: event.allDay),
-                  ].join(' · '),
-                  // A date, in the bubbly letters (#104).
-                  style: bubbly.copyWith(
-                    fontSize: 16,
-                    height: 24 / 16,
-                    letterSpacing: AppFonts.bubblySpacing(16),
-                    color: c.card.textPrimary,
-                  ),
-                ),
+            // When, as a plain line in the bubbly letters (#104). It was in a
+            // box of its own, turned a little, until Fresh Coat (#209): the
+            // line is bigger without it, and nothing stands between the
+            // title and the date.
+            Text(
+              [
+                if (!event.allDay)
+                  dayLabel(l10n, ZonedTime.wallClock(zone, event.startAt)),
+                timeRange(l10n, event, zone, withDay: event.allDay),
+              ].join(' · '),
+              style: bubbly.copyWith(
+                fontSize: 21,
+                height: 26 / 21,
+                letterSpacing: AppFonts.bubblySpacing(21),
+                color: c.textOnPage,
               ),
             ),
             // Why it's off, as the person canceling it said (#171).
@@ -1105,7 +1020,7 @@ class _EndedBadge extends StatelessWidget {
         AppLocalizations.of(context).eventEnded,
         // A badge: the plain face's Black at 12 (Team Shirt, #104).
         style: GumdropStyle.of(context)
-            .label(TextStyle(fontSize: 12, height: 1, color: c.textOnPage)),
+            .label(TextStyle(fontSize: 14, height: 1, color: c.textOnPage)),
       ),
     );
   }
@@ -1252,8 +1167,8 @@ class _RsvpSection extends ConsumerWidget {
         ref.watch(eventRsvpNotesProvider(group.id, event.id)).value ??
         const <String, RsvpNote>{};
     final countLine = theme.textTheme.bodyMedium?.copyWith(
-      fontSize: 14,
-      height: 19 / 14,
+      fontSize: 16,
+      height: 22 / 16,
       color: c.textMutedOnPage,
     );
     final asking = !event.isCanceled && mine.isNotEmpty;
@@ -1275,8 +1190,8 @@ class _RsvpSection extends ConsumerWidget {
         child: Text(
           text,
           style: theme.textTheme.titleLarge?.copyWith(
-            fontSize: 23,
-            height: 28 / 23,
+            fontSize: 27,
+            height: 32 / 27,
           ),
         ),
       ),
@@ -1427,8 +1342,8 @@ class _RsvpSection extends ConsumerWidget {
                           ? l10n.eventWhoSaidGoing
                           : l10n.eventWhosGoing,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: 23,
-                        height: 28 / 23,
+                        fontSize: 27,
+                        height: 32 / 27,
                       ),
                     ),
                   ),
@@ -1671,7 +1586,7 @@ class RsvpButtons extends ConsumerWidget {
         if (note.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Space.xs),
-            child: RsvpNoteLine(note: note, size: 15),
+            child: RsvpNoteLine(note: note, size: 16),
           ),
         // Add a note once there's an answer, and edit one that's there,
         // answered or not (#198: it stays when the answer is cleared).
@@ -1728,7 +1643,7 @@ class RsvpButtons extends ConsumerWidget {
 /// then its words in [size], two lines at most. Screen readers hear "Note:
 /// Have to leave early".
 class RsvpNoteLine extends StatelessWidget {
-  const new({required this.note, this.size = 15, super.key});
+  const new({required this.note, this.size = 16, super.key});
 
   final String note;
   final double size;
@@ -1938,9 +1853,10 @@ class _Count extends StatelessWidget {
   /// Whether a twinkle marks it when it's more than none: Going's (#98).
   final bool twinkle;
 
-  /// The label's size: 12.5 (#132; 11 before). Spaced capitals are the
-  /// hardest small text to read, and these say who's coming.
-  static const double labelSize = 12.5;
+  /// The label's size: 16, as it's written (Fresh Coat, #209). It was in
+  /// spaced capitals at 12.5 (#132), the hardest small text to read, and
+  /// these say who's coming.
+  static const double labelSize = 16;
 
   /// The least room between one count and the next.
   static const double gap = 10;
@@ -1951,12 +1867,15 @@ class _Count extends StatelessWidget {
     height: 1,
     letterSpacing: 0,
   );
-  static const double _stroke = 5;
+  static const double _stroke = 4;
 
-  /// The label's lettering: the plain face's capitals (#104), on the 16
-  /// px line it had at 11.
-  static TextStyle _label(Color? color) => GumdropStyle.caps(
-    TextStyle(fontSize: labelSize, height: 16 / labelSize, color: color),
+  /// The label's lettering: the plain face's Regular.
+  static TextStyle _label(Color? color) => TextStyle(
+    fontFamily: AppFonts.body,
+    fontWeight: AppFonts.reading,
+    fontSize: labelSize,
+    height: 20 / labelSize,
+    color: color,
   );
 
   /// How wide it is with its label on one line, at the text size at
@@ -1975,7 +1894,7 @@ class _Count extends StatelessWidget {
     }
 
     return math.max(
-      across(label.toUpperCase(), _label(null)),
+      across(label, _label(null)),
       across('$count', _number.copyWith(fontFamily: AppFonts.display)) +
           _stroke,
     );
@@ -2003,11 +1922,7 @@ class _Count extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            label.toUpperCase(),
-            semanticsLabel: label,
-            style: _label(c.textOnPage),
-          ),
+          Text(label, style: _label(c.textOnPage)),
         ],
       ),
     );
@@ -2086,7 +2001,7 @@ class _AttendeeGroups extends StatelessWidget {
                 },
               ),
             ),
-            for (final (i, (p, r)) in list.indexed)
+            for (final (p, r) in list)
               _AttendeeRow(
                 participant: p,
                 rsvp: r,
@@ -2094,7 +2009,6 @@ class _AttendeeGroups extends StatelessWidget {
                 color: colorOf(p),
                 answeredBy: _answeredBy(l10n, p, r),
                 onTap: onTap?.call(p),
-                index: i,
               ),
           ],
       ],
@@ -2189,13 +2103,13 @@ class _CoachList extends StatelessWidget {
             child: Text(
               l10n.rsvpCoachesGoing(n, coaches.length),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-                height: 19 / 14,
+                fontSize: 16,
+                height: 22 / 16,
                 color: c.textMutedOnPage,
               ),
             ),
           ),
-        for (final (i, p) in coaches.indexed)
+        for (final p in coaches)
           _AttendeeRow(
             participant: p,
             rsvp: answerOf(rsvps, p.id),
@@ -2209,7 +2123,6 @@ class _CoachList extends StatelessWidget {
             },
             noReply: l10n.rsvpNoReply,
             onTap: onTap?.call(p),
-            index: i,
           ),
       ],
     );
@@ -2229,11 +2142,7 @@ class _AttendeeRow extends StatelessWidget {
     required this.onTap,
     this.color,
     this.noReply,
-    this.index = 0,
   });
-
-  /// Down its group, so the tags swing one way, then the other.
-  final int index;
 
   final Participant participant;
   final Rsvp? rsvp;
@@ -2277,12 +2186,11 @@ class _AttendeeRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DogTag.hanging(
+              DogTag(
                 // Their initials, not the number's "#".
                 name: name,
                 colorKey: participant.id,
                 color: color,
-                turn: index.isEven ? -4 : 3,
                 // Someone not coming, or not sure yet, hangs a plain tag.
                 fill: s == RsvpStatus.going ? null : p.unansweredTag,
               ),
@@ -2301,24 +2209,24 @@ class _AttendeeRow extends StatelessWidget {
                               TextSpan(
                                 text: number,
                                 style: body(
-                                  17,
+                                  18,
                                   AppFonts.reading,
                                   c.textMutedOnPage,
                                 ),
                               ),
                           ],
                         ),
-                        style: body(17, AppFonts.reading, c.textOnPage),
+                        style: body(18, AppFonts.reading, c.textOnPage),
                       ),
                       if (note.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 1),
-                          child: RsvpNoteLine(note: note, size: 14),
+                          child: RsvpNoteLine(note: note, size: 16),
                         ),
                       if (answeredBy case final by?)
                         Text(
                           by,
-                          style: body(14, AppFonts.reading, c.textMutedOnPage),
+                          style: body(16, AppFonts.reading, c.textMutedOnPage),
                         ),
                     ],
                   ),
@@ -2326,29 +2234,16 @@ class _AttendeeRow extends StatelessWidget {
               ),
               if (s != null) ...[
                 const SizedBox(width: 12),
-                // The answer as a badge in its color, with its icon: a
-                // glossy ball, with no lip (#98).
+                // The answer's icon in its color (Fresh Coat, #209; a
+                // glossy ball with a small icon on it before), as readable
+                // on the page as a word in it.
                 Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: CandyBox(
-                    color: switch (s) {
-                      RsvpStatus.notGoing => CampPalette.cantGo,
-                      final s => statusAccent(context, s).face,
-                    },
-                    radius: 13,
-                    depth: 0,
-                    shine: const Rect.fromLTWH(3, 3, 6, 3.5),
-                    shineColor: const Color(0xBFFFFFFF),
-                    ball: true,
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      statusIcon(s),
-                      size: 15,
-                      weight: 700,
-                      color: c.ink,
-                    ),
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Icon(
+                    statusIcon(s),
+                    size: 27,
+                    weight: 700,
+                    color: statusAccent(context, s).text,
                   ),
                 ),
               ] else if (noReply case final text?) ...[
@@ -2357,7 +2252,7 @@ class _AttendeeRow extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 16),
                   child: Text(
                     text,
-                    style: body(14, AppFonts.reading, c.textMutedOnPage),
+                    style: body(16, AppFonts.reading, c.textMutedOnPage),
                   ),
                 ),
               ],
@@ -2371,7 +2266,7 @@ class _AttendeeRow extends StatelessWidget {
 
 /// An answer's label over its people (#85): its name and count in the
 /// plain face's small capitals (Team Shirt, #104) in [color] on an ink
-/// block with corners of 8 (#98), with a dot in [color], turned -1.2°.
+/// block with corners of 8 (#98), with a dot in [color].
 class _GroupLabel extends StatelessWidget {
   const new({required this.text, required this.color, this.tight = false});
 
@@ -2391,38 +2286,32 @@ class _GroupLabel extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         widthFactor: tight ? 1 : null,
-        child: Transform.rotate(
-          angle: -1.2 * 3.141592653589793 / 180,
-          child: Container(
-            decoration: BoxDecoration(
-              color: c.ink,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.fromLTRB(9, 2, 10, 0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.ink,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          padding: const EdgeInsets.fromLTRB(10, 2, 11, 1),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  text.toUpperCase(),
+                  semanticsLabel: text,
+                  // A small capital label: Black at 14 (#104, #209).
+                  style: GumdropStyle.caps(
+                    TextStyle(fontSize: 14, height: 24 / 14, color: color),
                   ),
                 ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    text.toUpperCase(),
-                    semanticsLabel: text,
-                    // A small capital label: Black at 12 (#104).
-                    style: GumdropStyle.caps(
-                      TextStyle(fontSize: 12, height: 21 / 12, color: color),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -2626,23 +2515,22 @@ class _CardRsvpRow extends StatelessWidget {
   final Widget choice;
 
   /// The room between a card's buttons, as [RsvpChoice] leaves it.
-  static const double _pillGap = 9;
+  static const double _pillGap = RsvpChoice.cardGap;
 
   @override
   Widget build(BuildContext context) {
     final text = label;
     if (text == null) return choice;
     final c = GumdropColors.of(context);
-    // "Noah?" in the plain face's Black (Team Shirt, #104), mustard on the
-    // dark schemes' answer row and ink on Light's pale one.
+    // "Noah?" in the plain face's Bold and the panel's own text color, so
+    // the answers are what stands out (Fresh Coat, #209; it was in mustard
+    // Black on the dark schemes).
     final style = GumdropStyle.of(context).label(
       TextStyle(
-        fontSize: 14,
+        fontSize: 17,
         height: 1.2,
-        // The trim's solid color: words never go see-through (#135).
-        color: c.brightness == Brightness.dark
-            ? c.roles.solidPalette.mustard
-            : c.textPrimary,
+        fontWeight: AppFonts.bold,
+        color: c.textPrimary,
       ),
     );
     final name = Semantics(
@@ -2690,7 +2578,7 @@ class _CardRsvpRow extends StatelessWidget {
         final pill =
             (constraints.maxWidth - column - 4 - _pillGap * (pills - 1)) /
             pills;
-        final narrow = column > 64 || pill < 84;
+        final narrow = column > 72 || pill < 80;
         if (narrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2698,7 +2586,7 @@ class _CardRsvpRow extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 20),
+                  constraints: const BoxConstraints(minHeight: 22),
                   child: name,
                 ),
               ),

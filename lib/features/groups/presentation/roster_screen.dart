@@ -597,7 +597,7 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// A player's jersey number on a 40 px plain disc (design §3.9): the
+/// A player's jersey number on a 42 px plain disc (design §3.9): the
 /// field's fill and an outline, not coral, which is "you", or the team's
 /// color, which stays on its badge (SPEC §7.1, §7.2). Without a number,
 /// their initials, a size smaller so they don't read as one (#8).
@@ -613,13 +613,13 @@ class _JerseyDisc extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final hasNumber = number?.trim().isNotEmpty ?? false;
     return Container(
-      width: 40,
-      height: 40,
+      width: 42,
+      height: 42,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: c.well,
         shape: BoxShape.circle,
-        border: Border.all(color: c.outline, width: 1.5),
+        border: Border.all(color: c.outline, width: InkLine.width),
       ),
       child: Text(
         hasNumber ? number!.trim() : Avatar.initialsOf(name),

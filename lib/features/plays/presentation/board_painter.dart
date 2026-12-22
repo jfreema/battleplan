@@ -125,11 +125,12 @@ class PlayPainter extends CustomPainter {
   //
   // Sizes are the mockup's, on its 390-wide board, scaled with the board.
 
-  /// A marker's radius on [board] shown [width] pixels across: the mockup's
-  /// 10.5, big enough to read on a phone, still readable in a thumbnail.
+  /// A marker's radius on [board] shown [width] pixels across: 13 on a
+  /// 390-wide phone, so a position reads at arm's length (Fresh Coat, #209;
+  /// the mockup of #87 had 10.5), and the infield still stands apart.
   /// Football's are smaller, so a line's eleven stand side by side.
   static double markerRadius(double width, PlayBoard board) =>
-      width * (board == PlayBoard.football ? 0.015 : 10.5 / 390);
+      width * (board == PlayBoard.football ? 0.015 : 13 / 390);
 
   void _marker(
     Canvas canvas,
@@ -140,16 +141,19 @@ class PlayPainter extends CustomPainter {
   }) {
     final c = Offset(m.at.x * field.width, m.at.y * field.height);
     final r = markerRadius(shown, board);
-    // The mockup's 2.4 edge on its 10.5 disc.
-    final edge = r * 2.4 / 10.5;
+    // A 2.4 edge on football's 10.5 disc, and no heavier on the bigger ones
+    // the other boards have.
+    final edge = r * 2.4 / (board == PlayBoard.football ? 10.5 : 13);
     if (selected) {
       // Picked: a mustard ring in its own ink edge.
       _disc(canvas, c, r * 1.5, BoardPieces.pick, edge);
     }
     switch (m.side) {
       case MarkerSide.ball:
-        // The mockup's 6.3 ball in a 2.2 edge.
-        _disc(canvas, c, r * 6.3 / 10.5, _ballColor, r * 2.2 / 10.5);
+        // The ball keeps its size (6.3 in a 2.2 edge on a 390-wide board),
+        // or football's share of its small markers.
+        final ball = board == PlayBoard.football ? r / 10.5 : shown / 390;
+        _disc(canvas, c, ball * 6.3, _ballColor, ball * 2.2);
       case MarkerSide.opponent when board == PlayBoard.football:
         // X's and O's: the defense is an X, chalk over ink, its label
         // under it.
@@ -466,7 +470,32 @@ class PlayPainter extends CustomPainter {
 
   // ---- Fields ----------------------------------------------------------------------
 
+  /// Baseball's foul ground and the park past its fence.
+  static const Color darkGrass = Color(0xFF2F6B35);
+
+  /// Soccer's and football's two greens.
+  static const Color turfDark = Color(0xFF3B8F43);
+  static const Color turfLight = Color(0xFF42994A);
+
+  /// A gym's floor around the court.
+  static const Color apron = Color(0xFFC4925B);
+
   static Paint _fill(Color c) => Paint()..color = c;
+
+  /// The lines between a gym floor's boards.
+  static Paint get _floorboard => Paint()
+    ..color = const Color(0x14000000)
+    ..strokeWidth = 1;
+
+  /// How many mowed bands a pitch has.
+  static int _pitchBands(BoardVariant v) => v == BoardVariant.half ? 6 : 12;
+
+  /// The blank board's paper, and the grid on it.
+  static Color _paper({required bool dark}) =>
+      dark ? const Color(0xFF1F2933) : const Color(0xFFF8F6F0);
+  static Paint _grid({required bool dark}) => Paint()
+    ..color = dark ? const Color(0x1AFFFFFF) : const Color(0x14000000)
+    ..strokeWidth = 1;
 
   static Paint _chalk(double width, [Color color = Colors.white]) => Paint()
     ..color = color
@@ -495,7 +524,6 @@ class PlayPainter extends CustomPainter {
     Offset o(BoardPoint p) => Offset(p.x * w, p.y * size.height);
     double ft(double feet) => BaseballField.w(feet) * w;
     const dirt = Color(0xFFC49A6C);
-    const darkGrass = Color(0xFF2F6B35);
     final home = o(BaseballField.home);
     final left = o(BaseballField.leftPole);
     final right = o(BaseballField.rightPole);
@@ -611,9 +639,7 @@ class PlayPainter extends CustomPainter {
     final full = v == BoardVariant.full;
     canvas.drawRect(Offset.zero & size, _fill(const Color(0xFFDDB07C)));
     // Floorboards.
-    final board = Paint()
-      ..color = const Color(0x14000000)
-      ..strokeWidth = 1;
+    final board = _floorboard;
     for (var i = 1; i < 25; i++) {
       final x = size.width * i / 25;
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), board);
@@ -718,9 +744,9 @@ class PlayPainter extends CustomPainter {
     _stripes(
       canvas,
       Offset.zero & size,
-      half ? 6 : 12,
-      a: const Color(0xFF3B8F43),
-      b: const Color(0xFF42994A),
+      _pitchBands(v),
+      a: turfDark,
+      b: turfLight,
     );
     final line = math.max(1.5, size.width * 0.005);
     final chalk = _chalk(line);
@@ -791,7 +817,7 @@ class PlayPainter extends CustomPainter {
     for (var i = 0; i < FootballField.windowYards / 5; i++) {
       canvas.drawRect(
         Rect.fromLTWH(0, i * 5 * yd, size.width, 5 * yd + 0.5),
-        _fill(i.isEven ? const Color(0xFF3B8F43) : const Color(0xFF42994A)),
+        _fill(i.isEven ? turfDark : turfLight),
       );
     }
     final line = math.max(1.5, size.width * 0.004);
@@ -848,13 +874,11 @@ class PlayPainter extends CustomPainter {
     const near = net - VolleyballCourt.courtLength / 2;
     const far = net + VolleyballCourt.courtLength / 2;
     const attack = VolleyballCourt.attackMeters;
-    canvas.drawRect(Offset.zero & size, _fill(const Color(0xFFC4925B)));
+    canvas.drawRect(Offset.zero & size, _fill(apron));
     final court = Rect.fromPoints(o(left, near), o(right, far));
     canvas.drawRect(court, _fill(const Color(0xFFDDB07C)));
     // Floorboards, up the board.
-    final boards = Paint()
-      ..color = const Color(0x14000000)
-      ..strokeWidth = 1;
+    final boards = _floorboard;
     for (var i = 1; i < 26; i++) {
       final x = size.width * i / 26;
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), boards);
@@ -897,13 +921,8 @@ class PlayPainter extends CustomPainter {
   }
 
   void _blank(Canvas canvas, Size size, {required bool dark}) {
-    canvas.drawRect(
-      Offset.zero & size,
-      _fill(dark ? const Color(0xFF1F2933) : const Color(0xFFF8F6F0)),
-    );
-    final grid = Paint()
-      ..color = dark ? const Color(0x1AFFFFFF) : const Color(0x14000000)
-      ..strokeWidth = 1;
+    canvas.drawRect(Offset.zero & size, _fill(_paper(dark: dark)));
+    final grid = _grid(dark: dark);
     final step = size.width / 16;
     for (var x = step; x < size.width; x += step) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
@@ -912,4 +931,117 @@ class PlayPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
   }
+}
+
+/// The ground around a phone's full-screen board (#209), out to [reach]
+/// past each of its edges, so the field fills the phone: the park past
+/// baseball's fence, more of the pitch's grass and the gridiron's yards, a
+/// gym's floor. What a play can't be drawn on is a little darker, so the
+/// board still shows where it ends.
+class BoardGroundPainter extends CustomPainter {
+  const new({
+    required this.board,
+    required this.variant,
+    required this.reach,
+    this.dark = false,
+  });
+
+  final PlayBoard board;
+  final BoardVariant variant;
+  final double reach;
+
+  /// The blank board follows the theme; fields keep their colors.
+  final bool dark;
+
+  /// The shade over the ground that's the field's own color.
+  static const Color _shade = Color(0x24000000);
+
+  /// Painted at the board's own place and size, over its edges: the bands,
+  /// boards and lines carry on from the board's.
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = (Offset.zero & size).inflate(reach);
+    void fill(Color color) => canvas.drawRect(all, PlayPainter._fill(color));
+    // Bands [height] tall, in step with the board's own from its top.
+    void bands(double height, Color a, Color b) {
+      final first = (all.top / height).floor();
+      for (var i = first; i * height < all.bottom; i++) {
+        canvas.drawRect(
+          Rect.fromLTWH(all.left, i * height, all.width, height + 0.5),
+          PlayPainter._fill(i.isEven ? a : b),
+        );
+      }
+    }
+
+    // Lines up the ground, [step] apart, in step with the board's.
+    void uprights(double step, Paint paint) {
+      for (var i = (all.left / step).ceil(); i * step < all.right; i++) {
+        canvas.drawLine(
+          Offset(i * step, all.top),
+          Offset(i * step, all.bottom),
+          paint,
+        );
+      }
+    }
+
+    switch (board) {
+      case PlayBoard.baseball:
+        fill(PlayPainter.darkGrass);
+      case PlayBoard.basketball || PlayBoard.volleyball:
+        fill(PlayPainter.apron);
+        uprights(
+          size.width / (board == PlayBoard.basketball ? 25 : 26),
+          PlayPainter._floorboard,
+        );
+      case PlayBoard.soccer:
+        bands(
+          size.height / PlayPainter._pitchBands(variant),
+          PlayPainter.turfDark,
+          PlayPainter.turfLight,
+        );
+        fill(_shade);
+      case PlayBoard.football:
+        final five = 5 * size.width / FootballField.widthYards;
+        bands(five, PlayPainter.turfDark, PlayPainter.turfLight);
+        final chalk = PlayPainter._chalk(
+          math.max(1.5, size.width * 0.004),
+          const Color(0x99FFFFFF),
+        );
+        for (var i = (all.top / five).ceil(); i * five < all.bottom; i++) {
+          canvas.drawLine(
+            Offset(0, i * five),
+            Offset(size.width, i * five),
+            chalk,
+          );
+        }
+        fill(_shade);
+      case PlayBoard.blank:
+        fill(PlayPainter._paper(dark: dark));
+        final grid = PlayPainter._grid(dark: dark);
+        final step = size.width / 16;
+        uprights(step, grid);
+        for (var i = (all.top / step).ceil(); i * step < all.bottom; i++) {
+          canvas.drawLine(
+            Offset(all.left, i * step),
+            Offset(all.right, i * step),
+            grid,
+          );
+        }
+        // Where the board ends: nothing on the paper says so.
+        canvas.drawRect(
+          (Offset.zero & size).deflate(1),
+          PlayPainter._chalk(
+            2,
+            dark ? const Color(0x47FFFFFF) : const Color(0x40000000),
+          ),
+        );
+    }
+  }
+
+  @override
+  bool shouldRepaint(BoardGroundPainter old) =>
+      old.board != board ||
+      old.variant != variant ||
+      old.reach != reach ||
+      old.dark != dark;
 }

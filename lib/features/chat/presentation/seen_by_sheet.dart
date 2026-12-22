@@ -78,7 +78,7 @@ class SeenByLine extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: AppFonts.body,
                         fontWeight: AppFonts.bold,
-                        fontSize: 13,
+                        fontSize: 15,
                         color: c.textOnPage,
                       ),
                     ),

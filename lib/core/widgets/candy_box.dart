@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:battleplan/core/design/candy.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A candy piece around [child] (#98, SPEC §7.4): a face of [color] with
@@ -26,7 +27,7 @@ class CandyBox extends StatelessWidget {
     this.lip,
     this.ink,
     this.radius = 7,
-    this.outline = 2.5,
+    this.outline = InkLine.width,
     this.depth = 4,
     this.sunk = 0,
     this.highlight = true,

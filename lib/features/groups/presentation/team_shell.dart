@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_colors.dart';
 import 'package:battleplan/core/design/app_icons.dart';
-import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
@@ -15,6 +14,7 @@ import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/chat_icon.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
+import 'package:battleplan/core/widgets/full_screen_tab.dart';
 import 'package:battleplan/core/widgets/gumdrop_icon_button.dart';
 import 'package:battleplan/core/widgets/plays_icon.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
@@ -32,6 +32,7 @@ import 'package:battleplan/features/groups/presentation/team_switcher.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
 import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
+import 'package:battleplan/features/plays/domain/play_rules.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +56,7 @@ class TeamShell extends ConsumerStatefulWidget {
     required this.groupId,
     required this.navigationShell,
     this.inTab = false,
+    this.editingPlay = false,
     super.key,
   });
 
@@ -65,6 +67,10 @@ class TeamShell extends ConsumerStatefulWidget {
   /// button: the header leaves out its arrow to Teams, so only one back
   /// shows at a time.
   final bool inTab;
+
+  /// The page inside the tab is a play being changed (BOARD-2), which on a
+  /// phone has the whole screen as the whiteboard does.
+  final bool editingPlay;
 
   @override
   ConsumerState<TeamShell> createState() => _TeamShellState();
@@ -82,6 +88,10 @@ class _TeamShellState extends ConsumerState<TeamShell> {
   /// (Saved plays, say) while I go from tab to tab, but that place is on
   /// the team it was opened on.
   final Map<int, GroupId> _branchTeams = {};
+
+  /// The branch I was on before Plays, whose whiteboard goes back to it
+  /// on a phone (#209): Chat until I've been on another.
+  int _beforePlays = 0;
 
   /// Opens [branch]'s tab where it was left when that was on this team;
   /// otherwise (another team's place, or not opened yet) at its start on
@@ -351,6 +361,22 @@ class _TeamShellState extends ConsumerState<TeamShell> {
     );
     // The branch showing is on this team now.
     _branchTeams[navigationShell.currentIndex] = groupId;
+    // On a phone, the whiteboard and a play being changed have the whole
+    // screen (BOARD-2; Fresh Coat, #209, from the owner's "i like the whole
+    // screen plays screen"): no header or tabs, and the board's own way
+    // back. A super admin viewing a team keeps the banner that says so.
+    final onPlays = navigationShell.currentIndex == teamTabs.indexOf('plays');
+    if (!onPlays) _beforePlays = navigationShell.currentIndex;
+    final whiteboard =
+        !widget.inTab &&
+        team != null &&
+        canEditPlays(team.group, team.membership, superAdmin: superAdmin);
+    final fullScreen =
+        MediaQuery.sizeOf(context).width < Breakpoints.phoneBoard &&
+        onPlays &&
+        !viewing &&
+        (whiteboard || widget.editingPlay);
+    void backFromBoard() => _openBranch(_beforePlays);
 
     final Widget shell;
     if (wide) {
@@ -441,20 +467,30 @@ class _TeamShellState extends ConsumerState<TeamShell> {
         // on the Chat tab only.
         child: TabBarCover(
           builder: (context, {required covered}) => Scaffold(
+            // A text box over the full-screen board doesn't squeeze it.
+            resizeToAvoidBottomInset: !fullScreen,
             body: SafeArea(
               top: false,
               bottom: false,
+              // The field runs under a notch at the side too.
+              left: !fullScreen,
+              right: !fullScreen,
               child: Column(
                 children: [
                   // The header on the camouflage, up under the status bar
                   // (#85).
-                  CampHeader(child: header),
-                  banner,
-                  Expanded(child: body),
+                  if (!fullScreen) ...[CampHeader(child: header), banner],
+                  Expanded(
+                    child: FullScreenTab(
+                      fullScreen: fullScreen,
+                      onBack: whiteboard ? backFromBoard : null,
+                      child: body,
+                    ),
+                  ),
                 ],
               ),
             ),
-            bottomNavigationBar: covered && onChat
+            bottomNavigationBar: fullScreen || (covered && onChat)
                 ? null
                 : OpenFieldTabBar(
                     tabs: tabs,
@@ -476,14 +512,20 @@ class _TeamShellState extends ConsumerState<TeamShell> {
     // (NOTIF-1); viewing someone else's team doesn't count.
     return SchemeStatusBar(
       child: ShellBack(
-        to: viewing ? '/admin/teams/${groupId.value}' : '/teams',
+        // The full-screen whiteboard's Back is its own arrow's: to the tab
+        // I came from.
+        to: viewing
+            ? '/admin/teams/${groupId.value}'
+            : fullScreen && whiteboard
+            ? '/g/${groupId.value}/${teamTabs[_beforePlays]}'
+            : '/teams',
         child: viewing ? shell : NotificationPrePrompt(child: shell),
       ),
     );
   }
 }
 
-/// The team header (SPEC §7.3): one 52 px row with the chevron back to
+/// The team header (SPEC §7.3): one row, at least 52 px, with the chevron back to
 /// Teams, the tab's stencil eyebrow over the team name (the switcher), and
 /// the Admin panel for super admins on phones, Messages, this team's
 /// notifications and the Team settings gear.
@@ -532,7 +574,9 @@ class _TeamHeader extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
-        padding: EdgeInsets.only(left: showBack ? 4 : 18, right: 8),
+        // The tag stays clear of the top edge where there's no status bar
+        // over it.
+        padding: EdgeInsets.fromLTRB(showBack ? 4 : 18, 4, 8, 0),
         child: Row(
           children: [
             if (showBack) ...[
@@ -605,7 +649,6 @@ class _ViewingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final c = GumdropColors.of(context);
     final eyebrow = HeaderEyebrow.labelFor(
       l10n,
       tabIndex,
@@ -615,7 +658,7 @@ class _ViewingHeader extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
-        padding: const EdgeInsets.only(left: 20, right: 8),
+        padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
         child: Row(
           children: [
             // The eyebrow over the name, which wraps as the switcher's
@@ -623,11 +666,7 @@ class _ViewingHeader extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TeamTitle(
-                  name: group?.name ?? '',
-                  eyebrow: eyebrow,
-                  eyebrowStyle: HeaderEyebrow.style(c),
-                ),
+                child: TeamTitle(name: group?.name ?? '', eyebrow: eyebrow),
               ),
             ),
             _Low(child: _TeamSettingsButton(group: group)),

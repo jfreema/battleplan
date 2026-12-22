@@ -104,6 +104,12 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Saved plays'), findsNothing);
+    // The whiteboard has the whole phone, the team's header gone (#209):
+    // its own arrow goes back to the tab I came from.
+    expect(backToTeams(), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Composer), findsOneWidget);
     expect(backToTeams(), findsOneWidget);
   });
 
@@ -588,11 +594,12 @@ void main() {
           size: size ?? const Size(400, 1600),
         );
 
+    // But Plays, which has the whole phone and no header (#209).
     testWidgets("on a phone it's in a team's header on every tab, before "
         'Messages, and opens over the team', (tester) async {
       await pump(tester, boss);
       // "Docs" on the phone's tab bar (#64).
-      for (final tab in ['Chat', 'Schedule', 'Docs', 'Plays']) {
+      for (final tab in ['Chat', 'Schedule', 'Docs']) {
         await tester.tap(find.text(tab).last);
         await tester.pumpAndSettle();
         final button = find.byTooltip('Super Admin Panel');

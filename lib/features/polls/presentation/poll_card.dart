@@ -370,13 +370,13 @@ class _PollCardState extends ConsumerState<PollCard> {
           final small = TextStyle(
             fontFamily: AppFonts.body,
             fontWeight: AppFonts.reading,
-            fontSize: 13,
+            fontSize: 15,
             color: widget.mine ? ink : c.textMuted,
           );
           final link = style.label(
             TextStyle(
               fontWeight: AppFonts.bold,
-              fontSize: 14,
+              fontSize: 16,
               color: ink,
               decoration: TextDecoration.underline,
               decorationThickness: 1.5,
@@ -384,7 +384,7 @@ class _PollCardState extends ConsumerState<PollCard> {
             ),
           );
           final time = widget.time ?? '';
-          final large = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+          final who = tags.join(' · ');
           final mark = Padding(
             padding: const EdgeInsetsDirectional.only(end: 5),
             child: Icon(AppIcons.poll, size: 16, weight: 700, color: ink),
@@ -406,36 +406,75 @@ class _PollCardState extends ConsumerState<PollCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // The head: POLL, who asked and how, and when; with large
-              // text, who and when go under POLL, so neither is cut off.
-              if (large) ...[
-                Row(children: [mark, label]),
-                Text(
-                  [...tags, if (time.isNotEmpty) time].join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: small,
-                ),
-              ] else
-                Row(
-                  children: [
-                    mark,
-                    label,
-                    const SizedBox(width: Space.sm),
-                    Expanded(
-                      child: Text(
-                        tags.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: small,
+              // The head: POLL, who asked and how, and when, on one line
+              // where they fit. With larger text, a longer name or a narrow
+              // card, who and when go under POLL, so neither is cut off.
+              LayoutBuilder(
+                builder: (context, box) {
+                  double widthOf(String text, TextStyle? style) {
+                    final painter = TextPainter(
+                      text: TextSpan(
+                        text: text,
+                        style: DefaultTextStyle.of(context).style.merge(style),
                       ),
-                    ),
-                    if (time.isNotEmpty) ...[
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1,
+                    )..layout();
+                    final width = painter.width;
+                    painter.dispose();
+                    return width;
+                  }
+
+                  // The mark with its room, and a pixel over for a measure
+                  // rounded down.
+                  final needs =
+                      16 +
+                      5 +
+                      widthOf(label.data!, label.style) +
+                      Space.sm +
+                      widthOf(who, small) +
+                      (time.isEmpty ? 0 : Space.sm + widthOf(time, small)) +
+                      1;
+                  if (needs > box.maxWidth) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [mark, label]),
+                        Text(
+                          [
+                            ...tags,
+                            // "3:05 PM" stays whole at a line's end.
+                            if (time.isNotEmpty) time.replaceAll(' ', '\u00A0'),
+                          ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: small,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      mark,
+                      label,
                       const SizedBox(width: Space.sm),
-                      Text(time, style: small),
+                      Expanded(
+                        child: Text(
+                          who,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: small,
+                        ),
+                      ),
+                      if (time.isNotEmpty) ...[
+                        const SizedBox(width: Space.sm),
+                        Text(time, style: small),
+                      ],
                     ],
-                  ],
-                ),
+                  );
+                },
+              ),
               const SizedBox(height: 6),
               Text(
                 value.question,
@@ -519,7 +558,7 @@ class _PollCardState extends ConsumerState<PollCard> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       child: Text(
                         [voted, ?status].join(' · '),
-                        style: small.copyWith(fontSize: 14),
+                        style: small.copyWith(fontSize: 16),
                       ),
                     ),
                     Wrap(
@@ -970,8 +1009,8 @@ class _OptionRow extends StatelessWidget {
       style: TextStyle(
         fontFamily: AppFonts.body,
         fontWeight: AppFonts.reading,
-        fontSize: 14,
-        height: 22 / 14,
+        fontSize: 16,
+        height: 25 / 16,
         color: ink,
       ),
     );

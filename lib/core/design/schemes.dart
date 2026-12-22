@@ -130,9 +130,25 @@ class SchemeRoles {
       p.tabBar,
       if (!twoLetterings) ...[p.panel, p.toolsRow],
     ]);
-    final cardMuted = twoLetterings
-        ? ColorMath.readable(p.panelMuted, [p.panel])
-        : muted;
+    // On a card it's a little stronger than on the page (Fresh Coat, #209):
+    // a quarter of the way to the card's own lettering, so a place or a
+    // note reads at a glance.
+    final cardMuted = ColorMath.readable(
+      Color.lerp(
+        twoLetterings ? p.panelMuted : muted,
+        p.panelText,
+        _cardMutedLift,
+      )!,
+      [p.panel, if (!twoLetterings) p.toolsRow],
+    );
+    // An outline that says something is there to tap (an answer I haven't
+    // picked, a jersey's number) shows on the panel: the ink, but in Black,
+    // whose ink is nearly its panel's own color, a gray that can be seen
+    // (#209).
+    final cardOutline =
+        ColorMath.contrast(p.ink, p.panel) < _leastOutlineContrast
+        ? Color.lerp(p.panel, p.panelText, _seenOutline)!
+        : p.ink;
     return SchemeRoles(
       palette: p,
       solid: solid,
@@ -151,7 +167,7 @@ class SchemeRoles {
       // Wells and tracks on panels: the tools row's shade, but on Candy
       // Pop's white panels a pale blue its navy reads on (#86).
       cardTrack: twoLetterings ? p.unansweredTag : p.toolsRow,
-      cardOutline: p.ink,
+      cardOutline: cardOutline,
       cardText: p.panelText,
       cardField: p.panel,
       cardMaybeText: on(s.orange, p.panel),
@@ -207,6 +223,16 @@ class SchemeRoles {
       solid: opacity.isEmpty ? null : solid,
     );
   }
+
+  /// How far a card's muted text is moved toward its lettering (#209).
+  static const double _cardMutedLift = 0.24;
+
+  /// Ink under this contrast with the panel doesn't show as an outline on
+  /// it (Black's is 1.1; the next lowest scheme's is 1.57).
+  static const double _leastOutlineContrast = 1.3;
+
+  /// The outline drawn instead, from the panel toward its lettering.
+  static const double _seenOutline = 0.21;
 
   /// The Boot Camp Mix tokens these roles come from (#85): the candy faces,
   /// the camouflage, and the rest the roles don't name, as they look, any

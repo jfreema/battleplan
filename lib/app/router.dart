@@ -1229,6 +1229,11 @@ GoRouter router(Ref ref) {
                   [_, _, 'chat', 'm', ...] => false,
                   final s => s.length > 3,
                 },
+                // A saved play's editor, full screen on a phone (#209).
+                editingPlay: switch (state.uri.pathSegments) {
+                  [_, _, 'plays', _, 'edit'] => true,
+                  _ => false,
+                },
               ),
             ),
             branches: [

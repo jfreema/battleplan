@@ -17,8 +17,10 @@ import 'package:material_ui/material_ui.dart';
 /// One event in a schedule list (SCHED-1), as a Boot Camp Mix panel (#85,
 /// SPEC §7.4): the date pennant in the event's color down its left side,
 /// the title in the bubbly letters (Team Shirt, #104), the time, the place
-/// and "7/12 going", my answer stamped at the top right, and under a rule
-/// an answer row for each person I answer for ("Noah?" and push buttons);
+/// and "7/12 going", and under a rule an answer row for each person I
+/// answer for ("Noah?" and push buttons), where the picked one says my
+/// answer; on a card with no such row, it's stamped at the top right
+/// (Fresh Coat, #209: until then every card had the stamp);
 /// for someone not linked to a player yet, a line that says how to get
 /// them (PLAYER-3). In Your schedule it names the team beside its color
 /// (SCHED-2, PLAYER-9).
@@ -87,14 +89,14 @@ class EventRow extends StatelessWidget {
   final bool twinkle;
 
   /// What a card's words need of its width at the usual text size: its
-  /// time ("6:00–7:30 PM") or a title like "Scrimmage", each about 96 px
+  /// time ("6:00–7:30 PM") or a title like "Scrimmage", each about 108 px
   /// across.
-  static const double wordsNeed = 100;
+  static const double wordsNeed = 112;
 
   /// What they need on a card that names its team over its title (Your
   /// schedule): "Thunder U14 · For Noah" with the team's dot is about
-  /// 150 px across.
-  static const double teamLineNeeds = 150;
+  /// 192 px across.
+  static const double teamLineNeeds = 192;
 
   /// How far a card [width] wide lets its date pennant and its answer
   /// stamp grow with the text size (#132): the scale [asked] of them
@@ -108,12 +110,11 @@ class EventRow extends StatelessWidget {
   /// list has the same pennant and their words line up; the stamp has
   /// what the pennant leaves. A card is 32 px narrower than its phone. So
   /// at 1.3 times the text a team's schedule grows both all the way on a
-  /// phone 375 points wide or more, the pennant all the way and the stamp
-  /// part of it on one 360 wide, and neither on one 320 wide: the words
-  /// are short of room there as it is, and they come first. Your
-  /// schedule's cards, whose team line is the longest of their words,
-  /// keep theirs on a phone up to 405 points wide; at 430 the pennant
-  /// grows all the way and the stamp most of it.
+  /// phone 390 points wide or more, the pennant all the way and the stamp
+  /// a little on one 375 wide, the pennant a little on one 360 wide, and
+  /// neither on one 320 wide: the words are short of room there as it is,
+  /// and they come first. Your schedule's cards, whose team line is the
+  /// longest of their words, keep theirs on every phone.
   static ({double pennant, double stamp}) stickerScales({
     required double width,
     required double asked,
@@ -158,9 +159,11 @@ class EventRow extends StatelessWidget {
     final accent = typeAccent(context, event.type);
     final type = typeLabel(l10n, event.type);
 
-    // My answer, stamped, where everyone I answer for gave the same one.
+    // My answer, stamped, where everyone I answer for gave the same one
+    // and no answer row says it.
     final given = {for (final p in participants) answers[p.id]?.status};
-    final stamp = participants.isNotEmpty && given.length == 1
+    final stamp =
+        buttons == null && participants.isNotEmpty && given.length == 1
         ? given.single
         : null;
 
@@ -180,8 +183,8 @@ class EventRow extends StatelessWidget {
             final muted = TextStyle(
               fontFamily: AppFonts.body,
               fontWeight: AppFonts.reading,
-              fontSize: 13.5,
-              height: 17 / 13.5,
+              fontSize: 16,
+              height: 20 / 16,
               color: card.textMuted,
             );
             final count = event.takesRsvps
@@ -211,11 +214,11 @@ class EventRow extends StatelessWidget {
                 final beside = stamp == null
                     ? 0.0
                     : AnswerStamp.roomAt(grown.stamp) - 10;
-                // Where the first lines end: 5 px of padding, then the
-                // team's line (16), the title's (24) and the time's (18).
+                // Where the first lines end: 8 px of padding, then the
+                // team's line (20), the title's (26) and the time's (22).
                 final firstLines =
-                    5 +
-                    ((showTeam && group != null ? 16 : 0) + 24 + 18) *
+                    8 +
+                    ((showTeam && group != null ? 20 : 0) + 26 + 22) *
                         StickerScale.wordsOf(context);
                 final under = firstLines >= AnswerStamp.reachAt(grown.stamp)
                     ? 0.0
@@ -235,9 +238,9 @@ class EventRow extends StatelessWidget {
                           const SizedBox(width: DatePennant.gap),
                           Expanded(
                             child: Padding(
-                              padding: EdgeInsetsDirectional.only(
-                                top: 5,
-                                bottom: footer == null ? 8 : 6,
+                              padding: const EdgeInsetsDirectional.only(
+                                top: 8,
+                                bottom: 9,
                                 end: 10,
                               ),
                               child: Column(
@@ -281,9 +284,10 @@ class EventRow extends StatelessWidget {
                                                   maxLines: 1,
                                                   style: style.label(
                                                     TextStyle(
-                                                      fontWeight: AppFonts.bold,
-                                                      fontSize: 12.5,
-                                                      height: 16 / 12.5,
+                                                      fontWeight:
+                                                          AppFonts.reading,
+                                                      fontSize: 16,
+                                                      height: 20 / 16,
                                                       color: card.textMuted,
                                                     ),
                                                   ),
@@ -308,11 +312,11 @@ class EventRow extends StatelessWidget {
                                                       AppFonts.bubblyFallback,
                                                   fontWeight:
                                                       AppFonts.displayWeight,
-                                                  fontSize: 20,
-                                                  height: 24 / 20,
+                                                  fontSize: 22,
+                                                  height: 26 / 22,
                                                   letterSpacing:
                                                       AppFonts.bubblySpacing(
-                                                        20,
+                                                        22,
                                                       ),
                                                   color: card.textPrimary,
                                                   decoration: canceled
@@ -347,8 +351,8 @@ class EventRow extends StatelessWidget {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: muted.copyWith(
-                                                fontSize: 15,
-                                                height: 18 / 15,
+                                                fontSize: 17,
+                                                height: 22 / 17,
                                                 color: card.textPrimary,
                                               ),
                                             ),
@@ -480,7 +484,7 @@ class _NoteMark extends StatelessWidget {
       children: [
         Icon(
           AppIcons.rsvpNote,
-          size: MediaQuery.textScalerOf(context).scale(15),
+          size: MediaQuery.textScalerOf(context).scale(17),
           color: style.color,
         ),
         const SizedBox(width: 3),
@@ -506,10 +510,10 @@ class CanceledBadge extends StatelessWidget {
       ),
       child: Text(
         AppLocalizations.of(context).eventCanceled,
-        // A badge: the plain face's Black at 12 (Team Shirt, #104).
+        // A badge: the plain face's Black at 14 (Team Shirt, #104).
         style: GumdropStyle.of(
           context,
-        ).label(TextStyle(fontSize: 12, height: 1, color: c.inkOn(c.cherry))),
+        ).label(TextStyle(fontSize: 14, height: 1, color: c.inkOn(c.cherry))),
       ),
     );
   }

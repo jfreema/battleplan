@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/camp_round_border.dart';
 import 'package:battleplan/core/design/candy.dart';
-import 'package:battleplan/core/design/gumdrop_buttons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
@@ -14,6 +12,7 @@ import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
+import 'package:battleplan/core/widgets/full_screen_tab.dart';
 import 'package:battleplan/core/widgets/plays_icon.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -25,6 +24,7 @@ import 'package:battleplan/features/plays/domain/board_layout.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
 import 'package:battleplan/features/plays/presentation/pass_arrow_icon.dart';
+import 'package:battleplan/features/plays/presentation/phone_board.dart';
 import 'package:battleplan/features/plays/presentation/play_board.dart';
 import 'package:battleplan/features/plays/presentation/plays_screen.dart';
 import 'package:battleplan/features/plays/presentation/step_player.dart';
@@ -54,7 +54,8 @@ const double _reachPixels = 28;
 
 /// Draws a play (SPEC BOARD-1 to BOARD-3): the board fills the screen,
 /// made for a tablet's touch and a laptop's mouse alike. Tools sit in a
-/// rail beside the board on wide screens and in a bar below it on phones.
+/// rail beside the board on wide screens. On a phone the field runs to
+/// every edge, with its controls floating over it ([PhoneBoard], #209).
 ///
 /// As the [whiteboard], it's the coach's board: kept on this device until
 /// it's cleared, a new board a tap away, and saved to the team's plays only
@@ -517,19 +518,30 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           setState(() => _selected = null),
     };
-    // A phone has one bar over the board, so the board runs the screen's
-    // width (BOARD-2); a tablet or laptop has room for the steps' own bar.
-    final phone = MediaQuery.sizeOf(context).width < 600;
+    // On a phone the field is the whole screen, everything else floating
+    // over it (BOARD-2, #209); a tablet or laptop has room for bars.
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.phoneBoard;
     final saveLabel = widget.whiteboard ? l10n.playSaveToTeam : l10n.save;
-    // What's in More. A phone's whiteboard keeps a new board and the saved
-    // plays here too, and goes without its title.
-    final more = <_Action>[
+    final many = _edit.steps.length > 1;
+    void onSaveTapped() => unawaited(_save());
+    final saved = (label: l10n.playsSaved, onPressed: _openSaved);
+    final newBoard = (
+      label: l10n.playNewBoard,
+      onPressed: () => unawaited(_newBoard()),
+    );
+    // What's in More. A phone's whiteboard keeps saving, the saved plays
+    // and a new board here too, and a phone's step is removed here.
+    final more = <PlayAction>[
       if (widget.whiteboard && phone) ...[
-        (label: l10n.playNewBoard, onPressed: () => unawaited(_newBoard())),
+        (label: saveLabel, onPressed: _saving ? null : onSaveTapped),
+        saved,
+        newBoard,
       ],
       if (!widget.whiteboard)
         (label: l10n.playRename, onPressed: () => unawaited(_rename())),
       (label: l10n.playNotes, onPressed: () => unawaited(_editNote())),
+      if (phone && many)
+        (label: l10n.playRemoveStep, onPressed: () => _set(_edit.removeStep())),
       (label: l10n.playClearStep, onPressed: () => _set(_edit.clear())),
     ];
     void onShow(int i) => _set(_edit.show(i), dirty: false);
@@ -552,25 +564,10 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
         child: Focus(
           autofocus: true,
           child: Scaffold(
+            // A text box over the board doesn't squeeze the field.
+            resizeToAvoidBottomInset: !phone,
             appBar: phone
-                ? _PhoneBar(
-                    edit: _edit,
-                    playing: _player.playing,
-                    selected: selected,
-                    saveLabel: saveLabel,
-                    saveInMore: widget.whiteboard,
-                    onSaved: widget.whiteboard ? _openSaved : null,
-                    onSave: _saving ? null : () => unawaited(_save()),
-                    onUndo: undo,
-                    onRedo: redo,
-                    onShow: onShow,
-                    onAdd: onAdd,
-                    onRemove: onRemove,
-                    onPlay: onPlay,
-                    onEditSelected: onEditSelected,
-                    onDeleteSelected: _deleteSelected,
-                    more: more,
-                  )
+                ? null
                 : CampAppBar(
                     title: widget.whiteboard
                         ? Text(l10n.tabPlays)
@@ -611,7 +608,7 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
                         icon: const Icon(AppIcons.redo),
                         onPressed: redo,
                       ),
-                      _MoreButton(actions: more),
+                      PlayMoreButton(actions: more),
                       // A little in from the edge: the push button's own
                       // shadow takes a few pixels at its right (#85).
                       Padding(
@@ -623,105 +620,160 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
                       ),
                     ],
                   ),
-            body: SafeArea(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final wide = box.maxWidth >= 720;
-                  final board = _boardArea(phone: phone);
-                  final tools = _Tools(
-                    tool: _tool,
-                    board: _board,
-                    vertical: wide,
-                    compact: phone,
-                    onTool: (t) => setState(() {
-                      _tool = t;
-                      if (t != BoardTool.move) _selected = null;
-                    }),
-                  );
-                  if (phone) {
-                    return Column(
-                      children: [
-                        Expanded(child: board),
-                        tools,
-                      ],
-                    );
-                  }
-                  final steps = _StepsBar(
-                    edit: _edit,
-                    playing: _player.playing,
-                    onPlay: onPlay,
+            body: phone
+                ? _phoneBoard(
                     selected: selected,
+                    onUndo: undo,
+                    onRedo: redo,
+                    more: more,
+                    boards: widget.whiteboard ? [saved, newBoard] : const [],
+                    save: widget.whiteboard
+                        ? null
+                        : (
+                            label: saveLabel,
+                            onPressed: _saving ? null : onSaveTapped,
+                          ),
                     onShow: onShow,
                     onAdd: onAdd,
-                    onRemove: onRemove,
-                    onEditSelected: onEditSelected,
-                    onDeleteSelected: _deleteSelected,
-                  );
-                  if (wide) {
-                    return Row(
-                      children: [
-                        tools,
-                        const VerticalDivider(width: 1),
-                        Expanded(
-                          child: Column(
+                    onPlay: onPlay,
+                  )
+                : SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final wide = box.maxWidth >= 720;
+                        final board = _boardArea();
+                        final tools = _Tools(
+                          tool: _tool,
+                          board: _board,
+                          vertical: wide,
+                          onTool: _pickTool,
+                        );
+                        final steps = _StepsBar(
+                          edit: _edit,
+                          playing: _player.playing,
+                          onPlay: onPlay,
+                          selected: selected,
+                          onShow: onShow,
+                          onAdd: onAdd,
+                          onRemove: onRemove,
+                          onEditSelected: onEditSelected,
+                          onDeleteSelected: _deleteSelected,
+                        );
+                        if (wide) {
+                          return Row(
                             children: [
-                              Expanded(child: board),
-                              steps,
+                              tools,
+                              const VerticalDivider(width: 1),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    Expanded(child: board),
+                                    steps,
+                                  ],
+                                ),
+                              ),
                             ],
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return Column(
-                    children: [
-                      Expanded(child: board),
-                      steps,
-                      tools,
-                    ],
-                  );
-                },
-              ),
-            ),
+                          );
+                        }
+                        return Column(
+                          children: [
+                            Expanded(child: board),
+                            steps,
+                            tools,
+                          ],
+                        );
+                      },
+                    ),
+                  ),
           ),
         ),
       ),
     );
   }
 
-  /// The board, as big as it fits, on the page's dot grid: on a phone,
-  /// the screen's width, edge to edge, ruled off in ink above and below as
-  /// the mockup has it (#87). A board too tall for that (volleyball's full
-  /// court), and any board on a bigger screen, is framed in ink all round.
-  Widget _boardArea({required bool phone}) => PageDots(
+  void _pickTool(BoardTool t) => setState(() {
+    _tool = t;
+    if (t != BoardTool.move) _selected = null;
+  });
+
+  /// A phone's board (#209): the field to every edge, its controls over it.
+  Widget _phoneBoard({
+    required BoardElement? selected,
+    required VoidCallback? onUndo,
+    required VoidCallback? onRedo,
+    required List<PlayAction> more,
+    required List<PlayAction> boards,
+    required PlayAction? save,
+    required ValueChanged<int> onShow,
+    required VoidCallback onAdd,
+    required VoidCallback onPlay,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    // The whiteboard is its tab: back to the one I came from. A saved play
+    // goes back to the play, asking first when there are changes.
+    final back =
+        FullScreenTab.backOf(context) ??
+        ((ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+            ? () => Navigator.maybePop(context)
+            : null);
+    return PhoneBoard(
+      board: _board,
+      variant: _variant,
+      drawing: _drawnBoard(boardAspect(_board, _variant)),
+      top: PhoneBoardTop(
+        name: _title.isNotEmpty
+            ? _title
+            : widget.whiteboard
+            ? boardName(l10n, _board)
+            : l10n.playUntitled,
+        onBack: back,
+        onUndo: onUndo,
+        onRedo: onRedo,
+        onRename: widget.whiteboard ? null : () => unawaited(_rename()),
+        boards: boards,
+        save: save,
+        more: more,
+      ),
+      panel: PhoneBoardPanel(
+        edit: _edit,
+        playing: _player.playing,
+        selected: selected,
+        note: _note,
+        onShow: onShow,
+        onAdd: onAdd,
+        onPlay: onPlay,
+        onSaved: widget.whiteboard ? _openSaved : null,
+        onEditSelected: () => unawaited(_editSelected()),
+        onDeleteSelected: _deleteSelected,
+        tools: _Tools(
+          tool: _tool,
+          board: _board,
+          vertical: false,
+          compact: true,
+          onTool: _pickTool,
+        ),
+      ),
+    );
+  }
+
+  /// The board, as big as it fits, on the page, framed in ink all round
+  /// (#87).
+  Widget _boardArea() => PageGround(
     child: Padding(
-      padding: phone ? EdgeInsets.zero : const EdgeInsets.all(Space.md),
-      child: LayoutBuilder(
-        builder: (context, area) {
-          const rule = 3.0;
-          final aspect = boardAspect(_board, _variant);
-          final edgeToEdge =
-              phone && area.maxWidth / aspect + 2 * rule <= area.maxHeight;
-          final ink = BorderSide(
-            color: GumdropColors.of(context).ink,
-            width: rule,
-          );
-          return Center(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: edgeToEdge
-                    ? Border.symmetric(horizontal: ink)
-                    : Border.fromBorderSide(ink),
-              ),
-              child: Padding(
-                padding: edgeToEdge
-                    ? const EdgeInsets.symmetric(vertical: rule)
-                    : const EdgeInsets.all(rule),
-                child: _drawnBoard(aspect),
-              ),
+      padding: const EdgeInsets.all(Space.md),
+      child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: GumdropColors.of(context).ink,
+              width: InkLine.width,
             ),
-          );
-        },
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(InkLine.width),
+            child: _drawnBoard(boardAspect(_board, _variant)),
+          ),
+        ),
       ),
     ),
   );
@@ -785,336 +837,6 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
   );
 }
 
-/// An action in a menu: its name, and what it does (null when it can't
-/// be done now).
-typedef _Action = ({String label, VoidCallback? onPressed});
-
-/// More: the editor's [actions] that have no button of their own.
-class _MoreButton extends StatelessWidget {
-  const new({required this.actions});
-
-  final List<_Action> actions;
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
-    tooltip: AppLocalizations.of(context).playMore,
-    // The app's dots, not the platform's (#14).
-    icon: const Icon(AppIcons.more),
-    onSelected: (action) => action(),
-    itemBuilder: (_) => [
-      for (final a in actions)
-        PopupMenuItem(
-          value: a.onPressed,
-          enabled: a.onPressed != null,
-          child: Text(a.label),
-        ),
-    ],
-  );
-}
-
-/// The editor's bar on a phone (BOARD-2): one row over the board, so the
-/// board gets the screen's width and most of its height. The step's
-/// controls sit on the left (or, with something picked, what to do with
-/// it), and undo, redo, More, and Save on the right. What doesn't fit, in
-/// this order, goes in More: removing a step, redo, playing the steps,
-/// adding one, the step's controls, undo.
-class _PhoneBar extends StatelessWidget implements PreferredSizeWidget {
-  const new({
-    required this.edit,
-    required this.playing,
-    required this.selected,
-    required this.saveLabel,
-    required this.saveInMore,
-    required this.onSave,
-    required this.onUndo,
-    required this.onRedo,
-    required this.onShow,
-    required this.onAdd,
-    required this.onRemove,
-    required this.onPlay,
-    required this.onEditSelected,
-    required this.onDeleteSelected,
-    required this.more,
-    this.onSaved,
-  });
-
-  final BoardEdit edit;
-  final bool playing;
-  final BoardElement? selected;
-  final String saveLabel;
-
-  /// The whiteboard's Save to plays waits in More, first: the drawing
-  /// stays on the device either way, and the board's tools get the room.
-  final bool saveInMore;
-  final VoidCallback? onSave;
-  final VoidCallback? onUndo;
-  final VoidCallback? onRedo;
-  final ValueChanged<int> onShow;
-  final VoidCallback onAdd;
-  final VoidCallback onRemove;
-  final VoidCallback onPlay;
-  final VoidCallback onEditSelected;
-  final VoidCallback onDeleteSelected;
-
-  /// Opens the saved plays: on the whiteboard, named first on the bar,
-  /// or in More where it doesn't fit.
-  final VoidCallback? onSaved;
-
-  /// What's in More whatever fits.
-  final List<_Action> more;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kMinInteractiveDimension);
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    double widthOf(String label) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: text),
-        maxLines: 1,
-        textDirection: direction,
-        textScaler: scaler,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
-    final back = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
-    final s = selected;
-    final many = edit.steps.length > 1;
-    return SafeArea(
-      bottom: false,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          const slot = kMinInteractiveDimension;
-          // Back, More, and Save (unless it's in More) are always there.
-          var room =
-              box.maxWidth -
-              Space.xs * 2 -
-              slot * (1 + (back ? 1 : 0) + (saveInMore ? 0 : 1));
-          bool fits(double width) {
-            if (width > room) return false;
-            room -= width;
-            return true;
-          }
-
-          final overflow = <_Action>[];
-          final lead = <Widget>[];
-          Widget? button(
-            String label,
-            IconData icon,
-            VoidCallback? onPressed, {
-            bool filled = false,
-          }) {
-            if (!fits(slot)) {
-              overflow.add((label: label, onPressed: onPressed));
-              return null;
-            }
-            return filled
-                ? IconButton.filledTonal(
-                    // Ink on the cream (or navy) face: the theme's icon color is the
-                    // page's, which is the face's own on a colored page (Olive, Candy).
-                    style: IconButton.styleFrom(
-                      foregroundColor: Theme.of(context)
-                          .colorScheme
-                          .onSecondaryContainer,
-                    ),
-                    tooltip: label,
-                    icon: Icon(icon),
-                    onPressed: onPressed,
-                  )
-                : IconButton(
-                    tooltip: label,
-                    icon: Icon(icon),
-                    onPressed: onPressed,
-                  );
-          }
-
-          final undo = button(l10n.playUndo, AppIcons.undo, onUndo);
-          if (s != null) {
-            // What to do with the picked thing.
-            lead.addAll([
-              if (s is MarkerElement || s is NoteElement)
-                ?button(
-                  s is MarkerElement ? l10n.playLabel : l10n.playEditNote,
-                  AppIcons.edit,
-                  onEditSelected,
-                ),
-              ?button(l10n.playDeleteItem, AppIcons.delete, onDeleteSelected),
-            ]);
-          } else {
-            final step = edit.step;
-            final total = edit.steps.length;
-            final previous = step > 0 ? () => onShow(step - 1) : null;
-            final next = step < total - 1 ? () => onShow(step + 1) : null;
-            if (many) {
-              final label = l10n.playStepShort(step + 1, total);
-              if (fits(slot * 2 + widthOf(label) + Space.xs * 2)) {
-                lead.addAll([
-                  IconButton(
-                    tooltip: l10n.playStepBack,
-                    icon: const Icon(AppIcons.stepBack),
-                    onPressed: previous,
-                  ),
-                  Semantics(
-                    container: true,
-                    label: l10n.playStepOf(step + 1, total),
-                    excludeSemantics: true,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                      child: Text(label, style: text),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.playStepNext,
-                    icon: const Icon(AppIcons.stepNext),
-                    onPressed: next,
-                  ),
-                ]);
-              } else {
-                overflow.addAll([
-                  (label: l10n.playStepBack, onPressed: previous),
-                  (label: l10n.playStepNext, onPressed: next),
-                ]);
-              }
-            }
-            // The whiteboard's saved plays, by name, first on the bar where
-            // there's room after
-            // the steps' own controls, and before Add step's name: an icon alone in
-            // More wasn't found (the owner's report, 2026-10-27).
-            if (onSaved case final open? when s == null) {
-              final label = l10n.playsSavedShort;
-              if (fits(widthOf(label) + 58)) {
-                lead.insert(
-                  0,
-                  TextButton.icon(
-                    onPressed: open,
-                    icon: const Icon(AppIcons.savedPlays),
-                    label: Text(label),
-                  ),
-                );
-              } else {
-                overflow.add((label: l10n.playsSaved, onPressed: open));
-              }
-            }
-            final add = edit.canAddStep && !playing ? onAdd : null;
-            // Until there are steps, "Add step" says what they are: a
-            // text button's icon, gap, and padding around its words.
-            if (!many && fits(widthOf(l10n.playAddStep) + 58)) {
-              lead.add(
-                TextButton.icon(
-                  onPressed: add,
-                  icon: const Icon(AppIcons.add),
-                  label: Text(l10n.playAddStep),
-                ),
-              );
-            } else {
-              lead.addAll([?button(l10n.playAddStep, AppIcons.add, add)]);
-            }
-          }
-          final stepped = s == null && many;
-          if (stepped) {
-            lead.addAll([
-              ?button(
-                playing ? l10n.playStopPlaying : l10n.playPlaySteps,
-                playing ? AppIcons.stop : AppIcons.play,
-                onPlay,
-                filled: true,
-              ),
-            ]);
-          }
-          final redo = button(l10n.playRedo, AppIcons.redo, onRedo);
-          if (stepped) {
-            lead.addAll([
-              ?button(l10n.playRemoveStep, AppIcons.delete, onRemove),
-            ]);
-          }
-          // Boot Camp Mix (#85): Saved and Add step as push buttons, the
-          // icons as round buttons in an ink outline as the mockup has them
-          // (#87), glossy balls on a lip (#98).
-          final c = GumdropColors.of(context);
-          final round = IconButtonThemeData(
-            style: ButtonStyle(
-              backgroundColor: WidgetStatePropertyAll(c.surface),
-              // On the panel color, so in the panel's lettering (#86).
-              iconColor: WidgetStateProperty.resolveWith(
-                (s) => s.contains(WidgetState.disabled)
-                    ? c.roles.palette.disabledIcon
-                    : c.card.textOnPage,
-              ),
-              shape: WidgetStatePropertyAll(
-                CampRoundBorder(
-                  side: BorderSide(color: c.ink, width: 2.5),
-                  lip: c.raisedLip,
-                  ink: c.ink,
-                  highlight: Candy.highlightOn(c.surface),
-                  shine: Candy.ballShineOn(c.surface),
-                ),
-              ),
-              fixedSize: const WidgetStatePropertyAll(Size.square(36)),
-              minimumSize: const WidgetStatePropertyAll(Size.square(36)),
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              iconSize: const WidgetStatePropertyAll(20),
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
-          );
-          final push = TextButtonThemeData(
-            style: GumdropButtons.of(context).secondary(
-              height: 40,
-              padding: const EdgeInsets.fromLTRB(9, 0, 11, 0),
-            ),
-          );
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-            child: IconButtonTheme(
-              data: round,
-              // More's icon follows the menu theme, not the button theme
-              // (#87): the panel's lettering, as undo and redo have.
-              child: PopupMenuTheme(
-                data: PopupMenuTheme.of(context)
-                    .copyWith(iconColor: c.card.textOnPage),
-                child: TextButtonTheme(
-                  data: push,
-                  child: Row(
-                    children: [
-                      if (back) const BackButton(),
-                      ...lead,
-                      const Spacer(),
-                      ?undo,
-                      ?redo,
-                      _MoreButton(
-                        actions: [
-                          if (saveInMore) (label: saveLabel, onPressed: onSave),
-                          ...overflow,
-                          ...more,
-                        ],
-                      ),
-                      if (!saveInMore)
-                        IconButton(
-                          tooltip: saveLabel,
-                          onPressed: onSave,
-                          // A candy in the "you" color, with an ink icon.
-                          style: GumdropButtons.of(context)
-                              .icon(accent: GumdropColors.of(context).you),
-                          icon: const Icon(AppIcons.save),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
 /// The tools: big enough for a finger, with their names for mice and
 /// screen readers.
 class _Tools extends StatelessWidget {
@@ -1131,7 +853,8 @@ class _Tools extends StatelessWidget {
   final bool vertical;
   final ValueChanged<BoardTool> onTool;
 
-  /// A phone's: a finger's size, no more, so the board has the room.
+  /// A phone's: a finger's size, no more, on the panel that floats over
+  /// the field.
   final bool compact;
 
   @override
@@ -1163,7 +886,8 @@ class _Tools extends StatelessWidget {
     final side = compact ? kMinInteractiveDimension : 52.0;
     // Boot Camp Mix (#85): round buttons in the panel color in an ink
     // outline (#87), glossy balls on a lip (#98), on the tools row's own
-    // color; the tool in hand is mustard with ink on it, turned -4°.
+    // color; the tool in hand is mustard with ink on it, straight like
+    // everything else (Fresh Coat, #209).
     final c = GumdropColors.of(context);
     final mustard = c.roles.palette.mustard;
     final toolStyle = ButtonStyle(
@@ -1180,7 +904,7 @@ class _Tools extends StatelessWidget {
       shape: WidgetStateProperty.resolveWith((s) {
         final face = s.contains(WidgetState.selected) ? mustard : c.surface;
         return CampRoundBorder(
-          side: BorderSide(color: c.ink, width: 2.5),
+          side: BorderSide(color: c.ink, width: InkLine.width),
           lip: Candy.lipOf(face),
           ink: c.ink,
           highlight: Candy.highlightOn(face),
@@ -1191,26 +915,20 @@ class _Tools extends StatelessWidget {
     final buttons = [
       for (final (t, icon, label) in items)
         Padding(
-          padding: EdgeInsets.all(compact ? Space.xs / 2 : Space.xs),
+          padding: EdgeInsets.all(compact ? 3 : Space.xs),
           child: Tooltip(
             message: label,
             child: Semantics(
               selected: t == tool,
               button: true,
               label: label,
-              child: Transform.rotate(
-                angle: t == tool ? -4 * math.pi / 180 : 0,
-                child: IconButton.filledTonal(
-                  isSelected: t == tool,
-                  style: toolStyle,
-                  iconSize: compact ? 22 : 24,
-                  constraints: BoxConstraints.tightFor(
-                    width: side,
-                    height: side,
-                  ),
-                  onPressed: () => onTool(t),
-                  icon: icon,
-                ),
+              child: IconButton.filledTonal(
+                isSelected: t == tool,
+                style: toolStyle,
+                iconSize: compact ? 23 : 24,
+                constraints: BoxConstraints.tightFor(width: side, height: side),
+                onPressed: () => onTool(t),
+                icon: icon,
               ),
             ),
           ),
@@ -1218,7 +936,18 @@ class _Tools extends StatelessWidget {
     ];
     // On the tools row's color, ruled off from the board in ink. The icons
     // are a little bolder, as the mockup's are (#87).
-    final rule = BorderSide(color: c.ink, width: 3);
+    final rule = BorderSide(color: c.ink, width: InkLine.width);
+    if (compact) {
+      // Bare, in the panel over the field (#209).
+      return IconTheme.merge(
+        data: const IconThemeData(weight: 600),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          child: Row(children: buttons),
+        ),
+      );
+    }
     return IconTheme.merge(
       data: const IconThemeData(weight: 600),
       child: vertical
@@ -1241,12 +970,10 @@ class _Tools extends StatelessWidget {
                 border: Border(top: rule),
               ),
               child: SizedBox(
-                height: compact ? side + Space.sm : 68,
+                height: 68,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? Space.xs : Space.sm,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                   child: Row(children: buttons),
                 ),
               ),
@@ -1290,7 +1017,7 @@ class _StepsBar extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: Space.md,
         children: [
-          // The steps, then what to do with them: a line each on a phone.
+          // The steps, then what to do with them.
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -105,8 +105,8 @@ String ledgerRemovedLine(
 TextStyle ledgerMuted(GumdropColors c) => TextStyle(
   fontFamily: AppFonts.body,
   fontWeight: AppFonts.reading,
-  fontSize: 15,
-  height: 19 / 15,
+  fontSize: 16,
+  height: 20 / 16,
   color: c.textMutedOnPage,
 );
 
@@ -184,7 +184,7 @@ class LedgerRow extends StatelessWidget {
                           details,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: ledgerMuted(c).copyWith(fontSize: 14),
+                          style: ledgerMuted(c).copyWith(fontSize: 16),
                         ),
                       ],
                     ),

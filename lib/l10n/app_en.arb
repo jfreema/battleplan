@@ -3468,6 +3468,7 @@
   "toolText": "Text",
   "toolErase": "Erase",
   "playNewBoard": "New board",
+  "playBoardsMenu": "Saved plays and new board",
   "playNewBoardTitle": "Start a new board?",
   "playNewBoardBody": "What's on the whiteboard now will be erased. Save it first to keep it.",
   "playNewBoardConfirm": "Start over",

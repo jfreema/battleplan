@@ -97,7 +97,7 @@ class YourScheduleSection extends ConsumerWidget {
             child: Text(
               l10n.scheduleEmptyUpcoming,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
+                fontSize: 16,
                 fontWeight: AppFonts.reading,
                 color: GumdropColors.of(context).textMutedOnPage,
               ),

@@ -4,6 +4,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/gumdrop_buttons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// A pushed screen's top bar on Boot Camp Mix's camouflage (#85, SPEC
 /// §7.4): an [AppBar] with the scheme's camouflage behind it (and its
-/// [flexibleSpace], if any, over that) and a 3 px ink line under it. One
+/// [flexibleSpace], if any, over that) and a 2 px ink line under it. One
 /// with its own [backgroundColor] (the photo viewer's black) keeps it,
 /// plain.
 class CampAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -74,7 +75,7 @@ class CampAppBar extends StatelessWidget implements PreferredSizeWidget {
     final p = GumdropColors.of(context).roles.palette;
     final camo = backgroundColor == null;
     // Icon buttons among the actions are round buttons (#85): the panel
-    // color in a 2.5 px ink outline, 36 across in a 48 px tap area, glossy
+    // color in a 2 px ink outline, 36 across in a 48 px tap area, glossy
     // balls on a 4 px lip (#98).
     final c = GumdropColors.of(context);
     // On the panel color, so in the panel's lettering (Candy Pop's navy
@@ -146,7 +147,9 @@ class CampAppBar extends StatelessWidget implements PreferredSizeWidget {
       shape: !camo
           ? shape
           : painted
-          ? Border(bottom: BorderSide(color: p.ink, width: 3))
+          ? Border(
+              bottom: BorderSide(color: p.ink, width: InkLine.width),
+            )
           : null,
       // In a column the ground is painted around the bar, so the bar
       // itself is clear and never tints as the page scrolls under it.
@@ -184,7 +187,9 @@ class CampAppBar extends StatelessWidget implements PreferredSizeWidget {
             return DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: p.ink, width: 3)),
+                border: Border(
+                  bottom: BorderSide(color: p.ink, width: InkLine.width),
+                ),
               ),
               child: ColoredBox(
                 color: p.camoGround,

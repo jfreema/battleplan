@@ -239,6 +239,13 @@ void main() {
         findsOneWidget,
       );
       await tester.enterText(field, '0');
+      // Under the fold in the test font's wide letters.
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Save'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(

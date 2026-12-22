@@ -1210,7 +1210,6 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                             icon: AppIcons.roster,
                             title: l10n.convertToTeam,
                             subtitle: l10n.convertToTeamHelp,
-                            subtitleLines: 2,
                             onTap: () => unawaited(_convert(group)),
                           ),
                         // A new team for the next season (TEAM-16): the
@@ -1222,7 +1221,6 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                             subtitle: group.isGroup
                                 ? l10n.newSeasonHelpGroup
                                 : l10n.newSeasonHelp,
-                            subtitleLines: 2,
                             onTap: () => unawaited(
                               context.push('/g/${group.id.value}/season'),
                             ),

@@ -24,9 +24,9 @@ class TeamBadge extends StatelessWidget {
   final String? imageUrl;
   final double size;
 
-  /// The candy finish (#98), on the Teams cards: a 3 px ink outline, a lip
-  /// of the team color's darker shade 5 px deep, and a shine down its
-  /// left side, like a dog tag.
+  /// The candy finish (#98), on the Teams cards: a 2 px ink outline, a lip
+  /// of the team color's darker shade 5 px deep, and a shine at its
+  /// top left.
   final bool candy;
 
   @override
@@ -82,7 +82,7 @@ class TeamBadge extends StatelessWidget {
 
   Widget _candy(BuildContext context, String? url) {
     // Inside the outline.
-    final inside = size - 6;
+    final inside = size - 2 * InkLine.width;
     return Semantics(
       label: name,
       image: true,
@@ -90,9 +90,9 @@ class TeamBadge extends StatelessWidget {
       child: CandyBox(
         color: color ?? AppTokens.brand,
         radius: size * 15 / 50,
-        outline: 3,
         depth: 5,
-        shine: Rect.fromLTWH(size * 0.1, size * 0.14, 4.5, size * 0.4),
+        // Over the letters, not on them.
+        shine: Rect.fromLTWH(size * 0.14, size * 0.08, size * 0.25, 4),
         shineColor: Candy.tagFaceShine,
         width: size,
         height: size,

@@ -575,8 +575,8 @@ class _ComposerState extends ConsumerState<Composer>
     // white, #86).
     final panel = c.card;
     // Boot Camp Mix's composer (#85): one rounded panel (corner 27) in a
-    // 3 px ink outline on a hard 3/3 shadow, the + at its left and Send at
-    // its right, a 36 px red round button in a 2.5 px ink outline with a
+    // 2 px ink outline on a hard 3/3 shadow, the + at its left and Send at
+    // its right, a 36 px red round button in a 2 px ink outline with a
     // white arrow, its arrow faded with nothing to send.
     // The + sits inside the field, at its left edge: 24 px in 48 × 48.
     final addStyle = IconButton.styleFrom(
@@ -601,7 +601,7 @@ class _ComposerState extends ConsumerState<Composer>
         );
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(27),
-      borderSide: BorderSide(color: c.ink, width: 3),
+      borderSide: BorderSide(color: c.ink, width: InkLine.width),
     );
     final plus =
         (widget.onAttachBlocked != null &&
@@ -713,12 +713,8 @@ class _ComposerState extends ConsumerState<Composer>
                 // #98).
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(27),
-                  boxShadow: GumdropStyle.of(context).panelShadows(
-                    shadow: c.pageShadow,
-                    ink: c.ink,
-                    lip: 3,
-                    depth: 6,
-                  ),
+                  boxShadow: GumdropStyle.of(context)
+                      .panelShadows(shadow: c.pageShadow, ink: c.ink, depth: 6),
                 ),
                 child: Builder(
                   builder: (context) => TextField(
@@ -745,7 +741,7 @@ class _ComposerState extends ConsumerState<Composer>
                       hintStyle: TextStyle(
                         fontFamily: AppFonts.body,
                         fontWeight: AppFonts.reading,
-                        fontSize: 17,
+                        fontSize: 18,
                         color: panel.textMutedOnPage,
                       ),
                       prefixIcon: plus,
@@ -764,26 +760,26 @@ class _ComposerState extends ConsumerState<Composer>
                       isDense: true,
                       filled: true,
                       fillColor: panel.inputFill,
-                      // 48 px tall, the smallest tap target (the
-                      // design's 46 is just under it).
+                      // 54 px tall (Fresh Coat, #209; 48, the smallest tap
+                      // target, before).
                       contentPadding: EdgeInsets.fromLTRB(
                         plus == null ? 16 : 0,
-                        12,
+                        15,
                         0,
-                        12,
+                        15,
                       ),
                       border: inputBorder,
                       enabledBorder: inputBorder,
                       // Focused, the outline thickens a little.
                       focusedBorder: inputBorder.copyWith(
-                        borderSide: BorderSide(color: c.ink, width: 3.5),
+                        borderSide: BorderSide(color: c.ink, width: 3),
                       ),
                       // The counter appears only near the limit, on the
                       // page under the box.
                       counterStyle: TextStyle(
                         fontFamily: AppFonts.body,
                         fontWeight: AppFonts.reading,
-                        fontSize: 12,
+                        fontSize: 14,
                         color: c.textMutedOnPage,
                       ),
                       counterText: length > Limits.messageTextMax - 500
@@ -855,7 +851,10 @@ class _ComposerState extends ConsumerState<Composer>
                     return Material(
                       color: GumdropColors.of(context).surface,
                       shape: Border(
-                        top: BorderSide(color: c.tabBarLine, width: 3),
+                        top: BorderSide(
+                          color: c.tabBarLine,
+                          width: InkLine.width,
+                        ),
                       ),
                       child: SafeArea(
                         top: false,
@@ -990,12 +989,8 @@ class _ComposerState extends ConsumerState<Composer>
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(Corners.tile),
-              boxShadow: GumdropStyle.of(context).panelShadows(
-                shadow: c.pageShadow,
-                ink: c.ink,
-                lip: 3,
-                depth: 6,
-              ),
+              boxShadow: GumdropStyle.of(context)
+                  .panelShadows(shadow: c.pageShadow, ink: c.ink, depth: 6),
             ),
             child: GumdropSurface(
               child: Material(
@@ -1207,7 +1202,7 @@ class _AnnouncementBanner extends StatelessWidget {
               style: TextStyle(
                 fontFamily: AppFonts.body,
                 fontWeight: AppFonts.reading,
-                fontSize: 14,
+                fontSize: 16,
                 color: c.ink,
               ),
             ),

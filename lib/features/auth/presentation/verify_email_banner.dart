@@ -105,7 +105,7 @@ class _VerifyEmailBannerState extends ConsumerState<VerifyEmailBanner> {
       foregroundColor: ink,
       // Underlined links: the plain face's Bold at 15 (#104).
       textStyle: theme.textTheme.labelLarge?.copyWith(
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: AppFonts.bold,
         decoration: TextDecoration.underline,
         decorationColor: ink,

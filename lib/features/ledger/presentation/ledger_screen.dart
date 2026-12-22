@@ -345,7 +345,7 @@ class _MonthHeading extends StatelessWidget {
                   ledgerMoney(l10n, t.outCents),
                   ledgerBalance(l10n, t.inCents - t.outCents),
                 ),
-                style: ledgerMuted(c).copyWith(fontSize: 14),
+                style: ledgerMuted(c).copyWith(fontSize: 16),
               ),
           ],
         ),
@@ -527,7 +527,7 @@ class _ExportDialogState extends State<_ExportDialog> {
               Text(
                 l10n.ledgerExportNote,
                 style: ledgerMuted(GumdropColors.of(context))
-                    .copyWith(fontSize: 14),
+                    .copyWith(fontSize: 16),
               ),
             ],
           ),

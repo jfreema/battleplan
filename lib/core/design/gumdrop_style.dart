@@ -1,15 +1,17 @@
 import 'package:battleplan/core/design/camp_palette.dart';
 import 'package:battleplan/core/design/fonts.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The parts of the look that aren't colors (SPEC §7.4): the heading and
 /// label fonts, the outline on candy buttons, and the panels' shape. Every
 /// color scheme shares it.
 ///
-/// Boot Camp Mix (#85, owner's pick 2026-11-22): a 3 px ink outline on
-/// every panel and push button, panels on a hard shadow down and to the
-/// right, and no drop under plain headings (the big titles are outlined
-/// instead, `OutlinedText`). The candy finish (#98) rounds the panels'
+/// Boot Camp Mix (#85, owner's pick 2026-11-22), in Fresh Coat's thinner
+/// lines (#209, [InkLine]): a 2 px ink outline on every panel and push
+/// button, panels on a hard shadow down and to the right, and no drop
+/// under plain headings (the big titles are outlined instead,
+/// `OutlinedText`). The candy finish (#98) rounds the panels'
 /// corners to 15. Team Shirt (#104) letters it: bubbly titles, the plain
 /// face for labels, and the stencil only on what's stamped on.
 @immutable
@@ -35,9 +37,12 @@ class GumdropStyle extends ThemeExtension<GumdropStyle> {
     );
   }
 
-  /// Boot Camp Mix (#85): 3 px ink outlines, and panels with corners of 15
-  /// (the candy finish, #98), lettered as Team Shirt (#104).
-  static const bootCamp = GumdropStyle(accentOutline: 3, panelRadius: 15);
+  /// Boot Camp Mix (#85): ink outlines ([InkLine], #209), and panels with
+  /// corners of 15 (the candy finish, #98), lettered as Team Shirt (#104).
+  static const bootCamp = GumdropStyle(
+    accentOutline: InkLine.width,
+    panelRadius: 15,
+  );
 
   /// The name the look had before Boot Camp Mix; the same as [bootCamp].
   static const GumdropStyle openField = bootCamp;
@@ -71,7 +76,7 @@ class GumdropStyle extends ThemeExtension<GumdropStyle> {
   List<BoxShadow> panelShadows({
     required Color shadow,
     required Color ink,
-    double lip = 4,
+    double lip = InkLine.drop,
     double depth = 7,
   }) {
     final band = panelLip;
@@ -80,7 +85,12 @@ class GumdropStyle extends ThemeExtension<GumdropStyle> {
     }
     return [
       BoxShadow(color: ink, offset: Offset(0, depth)),
-      BoxShadow(color: band, offset: Offset(0, depth), spreadRadius: -3),
+      // Inside the ink by the outline's width.
+      BoxShadow(
+        color: band,
+        offset: Offset(0, depth),
+        spreadRadius: -InkLine.width,
+      ),
     ];
   }
 
@@ -151,7 +161,7 @@ class GumdropStyle extends ThemeExtension<GumdropStyle> {
     Color color,
     double radius, {
     BorderSide side = BorderSide.none,
-    double lip = 4,
+    double lip = InkLine.drop,
     Color? shadow,
   }) {
     final rimmed = side.style != BorderStyle.none && side.width > 0;
@@ -173,11 +183,14 @@ class GumdropStyle extends ThemeExtension<GumdropStyle> {
   /// [shadow], with [panelRadius] corners: for a panel whose face is an
   /// [Ink] on a [Material], which would clip a shadow drawn with it at its
   /// edges (square corners showed once panels were rounded, #98).
-  Decoration cardShadow(Color shadow, {Color? ink, double lip = 4}) =>
-      BoxDecoration(
-        borderRadius: BorderRadius.circular(panelRadius),
-        boxShadow: panelShadows(shadow: shadow, ink: ink ?? shadow, lip: lip),
-      );
+  Decoration cardShadow(
+    Color shadow, {
+    Color? ink,
+    double lip = InkLine.drop,
+  }) => BoxDecoration(
+    borderRadius: BorderRadius.circular(panelRadius),
+    boxShadow: panelShadows(shadow: shadow, ink: ink ?? shadow, lip: lip),
+  );
 
   @override
   GumdropStyle copyWith({

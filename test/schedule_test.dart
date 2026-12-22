@@ -288,8 +288,9 @@ void main() {
       );
       expect(chosen.selected, {RsvpStatus.going});
       expect(find.text('Riverside Park · 1/20 going'), findsOneWidget);
-      // My answer, stamped on the panel (#85).
-      expect(find.text('Going!'), findsOneWidget);
+      // The picked button says it, and nothing says it twice (Fresh Coat,
+      // #209; the panel was stamped "GOING!" too before).
+      expect(find.text('Going!'), findsNothing);
     });
 
     testWidgets('screen readers hear the card count in words, not "7/12"', (
@@ -4629,8 +4630,9 @@ void main() {
         messages: FakeMessageRepository([card('e1')]),
       );
       expect(find.text('vs. Eagles'), findsOneWidget);
-      // The time, with the place beside it (#85).
-      expect(find.text('6:00–7:30 PM  · Riverside Park'), findsOneWidget);
+      // The time, and the place under it: in the tests' font, wider than the
+      // app's, both don't fit on one line (#209).
+      expect(find.text('6:00–7:30 PM\nRiverside Park'), findsOneWidget);
       await tester.tap(find.text('vs. Eagles'));
       await tester.pumpAndSettle();
       expect(find.text('Directions'), findsOneWidget);

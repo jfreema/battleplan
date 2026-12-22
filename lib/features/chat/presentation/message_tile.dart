@@ -660,8 +660,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     // design's speech balloons have them (#85).
     final nameAbove = named && !isPoll;
     final metaStyle = ChatText.face(theme.textTheme.bodySmall).copyWith(
-      fontSize: 13,
-      height: 20 / 13,
+      fontSize: 16,
+      height: 21 / 16,
       fontWeight: AppFonts.reading,
       color: muted,
       letterSpacing: 0,
@@ -673,7 +673,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             child: Text(
               meta,
               textWidthBasis: TextWidthBasis.longestLine,
-              style: mine ? metaStyle.copyWith(fontSize: 12) : metaStyle,
+              style: metaStyle,
             ),
           );
 
@@ -749,7 +749,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           },
           style: ChatText.of(theme.textTheme.bodyLarge).copyWith(
             fontStyle: FontStyle.italic,
-            fontSize: 15,
+            fontSize: 16,
             color: c.textMutedOnPage,
           ),
         )
@@ -825,7 +825,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
       ],
     ];
     // Each message is its own balloon, fitted to its text and no wider
-    // than the design's (bubbleMaxWidth), corner 19, in a 3 px ink outline
+    // than the design's (bubbleMaxWidth), corner 19, in a 2 px ink outline
     // with a pointed tail: from the left near the top on the first of
     // someone's run, toward their tag, and from the right near the bottom
     // on the last of mine (#85). A one-line balloon is still 48 tall, a
@@ -842,9 +842,9 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             photoInset,
             innerHeader == null ? photoInset : 7,
             photoInset,
-            hasText ? 9 : photoInset,
+            hasText ? 11 : photoInset,
           )
-        // Inside the 3 px outline.
+        // Inside the 2 px outline.
         : const EdgeInsets.fromLTRB(16, 10, 16, 11);
     final content = ConstrainedBox(
       constraints: BoxConstraints(
@@ -875,7 +875,10 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           highlight: mine && background != null
               ? Candy.highlightOn(background)
               : null,
-          side: BorderSide(color: deleted ? c.divider : c.ink, width: 3),
+          side: BorderSide(
+            color: deleted ? c.divider : c.ink,
+            width: InkLine.width,
+          ),
         ),
       ),
       child: content,
@@ -936,8 +939,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 ],
               ),
               style: metaStyle.copyWith(
-                fontSize: 12.5,
-                height: 18 / 12.5,
+                fontSize: 16,
+                height: 21 / 16,
                 color: c.textMutedOnPage,
               ),
             ),
@@ -1103,7 +1106,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                   : widget.startsGroup
                   ? l10n.messageSent
                   : '$time · ${l10n.messageSent}',
-              style: pageMeta?.copyWith(fontSize: 12),
+              style: pageMeta?.copyWith(fontSize: 16),
             ),
           ),
       ],
@@ -1115,10 +1118,10 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     final avatarSlot = SizedBox(
       width: kMinInteractiveDimension,
       // Their dog tag, a little below the top of the balloon or card under
-      // the name line (21 tall), as the design hangs it (#85).
+      // the name line (24 tall), as the design hangs it (#85).
       child: widget.startsGroup
           ? Padding(
-              padding: EdgeInsets.only(top: nameAbove ? 25 : 4),
+              padding: EdgeInsets.only(top: nameAbove ? 24 : 2),
               child: _AuthorAvatar(message: m, onTap: openAuthor),
             )
           : null,
@@ -1259,16 +1262,16 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     final nameStyle = TextStyle(
       fontFamily: AppFonts.label,
       fontWeight: AppFonts.heavy,
-      fontSize: 14.5,
-      height: 18 / 14.5,
+      fontSize: 16,
+      height: 21 / 16,
       letterSpacing: 0,
       color: name,
     );
     final rest = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 12.5,
-      height: 18 / 12.5,
+      fontSize: 16,
+      height: 21 / 16,
       color: muted,
     );
     return [
@@ -1351,7 +1354,7 @@ class ReadReceipt extends StatelessWidget {
           style: TextStyle(
             fontFamily: AppFonts.body,
             fontWeight: AppFonts.reading,
-            fontSize: 12,
+            fontSize: 14,
             color: c.textMutedOnPage,
           ),
         ),
@@ -1362,8 +1365,8 @@ class ReadReceipt extends StatelessWidget {
 
 /// The author's dog tag beside their messages (#85): their initials, or
 /// their photo, on a tag in their color; tapping it opens their page
-/// (TEAM-15) when [onTap] is given. The 42 × 30 tag sits 2 in from the
-/// left of a full 48 × 48 tap target (SPEC §7.6).
+/// (TEAM-15) when [onTap] is given. The tag sits in from the left of a tap
+/// target 48 wide and as tall as the tag on its lip (SPEC §7.6).
 class _AuthorAvatar extends ConsumerWidget {
   const new({required this.message, this.onTap});
 
@@ -1377,8 +1380,8 @@ class _AuthorAvatar extends ConsumerWidget {
         ? null
         : ref.watch(teamPhotoUrlProvider(path)).value;
     final avatar = Padding(
-      padding: const EdgeInsetsDirectional.only(start: 2, top: 4),
-      child: DogTag.chat(
+      padding: const EdgeInsetsDirectional.only(start: 6, top: 1),
+      child: DogTag(
         name: message.authorName,
         colorKey: message.authorId,
         // As it was when they sent it (SET-8).
@@ -1401,8 +1404,10 @@ class _AuthorAvatar extends ConsumerWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: tap,
-          child: SizedBox.square(
-            dimension: kMinInteractiveDimension,
+          child: SizedBox(
+            width: kMinInteractiveDimension,
+            // The tag, its lip, and a little under it.
+            height: DogTag.height + 8,
             child: Align(alignment: Alignment.topLeft, child: avatar),
           ),
         ),
@@ -1448,11 +1453,7 @@ class _OpenPlayBadge extends StatelessWidget {
             Text(
               AppLocalizations.of(context).playOpen,
               style: style.label(
-                TextStyle(
-                  fontSize: 12.5,
-                  height: 1.2,
-                  color: c.inkOn(c.sticker),
-                ),
+                TextStyle(fontSize: 14, height: 1.2, color: c.inkOn(c.sticker)),
               ),
             ),
           ],
@@ -1613,7 +1614,7 @@ class OutgoingTextTile extends StatelessWidget {
                 shape: BalloonBorder(
                   tail: BalloonTail.right,
                   highlight: Candy.highlightOn(background),
-                  side: BorderSide(color: c.ink, width: 3),
+                  side: BorderSide(color: c.ink, width: InkLine.width),
                 ),
               ),
               child: ConstrainedBox(

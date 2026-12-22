@@ -43,7 +43,7 @@ void main() {
     await pushTo(tester, '/settings');
     expect(find.widgetWithText(PageTitle, 'Settings'), findsOneWidget);
     expect(_small('Settings'), findsNothing);
-    // Boot Camp Mix's header (#85): camouflage, with a 3 px ink line under
+    // Boot Camp Mix's header (#85): camouflage, with a 2 px ink line under
     // it from the start. At 800 wide the page is a 560 column, so the line
     // runs under the whole width, around the bar rather than on it (#92).
     double inkLine() => tester
@@ -57,13 +57,13 @@ void main() {
         .whereType<BoxDecoration>()
         .map((d) => (d.border as Border?)?.bottom.width ?? 0)
         .fold(0, math.max);
-    expect(inkLine(), 3);
+    expect(inkLine(), InkLine.width);
 
     await _scroll(tester, 400);
     // Out of sight, and the back row says where you are instead.
     expect(find.widgetWithText(PageTitle, 'Settings'), findsNothing);
     expect(_small('Settings'), findsOneWidget);
-    expect(inkLine(), 3);
+    expect(inkLine(), InkLine.width);
     // Still one heading for screen readers: the small title is only its
     // echo.
     expect(

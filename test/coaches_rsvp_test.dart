@@ -284,7 +284,8 @@ void main() {
       expect(find.text('Lee Tran'), findsOneWidget);
       expect(find.text('Dana Kim'), findsNothing);
       expect(find.text('Sam Rivera'), findsNothing);
-      expect(find.text('No reply'), findsNWidgets(2));
+      // Theirs, and the players' count's label (as it's written, #209).
+      expect(find.text('No reply'), findsNWidgets(3));
       expect(
         tester.getTopLeft(find.text('COACHES')).dy,
         greaterThan(tester.getTopLeft(find.text('NO REPLY · 1')).dy),
@@ -303,7 +304,8 @@ void main() {
       // The players' numbers didn't move.
       expect(find.text('1 of 2 players going'), findsOneWidget);
       expect(find.text('GOING · 1'), findsOneWidget);
-      expect(find.text('No reply'), findsOneWidget);
+      // One coach's, and the players' count's label.
+      expect(find.text('No reply'), findsNWidgets(2));
       // They answered for themselves, so nobody is named as answering.
       expect(find.textContaining('Answered by'), findsNothing);
     });
@@ -444,7 +446,8 @@ void main() {
       expect(find.text('1 of 2 coaches going'), findsOneWidget);
       expect(find.text('COACHES'), findsOneWidget);
       expect(find.text('Lee Tran'), findsOneWidget);
-      expect(find.text('No reply'), findsOneWidget);
+      // One coach's, and the players' count's label.
+      expect(find.text('No reply'), findsNWidgets(2));
     });
 
     testWidgets("only today's coaches' answers given since the team turned "
@@ -466,8 +469,9 @@ void main() {
       await _openEvent(tester);
       expect(find.text('0 of 2 coaches going'), findsOneWidget);
       expect(find.text('0 of 2 players going'), findsOneWidget);
-      // Lee reads as not having answered; Pat's Maybe shows.
-      expect(find.text('No reply'), findsOneWidget);
+      // Lee reads as not having answered (the other is the players' count's
+      // label); Pat's Maybe shows.
+      expect(find.text('No reply'), findsNWidgets(2));
       expect(find.text('Dana Kim'), findsNothing);
       expect(find.text('Sam Rivera'), findsNothing);
       // The tiles are the players': nobody has answered.
@@ -918,7 +922,8 @@ void main() {
           '0 of 2 coaches going',
           'No reply',
         ]) {
-          final box = tester.getRect(find.text(text));
+          // The last: "No reply" is the players' count's label too.
+          final box = tester.getRect(find.text(text).last);
           expect(box.left, greaterThanOrEqualTo(0), reason: text);
           expect(box.right, lessThanOrEqualTo(size.width), reason: text);
         }

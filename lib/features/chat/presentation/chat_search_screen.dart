@@ -324,8 +324,8 @@ class _ResultTile extends ConsumerWidget {
                           // A person's name: the plain face's Black, as
                           // over a message (Team Shirt, #104).
                           style: theme.textTheme.labelLarge?.copyWith(
-                            fontSize: 14.5,
-                            height: 18 / 14.5,
+                            fontSize: 16,
+                            height: 20 / 16,
                           ),
                         ),
                         Row(
@@ -339,7 +339,7 @@ class _ResultTile extends ConsumerWidget {
                               child: Text(
                                 when,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 12.5,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),

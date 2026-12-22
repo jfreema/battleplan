@@ -1,8 +1,8 @@
 // The smallest text is bigger (#132, the owner 2026-12-19: "do #132", the
-// tracker's "Make the smallest text bigger"): nothing is under 12 but the
-// chat card's date line, at 11.5, and the date pennants, the answer stamps
-// and the starbursts follow the phone's text size, up to 1.3 times, where
-// the words beside them keep their room. With the app's real fonts (they
+// tracker's "Make the smallest text bigger"), and bigger again in Fresh Coat
+// (#209): nothing is under 14 (12 before), and the date pennants, the answer
+// stamps and the starbursts follow the phone's text size, up to 1.3 times,
+// where the words beside them keep their room. With the app's real fonts (they
 // stay loaded for the whole file): the test font draws every glyph 1 em
 // wide, and room is what's being checked.
 import 'dart:io';
@@ -31,6 +31,16 @@ const _usual = (1.0, Size(390, 844));
 /// A small phone with the text as large as the stickers follow it.
 const _small = (1.3, Size(320, 640));
 
+/// The scene's events years ago, on the same weekdays: the cards that still
+/// have my answer's stamp, since nobody can answer them now (#209).
+List<Event> get _past => [
+  for (final e in sceneEvents)
+    e.copyWith(
+      startAt: e.startAt.copyWith(year: 2024),
+      endAt: e.endAt.copyWith(year: 2024),
+    ),
+];
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -46,14 +56,16 @@ void main() {
     await pumpTeam(tester, scheme: TeamScheme.navy, size: size, events: events);
   }
 
-  /// The team's schedule.
+  /// The team's schedule: what's past, whose cards have stamps.
   Future<void> schedule(
     WidgetTester tester, {
     required double text,
     required Size size,
   }) async {
-    await pump(tester, text: text, size: size);
+    await pump(tester, text: text, size: size, events: _past);
     await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Past'));
     await tester.pumpAndSettle();
   }
 
@@ -175,12 +187,12 @@ void main() {
       // Between them the pennant grows first, and the stamp has what's
       // left.
       final between = EventRow.stickerScales(
-        width: 328,
+        width: 343,
         asked: 1.3,
         words: 1.3,
       );
       expect(between.pennant, 1.3);
-      expect(between.stamp, closeTo(1 + 8 / 57, 1e-9));
+      expect(between.stamp, closeTo(1 + 4.4 / 57, 1e-9));
       // Your schedule's cards name their team over the title, which needs
       // more: on his phone they stay as they are.
       final team = EventRow.stickerScales(
@@ -200,8 +212,17 @@ void main() {
     testWidgets('on his phone the pennant and the stamp are 1.3 times as '
         'big, and the time and the place are whole', (tester) async {
       await schedule(tester, text: _his.$1, size: _his.$2);
-      final pennant = find.byType(DatePennant).first;
-      expect(tester.getSize(pennant).width, closeTo(75 + 40 * 0.3, 0.01));
+      final card = find
+          .ancestor(
+            of: find.text('vs. Eagles'),
+            matching: find.byType(EventRow),
+          )
+          .first;
+      final pennant = find.descendant(
+        of: card,
+        matching: find.byType(DatePennant),
+      );
+      expect(tester.getSize(pennant).width, closeTo(78 + 40 * 0.3, 0.01));
       // Its weekday and its day are drawn 1.3 times as big.
       for (final text in ['MON', '14']) {
         expect(
@@ -212,7 +233,10 @@ void main() {
           const TextScaler.linear(1.3),
         );
       }
-      final stamp = find.byType(AnswerStamp).first;
+      final stamp = find.descendant(
+        of: card,
+        matching: find.byType(AnswerStamp),
+      );
       expect(tester.widget<AnswerStamp>(stamp).scale, 1.3);
       expect(
         paragraph(
@@ -224,7 +248,6 @@ void main() {
       // Beside the stamp the time keeps its letters; the place and the
       // count start under it and run to the card's edge (the count ended
       // "2/4 g…" at the stamp's old size).
-      final card = find.byType(EventRow).first;
       expect(whole(tester, lettering(time, of: card)), isTrue);
       final where = lettering('Riverside Park · 2/4 going', of: card);
       expect(whole(tester, where), isTrue);
@@ -239,7 +262,7 @@ void main() {
     testWidgets('on a 320-point phone at 1.3 times the text they stay as '
         'they are, and nothing overflows', (tester) async {
       await schedule(tester, text: _small.$1, size: _small.$2);
-      expect(tester.getSize(find.byType(DatePennant).first).width, 75);
+      expect(tester.getSize(find.byType(DatePennant).first).width, 78);
       expect(
         tester.widget<AnswerStamp>(find.byType(AnswerStamp).first).scale,
         1,
@@ -254,8 +277,8 @@ void main() {
 
     for (final (width, pennant, stamp) in [
       // The pennant first, then the stamp.
-      (360.0, 1.3, 1.14),
-      (375.0, 1.3, 1.3),
+      (360.0, 1.035, 1.0),
+      (375.0, 1.3, 1.077),
       (390.0, 1.3, 1.3),
     ]) {
       testWidgets('at 1.3 times the text on a phone $width wide the pennant '
@@ -263,7 +286,7 @@ void main() {
         await schedule(tester, text: 1.3, size: Size(width, 800));
         expect(
           tester.getSize(find.byType(DatePennant).first).width,
-          closeTo(75 + 40 * (pennant - 1), 0.01),
+          closeTo(78 + 40 * (pennant - 1), 0.01),
         );
         expect(
           tester.widget<AnswerStamp>(find.byType(AnswerStamp).first).scale,
@@ -277,7 +300,7 @@ void main() {
 
     testWidgets('at the usual text size nothing has changed', (tester) async {
       await schedule(tester, text: _usual.$1, size: _usual.$2);
-      expect(tester.getSize(find.byType(DatePennant).first).width, 75);
+      expect(tester.getSize(find.byType(DatePennant).first).width, 78);
       expect(
         tester.widget<AnswerStamp>(find.byType(AnswerStamp).first).scale,
         1,
@@ -287,37 +310,22 @@ void main() {
 
     testWidgets("Your schedule's cards on his phone keep their pennants, "
         "since the team's line is short of room as it is, and the place "
-        'is whole under the stamp', (tester) async {
+        'is whole', (tester) async {
       await pump(tester, text: _his.$1, size: _his.$2);
       await goTo(tester, '/teams');
-      expect(tester.getSize(find.byType(DatePennant).first).width, 75);
-      final stamp = find.byType(AnswerStamp).first;
-      expect(tester.widget<AnswerStamp>(stamp).scale, 1);
+      expect(tester.getSize(find.byType(DatePennant).first).width, 78);
+      // The answer row under them says my answer, so there's no stamp.
+      expect(find.byType(AnswerStamp), findsNothing);
       final where = lettering('Riverside Park · 2/4 going');
       expect(whole(tester, where), isTrue);
-      expect(
-        tester.getRect(where).right,
-        greaterThan(tester.getRect(stamp).left),
-      );
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('and on a phone 430 wide at 1.3 times the text, which has '
-        "the room for the team's line, they grow: the pennant all the way, "
-        'the stamp with what it leaves', (tester) async {
+    testWidgets('and on a phone 430 wide at 1.3 times the text they do too, '
+        "with all of the team's line beside them", (tester) async {
       await pump(tester, text: 1.3, size: const Size(430, 932));
       await goTo(tester, '/teams');
-      expect(
-        tester.getSize(find.byType(DatePennant).first).width,
-        closeTo(75 + 40 * 0.3, 0.01),
-      );
-      // A card 398 wide: 13 px past the pennant, the gap, the stamp's
-      // room and 195 for the team's line, at 57 px for each 1.0.
-      expect(
-        tester.widget<AnswerStamp>(find.byType(AnswerStamp).first).scale,
-        closeTo(1 + 13 / 57, 0.001),
-      );
-      // The team's line has all its letters beside them.
+      expect(tester.getSize(find.byType(DatePennant).first).width, 78);
       expect(whole(tester, lettering('Thunder U14 · For Noah')), isTrue);
       expect(tester.takeException(), isNull);
     });
@@ -328,8 +336,8 @@ void main() {
         'tag with all its letters', (tester) async {
       await event(tester, text: _his.$1, size: _his.$2);
       final burst = find.byType(Starburst);
-      expect(tester.getSize(burst).width, closeTo(104 * 1.3, 0.01));
-      expect(tester.getSize(burst).height, closeTo(47 * 1.3, 0.01));
+      expect(tester.getSize(burst).width, closeTo(112 * 1.3, 0.01));
+      expect(tester.getSize(burst).height, closeTo(49 * 1.3, 0.01));
       expect(
         paragraph(tester, lettering('IN 7 DAYS!', of: burst)).textScaler,
         const TextScaler.linear(1.3),
@@ -354,7 +362,7 @@ void main() {
         final tag = find.byType(CampTag).first;
         expect(whole(tester, lettering('SCRIMMAGE', of: tag)), isTrue);
         final burst = find.byType(Starburst);
-        expect(tester.getSize(burst).width, closeTo(104 * 1.3, 0.01));
+        expect(tester.getSize(burst).width, closeTo(112 * 1.3, 0.01));
         expect(
           tester.getRect(burst).left,
           greaterThanOrEqualTo(tester.getRect(tag).right),
@@ -367,32 +375,38 @@ void main() {
       tester,
     ) async {
       await event(tester, text: _usual.$1, size: _usual.$2);
-      expect(tester.getSize(find.byType(Starburst)), const Size(104, 47));
+      expect(tester.getSize(find.byType(Starburst)), const Size(112, 49));
       expect(tester.takeException(), isNull);
     });
 
     for (final (text, size) in [_his, _usual]) {
-      testWidgets("Who's going's labels are 12.5, each on a line and apart, "
+      testWidgets("Who's going's labels are 16, each on a line and apart, "
           'at ${text}x, ${size.width} wide', (tester) async {
         await event(tester, text: text, size: size);
         await tester.scrollUntilVisible(
-          find.text('NO REPLY'),
+          find.text('No reply').first,
           120,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
         final labels = [
-          for (final label in ['GOING', 'MAYBE', "CAN'T GO", 'NO REPLY'])
-            lettering(label),
+          for (final label in ['Going', 'Maybe', "Can't go", 'No reply'])
+            // Not the answer buttons', which say the same.
+            find.byWidgetPredicate(
+              (w) =>
+                  w is RichText &&
+                  w.text.toPlainText() == label &&
+                  w.text.style?.height == 20 / 16,
+            ),
         ];
         for (final label in labels) {
           final p = paragraph(tester, label);
-          expect(p.text.style?.fontSize, 12.5);
-          // One 16 px line, as big as the text size makes it.
-          expect(p.size.height, closeTo(16 * text, 0.5));
+          expect(p.text.style?.fontSize, 16);
+          // One 20 px line, as big as the text size makes it.
+          expect(p.size.height, closeTo(20 * text, 0.5));
         }
-        // On his phone, in four equal shares, "CAN'T GO" ran into "NO
-        // REPLY".
+        // On his phone, in four equal shares, "Can't go" ran into "No
+        // reply".
         for (var i = 1; i < labels.length; i++) {
           expect(
             tester.getRect(labels[i]).left -
@@ -409,7 +423,7 @@ void main() {
         'overflows', (tester) async {
       await event(tester, text: _small.$1, size: _small.$2);
       await tester.scrollUntilVisible(
-        find.text('NO REPLY'),
+        find.text('No reply').first,
         120,
         scrollable: find.byType(Scrollable).first,
       );
@@ -420,18 +434,18 @@ void main() {
 
   group("the chat's event card", () {
     testWidgets('on his phone its date is on a starburst 1.3 times as big, '
-        'its small line at 11.5', (tester) async {
+        'its weekday at 17', (tester) async {
       await pump(tester, text: _his.$1, size: _his.$2);
       final card = find.byType(EventCard).first;
       final burst = find.descendant(of: card, matching: find.byType(Starburst));
-      expect(tester.getSize(burst).width, closeTo(86 * 1.3, 0.01));
-      expect(tester.getSize(burst).height, closeTo(62 * 1.3, 0.01));
+      expect(tester.getSize(burst).width, closeTo(92 * 1.3, 0.01));
+      expect(tester.getSize(burst).height, closeTo(74 * 1.3, 0.01));
       final line = paragraph(
         tester,
-        lettering('MON · OCT', of: burst, anyCase: true),
+        lettering('MON', of: burst, anyCase: true),
       );
       expect(line.text.style?.fontSize, EventCard.dateSize);
-      expect(EventCard.dateSize, 11.5);
+      expect(EventCard.dateSize, 17);
       expect(line.textScaler, const TextScaler.linear(1.3));
       expect(tester.takeException(), isNull);
     });
@@ -444,42 +458,51 @@ void main() {
         of: find.byType(EventCard).first,
         matching: find.byType(Starburst),
       );
-      expect(tester.getSize(burst), const Size(86, 62));
+      expect(tester.getSize(burst), const Size(92, 74));
     });
   });
 
   group('the tabs', () {
-    testWidgets("five tabs' names are 12 on a 320-point phone, each on one "
-        'line and apart', (tester) async {
-      await pump(tester, text: 1, size: const Size(320, 640));
-      final bar = find.byType(OpenFieldTabBar);
-      final names = [
-        for (final name in ['Chat', 'Schedule', 'Docs', 'Plays', 'Team'])
-          lettering(name, of: bar),
-      ];
-      for (final name in names) {
-        final p = paragraph(tester, name);
-        expect(p.text.style?.fontSize, TypeScale.label);
-        // Not stepped down to fit its tab (#64), nor shrunk into it, and
-        // on its one 16 px line.
-        expect(p.textScaler.scale(12), 12);
-        expect(tester.getRect(name).width, closeTo(p.size.width, 0.01));
-        expect(p.size.height, 16);
-        expect(whole(tester, name), isTrue);
-      }
-      for (var i = 1; i < names.length; i++) {
-        expect(
-          tester.getRect(names[i]).left - tester.getRect(names[i - 1]).right,
-          greaterThanOrEqualTo(8),
-        );
-      }
-      expect(tester.takeException(), isNull);
-    });
+    // 14 on a phone 360 wide or more (Fresh Coat, #209; 12 before), and a
+    // little under it on the narrowest, all five together.
+    for (final (width, least) in [
+      (320.0, 13.0),
+      (360.0, 14.0),
+      (390.0, 14.0),
+    ]) {
+      testWidgets("five tabs' names are $least on a phone $width wide, each on "
+          'one line and apart', (tester) async {
+        await pump(tester, text: 1, size: Size(width, 700));
+        final bar = find.byType(OpenFieldTabBar);
+        final names = [
+          for (final name in ['Chat', 'Schedule', 'Docs', 'Plays', 'Team'])
+            lettering(name, of: bar),
+        ];
+        for (final name in names) {
+          final p = paragraph(tester, name);
+          expect(p.text.style?.fontSize, TypeScale.label);
+          // Stepped down to fit its tab (#64) only where it has to be, not
+          // shrunk into it, and on its one 17 px line.
+          expect(p.textScaler.scale(14), greaterThanOrEqualTo(least));
+          expect(p.textScaler.scale(14), lessThanOrEqualTo(14));
+          expect(tester.getRect(name).width, closeTo(p.size.width, 0.1));
+          expect(p.size.height, closeTo(17, 1.5));
+          expect(whole(tester, name), isTrue);
+        }
+        for (var i = 1; i < names.length; i++) {
+          expect(
+            tester.getRect(names[i]).left - tester.getRect(names[i - 1]).right,
+            greaterThanOrEqualTo(7),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
-  test("no text size in the app is under 12 but the chat card's date line", () {
-    expect(TypeScale.label, 12);
-    // Sizes written out: `fontSize: 11`, `stencil(10, …)`, `…Size = 11.5;`.
+  test('no text size in the app is under 14', () {
+    expect(TypeScale.label, 14);
+    // Sizes written out: `fontSize: 13`, `stencil(12, …)`, `…Size = 13.5;`.
     // The ones worked out from a widget's own size (the initials on an
     // icon, a dog tag or a badge) aren't text to read and aren't counted.
     final written = RegExp(
@@ -497,7 +520,7 @@ void main() {
       final lines = file.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         for (final match in written.allMatches(lines[i])) {
-          if (double.parse(match.group(1)!) < 12) {
+          if (double.parse(match.group(1)!) < 14) {
             small.add('${file.path}:${i + 1}: ${lines[i].trim()}');
           }
         }
@@ -508,11 +531,6 @@ void main() {
       contains('lib/core/gif.dart'),
       contains('lib/core/gif.dart'),
       contains('lib/core/widgets/team_dot.dart'),
-      // "MON · OCT" on the chat card's starburst.
-      allOf(
-        contains('lib/features/schedule/presentation/event_card.dart'),
-        contains('dateSize = 11.5'),
-      ),
     ]);
   });
 }

@@ -11,6 +11,7 @@ import 'package:battleplan/core/design/gumdrop_shape.dart';
 import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/team_theme.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +24,9 @@ import 'helpers/two_letterings.dart';
 /// True Royal (Royal & Gold until #117, in Candy Pop's place since #90),
 /// Central Wildcats, Geaux Tigahs, Nightfall (in Graphite's place since
 /// #151), Navy Steel, Forest, Desert Tan, and Sugar Rush (Teal Wave left in
-/// #105, Tropic Blue in #106).
+/// #105, Tropic Blue in #106). Light's and Desert Tan's blue and purple and
+/// Sugar Rush's red are Fresh Coat's stronger ones (#209), which also took
+/// the page's dots out.
 const _tokens = <String, List<int>>{
   'ink': [
     0xFF1A1A18, 0xFF1E1E20, 0xFF1A1A18, //
@@ -42,12 +45,6 @@ const _tokens = <String, List<int>>{
     0xFFBCD9F5, 0xFF17307F, 0xFF5E1224, 0xFF461D7C,
     0xFF23252A, 0xFF101D3A, 0xFF0F2E1F,
     0xFFE4D6B4, 0xFFFFF4EA,
-  ],
-  'pageDots': [
-    0x331A1A18, 0x14FFFFFF, 0x1A1A1A18, //
-    0x210B1531, 0x12FFFFFF, 0x1CC0C5CC, 0x1CFDD023,
-    0x0FFFFFFF, 0x12F2F6FF, 0x0FFFFFFF,
-    0x1F24231B, 0x24FF5FA8,
   ],
   'panel': [
     0xFF575A3A, 0xFF151516, 0xFFFFFFFF, //
@@ -101,13 +98,13 @@ const _tokens = <String, List<int>>{
     0xFFF2C230, 0xFFFF6259, 0xFFD4432C, //
     0xFFF26A50, 0xFFF26A50, 0xFFEE4B37, 0xFFB08AE0,
     0xFFFF6259, 0xFFFF7F66, 0xFFE5483A,
-    0xFFC9452E, 0xFFF2473D,
+    0xFFC9452E, 0xFFF65E54,
   ],
   'blue': [
-    0xFF5FA3C8, 0xFF62AEFF, 0xFF4A86A8, //
+    0xFF5FA3C8, 0xFF62AEFF, 0xFF5491B3, //
     0xFF4C90E2, 0xFF6FC0FF, 0xFF5FA8E0, 0xFF5AA5EE,
     0xFF4FD1D9, 0xFF5AA0E0, 0xFF5BA8E0,
-    0xFF4A86A8, 0xFF35B0FF,
+    0xFF5E9BBD, 0xFF35B0FF,
   ],
   'green': [
     0xFF9AD04A, 0xFF5EDC7F, 0xFF86B93B, //
@@ -122,10 +119,10 @@ const _tokens = <String, List<int>>{
     0xFFE08A2E, 0xFFFF9A2E,
   ],
   'purple': [
-    0xFFAD8CD6, 0xFFB692FF, 0xFF8C68AD, //
+    0xFFAD8CD6, 0xFFB692FF, 0xFF9A77BA, //
     0xFFA98BEB, 0xFFC3A6FF, 0xFFB08AE0, 0xFFC7A6FF,
     0xFFC98BFF, 0xFFA98BEB, 0xFFB794E8,
-    0xFF8C68AD, 0xFFB58BFF,
+    0xFFA07EBF, 0xFFB58BFF,
   ],
   'unansweredTag': [
     0xFF7E8160, 0xFF38383B, 0xFFDCD3C3, //
@@ -200,7 +197,6 @@ Map<String, Color> _palette(CampPalette p) => {
   'ink': p.ink,
   'shadow': p.shadow,
   'page': p.page,
-  'pageDots': p.pageDots,
   'panel': p.panel,
   'tabBar': p.tabBar,
   'text': p.text,
@@ -271,11 +267,15 @@ void _rolesFromTokens(SchemeRoles r) {
     r.tabbarLine,
     r.fieldRim,
     r.cardRim,
-    r.cardOutline,
     r.candyInk,
   ]) {
     expect(line, p.ink);
   }
+  // What's waiting for a tap on a panel: ink, but where the ink is nearly
+  // the panel's own color, which is only Black's, a gray that shows (#209).
+  final seen = ColorMath.contrast(p.ink, p.panel) >= 1.3;
+  expect(r.cardOutline == p.ink, seen);
+  expect(ColorMath.contrast(r.cardOutline, p.panel), greaterThan(1.3));
   // Sugar Rush's bubblegum (#98), elsewhere the shadow.
   expect(r.titleDrop, p.touches.titleDrop ?? p.shadow);
   expect(r.accentMark, p.mustard);
@@ -785,9 +785,13 @@ void main() {
       expect(r.cardText, const Color(0xFF062033));
       expect(r.field, const Color(0xFF0A6E99));
       expect(r.popup, r.field);
-      // Second lines on panels are the panels' own, and their wells and
-      // tracks a pale blue the navy reads on.
-      expect(r.cardMuted, ColorMath.readable(p.panelMuted, [p.panel]));
+      // Second lines on panels are the panels' own, nearer their lettering
+      // than it's written (#209), and their wells and tracks a pale blue
+      // the navy reads on.
+      expect(
+        ColorMath.contrast(r.cardMuted, p.panel),
+        greaterThan(ColorMath.contrast(p.panelMuted, p.panel)),
+      );
       expect(r.cardMuted, isNot(r.pageMuted));
       expect(r.cardTrack, p.unansweredTag);
       _rolesFromTokens(r);
@@ -873,7 +877,7 @@ void main() {
         // About a tenth under the stencil's sizes: Lilita One is wider.
         expect(
           [for (final title in titles) title.fontSize],
-          [51, 40, 33, 33, 29, 22, 20, 17, 16],
+          [51, 40, 33, 33, 29, 25, 22, 18, 17],
         );
         final labels = [t.labelLarge!, t.labelMedium!, t.labelSmall!];
         for (final label in labels) {
@@ -881,21 +885,21 @@ void main() {
           expect(label.fontWeight, FontWeight.w900);
           expect(label.letterSpacing, 0);
         }
-        expect([for (final label in labels) label.fontSize], [14, 14, 12]);
-        // Reading text is Lato Regular in every scheme, at the sizes it
-        // had (#97).
+        expect([for (final label in labels) label.fontSize], [16, 14, 14]);
+        // Reading text is Lato Regular in every scheme (#97), a step up in
+        // Fresh Coat (#209).
         final reading = [t.bodyLarge!, t.bodyMedium!, t.bodySmall!];
         for (final body in reading) {
           expect(body.fontFamily, 'Battleplan Sans');
           expect(body.fontWeight, FontWeight.w400);
         }
-        expect([for (final body in reading) body.fontSize], [17, 15, 14]);
+        expect([for (final body in reading) body.fontSize], [17, 16, 15]);
       }
       expect(
         GumdropStyle.bootCamp.headingShadow(const Color(0xFF1A1A18)),
         isEmpty,
       );
-      expect(GumdropStyle.bootCamp.accentOutline, 3);
+      expect(GumdropStyle.bootCamp.accentOutline, InkLine.width);
       expect(GumdropStyle.stencilSpacing(20), 1);
     });
 
@@ -935,9 +939,9 @@ void main() {
       expect(caps.letterSpacing, closeTo(0.88, 1e-9));
     });
 
-    test('buttons are Black at 15, links and tabs Bold at 15 with the '
-        'picked one Black at 14.5, chips Bold at 13.5, and counts Black at '
-        '12 (#104, #132)', () {
+    test('buttons are Black at 16, links and tabs Bold at 16 with the '
+        'picked one Black at 16, chips Bold at 15, and counts Black at 14 '
+        '(#104, #209)', () {
       for (final scheme in bootCampSchemes) {
         final theme = AppTheme.of(scheme);
         TextStyle at(
@@ -952,61 +956,58 @@ void main() {
           final text = at(button.textStyle);
           expect(text.fontFamily, 'Battleplan Sans', reason: scheme.value);
           expect(text.fontWeight, FontWeight.w900);
-          expect(text.fontSize, 15);
+          expect(text.fontSize, 16);
           expect(text.letterSpacing, 0);
         }
         final link = at(theme.textButtonTheme.style!.textStyle);
         expect(link.fontWeight, FontWeight.w700);
-        expect(link.fontSize, 15);
-        expect(
-          theme.floatingActionButtonTheme.extendedTextStyle!.fontSize,
-          14.5,
-        );
+        expect(link.fontSize, 16);
+        expect(theme.floatingActionButtonTheme.extendedTextStyle!.fontSize, 16);
         final segments = theme.segmentedButtonTheme.style!.textStyle;
         expect(at(segments).fontWeight, FontWeight.w700);
-        expect(at(segments).fontSize, 15);
+        expect(at(segments).fontSize, 16);
         expect(
           at(segments, {WidgetState.selected}).fontWeight,
           FontWeight.w900,
         );
-        expect(at(segments, {WidgetState.selected}).fontSize, 14.5);
+        expect(at(segments, {WidgetState.selected}).fontSize, 16);
         expect(theme.tabBarTheme.labelStyle!.fontWeight, FontWeight.w900);
-        expect(theme.tabBarTheme.labelStyle!.fontSize, 14.5);
+        expect(theme.tabBarTheme.labelStyle!.fontSize, 16);
         expect(
           theme.tabBarTheme.unselectedLabelStyle!.fontWeight,
           FontWeight.w700,
         );
-        expect(theme.tabBarTheme.unselectedLabelStyle!.fontSize, 15);
+        expect(theme.tabBarTheme.unselectedLabelStyle!.fontSize, 16);
         expect(theme.chipTheme.labelStyle!.fontWeight, FontWeight.w700);
-        expect(theme.chipTheme.labelStyle!.fontSize, 13.5);
+        expect(theme.chipTheme.labelStyle!.fontSize, 15);
         expect(theme.badgeTheme.textStyle!.fontWeight, FontWeight.w900);
-        // Nothing is under 12 (#132): it was 11.
-        expect(theme.badgeTheme.textStyle!.fontSize, 12);
+        // Nothing is under 14 (#209): it was 12.
+        expect(theme.badgeTheme.textStyle!.fontSize, 14);
         final rail = theme.navigationRailTheme.selectedLabelTextStyle!;
         expect(rail.fontWeight, FontWeight.w700);
-        expect(rail.fontSize, 12);
-        // A pushed screen's and a dialog's title: the bubbly letters at 23.
+        expect(rail.fontSize, 14);
+        // A pushed screen's and a dialog's title: the bubbly letters at 24.
         for (final title in [
           theme.appBarTheme.titleTextStyle!,
           theme.dialogTheme.titleTextStyle!,
         ]) {
           expect(title.fontFamily, 'Lilita One');
           expect(title.fontWeight, FontWeight.w400);
-          expect(title.fontSize, 23);
+          expect(title.fontSize, 24);
         }
       }
     });
 
     test('panels have corners of 15, on a hard shadow down and to the '
         "right; Sugar Rush's 20, on a lavender lip (#98)", () {
-      const side = BorderSide(color: Color(0xFF1A1A18), width: 3);
+      const side = BorderSide(color: Color(0xFF1A1A18), width: InkLine.width);
       final d = GumdropStyle.bootCamp.cardDecoration(
         const Color(0xFF575A3A),
         18,
         side: side,
       ) as BoxDecoration;
       expect(d.borderRadius, BorderRadius.circular(15));
-      expect(d.boxShadow!.single.offset, const Offset(4, 4));
+      expect(d.boxShadow!.single.offset, const Offset(3, 3));
       expect(d.boxShadow!.single.blurRadius, 0);
       final sugar = GumdropStyle.forPalette(CampPalette.sugarRush);
       expect(sugar.panelRadius, 20);
@@ -1017,11 +1018,11 @@ void main() {
         side: side,
       ) as BoxDecoration;
       expect(lipped.borderRadius, BorderRadius.circular(20));
-      // The ink 7 down, then the lavender band in it, 3 in at each side.
+      // The ink 7 down, then the lavender band in it, 2 in at each side.
       expect(lipped.boxShadow!.first.color, side.color);
       expect(lipped.boxShadow!.first.offset, const Offset(0, 7));
       expect(lipped.boxShadow!.last.color, const Color(0xFFE3D7F7));
-      expect(lipped.boxShadow!.last.spreadRadius, -3);
+      expect(lipped.boxShadow!.last.spreadRadius, -InkLine.width);
       expect(GumdropStyle.forPalette(CampPalette.army), GumdropStyle.bootCamp);
     });
 

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The candy finish (#98, owner's go 2026-11-23: "Go ahead and implement
@@ -70,7 +71,7 @@ class CandyFinish {
     required this.lip,
     required this.ink,
     this.depth = 4,
-    this.outline = 2.5,
+    this.outline = InkLine.width,
     this.highlight,
     this.highlightHeight = Candy.highlightHeight,
     this.shine,

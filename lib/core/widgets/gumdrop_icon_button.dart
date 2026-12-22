@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The unread count on a button or tab (SPEC §7.3): Boot Camp Mix's red
 /// (#85), a pill at least 19 px across with a black number at 12, in a
-/// 2.5 px ink outline, a candy drop on a 4 px lip of a darker red with a
+/// 2 px ink outline, a candy drop on a 4 px lip of a darker red with a
 /// shine at its top left (#98). [child] is the icon it's on;
 /// [offset] places the pill from the icon's top-right corner (Material
 /// [Badge.offset]). A Material [Badge], so tests and screen readers find it
@@ -47,7 +47,7 @@ Widget unreadBadge(
         child: Text(
           label,
           textScaler: scaler,
-          // A count: the plain face's Black at 12 (#104; 11 until #132),
+          // A count: the plain face's Black at 14 (#104, #209),
           // on the pill's 19 px line.
           style: GumdropStyle.of(context).label(
             TextStyle(
@@ -67,7 +67,7 @@ Widget unreadBadge(
 const double maxBadgeTextScale = 1.6;
 
 /// A header icon button (SPEC §7.3): Boot Camp Mix's round icon button
-/// (#85), a 36 px circle in the panel color with a 2.5 px ink outline, its
+/// (#85), a 36 px circle in the panel color with a 2 px ink outline, its
 /// 20 px icon in the text color, in a 48 × 48 tap area, with an optional
 /// unread count at its top right. A glossy ball (#98): on a 4 px lip of
 /// the panel color's darker shade, with a tilted oval shine.
@@ -113,7 +113,8 @@ class GumdropIconButton extends StatelessWidget {
       child: Icon(
         icon,
         size: 20,
-        weight: red ? 700 : null,
+        // A little heavier than the rest, as the tabs' are (#209).
+        weight: red ? 700 : 600,
         // On the panel color, so in the panel's lettering (#86).
         color: red ? Colors.white : c.card.textOnPage,
       ),
@@ -133,7 +134,7 @@ class GumdropIconButton extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: c.you.face,
                     shape: BoxShape.circle,
-                    border: Border.all(color: c.ink, width: 2.5),
+                    border: Border.all(color: c.ink, width: InkLine.width),
                   ),
                 ),
               ),

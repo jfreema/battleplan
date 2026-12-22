@@ -17,7 +17,6 @@ final class CampPalette {
     required this.ink,
     required this.shadow,
     required this.page,
-    required this.pageDots,
     required this.panel,
     required this.tabBar,
     required this.text,
@@ -58,9 +57,8 @@ final class CampPalette {
   /// still stand off it (as Black's olive drab did, #85).
   final Color shadow;
 
-  /// The page, under its 8 px grid of [pageDots].
+  /// The page.
   final Color page;
-  final Color pageDots;
 
   /// Panels, speech balloons, push buttons, fields, and sheets.
   final Color panel;
@@ -175,8 +173,7 @@ final class CampPalette {
   };
 
   /// This palette with the theme editor's [colors] in place of its own
-  /// (#88); the rest, and the see-through page dots and header halftone,
-  /// as they are.
+  /// (#88); the rest, and the see-through header halftone, as they are.
   CampPalette withColors(Map<CampColor, Color> colors) {
     if (colors.isEmpty) return this;
     Color pick(CampColor c) => colors[c] ?? colorOf(c);
@@ -184,7 +181,6 @@ final class CampPalette {
       ink: pick(CampColor.ink),
       shadow: pick(CampColor.shadow),
       page: pick(CampColor.page),
-      pageDots: pageDots,
       panel: pick(CampColor.panel),
       tabBar: pick(CampColor.tabBar),
       text: pick(CampColor.text),
@@ -252,7 +248,6 @@ final class CampPalette {
     ink: Color(0xFF1A1A18),
     shadow: Color(0xFF1A1A18),
     page: Color(0xFF474C2B),
-    pageDots: Color(0x331A1A18),
     panel: Color(0xFF575A3A),
     tabBar: Color(0xFF3D4124),
     text: Color(0xFFF4EAD0),
@@ -302,7 +297,6 @@ final class CampPalette {
     ink: Color(0xFF1E1E20),
     shadow: Color(0xFF2C2C30),
     page: Color(0xFF000000),
-    pageDots: Color(0x14FFFFFF),
     panel: Color(0xFF151516),
     tabBar: Color(0xFF000000),
     text: Color(0xFFFFFFFF),
@@ -340,7 +334,6 @@ final class CampPalette {
     ink: Color(0xFF1A1A18),
     shadow: Color(0xFF1A1A18),
     page: Color(0xFFF2EBE0),
-    pageDots: Color(0x1A1A1A18),
     panel: Color(0xFFFFFFFF),
     tabBar: Color(0xFFFFFFFF),
     text: Color(0xFF1A1A18),
@@ -350,10 +343,10 @@ final class CampPalette {
     mustard: Color(0xFFEFBE2B),
     balloon: Color(0xFFEFBE2B),
     red: Color(0xFFD4432C),
-    blue: Color(0xFF4A86A8),
+    blue: Color(0xFF5491B3),
     green: Color(0xFF86B93B),
     orange: Color(0xFFEE9230),
-    purple: Color(0xFF8C68AD),
+    purple: Color(0xFF9A77BA),
     unansweredTag: Color(0xFFDCD3C3),
     answerRow: Color(0xFFFAEDB2),
     toolsRow: Color(0xFFE6DCCB),
@@ -377,7 +370,6 @@ final class CampPalette {
     ink: Color(0xFF0B1531),
     shadow: Color(0xFF0B1531),
     page: Color(0xFFBCD9F5),
-    pageDots: Color(0x210B1531),
     // White boxes and tab bar since #90 (the page's sky blue before).
     panel: Color(0xFFFFFFFF),
     tabBar: Color(0xFFFFFFFF),
@@ -422,13 +414,12 @@ final class CampPalette {
   /// owner's theme editor colors in prod made the scheme's own; the ball
   /// chain stays lemon yellow), practices in sky blue so they show on the
   /// royal, coral where it had red, and headers with no camouflage: the
-  /// page's royal under its dots ([CandyTouches.plainHeader]). The four
-  /// camouflage colors stay for the theme editor's other header patterns.
+  /// page's royal ([CandyTouches.plainHeader]). The four camouflage
+  /// colors stay for the theme editor's other header patterns.
   static const trueRoyal = CampPalette(
     ink: Color(0xFF050B24),
     shadow: Color(0xFF050B24),
     page: Color(0xFF17307F),
-    pageDots: Color(0x12FFFFFF),
     panel: Color(0xFF22409E),
     tabBar: Color(0xFF0E1E54),
     text: Color(0xFFFFFFFF),
@@ -465,7 +456,6 @@ final class CampPalette {
     ink: Color(0xFF0B0B0B),
     shadow: Color(0xFF0B0B0B),
     page: Color(0xFF5E1224),
-    pageDots: Color(0x1CC0C5CC),
     panel: Color(0xFF701C30),
     tabBar: Color(0xFF0B0B0B),
     text: Color(0xFFFFFFFF),
@@ -502,7 +492,6 @@ final class CampPalette {
     ink: Color(0xFF170730),
     shadow: Color(0xFF170730),
     page: Color(0xFF461D7C),
-    pageDots: Color(0x1CFDD023),
     panel: Color(0xFF55278F),
     tabBar: Color(0xFF2E1157),
     text: Color(0xFFFFFFFF),
@@ -543,7 +532,6 @@ final class CampPalette {
     ink: Color(0xFF0B0C0E),
     shadow: Color(0xFF0B0C0E),
     page: Color(0xFF23252A),
-    pageDots: Color(0x0FFFFFFF),
     panel: Color(0xFF31343A),
     tabBar: Color(0xFF191A1E),
     text: Color(0xFFF4F5F7),
@@ -582,7 +570,6 @@ final class CampPalette {
     ink: Color(0xFF02060F),
     shadow: Color(0xFF02060F),
     page: Color(0xFF101D3A),
-    pageDots: Color(0x12F2F6FF),
     panel: Color(0xFF2B3850),
     tabBar: Color(0xFF08101F),
     text: Color(0xFFF2F6FF),
@@ -617,7 +604,6 @@ final class CampPalette {
     ink: Color(0xFF050D09),
     shadow: Color(0xFF050D09),
     page: Color(0xFF0F2E1F),
-    pageDots: Color(0x0FFFFFFF),
     panel: Color(0xFF183E2C),
     tabBar: Color(0xFF081F14),
     text: Color(0xFFFFFFFF),
@@ -652,7 +638,6 @@ final class CampPalette {
     ink: Color(0xFF24231B),
     shadow: Color(0xFF24231B),
     page: Color(0xFFE4D6B4),
-    pageDots: Color(0x1F24231B),
     panel: Color(0xFFF4ECD8),
     tabBar: Color(0xFFF4ECD8),
     text: Color(0xFF24231B),
@@ -662,10 +647,10 @@ final class CampPalette {
     mustard: Color(0xFFA3A95A),
     balloon: Color(0xFFA3A95A),
     red: Color(0xFFC9452E),
-    blue: Color(0xFF4A86A8),
+    blue: Color(0xFF5E9BBD),
     green: Color(0xFF6DB33F),
     orange: Color(0xFFE08A2E),
-    purple: Color(0xFF8C68AD),
+    purple: Color(0xFFA07EBF),
     unansweredTag: Color(0xFFD3C6A6),
     answerRow: Color(0xFFE6E2C0),
     toolsRow: Color(0xFFD8C9A5),
@@ -688,7 +673,6 @@ final class CampPalette {
     ink: Color(0xFF2B1A4A),
     shadow: Color(0xFF2B1A4A),
     page: Color(0xFFFFF4EA),
-    pageDots: Color(0x24FF5FA8),
     panel: Color(0xFFFFFFFF),
     tabBar: Color(0xFFFFFFFF),
     text: Color(0xFF2B1A4A),
@@ -697,7 +681,7 @@ final class CampPalette {
     panelMuted: Color(0xFF6E5F87),
     mustard: Color(0xFFFF8CC6),
     balloon: Color(0xFFFF8CC6),
-    red: Color(0xFFF2473D),
+    red: Color(0xFFF65E54),
     blue: Color(0xFF35B0FF),
     green: Color(0xFF5ED36A),
     orange: Color(0xFFFF9A2E),
@@ -729,7 +713,6 @@ final class CampPalette {
     ink: Color(0xFF04170B),
     shadow: Color(0xFF04170B),
     page: Color(0xFF14522A),
-    pageDots: Color(0x2E000000),
     panel: Color(0xFF0F4020),
     tabBar: Color(0xFF9E1622),
     text: Color(0xFFFFFFFF),
@@ -773,7 +756,6 @@ final class CandyTouches {
     this.panelRadius,
     this.pills = false,
     this.stripes = false,
-    this.candyDots = false,
     this.sprinkles,
     this.sprinkleCount,
     this.twinkles,
@@ -805,7 +787,6 @@ final class CandyTouches {
     panelRadius: 20,
     pills: true,
     stripes: true,
-    candyDots: true,
     sprinkles: [
       Color(0xFFF2473D),
       Color(0xFF35B0FF),
@@ -866,9 +847,6 @@ final class CandyTouches {
   /// 135°.
   final bool stripes;
 
-  /// Whether the page's dots are four candy colors on an 18 px grid.
-  final bool candyDots;
-
   /// The header sprinkles' colors in turn, in place of the six candies,
   /// and how many to a 400 × 140 tile (40 elsewhere).
   final List<Color>? sprinkles;
@@ -878,8 +856,8 @@ final class CandyTouches {
   /// pink.
   final ({Color first, Color second})? twinkles;
 
-  /// Whether the headers have no camouflage: the page's color under the
-  /// page's dots, as the rest of the screen is (#117, owner's request for
+  /// Whether the headers have no camouflage: the page's color, as the rest
+  /// of the screen is (its dots went with Fresh Coat, #209) (#117, owner's request for
   /// Royal & Yellow, now True Royal: "instead of having a camo background
   /// on the headers, just use the lighter royal blue with the texture").
   /// Another header pattern the theme editor picks is still drawn.

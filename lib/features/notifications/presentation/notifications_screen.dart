@@ -330,7 +330,7 @@ class _NotificationRow extends StatelessWidget {
                       relativeTime(l10n, at, now, zone: ViewerZone.of(context)),
                       // A time reads as text does (Team Shirt, #104).
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12.5,
+                        fontSize: 14,
                         color: c.textMutedOnPage,
                       ),
                     ),

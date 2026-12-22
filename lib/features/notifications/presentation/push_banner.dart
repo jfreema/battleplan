@@ -107,7 +107,7 @@ class _Banner extends StatelessWidget {
                               // Who it's from: the plain face's Black
                               // (Team Shirt, #104).
                               style: theme.textTheme.labelLarge?.copyWith(
-                                fontSize: 15,
+                                fontSize: 16,
                                 height: 1.2,
                               ),
                             ),

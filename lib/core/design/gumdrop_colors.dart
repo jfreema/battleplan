@@ -2,6 +2,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/candy.dart';
 import 'package:battleplan/core/design/color_math.dart';
 import 'package:battleplan/core/design/schemes.dart';
+import 'package:battleplan/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One candy color: the gumdrop's [face], the hard [lip] under it, and
@@ -177,12 +178,12 @@ class GumdropColors extends ThemeExtension<GumdropColors> {
       // the deeper blue its white rows read on (#72).
       popup: onCard ? r.card : r.popup,
       surfaceBorder: r.cardRim,
-      // Boot Camp Mix (#85): panels in a 3 px ink outline on a hard shadow,
+      // Boot Camp Mix (#85): panels in a 2 px ink outline on a hard shadow,
       // and push buttons in the panel color, outlined the same.
-      surfaceBorderWidth: 3,
+      surfaceBorderWidth: InkLine.width,
       raisedFace: r.card,
       raisedBorder: onCard ? r.cardOutline : r.outline,
-      raisedBorderWidth: 3,
+      raisedBorderWidth: InkLine.width,
       raisedHighlight: const Color(0x00000000),
       // A licorice gumdrop's lip: the panel color's darker shade, or Sugar
       // Rush's lavender (#98).

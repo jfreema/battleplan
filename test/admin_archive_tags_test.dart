@@ -413,7 +413,11 @@ void main() {
       await open(tester, '/admin/teams', admin: admin, size: phone);
       expect(find.byWidgetPredicate((w) => w is AdminGrid), findsNothing);
       expect(find.text('School'), findsOneWidget);
+      await tester.ensureVisible(box('Hail'));
+      await tester.pumpAndSettle();
       await check(tester, 'Hail');
+      await tester.ensureVisible(find.text('1 selected', skipOffstage: false));
+      await tester.pumpAndSettle();
       expect(find.text('1 selected'), findsOneWidget);
       await tester.ensureVisible(
         find.widgetWithText(OutlinedButton, 'Archive'),

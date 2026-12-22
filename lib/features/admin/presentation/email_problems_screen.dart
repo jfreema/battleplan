@@ -222,7 +222,7 @@ class _ProblemRow extends StatelessWidget {
       color: c.textMutedOnPage,
     );
     final small = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
+      fontSize: 14,
       color: c.textMutedOnPage,
     );
     return Semantics(

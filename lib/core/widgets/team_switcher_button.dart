@@ -31,17 +31,6 @@ class TeamSwitcherButton extends StatelessWidget {
   final String? eyebrow;
   final VoidCallback onPressed;
 
-  /// The stencil eyebrow's style: the stencil 12/14, spaced 0.18 em, in
-  /// the page's muted text (#12).
-  static TextStyle eyebrowStyle(GumdropColors c) => TextStyle(
-    fontFamily: AppFonts.sticker,
-    fontWeight: FontWeight.w400,
-    fontSize: 12,
-    height: 14 / 12,
-    letterSpacing: 12 * 0.18,
-    color: c.textMutedOnPage,
-  );
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -72,11 +61,12 @@ class TeamSwitcherButton extends StatelessWidget {
         radius: BorderRadius.circular(Corners.tile),
         onTap: onPressed,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          // As tall as the tag over a name at the largest size, so the
+          // header is one height whatever the team's called.
+          constraints: const BoxConstraints(minHeight: TeamTitle.height),
           child: TeamTitle(
             name: name,
             eyebrow: above,
-            eyebrowStyle: eyebrowStyle(c),
             trailing: Padding(
               padding: const EdgeInsets.only(left: 3),
               child: chevron,
@@ -112,18 +102,15 @@ class TeamNameFit {
 /// takes two lines the eyebrow steps aside, so the header keeps its one
 /// slim row (#13, 2026-11-16); screen readers still hear it.
 class TeamTitle extends StatelessWidget {
-  const new({
-    required this.name,
-    required this.eyebrowStyle,
-    this.eyebrow,
-    this.trailing,
-    super.key,
-  });
+  const new({required this.name, this.eyebrow, this.trailing, super.key});
 
   final String name;
   final String? eyebrow;
-  final TextStyle eyebrowStyle;
   final Widget? trailing;
+
+  /// The tag (20), 4 under it, and the name's line at 29 with its shadow's
+  /// room (35), at the usual text size.
+  static const double height = 59;
 
   /// The room [trailing] takes: the switcher's 3 px gap and 20 px ▾.
   static const double trailingWidth = 23;
@@ -151,7 +138,7 @@ class TeamTitle extends StatelessWidget {
             // just over the name.
             if (showEyebrow)
               Padding(
-                padding: const EdgeInsets.only(left: 2, bottom: 1),
+                padding: const EdgeInsets.only(left: 2, bottom: 4),
                 child: CampTag(above, semanticsLabel: above),
               )
             else if (above != null)
@@ -174,7 +161,7 @@ class TeamTitle extends StatelessWidget {
 /// A team's name in the bubbly letters outlined (SPEC §7.3; Team Shirt,
 /// #104), as it's written, capitals and small letters.
 ///
-/// On one line at 31, stepping down to 27, 24 and 21 to fit. A name that
+/// On one line at 29, stepping down to 26, 23 and 21 to fit. A name that
 /// doesn't fit even at 21 wraps onto two lines at 21, or at 18, breaking
 /// only between words; only a name too long for two lines at 18 ends in
 /// "…" (#13, 2026-11-16: names over about 15 letters, and about 10 beside
@@ -188,9 +175,9 @@ class TeamName extends StatelessWidget {
   /// otherwise.
   final TeamNameFit? fit;
 
-  /// The sizes tried on one line, largest first: the mockup's 31 (#104),
-  /// then down a step at a time.
-  static const List<double> sizes = [31, 27, 24, 21];
+  /// The sizes tried on one line, largest first: 29 since Fresh Coat
+  /// (#209; 31 before), which gives the bigger tag over it its room.
+  static const List<double> sizes = [29, 26, 23, 21];
 
   /// The sizes tried on two lines, largest first.
   static const List<double> wrapSizes = [21, 18];
@@ -203,9 +190,9 @@ class TeamName extends StatelessWidget {
   /// sizes; above it the name stays on one line and ends in "…".
   static const double tallestWrap = 96;
 
-  /// A one-line name's line, as a share of its size: 36.4 px at 31, the
-  /// line the stencil's 32 stood on, so the header keeps its height (#104).
-  static const double lineHeight = (37 / 32.5) * (32 / 31);
+  /// A one-line name's line, as a share of its size: 32 px at 29, so with
+  /// the tag over it the header keeps its height.
+  static const double lineHeight = 32 / 29;
 
   static TextStyle _heading(BuildContext context, double size) =>
       Theme.of(context).textTheme.headlineMedium!.copyWith(

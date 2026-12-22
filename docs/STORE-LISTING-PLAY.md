@@ -167,10 +167,11 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.17** (ROADMAP task 623; 0 characters so far. The Super Admin Panel's checkboxes on the Users list (624) are for super admins only, so they have no line. It follows `742 (1.5.16)` (`7e2a2de7`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.17** (ROADMAP task 623; 174 characters so far: the easier-to-read look and Plays on a phone's whole screen (625, #209). The Super Admin Panel's checkboxes on the Users list (624) are for super admins only, so they have no line. It follows `742 (1.5.16)` (`7e2a2de7`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
-(no lines yet)
+• An easier-to-read look: bigger words, thinner lines, and calmer pages, in every color scheme
+• Plays fills your phone's whole screen, with the tools floating over the field
 ```
 
 **1.5.16** (ROADMAP task 614; 117 characters, sent as `742 (1.5.16)` on 2026-12-21: the phone number and email on a person's card (621, 622). It follows `734 (1.5.15)` (`d7d6481d`). The Super Admin Panel's checkboxes, Archive and tags (615, #203) its tables that keep the name in view, resize and pick their columns (616, #204), and Plans, where super admins change what each plan has (617, #205), are for super admins only, so they have no line. Pester mode's new timing and hourly emails (619, #207) and the Special edition theme row in a team's Admin settings (620, #208) show only on teams whose plan has them, so they have no line either. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):

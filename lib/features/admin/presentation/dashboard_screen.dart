@@ -371,8 +371,8 @@ class _Stat extends StatelessWidget {
       style: TextStyle(
         fontFamily: AppFonts.body,
         fontWeight: AppFonts.reading,
-        fontSize: 14,
-        height: 17 / 14,
+        fontSize: 16,
+        height: 19 / 16,
         color: c.textMuted,
       ),
     );
@@ -425,7 +425,7 @@ class _Stat extends StatelessWidget {
             decoration: style.cardDecoration(
               c.surface,
               0,
-              side: BorderSide(color: c.ink, width: 3),
+              side: BorderSide(color: c.ink, width: InkLine.width),
               lip: 0,
             ),
             child: FocusRingInk(

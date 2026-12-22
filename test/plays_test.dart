@@ -23,6 +23,7 @@ import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_gif.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
 import 'package:battleplan/features/plays/presentation/pass_arrow_icon.dart';
+import 'package:battleplan/features/plays/presentation/phone_board.dart';
 import 'package:battleplan/features/plays/presentation/play_editor_screen.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -282,9 +283,10 @@ void main() {
         expect(at(width * 0.2, middle), BoardPieces.team);
         expect(at(width * 0.4, middle), BoardPieces.opponent);
         expect(at(width * 0.6, middle), BoardPieces.chalk);
-        // The mockup's 10.5 disc on its 390-wide board, in its 2.4 ink edge.
+        // A 13 disc on a 390-wide board (Fresh Coat, #209; 10.5 before), in
+        // the mockup's 2.4 ink edge.
         final r = PlayPainter.markerRadius(width, PlayBoard.blank);
-        expect(r, closeTo(10.5, 1e-9));
+        expect(r, closeTo(13, 1e-9));
         expect(at(width * 0.2 + r, middle), BoardPieces.ink);
         expect(at(width * 0.4 - r, middle), BoardPieces.ink);
         // The arrow: its 2.8 chalk down the middle, the ink 6.4 wide under it.
@@ -535,12 +537,15 @@ void main() {
       updatedAt: DateTime(2026, 10, 15),
     );
 
+    const phone = Size(390, 844);
+
     Future<void> open(
       WidgetTester tester, {
       required MemberRole role,
       required FakePlayRepository plays,
       String path = '/g/a/plays',
       Size size = const Size(1024, 1366),
+      bool tab = false,
     }) async {
       await pumpApp(
         tester,
@@ -550,9 +555,9 @@ void main() {
         playRepo: plays,
         size: size,
       );
-      unawaited(
-        GoRouter.of(tester.element(find.byType(Scaffold).first)).push(path),
-      );
+      // Over the page I'm on, or as its tab opens it.
+      final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+      tab ? router.go(path) : unawaited(router.push(path));
       await tester.pumpAndSettle();
     }
 
@@ -1020,26 +1025,46 @@ void main() {
       expect(find.byType(BackButton), findsOneWidget);
     });
 
-    testWidgets("a phone's whiteboard runs the screen's width under one "
-        'bar, with the rest in More', (tester) async {
+    testWidgets("a phone's whiteboard fills the screen, its controls floating "
+        'over the field, with the rest in More (#209)', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(
         tester,
         role: MemberRole.admin,
         plays: FakePlayRepository([saved]),
-        size: const Size(390, 844),
+        size: phone,
+        tab: true,
       );
-      // The board, edge to edge; the bar over it, and the tools under it.
+      // The field, edge to edge at its real proportions, the ground around
+      // it running on to every edge; what floats is over it.
       final board = tester.getRect(find.byKey(const ValueKey('playBoard')));
       expect(board.width, 390);
+      expect(tester.getRect(find.byType(PhoneBoard)), Offset.zero & phone);
       expect(find.byType(AppBar), findsNothing);
+      expect(
+        tester.getRect(find.byType(PhoneBoardTop)).bottom,
+        lessThan(board.top),
+      );
+      expect(
+        tester.getRect(find.byType(PhoneBoardPanel)).top,
+        greaterThan(board.bottom),
+      );
       expect(find.byTooltip('Undo'), findsOneWidget);
       expect(find.byTooltip('Redo'), findsOneWidget);
-      // The saved plays by name, so they're found; Add step makes room as
-      // a plus.
-      expect(find.byTooltip('Add step'), findsOneWidget);
+      // Until there are steps, the saved plays and Add step by name, so
+      // they're found.
+      expect(find.widgetWithText(TextButton, 'Add step'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Saved'), findsOneWidget);
       expect(find.byTooltip('Save to plays'), findsNothing);
+      // The board's name, under the playbook's tag: a tap offers the saved
+      // plays and a new board, as the team's name offers my other teams.
+      expect(find.text('PLAYBOOK'), findsOneWidget);
+      await tester.tap(find.byTooltip('Saved plays and new board'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved plays'), findsOneWidget);
+      expect(find.text('New board'), findsOneWidget);
+      await tester.tapAt(const Offset(200, 700));
+      await tester.pumpAndSettle();
       // A tap in the board's corner lands at the corner of the field it
       // shows: baseball's is cut to the fence.
       await tester.tap(find.byTooltip('Add an opponent'));
@@ -1065,34 +1090,34 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Saved'));
       await tester.pumpAndSettle();
-      // A play's steps fit a phone too: where they are, and adding one, in
-      // the bar; playing them, if there's no room, in More.
+      // A play's steps in the panel: playing them, where they are, back,
+      // next, and one more.
       await tester.tap(find.text('Bunt defense'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Put on the whiteboard'));
       await tester.pumpAndSettle();
+      // In words to a screen reader, before the play's notes; "1/2" on
+      // screen only where the words don't fit, as in these square letters.
       expect(find.text('1/2'), findsOneWidget);
-      expect(find.bySemanticsLabel('Step 1 of 2'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Step 1 of 2')), findsOneWidget);
+      expect(find.text('Corners crash.'), findsOneWidget);
       expect(find.byTooltip('Add step'), findsOneWidget);
-      if (find.byTooltip('Play the steps').evaluate().isEmpty) {
-        await tester.tap(find.byTooltip('More'));
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('Play the steps').hitTestable().first);
+      await tester.tap(find.byTooltip('Play the steps'));
       await tester.pumpAndSettle();
-      expect(find.text('2/2'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Step 2 of 2')), findsOneWidget);
       semantics.dispose();
     });
 
     testWidgets('on a phone, a drag moves a player; a tap picks one, and the '
-        'bar shows what to do with it', (tester) async {
+        'panel shows what to do with it', (tester) async {
       await open(
         tester,
         role: MemberRole.admin,
         plays: FakePlayRepository(),
-        size: const Size(390, 844),
+        size: phone,
+        tab: true,
       );
       final board = tester.getRect(find.byKey(const ValueKey('playBoard')));
       List<MarkerElement> markers() =>
@@ -1120,16 +1145,17 @@ void main() {
       final moved = markers().firstWhere((m) => m.label == 'CF');
       expect(moved.at.y, greaterThan(center.y));
       // Still the step's controls, not the center fielder's.
-      expect(find.byTooltip('Add step'), findsOneWidget);
-      expect(find.byTooltip('Label'), findsNothing);
+      expect(find.widgetWithText(TextButton, 'Add step'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Label'), findsNothing);
       await tester.tapAt(onScreen + const Offset(0, 40));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Label'), findsOneWidget);
-      expect(find.byTooltip('Delete'), findsOneWidget);
-      await tester.tap(find.byTooltip('Delete'));
+      expect(find.widgetWithText(TextButton, 'Label'), findsOneWidget);
+      // The field holds still while the panel changes under it.
+      expect(tester.getRect(find.byKey(const ValueKey('playBoard'))), board);
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(markers().where((m) => m.label == 'CF'), isEmpty);
-      expect(find.byTooltip('Add step'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Add step'), findsOneWidget);
     });
 
     testWidgets('playing the steps glides everyone to the last one', (

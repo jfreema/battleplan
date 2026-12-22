@@ -144,12 +144,12 @@ void main() {
     }
   });
 
-  testWidgets('a short name is in big outlined bubbly letters, 46, in their '
-      'one weight (#104)', (tester) async {
+  testWidgets('a short name is in big outlined bubbly letters, 54, in their '
+      'one weight (#104, #209)', (tester) async {
     // Wide enough for the test font's 1 em letters.
     await openEvent(tester, 'Eagles', width: 1000);
     final style = title(tester, 'Eagles').text.style;
-    expect(style?.fontSize, 46);
+    expect(style?.fontSize, 54);
     expect(style?.fontFamily, 'Lilita One');
     // Never a heavier weight, which the engine would fake.
     expect(style?.fontWeight, FontWeight.w400);
@@ -157,9 +157,10 @@ void main() {
 
   testWidgets('a longer title steps down: on one line while it is big, on '
       'two from 29 down (#184)', (tester) async {
-    // In the test font's 1 em letters, 342 across: 7 letters fit a line at
-    // 46, 8 at 40, 9 at 34, 11 at 29, 13 at 26 and 14 at 24.
+    // In the test font's 1 em letters, 342 across: 6 letters fit a line at
+    // 54, 7 at 46, 8 at 40, 9 at 34, 11 at 29, 13 at 26 and 14 at 24.
     for (final (name, size, lines) in [
+      ('Picnic', 54.0, 1),
       ('Banquet', 46.0, 1),
       ('Team day', 40.0, 1),
       ('Photo day', 34.0, 1),
@@ -199,10 +200,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('under the countdown a long first line starts lower, its '
-      'capitals 3 clear of the row, and a short title stays put (#184)', (
-    tester,
-  ) async {
+  testWidgets('the title stays put under the countdown, short or long, its '
+      "capitals clear of the countdown's row (#184, #209)", (tester) async {
     // Where the title's top is under the tag.
     Future<double> top(String name, {required bool soon}) async {
       await openTitled(tester, name, soon: soon);
@@ -212,26 +211,23 @@ void main() {
           tag.top;
     }
 
-    // A short one ends left of the countdown: where it was.
+    // Neither the title nor the countdown is turned since Fresh Coat, so
+    // a first line that runs on under the countdown isn't lifted into it.
     expect(await top('Gym', soon: true), await top('Gym', soon: false));
-
-    // A long first line runs on under it, lifted by the turn.
     const name = 'Spring team photos';
     final plain = await top(name, soon: false);
-    final under = await top(name, soon: true);
-    expect(under, greaterThan(plain + 5));
+    expect(await top(name, soon: true), plain);
     // The capitals' top, in their outline, at the end of the first line,
-    // "Spring team" at 29: 3 under the countdown's row, which ends 1 under
-    // the starburst, with 2 more above the title.
+    // "Spring team" at 29, is under the countdown.
     final p = title(tester, 'photos');
     final painter = painterOf(p);
     final first = painter.computeLineMetrics().first;
     painter.dispose();
     final capitals = p.localToGlobal(
-      Offset(first.width, first.ascent - 0.704 * 29 - 29 * 0.06),
+      Offset(first.width, first.ascent - 0.704 * 29 - 29 * 0.05),
     );
     final burst = tester.getRect(find.byType(Starburst));
-    expect(capitals.dy, moreOrLessEquals(burst.bottom + 1 + 2 + 3, epsilon: 1));
+    expect(capitals.dy, greaterThanOrEqualTo(burst.bottom + 5));
   });
 
   testWidgets('RSVP for a player goes under "Who\'s going" when both '

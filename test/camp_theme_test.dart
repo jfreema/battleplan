@@ -319,7 +319,6 @@ void main() {
         if (c == CampColor.red || c == CampColor.page) continue;
         expect(edited.colorOf(c), base.colorOf(c), reason: c.value);
       }
-      expect(edited.pageDots, base.pageDots);
       expect(edited.headerHalftone, base.headerHalftone);
       expect(base.withColors(const {}), same(base));
     });
@@ -642,8 +641,8 @@ void main() {
         for (final c in [royal.camoBig, royal.camoMid, royal.camoSmall]) {
           expect(plain[c.toARGB32()], isNull);
         }
-        // The dots are there: something other than the page's color.
-        expect(plain.length, greaterThan(1));
+        // Nothing but the page's color: its dots went in Fresh Coat (#209).
+        expect(plain.length, 1);
         // A camouflage scheme has its ground and blotches, and no page color.
         const army = CampPalette.army;
         final camo = await colors(army, HeaderStyle.camo);

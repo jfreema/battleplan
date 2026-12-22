@@ -81,7 +81,7 @@ class QuoteBlock extends StatelessWidget {
     final muted = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 13,
+      fontSize: 15,
       height: 1.25,
       color: line,
     );
@@ -135,7 +135,7 @@ class QuoteBlock extends StatelessWidget {
                         authorName,
                         // A person's name: the plain face's Black (#104).
                         style: GumdropStyle.of(context).label(
-                          TextStyle(fontSize: 13, height: 1.25, color: author),
+                          TextStyle(fontSize: 15, height: 1.25, color: author),
                         ),
                       ),
                       const SizedBox(height: 1),

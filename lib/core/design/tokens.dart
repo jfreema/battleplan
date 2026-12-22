@@ -26,11 +26,11 @@ abstract final class Space {
 }
 
 /// Chat messages' text (CHAT-1): the plain face's Regular on every platform
-/// (Lato, #104), a point bigger (17 px, the owner's request, 2026-10-27) on
-/// a 23 px line, the same in others' bubbles and mine.
+/// (Lato, #104), 18 px on a 24 px line (Fresh Coat, #209; 17 before, the
+/// owner's request 2026-10-27), the same in others' bubbles and mine.
 abstract final class ChatText {
-  static const double size = 17;
-  static const double height = 23 / 17;
+  static const double size = 18;
+  static const double height = 24 / 18;
 
   /// [base] as message text: the face, size, line height, and weight.
   /// [mine] for my own bubbles.
@@ -45,6 +45,21 @@ abstract final class ChatText {
   /// [base] in the message face only, for the name and time beside it.
   static TextStyle face(TextStyle? base) =>
       (base ?? const TextStyle()).copyWith(fontFamily: AppFonts.body);
+}
+
+/// The look's drawn lines (SPEC §7.4), one width everywhere: what edges a
+/// panel, a push button, a tag, a balloon, the header and the tab bar.
+///
+/// Boot Camp Mix (#85) drew them 3 px, 2.5 on small pieces, over a 4 px
+/// shadow. Fresh Coat (#209, the owner's pick 2026-12-21) is the same look
+/// with thinner lines and a shorter shadow, so the words stand out from
+/// what's around them. A focus ring is still 3 px, wider than any outline.
+abstract final class InkLine {
+  /// An outline's width, and a rule's between two parts of a panel.
+  static const double width = 2;
+
+  /// How far a panel's hard shadow falls, down and to the right.
+  static const double drop = 3;
 }
 
 /// Corner radii (Gumdrop Pop design §3).
@@ -76,6 +91,10 @@ abstract final class Breakpoints {
   /// At and above this width the tabs move to a left rail (SPEC §5.5, D9).
   static const double wide = 840;
 
+  /// Under this a screen is a phone's to the Plays board: the field fills
+  /// it, with everything else floating over the field (BOARD-2, #209).
+  static const double phoneBoard = 600;
+
   /// Readable width for chat and other centered content.
   static const double contentMax = 840;
 }
@@ -101,6 +120,9 @@ abstract final class Motion {
 
 /// Type scale (Gumdrop Pop design §2; Team Shirt, #104): the headings are
 /// the bubbly letters, which the theme's headline and title styles carry.
+///
+/// Fresh Coat (#209) made the small sizes bigger, for reading at arm's
+/// length: words to read are 16 or more, and a label is never under 14.
 abstract final class TypeScale {
   // The bubbly letters' sizes (Team Shirt, #104): Lilita One is wider than
   // the stencil was, so the big ones are about a tenth under it.
@@ -112,22 +134,22 @@ abstract final class TypeScale {
   static const double headline = 29;
 
   /// A section heading.
-  static const double section = 22;
-  static const double title = 20;
+  static const double section = 25;
+  static const double title = 22;
 
   /// A small title: a document's name, a row that names something.
-  static const double subtitle = 17;
+  static const double subtitle = 18;
 
   /// The smallest title: a section of a form or a sheet.
-  static const double smallTitle = 16;
-  // A point over the design's (16, 14, 12), for reading on a phone (the
-  // owner's request, 2026-10-27).
+  static const double smallTitle = 17;
   static const double body = 17;
-  static const double secondary = 15;
+
+  /// Second to the body: a subtitle, a hint, a note.
+  static const double secondary = 16;
 
   /// A push button's lettering, in the plain face's Black.
-  static const double button = 15;
+  static const double button = 16;
 
   /// The smallest label, in the plain face.
-  static const double label = 12;
+  static const double label = 14;
 }

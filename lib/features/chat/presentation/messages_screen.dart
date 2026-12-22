@@ -187,7 +187,7 @@ class _ChatRow extends ConsumerWidget {
                 zone: ViewerZone.of(context),
               ),
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12.5,
+                fontSize: 14,
                 color: c.textMutedOnPage,
               ),
             ),

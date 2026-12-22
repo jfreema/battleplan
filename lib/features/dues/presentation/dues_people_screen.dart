@@ -54,8 +54,8 @@ class DuesPeopleScreen extends ConsumerWidget {
                 style: TextStyle(
                   fontFamily: AppFonts.body,
                   fontWeight: AppFonts.reading,
-                  fontSize: 15,
-                  height: 21 / 15,
+                  fontSize: 16,
+                  height: 22 / 16,
                   color: c.textMutedOnPage,
                 ),
               ),
@@ -110,8 +110,8 @@ class _Person extends ConsumerWidget {
     final muted = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 14,
-      height: 19 / 14,
+      fontSize: 16,
+      height: 22 / 16,
       color: c.textMutedOnPage,
     );
     final paidLine = t.chargedCents == 0

@@ -106,7 +106,7 @@ class ChatLookSection extends ConsumerWidget {
         ? stored
         : null;
     final muted = text.bodyMedium?.copyWith(
-      fontSize: 15,
+      fontSize: 16,
       height: 1.4,
       color: c.textMutedOnPage,
     );
@@ -182,7 +182,7 @@ class ChatLookSection extends ConsumerWidget {
             Expanded(
               child: Text(
                 group.isGroup ? l10n.chatLookTipGroup : l10n.chatLookTip,
-                style: muted?.copyWith(fontSize: 14),
+                style: muted?.copyWith(fontSize: 16),
               ),
             ),
           ],
@@ -419,7 +419,7 @@ class _ColorTile extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 12,
+                      fontSize: 14,
                       height: 1.1,
                       color: selected ? onTile.textPrimary : c.textOnPage,
                     ),

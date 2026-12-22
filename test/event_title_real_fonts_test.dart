@@ -102,7 +102,7 @@ void main() {
       final capitals = p.localToGlobal(
         Offset(
           lines.first.width,
-          lines.first.ascent - 0.704 * 29 * text - 29 * 0.06,
+          lines.first.ascent - 0.704 * 29 * text - 29 * 0.05,
         ),
       );
       final burst = tester.getRect(find.byType(Starburst));
@@ -116,10 +116,10 @@ void main() {
     });
   }
 
-  testWidgets('a short title is as big as it was, 46 on one line, and a '
-      'longer one steps down, on his phone', (tester) async {
+  testWidgets('a short title is 54 on one line, and a longer one steps '
+      'down, on his phone', (tester) async {
     for (final (name, size, count) in [
-      ('Practice', 46.0, 1),
+      ('Practice', 54.0, 1),
       ('Team pictures', 40.0, 1),
       ('Parents meeting', 34.0, 1),
       ("Team dinner at Rosa's", 29.0, 2),

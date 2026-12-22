@@ -32,7 +32,7 @@ class TeamCard extends StatelessWidget {
           final c = GumdropColors.of(context);
           final header = Row(
             children: [
-              GroupBadge(group: group, size: 56),
+              GroupBadge(group: group, size: 58, candy: true),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -62,7 +62,7 @@ class TeamCard extends StatelessWidget {
           );
           if (actions.isEmpty) return header;
           final style = GumdropButtons.of(context).secondary(
-            height: 40,
+            height: 46,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             textStyle: text.labelLarge,
           );

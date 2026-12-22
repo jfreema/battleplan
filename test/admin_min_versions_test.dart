@@ -100,6 +100,7 @@ void main() {
     String text,
   ) async {
     await tester.ensureVisible(field(platform));
+    await tester.pumpAndSettle();
     await tester.tap(field(platform));
     await tester.pumpAndSettle();
     await tester.tap(find.text(text).last);

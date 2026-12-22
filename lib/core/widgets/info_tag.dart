@@ -43,7 +43,7 @@ class InfoTag extends StatelessWidget {
               style: GumdropStyle.of(context).label(
                 TextStyle(
                   fontWeight: AppFonts.bold,
-                  fontSize: 13,
+                  fontSize: 15,
                   height: 1.2,
                   color: color,
                 ),

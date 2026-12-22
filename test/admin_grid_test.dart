@@ -451,6 +451,9 @@ void main() {
       await pick(tester, 'Entry ID');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+      // They're added at the end.
+      sideways(tester).jumpTo(sideways(tester).maxScrollExtent);
+      await tester.pumpAndSettle();
       expect(heading('What changed'), findsOneWidget);
       expect(find.text('name'), findsOneWidget);
       expect(find.text('e1'), findsOneWidget);
@@ -548,10 +551,13 @@ void main() {
       );
       expect(grid, findsNothing);
       expect(find.text('Play test'), findsOneWidget);
-      expect(
-        tester.getCenter(find.text('Play test')).dy,
-        moreOrLessEquals(tester.getCenter(find.text('Robots')).dy, epsilon: 4),
-      );
+      // On the name's row, or the next where the name leaves it no room, as
+      // in the test's square letters; before the row's second line.
+      final name = tester.getRect(find.text('Robots'));
+      final tag = tester.getRect(find.text('Play test'));
+      expect(tag.center.dy, greaterThanOrEqualTo(name.center.dy - 4));
+      expect(tag.center.dy, lessThan(name.bottom + 24));
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -142,7 +142,7 @@ void main() {
               body: Column(
                 children: [
                   CampHeader(child: SizedBox(height: 56, width: 402)),
-                  Expanded(child: PageDots(child: SizedBox.expand())),
+                  Expanded(child: PageGround(child: SizedBox.expand())),
                 ],
               ),
             ),

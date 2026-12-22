@@ -47,10 +47,11 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.17** (ROADMAP task 623; made 2026-12-21, right after 1.5.16 (742, `7e2a2de7`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.16: nothing yet. The Super Admin Panel's checkboxes on the Users list (624) are for super admins only, so they have no line. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
+**What's New in 1.5.17** (ROADMAP task 623; made 2026-12-21, right after 1.5.16 (742, `7e2a2de7`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.16: the easier-to-read look and Plays on a phone's whole screen (625, #209). The Super Admin Panel's checkboxes on the Users list (624) are for super admins only, so they have no line. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
 
 ```
-(no lines yet)
+• An easier-to-read look: bigger words, thinner lines, and calmer pages, in every color scheme
+• Plays fills your phone's whole screen, with the tools floating over the field
 ```
 
 **What's New in 1.5.16** (ROADMAP task 614; made 2026-12-20, right after 1.5.15 (734, `d7d6481d`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.15: the profile phone and account email on a person's card for the team's admins and coaches, and phone numbers that dial when tapped (621, 622). The Super Admin Panel's checkboxes, Archive and tags (615, #203) its tables that keep the name in view, resize and pick their columns (616, #204), and Plans, where super admins change what each plan has (617, #205), are for super admins only, so they have no line. Pester mode's new timing and hourly emails (619, #207) and the Special edition theme row in a team's Admin settings (620, #208) show only on teams whose plan has them, so they have no line either. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)

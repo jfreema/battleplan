@@ -194,8 +194,8 @@ String shareSpoken(AppLocalizations l10n, DueCharge c) {
 TextStyle duesMuted(GumdropColors c) => TextStyle(
   fontFamily: AppFonts.body,
   fontWeight: AppFonts.reading,
-  fontSize: 15,
-  height: 19 / 15,
+  fontSize: 16,
+  height: 20 / 16,
   color: c.textMuted,
 );
 
@@ -213,7 +213,7 @@ class DuesQuiet extends StatelessWidget {
       style: TextStyle(
         fontFamily: AppFonts.body,
         fontWeight: AppFonts.reading,
-        fontSize: 15,
+        fontSize: 16,
         color: GumdropColors.of(context).textMutedOnPage,
       ),
     ),
@@ -335,7 +335,7 @@ class DueTagPill extends StatelessWidget {
         dueTagName(AppLocalizations.of(context), tag, tags),
         // The plain face's Black at 12 (Team Shirt, #104).
         style: GumdropStyle.of(context)
-            .label(TextStyle(fontSize: 12, height: 16 / 12, color: look.text)),
+            .label(TextStyle(fontSize: 14, height: 19 / 14, color: look.text)),
       ),
     );
   }
@@ -566,7 +566,7 @@ class DuesTotalsPanel extends StatelessWidget {
                                     Text(
                                       l10n.duesWhoOwesWhatSub,
                                       style: duesMuted(c)
-                                          .copyWith(fontSize: 14),
+                                          .copyWith(fontSize: 16),
                                     ),
                                   ],
                                 ),

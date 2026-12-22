@@ -99,8 +99,8 @@ class DuesScreen extends ConsumerWidget {
     final lede = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 15,
-      height: 21 / 15,
+      fontSize: 16,
+      height: 22 / 16,
       color: c.textMutedOnPage,
     );
 
@@ -269,7 +269,7 @@ class _DueCard extends ConsumerWidget {
                           )
                         else if (loaded == null)
                           // The line's height while the shares load.
-                          Text('', style: duesMuted(c).copyWith(fontSize: 14))
+                          Text('', style: duesMuted(c).copyWith(fontSize: 16))
                         else
                           Row(
                             children: [
@@ -282,7 +282,7 @@ class _DueCard extends ConsumerWidget {
                               Flexible(
                                 child: Text(
                                   summary,
-                                  style: duesMuted(c).copyWith(fontSize: 14),
+                                  style: duesMuted(c).copyWith(fontSize: 16),
                                 ),
                               ),
                             ],
@@ -444,7 +444,7 @@ class _MyDues extends ConsumerWidget {
     final muted = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 15,
+      fontSize: 16,
       color: c.textMutedOnPage,
     );
     final pointer = waiting
@@ -720,7 +720,7 @@ class _HowToPay extends ConsumerWidget {
               style: TextStyle(
                 fontFamily: AppFonts.body,
                 fontWeight: AppFonts.reading,
-                fontSize: 15,
+                fontSize: 16,
                 color: c.textOnPage,
               ),
             ),

@@ -9,6 +9,7 @@ import 'package:battleplan/core/widgets/dog_tag.dart';
 import 'package:battleplan/core/widgets/gumdrop_icon_button.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/auth/presentation/your_icon_screen.dart';
+import 'package:battleplan/features/chat/presentation/chat_screen.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
@@ -367,6 +368,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Who owes what'));
       await tester.pumpAndSettle();
+      // Below the totals at twice the text, where the list builds only
+      // what's near the screen.
+      await tester.scrollUntilVisible(
+        find.text('Ava #12'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Ava #12'), findsOneWidget);
     },
     // Every money and date tag (#175): Due soon's light grey, Due today
@@ -447,6 +455,11 @@ void main() {
       await tester.tap(open);
       await tester.pumpAndSettle();
       expect(find.text('Find places near me'), findsOneWidget, reason: 'row');
+      await tester.scrollUntilVisible(
+        find.text('Used before'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Used before'), findsOneWidget, reason: 'the team');
       await tester.enterText(
         find.byWidgetPredicate(
@@ -647,9 +660,22 @@ void main() {
     testWidgets('photos, reactions, and the team switcher', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpChat(tester, scheme: TeamScheme.navy);
-      // Photos read "Photo from Alex Kim" and open the viewer.
+      // Photos read "Photo from Alex Kim" and open the viewer. They're up
+      // the chat a little. (scrollUntilVisible wants a single match, and
+      // Alex has more than one photo here.)
+      final messages = find
+          .descendant(
+            of: find.byType(ChatScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final photo = find.bySemanticsLabel('Photo from Alex Kim');
+      for (var i = 0; i < 20 && photo.evaluate().isEmpty; i++) {
+        await tester.drag(messages, const Offset(0, 100));
+        await tester.pumpAndSettle();
+      }
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Photo from Alex Kim').first),
+        tester.getSemantics(photo.first),
         isSemantics(
           label: 'Photo from Alex Kim',
           isButton: true,

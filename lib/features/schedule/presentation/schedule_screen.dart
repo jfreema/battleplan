@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
@@ -117,8 +118,7 @@ class ScheduleScreen extends ConsumerWidget {
 
     return Scaffold(
       floatingActionButton: canImport ? import : null,
-      // On the page's dot grid (#85).
-      body: PageDots(
+      body: PageGround(
         child: ScheduleTabs(groupId: groupId, add: plus),
       ),
     );
@@ -238,9 +238,9 @@ class _FilterSheet extends ConsumerWidget {
 }
 
 /// Upcoming, Past and Calendar (SPEC §7.3; Boot Camp Mix, #85): the plain
-/// face's Bold at 15.5 (Team Shirt, #104), left-aligned, 24 px apart,
-/// muted; the current one in Black at 14.5, in ink on a
-/// mustard tile in a 2.5 px ink outline on a 2/2 shadow, turned -2°.
+/// face's Bold at 17 (Team Shirt, #104), left-aligned, muted; the current
+/// one in Black at 16, in ink on a mustard tile in a 2 px ink outline,
+/// sitting straight (Fresh Coat, #209).
 /// Each is at least 48 × 48 to tap, and the space between them is tappable
 /// too. Labels shrink rather than run under the filter at large text sizes.
 class _Segments extends StatefulWidget {
@@ -267,6 +267,12 @@ class _SegmentsState extends State<_Segments> {
 
   void _changed() => setState(() {});
 
+  /// Each side's half of the room between two views.
+  static const double _between = 10;
+
+  /// The room at each side of the picked one's word on its tile.
+  static const double _tileSide = 13;
+
   @override
   void dispose() {
     _controller?.removeListener(_changed);
@@ -283,44 +289,92 @@ class _SegmentsState extends State<_Segments> {
     final where = MaterialLocalizations.of(context);
     String spoken(int i, String label) =>
         '$label, ${where.tabLabel(tabIndex: i + 1, tabCount: n)}';
-    return Row(
-      children: [
-        for (final (i, label) in widget.labels.indexed)
-          Flexible(
-            child: Semantics(
-              selected: controller.index == i,
-              button: true,
-              label: spoken(i, label),
-              excludeSemantics: true,
-              onTap: () => controller.animateTo(i),
-              child: FocusRingInk(
-                onTap: () => controller.animateTo(i),
-                radius: BorderRadius.circular(8),
-                // At least 48 × 48 to tap. The 24 between the words is
-                // half each neighbor's, so a tap there counts too.
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: i == 0 ? 0 : 12,
-                      end: i == n - 1 ? 0 : 12,
-                    ),
-                    // The bar stays the word's width.
-                    child: Center(
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
+    double widthOf(int i) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: widget.labels[i],
+          style: _ViewLabel.styleOf(style, current: controller.index == i),
+        ),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final words = [for (var i = 0; i < n; i++) widthOf(i)];
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Where they don't fit as they are (a 320 px phone, or larger
+        // text), the room around the words goes first, then the three
+        // words shrink alike (#209), not each by its own share.
+        double widthAt(int i, double size, double tileSide, double between) =>
+            math.max(
+              words[i] * size +
+                  (controller.index == i ? _ViewLabel.roomOf(tileSide) : 0) +
+                  (i == 0 ? 0 : between) +
+                  (i == n - 1 ? 0 : between),
+              48,
+            );
+        double rowAt(double size, double tileSide, double between) =>
+            [for (var i = 0; i < n; i++) widthAt(i, size, tileSide, between)]
+                .fold(0, (a, b) => a + b);
+        final fits = rowAt(1, _tileSide, _between) <= box.maxWidth;
+        final tileSide = fits ? _tileSide : _tileSide / 2;
+        final between = fits ? _between : _between / 2;
+        var size = 1.0;
+        while (size > 0.5 && rowAt(size, tileSide, between) > box.maxWidth) {
+          size -= 0.02;
+        }
+        return Row(
+          children: [
+            for (final (i, label) in widget.labels.indexed)
+              Flexible(
+                // Each view's share of the row is its own width's, so the
+                // picked one on its tile, the widest, isn't squeezed into a
+                // third.
+                flex: widthAt(i, size, tileSide, between).ceil(),
+                child: Semantics(
+                  selected: controller.index == i,
+                  button: true,
+                  label: spoken(i, label),
+                  excludeSemantics: true,
+                  onTap: () => controller.animateTo(i),
+                  child: FocusRingInk(
+                    onTap: () => controller.animateTo(i),
+                    radius: BorderRadius.circular(8),
+                    // At least 48 × 48 to tap. The 20 between the words is
+                    // half each neighbor's, so a tap there counts too.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: i == 0 ? 0 : between,
+                          end: i == n - 1 ? 0 : between,
+                        ),
+                        // The bar stays the word's width.
                         child: Center(
                           widthFactor: 1,
-                          child: _ViewLabel(
-                            label: label,
-                            current: controller.index == i,
-                            style: style,
-                            colors: c,
+                          heightFactor: 1,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Center(
+                              widthFactor: 1,
+                              child: _ViewLabel(
+                                label: label,
+                                current: controller.index == i,
+                                style: style,
+                                colors: c,
+                                shrink: size,
+                                side: tileSide,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -328,21 +382,23 @@ class _SegmentsState extends State<_Segments> {
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
 
 /// One of Upcoming, Past and Calendar: muted Bold, or for the current one
-/// ink Black on a turned mustard tile (#85, #104).
+/// ink Black on a mustard tile (#85, #104).
 class _ViewLabel extends StatelessWidget {
   const new({
     required this.label,
     required this.current,
     required this.style,
     required this.colors,
+    required this.shrink,
+    required this.side,
   });
 
   final String label;
@@ -350,39 +406,57 @@ class _ViewLabel extends StatelessWidget {
   final GumdropStyle style;
   final GumdropColors colors;
 
+  /// How much of its size its lettering keeps, 1 where the row has room.
+  final double shrink;
+
+  /// The room at each side of the lettering on the picked view's tile.
+  final double side;
+
+  /// What the picked view's tile adds to its lettering, with [side] at each
+  /// side: that and the outline.
+  static double roomOf(double side) => 2 * (side + InkLine.width);
+
+  /// Its lettering, before its color: the plain face (Team Shirt, #104),
+  /// the picked view in Black at 16, the others in Bold at 17.
+  static TextStyle styleOf(
+    GumdropStyle style, {
+    required bool current,
+    Color? color,
+  }) => style.label(
+    TextStyle(
+      fontSize: current ? 16 : 17,
+      fontWeight: current ? AppFonts.heavy : AppFonts.bold,
+      height: 1,
+      color: color,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = colors;
+    final lettering = styleOf(
+      style,
+      current: current,
+      color: current ? c.ink : c.textMutedOnPage,
+    );
     final text = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
         label,
         maxLines: 1,
-        // The plain face (Team Shirt, #104): the picked view in Black at
-        // 14.5, the others in Bold at 15.5.
-        style: style.label(
-          TextStyle(
-            fontSize: current ? 14.5 : 15.5,
-            fontWeight: current ? AppFonts.heavy : AppFonts.bold,
-            height: 1,
-            color: current ? c.ink : c.textMutedOnPage,
-          ),
-        ),
+        style: lettering.copyWith(fontSize: lettering.fontSize! * shrink),
       ),
     );
     if (!current) return text;
-    // A lemon drop (#98): corners of 11, on a lip of a darker mustard 5 px
+    // A lemon drop (#98): corners of 13, on a lip of a darker mustard 5 px
     // deep, with a shine at its top left.
-    return Transform.rotate(
-      angle: -2 * 3.141592653589793 / 180,
-      child: CandyBox(
-        color: c.roles.palette.mustard,
-        radius: 11,
-        depth: 5,
-        shine: const Rect.fromLTWH(7, 3.5, 12, 3.5),
-        padding: const EdgeInsets.fromLTRB(11, 6, 10, 6),
-        child: text,
-      ),
+    return CandyBox(
+      color: c.roles.palette.mustard,
+      radius: 13,
+      depth: 5,
+      shine: const Rect.fromLTWH(7, 3.5, 12, 3.5),
+      padding: EdgeInsets.symmetric(horizontal: side, vertical: 9),
+      child: text,
     );
   }
 }
@@ -440,7 +514,7 @@ class _SyncRow extends ConsumerWidget {
                       l10n.scheduleSyncCalendar,
                       style: GumdropStyle.of(context).label(
                         TextStyle(
-                          fontSize: 15,
+                          fontSize: 17,
                           fontWeight: AppFonts.bold,
                           color: c.textMutedOnPage,
                         ),
@@ -846,8 +920,8 @@ class _PlayerPickHint extends StatelessWidget {
     final style = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
-      fontSize: 14,
-      height: 18 / 14,
+      fontSize: 16,
+      height: 21 / 16,
       color: c.textMuted,
     );
     // Under the card's text, past its date column (38 wide, and 12 more).

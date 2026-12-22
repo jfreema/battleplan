@@ -1207,7 +1207,7 @@ class CampThemePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = palette;
-    final ink = BorderSide(color: p.ink, width: 2.5);
+    final ink = BorderSide(color: p.ink, width: InkLine.width);
     // Lettered as the app is (Team Shirt, #104): the tag in the stencil,
     // the names in the bubbly letters, the buttons in the plain face.
     TextStyle stencil(double size, Color color) => TextStyle(
@@ -1228,7 +1228,7 @@ class CampThemePreview extends StatelessWidget {
     );
     TextStyle body(Color color) => TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: AppFonts.reading,
       color: color,
     );
@@ -1262,8 +1262,8 @@ class CampThemePreview extends StatelessWidget {
           style: TextStyle(
             fontFamily: AppFonts.label,
             fontWeight: AppFonts.heavy,
-            // 12, as nothing in the app is smaller (#132; 10.5 before).
-            fontSize: 12,
+            // 14, as nothing in the app is smaller (#209; 12 before).
+            fontSize: 14,
             height: 1.1,
             color: _on(face),
           ),
@@ -1275,7 +1275,7 @@ class CampThemePreview extends StatelessWidget {
         width: 300,
         decoration: BoxDecoration(
           color: p.page,
-          border: Border.all(color: p.ink, width: 3),
+          border: Border.all(color: p.ink, width: InkLine.width),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1322,13 +1322,11 @@ class CampThemePreview extends StatelessWidget {
                 ),
               ),
             ),
-            Container(height: 3, color: p.ink),
+            Container(height: InkLine.width, color: p.ink),
             // The page: balloons and a game.
             CustomPaint(
               // Knitted, in a scheme whose page is (#200).
-              painter: p.touches.sweater
-                  ? KnitPainter(p)
-                  : DotGridPainter(color: p.pageDots),
+              painter: p.touches.sweater ? KnitPainter(p) : null,
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -1348,7 +1346,7 @@ class CampThemePreview extends StatelessWidget {
                         boxShadow: [
                           BoxShadow(
                             color: p.shadow,
-                            offset: const Offset(3, 3),
+                            offset: const Offset(InkLine.drop, InkLine.drop),
                           ),
                         ],
                       ),
@@ -1366,15 +1364,14 @@ class CampThemePreview extends StatelessWidget {
                                   radius: 5,
                                   outline: 2,
                                   depth: 3,
-                                  shine: const Rect.fromLTWH(3, 2, 6, 2.5),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 3,
                                   ),
                                   child: Text(
                                     l10n.adminThemePreviewTag.toUpperCase(),
-                                    // 12, the tags' own size (#132; 10
-                                    // before).
-                                    style: stencil(12, p.ink),
+                                    // Nothing in the app is under 14
+                                    // (#209; 12 before).
+                                    style: stencil(14, p.ink),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1385,7 +1382,7 @@ class CampThemePreview extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Container(height: 2.5, color: p.ink),
+                          Container(height: InkLine.width, color: p.ink),
                           Padding(
                             // Room under the answers for their lips.
                             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),

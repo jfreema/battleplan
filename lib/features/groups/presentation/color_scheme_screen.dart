@@ -173,8 +173,8 @@ class ColorSchemeScreen extends ConsumerWidget {
               Text(
                 lede,
                 style: text.bodyMedium?.copyWith(
-                  fontSize: 15,
-                  height: 21 / 15,
+                  fontSize: 16,
+                  height: 22 / 16,
                   fontWeight: AppFonts.reading,
                   color: c.textMutedOnPage,
                 ),
@@ -216,8 +216,8 @@ class ColorSchemeScreen extends ConsumerWidget {
               Text(
                 note,
                 style: text.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  height: 19 / 14,
+                  fontSize: 16,
+                  height: 22 / 16,
                   fontWeight: AppFonts.reading,
                   color: c.textMutedOnPage,
                 ),
@@ -286,8 +286,8 @@ class SchemeRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.bodyMedium?.copyWith(
-                        fontSize: 14,
-                        height: 19 / 14,
+                        fontSize: 16,
+                        height: 22 / 16,
                         fontWeight: AppFonts.reading,
                         color: c.textMutedOnPage,
                       ),

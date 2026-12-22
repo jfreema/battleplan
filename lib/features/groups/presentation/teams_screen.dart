@@ -348,14 +348,17 @@ class _TeamCard extends ConsumerWidget {
                                     Flexible(
                                       child: Text(
                                         group.name,
-                                        maxLines: 1,
+                                        // Two lines for a longer name,
+                                        // which the bigger letters
+                                        // (#209) would cut short on one.
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         // A team's name is in the bubbly
                                         // letters (Team Shirt, #104).
                                         style: style.display(
                                           TextStyle(
-                                            fontSize: 18,
-                                            height: 22 / 18,
+                                            fontSize: 22,
+                                            height: 26 / 22,
                                             color: c.textPrimary,
                                           ),
                                         ),
@@ -369,8 +372,8 @@ class _TeamCard extends ConsumerWidget {
                                       // (#132; 11 before).
                                       style: GumdropStyle.caps(
                                         TextStyle(
-                                          fontSize: 12.5,
-                                          height: 16 / 12.5,
+                                          fontSize: 14,
+                                          height: 18 / 14,
                                           color: c.textMuted,
                                         ),
                                       ),
@@ -385,8 +388,8 @@ class _TeamCard extends ConsumerWidget {
                                     style: TextStyle(
                                       fontFamily: AppFonts.body,
                                       fontWeight: AppFonts.reading,
-                                      fontSize: 15,
-                                      height: 19 / 15,
+                                      fontSize: 16,
+                                      height: 20 / 16,
                                       letterSpacing: -0.2,
                                       color: c.textMuted,
                                     ),
@@ -467,8 +470,8 @@ class _RequestsButton extends StatelessWidget {
           textStyle: const TextStyle(
             fontFamily: AppFonts.body,
             fontWeight: AppFonts.bold,
-            fontSize: 15,
-            height: 19 / 15,
+            fontSize: 16,
+            height: 20 / 16,
           ),
         ),
         onPressed: onTap,
@@ -525,7 +528,7 @@ class _Welcome extends StatelessWidget {
             l10n.welcomeBody,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: AppFonts.reading,
               color: c.textMutedOnPage,
             ),
@@ -548,7 +551,7 @@ class _Welcome extends StatelessWidget {
               l10n.welcomeVerifyEmail(email),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
+                fontSize: 16,
                 fontWeight: AppFonts.reading,
                 color: c.textMutedOnPage,
               ),
@@ -607,8 +610,8 @@ class _Choice extends StatelessWidget {
               line,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-                height: 19 / 14,
+                fontSize: 16,
+                height: 22 / 16,
                 fontWeight: AppFonts.reading,
                 color: c.textMutedOnPage,
               ),
@@ -636,8 +639,8 @@ class _QuietSchemeRow extends StatelessWidget {
     final c = GumdropColors.of(context);
     final name = scheme.label(l10n);
     final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontSize: 14,
-      height: 19 / 14,
+      fontSize: 16,
+      height: 22 / 16,
       fontWeight: AppFonts.reading,
       color: c.textMutedOnPage,
     );

@@ -65,7 +65,7 @@ class LoadError extends StatelessWidget {
           Text(
             message ?? l10n.loadErrorShort,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: AppFonts.reading,
               color: c.onCard ? c.textMuted : c.textMutedOnPage,
             ),
@@ -145,7 +145,7 @@ class RefreshFailedNotice extends StatelessWidget {
                     child: Text(
                       l10n.refreshFailed,
                       style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(fontSize: 15, color: ink),
+                          ?.copyWith(fontSize: 16, color: ink),
                     ),
                   ),
                 ],

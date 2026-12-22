@@ -386,13 +386,11 @@ void main() {
       });
     }
 
-    testWidgets('where it fits it is 12 and unscaled, as it was', (
-      tester,
-    ) async {
+    testWidgets('where it fits it is 14 and unscaled', (tester) async {
       await openChat(tester, size: const Size(390, 1600));
       await tester.pumpAndSettle();
       final label = find.text('ANNOUNCEMENT');
-      expect(tester.widget<Text>(label).style?.fontSize, 12);
+      expect(tester.widget<Text>(label).style?.fontSize, 14);
       final words = tester.renderObject<RenderParagraph>(
         find.descendant(of: label, matching: find.byType(RichText)),
       );

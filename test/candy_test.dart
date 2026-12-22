@@ -288,7 +288,6 @@ void main() {
       expect(t.panelRadius, 20);
       expect(t.pills, isTrue);
       expect(t.stripes, isTrue);
-      expect(t.candyDots, isTrue);
       expect(t.sprinkles, hasLength(6));
       for (final scheme in bootCampSchemes) {
         if (scheme == TeamScheme.sugarrush) continue;
@@ -305,7 +304,6 @@ void main() {
           reason: scheme.value,
         );
         expect(touches.titleDrop, isNull);
-        expect(touches.candyDots, isFalse);
         expect(touches.pills, isFalse);
       }
       expect(t.plainHeader, isFalse);
@@ -320,20 +318,21 @@ void main() {
       expect(g.roles.titleDrop, const Color(0xFFFF5FA8));
     });
 
-    testWidgets('its page dots are four candy colors', (tester) async {
+    testWidgets('its page is plain, its candy dots gone from under the words '
+        '(#209)', (tester) async {
       await tester.pumpWidget(
         Theme(
           data: AppTheme.of(TeamScheme.sugarrush),
-          child: const PageDots(child: SizedBox(width: 36, height: 36)),
+          child: const PageGround(child: SizedBox(width: 36, height: 36)),
         ),
       );
-      final paint = tester.widget<CustomPaint>(
+      expect(
         find.descendant(
-          of: find.byType(PageDots),
+          of: find.byType(PageGround),
           matching: find.byType(CustomPaint),
         ),
+        findsNothing,
       );
-      expect(paint.painter, isA<CandyDotsPainter>());
     });
   });
 }
