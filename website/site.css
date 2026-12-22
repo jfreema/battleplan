@@ -5,11 +5,14 @@
    (in Noir's look since #151); every page's <html> asks for
    Army green, the site's default since #118, and a visitor can tap any of
    the twelve (#111). Bubbly outlined titles
-   on a hard olive
-   shadow, candy push buttons, tags, and dog tags (#98: a face with a shine,
-   sat on a lip of its own darker shade), panels with ink outlines and hard
-   shadows, camouflage under the heroes with a halftone fade, and a fine dot
-   grid on the page. The app's own colors (SPEC §7.4) and its own three
+   on a hard shadow, candy push buttons, tags, and dog tags (#98: a face sat
+   on a lip of its own darker shade), panels with ink outlines and hard
+   shadows, and camouflage under the heroes with a halftone fade. Fresh Coat
+   (#209, owner's pick 2026-12-21: "make sure to update the landing page with
+   11 fresh coat as well.") is the same look turned down, as in the app:
+   every outline is --line and every hard shadow --hard, nothing is tilted,
+   the page is plain behind its words, and the small words are bigger. The
+   app's own colors (SPEC §7.4) and its own three
    fonts: Lilita One for titles and the names of things; Battleplan Sans
    (Lato, cut and renamed) for everything read, Regular for text, Bold for
    links and bold spans, Black for buttons; and Battleplan Stencil only
@@ -72,7 +75,6 @@
   color-scheme: dark;
   --page: #000000;
   --band: #000000;
-  --dots: rgba(255, 255, 255, 0.078);
   --text: #ffffff;
   --muted: #a1a1a6;
   --hairline: rgba(255, 255, 255, 0.14);
@@ -105,9 +107,8 @@
   --name-filter: none;
   /* The heroes: the header's lettering, the ground under it, and the
      camouflage. Black's headers are plain in the app, so it has no
-     camouflage here: its heroes are the page's color under the page's
-     dots (the rule under Heroes, below), as True Royal's and Graphite's
-     are. A scheme with camouflage names its picture and its ground. */
+     camouflage here: its heroes are the page's color (the rule under
+     Heroes, below), as True Royal's and Graphite's are. A scheme with camouflage names its picture and its ground. */
   --hero-text: #ffffff;
   --hero-ground: #000000;
   --camo: none;
@@ -134,6 +135,11 @@
   --card-lip: #0a0a0a;
   --page-lip: #000000;
 
+  /* Fresh Coat's two numbers (#209), the app's InkLine: how thick every ink
+     outline is, and how far every hard shadow falls. */
+  --line: 2px;
+  --hard: 3px;
+
   --max: 1160px;
   --gutter: 20px;
   --display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
@@ -147,9 +153,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: 
 
 body {
   margin: 0;
-  background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page);
+  background: var(--page);
   color: var(--text);
-  font: 400 17px/1.55 var(--body);
+  font: 400 18px/1.55 var(--body);
   -webkit-font-smoothing: antialiased;
   overflow-wrap: break-word;
 }
@@ -167,35 +173,31 @@ a:hover { text-decoration-thickness: 3px; }
 :focus-visible { outline: 3px solid var(--trim-text); outline-offset: 3px; border-radius: 6px; }
 
 /* Titles: Lilita One, as written (the stencil set them in capitals), white
-   letters outlined in ink with a hard olive shadow, as the app's titles
+   letters outlined in ink with a hard shadow, as the app's titles
    are; h3 is the same face plain. The ink stroke is drawn under the fill
    (paint-order), so it reads as an outline. font-synthesis: a bold span in
    a title stays Lilita One's one weight, not a thickened copy of it. */
 h1, h2, h3 { margin: 0 0 0.45em; font-weight: 400; font-family: var(--display); font-synthesis: none; }
 h1, h2 {
   color: var(--title); line-height: 1.05; letter-spacing: 0.005em;
-  -webkit-text-stroke: 0.1em var(--ink); paint-order: stroke fill;
-  text-shadow: 0.05em 0.05em 0 var(--drop);
+  -webkit-text-stroke: 0.085em var(--ink); paint-order: stroke fill;
+  text-shadow: 0.04em 0.04em 0 var(--drop);
 }
 h1 { font-size: clamp(2.4rem, 8.6vw, 4.3rem); }
 h2 { font-size: clamp(1.85rem, 6.1vw, 2.95rem); }
-h3 { font-size: 1.35rem; line-height: 1.15; letter-spacing: 0.01em; color: var(--text); }
+h3 { font-size: 1.45rem; line-height: 1.15; letter-spacing: 0.01em; color: var(--text); }
 p, ul, ol { margin: 0 0 1em; }
 
-/* The caption tag over a title: a mustard candy tag in the stencil, tilted,
-   as over the team's name in the app's header. Its lip is drawn with box
-   shadows, which take no room: the margin under it leaves room for it. */
+/* The caption tag over a title: a mustard candy tag in the stencil, as over
+   the team's name in the app's header. Its lip is drawn with box shadows,
+   which take no room: the margin under it leaves room for it. It has no
+   shine, which fell on its first letter (#209). */
 .eyebrow {
-  position: relative; display: block; width: fit-content; margin: 0 0 20px; padding: 6px 10px 5px;
-  font: 900 0.84rem/1.15 var(--stencil); letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--ink); background: var(--trim); border: 2.5px solid var(--ink); border-radius: 8px;
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 -2.5px var(--trim-lip), 0 5px 0 0 var(--ink);
-  transform: rotate(-2deg); transform-origin: 0 100%;
+  position: relative; display: block; width: fit-content; margin: 0 0 18px; padding: 5px 10px 4px;
+  font: 900 1rem/1.15 var(--stencil); letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--ink); background: var(--trim); border: var(--line) solid var(--ink); border-radius: 8px;
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 calc(-1 * var(--line)) var(--trim-lip), 0 5px 0 0 var(--ink);
   -webkit-text-stroke: 0; text-shadow: none;
-}
-.eyebrow::after {
-  content: ""; position: absolute; left: 5px; top: 3px; width: 12px; height: 3.5px; border-radius: 2px;
-  background: rgba(255, 255, 255, 0.8);
 }
 /* The landing page's tag sits inside its <h1>, so the heading carries the
    search words; it looks the same as one above it. */
@@ -204,7 +206,7 @@ h1 .eyebrow { text-wrap: wrap; }
 .skip {
   position: absolute; left: 16px; top: -100px; z-index: 20;
   background: var(--trim); color: var(--ink); font: 900 1rem var(--body);
-  padding: 12px 16px; border: 3px solid var(--ink); border-radius: 11px;
+  padding: 12px 16px; border: var(--line) solid var(--ink); border-radius: 11px;
 }
 .skip:focus { top: calc(12px + env(safe-area-inset-top)); }
 
@@ -225,7 +227,7 @@ h1 .eyebrow { text-wrap: wrap; }
   position: sticky; top: 0; z-index: 10;
   padding-top: env(safe-area-inset-top);
   background: var(--band);
-  border-bottom: 3px solid var(--ink);
+  border-bottom: var(--line) solid var(--ink);
 }
 .site-header .wrap { display: flex; align-items: center; gap: 10px; min-height: 66px; }
 /* The logo and the name as it writes it (wordmark.svg: Lilita One's bubbly
@@ -261,14 +263,14 @@ h1 .eyebrow { text-wrap: wrap; }
   --depth: 7px; --sink: 0px; --shine: 0.45; --gloss: 0.75;
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 50px; padding: 0 24px; margin: 0 0 var(--depth);
-  border: 3px solid var(--ink); border-radius: 17px;
+  border: var(--line) solid var(--ink); border-radius: 17px;
   background: var(--face); color: var(--fg);
   font: 900 1.05rem/1 var(--body);
   text-decoration: none; white-space: nowrap; cursor: pointer;
   transform: translateY(var(--sink));
   box-shadow:
     inset 0 2.5px 0 rgba(255, 255, 255, var(--shine)),
-    0 calc(var(--depth) - var(--sink)) 0 -3px var(--lip),
+    0 calc(var(--depth) - var(--sink)) 0 calc(-1 * var(--line)) var(--lip),
     0 calc(var(--depth) - var(--sink)) 0 0 var(--ink);
   transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
 }
@@ -297,51 +299,54 @@ h1 .eyebrow { text-wrap: wrap; }
   position: relative; flex: none;
   width: min(260px, 70vw);
   padding: 7px; border-radius: 34px;
-  background: #0a0a0a; border: 3px solid var(--ink);
-  box-shadow: 7px 7px 0 var(--drop);
+  background: #0a0a0a; border: var(--line) solid var(--ink);
+  box-shadow: var(--hard) var(--hard) 0 var(--drop);
 }
 .phone img { width: 100%; border-radius: 26px; }
 /* The scheme a screenshot is in: a candy tag in that scheme's own colors,
-   on its own lip. A dark one's line along the top and its streak are
-   fainter. */
+   on its own lip. A dark one's line along the top is fainter. */
 .tag {
-  --lip: #111110; --shine: 0.45; --gloss: 0.8;
-  position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%) rotate(-2deg);
-  padding: 6px 11px 5px; white-space: nowrap;
-  font: 900 0.8rem/1.2 var(--stencil); letter-spacing: 0.09em; text-transform: uppercase;
-  border: 2.5px solid var(--ink); border-radius: 8px;
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, var(--shine)), 0 5px 0 -2.5px var(--lip), 0 5px 0 0 var(--ink);
-}
-.tag::after {
-  content: ""; position: absolute; left: 5px; top: 3px; width: 12px; height: 3.5px; border-radius: 2px;
-  background: rgba(255, 255, 255, var(--gloss));
+  --lip: #111110; --shine: 0.45;
+  position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%);
+  padding: 5px 11px 4px; white-space: nowrap;
+  font: 900 0.94rem/1.2 var(--stencil); letter-spacing: 0.07em; text-transform: uppercase;
+  border: var(--line) solid var(--ink); border-radius: 8px;
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, var(--shine)), 0 5px 0 calc(-1 * var(--line)) var(--lip), 0 5px 0 0 var(--ink);
 }
 .tag[data-s="army"] { background: #474c2b; color: #f4ead0; --lip: #2e311e; }
 .tag[data-s="light"] { background: #f2ebe0; color: #1a1a18; --lip: #bda277; }
-.tag[data-s="dark"] { background: #151516; color: #ffffff; --lip: #0a0a0a; --shine: 0.09; --gloss: 0.25; }
-.tag[data-s="navy"] { background: #101d3a; color: #f2f6ff; --lip: #090e19; --shine: 0.09; --gloss: 0.25; }
+.tag[data-s="dark"] { background: #151516; color: #ffffff; --lip: #0a0a0a; --shine: 0.09; }
+.tag[data-s="navy"] { background: #101d3a; color: #f2f6ff; --lip: #090e19; --shine: 0.09; }
 .tag[data-s="skyblue"] { background: #bcd9f5; color: #0b1531; --lip: #4890d5; }
 
-/* ---------- Heroes: camouflage under a halftone fade from the top right,
-   an ink line under it, as the app's team header ---------- */
+/* ---------- Heroes: camouflage under a halftone fade, an ink line under
+   it, as the app's team header. The dots stay behind the pictures and off
+   the words (#209): from the foot up on a phone, where the pictures are,
+   and from the top right where they're beside the words. ---------- */
 .hero, .feature-hero {
   position: relative; isolation: isolate;
   background: var(--camo) center / cover, var(--hero-ground);
   /* The header's lettering, white on Sky Blue's blue camouflage over its
      navy-lettered page (#111). */
   --text: var(--hero-text); --muted: var(--hero-text); --strong: var(--hero-text);
-  border-bottom: 3px solid var(--ink);
+  border-bottom: var(--line) solid var(--ink);
 }
 /* With no scheme named the site is Black (:root), whose headers are plain in
-   the app (#151): the page's dots on the page's color, as body has, and as
-   the generated blocks give True Royal and Graphite.
+   the app (#151): the page's color, as the generated blocks give True Royal
+   and Graphite.
    tools/make_web_schemes.py checks this rule is here. */
-html:not([data-scheme]) :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
+html:not([data-scheme]) :is(.hero, .feature-hero) { background: var(--page); }
 .hero::before, .feature-hero::before, .lp-board::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(circle, var(--halftone) 2px, transparent 2.4px) 0 0 / 11px 11px;
-  -webkit-mask-image: linear-gradient(200deg, #000 4%, transparent 62%);
-  mask-image: linear-gradient(200deg, #000 4%, transparent 62%);
+  -webkit-mask-image: linear-gradient(20deg, #000 4%, transparent 36%);
+  mask-image: linear-gradient(20deg, #000 4%, transparent 36%);
+}
+@media (min-width: 900px) {
+  .hero::before, .feature-hero::before, .lp-board::before {
+    -webkit-mask-image: linear-gradient(250deg, #000 4%, transparent 46%);
+    mask-image: linear-gradient(250deg, #000 4%, transparent 46%);
+  }
 }
 .hero { padding: 40px 0 56px; overflow: hidden; }
 /* Text straight on the camouflage has its ground color behind it, so it
@@ -354,12 +359,15 @@ h1, h2, .section-head p { text-wrap: balance; }
 
 /* ---------- Sections ---------- */
 section { padding: 64px 0; }
-.band { background: var(--band); border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+.band { background: var(--band); border-top: var(--line) solid var(--ink); border-bottom: var(--line) solid var(--ink); }
 .section-head { max-width: 720px; margin-bottom: 36px; }
 .section-head p { color: var(--muted); font-size: 1.15rem; margin: 0; }
 .center { text-align: center; margin-left: auto; margin-right: auto; }
-.center.eyebrow, .center .eyebrow { margin-left: auto; margin-right: auto; transform-origin: 50% 100%; }
+.center.eyebrow, .center .eyebrow { margin-left: auto; margin-right: auto; }
 @media (min-width: 900px) { section { padding: 96px 0; } }
+
+/* Every panel has the app's corners, 15 (#209; square before). */
+.tile, .faq, .cta, .note, .toc, .related a, .lp-rsvp, .lp-points, .lp-merge, .lp-clip { border-radius: 15px; }
 
 /* Cards: panels with an ink outline and a hard shadow, and a stripe of
    color down the left edge, like the schedule's date pennants. */
@@ -368,10 +376,10 @@ section { padding: 64px 0; }
   --edge: var(--red);
   position: relative; overflow: hidden; display: flex; flex-direction: column;
   background: var(--card); color: var(--text);
-  border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop);
+  border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop);
   padding: 20px 20px 0 30px;
 }
-.tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: var(--edge); border-right: 3px solid var(--ink); }
+.tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: var(--edge); border-right: var(--line) solid var(--ink); }
 .tile h3 { margin-bottom: 6px; }
 .tile p { color: var(--card-muted); margin: 0 0 20px; }
 .tiles li:nth-child(2) { --edge: var(--blue); }
@@ -381,9 +389,9 @@ section { padding: 64px 0; }
 .tiles li:nth-child(6) { --edge: var(--orange); }
 .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .chips li {
-  padding: 6px 13px; border-radius: 999px; border: 2.5px solid var(--ink);
+  padding: 6px 13px; border-radius: 999px; border: var(--line) solid var(--ink);
   background: var(--card); color: var(--text);
-  font: 700 0.92rem/1.2 var(--body);
+  font: 700 1rem/1.2 var(--body);
 }
 .tile .chips li { background: var(--page); }
 
@@ -400,13 +408,13 @@ section { padding: 64px 0; }
   width: min(560px, 100vw); aspect-ratio: 1; border-radius: 50%;
   transform: translate(-50%, -50%);
   background: radial-gradient(circle, rgba(0, 0, 0, 0.17) 1.6px, transparent 1.95px) 0 0 / 9px 9px, var(--disc, var(--red));
-  border: 3px solid var(--ink); box-shadow: 7px 7px 0 var(--drop);
+  border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop);
 }
-.feature-hero .spot-media::before { box-shadow: 7px 7px 0 var(--ink); }
+.feature-hero .spot-media::before { box-shadow: var(--hard) var(--hard) 0 var(--ink); }
 .spot-media .phone { z-index: 1; }
 .spot-media.pair .phone { width: min(230px, 44vw); }
-.spot-media.pair .phone:first-child { transform: rotate(-4deg); z-index: 2; }
-.spot-media.pair .phone:last-child { transform: rotate(4deg) translateY(36px); margin-left: -28px; }
+.spot-media.pair .phone:first-child { z-index: 2; }
+.spot-media.pair .phone:last-child { transform: translateY(36px); margin-left: -28px; }
 @media (min-width: 900px) {
   .spot { grid-template-columns: 1fr 1fr; gap: 64px; }
   .spot-media > .phone:only-child { width: 290px; }
@@ -421,8 +429,8 @@ section { padding: 64px 0; }
 .app-badge {
   --face: var(--red); --lip: var(--red-lip);
   flex: none; width: 40px; height: 40px; border-radius: 11px; display: inline-grid; place-items: center;
-  background: var(--face); color: var(--ink); border: 3px solid var(--ink);
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 -3px var(--lip), 0 5px 0 0 var(--ink);
+  background: var(--face); color: var(--ink); border: var(--line) solid var(--ink);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 calc(-1 * var(--line)) var(--lip), 0 5px 0 0 var(--ink);
   font: 900 1.25rem/1 var(--stencil); text-shadow: none; -webkit-text-stroke: 0;
 }
 .app-jump li:nth-child(2) .app-badge, #teamsnap .app-badge { --face: var(--orange); --lip: var(--orange-lip); }
@@ -431,12 +439,12 @@ section { padding: 64px 0; }
 .app-jump li:nth-child(5) .app-badge, #google-calendar .app-badge { --face: var(--trim); --lip: var(--trim-lip); }
 .more-link { margin: 26px 0 0; font: 900 1.02rem var(--body); }
 .more-link a { color: var(--text); text-decoration: underline 3px var(--trim); text-underline-offset: 0.3em; }
-.fineprint { margin: 20px 0 0; color: var(--muted); font-size: 0.875rem; }
+.fineprint { margin: 20px 0 0; color: var(--muted); font-size: 0.94rem; }
 
 /* FAQ: one panel, a row per question split by ink lines, a round candy
    button that turns mustard when the answer is open. */
-.faq { display: grid; background: var(--card); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop); }
-.faq details { padding: 0 18px; border-top: 3px solid var(--ink); }
+.faq { display: grid; background: var(--card); border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop); }
+.faq details { padding: 0 18px; border-top: var(--line) solid var(--ink); }
 .faq details:first-child { border-top: 0; }
 .faq summary {
   cursor: pointer; position: relative; list-style: none;
@@ -446,25 +454,26 @@ section { padding: 64px 0; }
 .faq summary::after {
   content: "+"; position: absolute; right: 0; top: calc(50% - 2px); transform: translateY(-50%);
   width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--page); color: var(--text); border: 2.5px solid var(--ink);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 4px 0 -2.5px var(--page-lip), 0 4px 0 0 var(--ink);
+  background: var(--page); color: var(--text); border: var(--line) solid var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 4px 0 calc(-1 * var(--line)) var(--page-lip), 0 4px 0 0 var(--ink);
   font: 900 1.35rem/1 var(--body);
 }
 .faq details[open] > summary::after {
   content: "\2212"; background: var(--trim); color: var(--ink);
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 4px 0 -2.5px var(--trim-lip), 0 4px 0 0 var(--ink);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 4px 0 calc(-1 * var(--line)) var(--trim-lip), 0 4px 0 0 var(--ink);
 }
 .faq details > p { color: var(--card-muted); margin: 0; padding: 0 0 18px; max-width: 42em; }
 
 /* Closing call to action: a slab in the red face (yellow where the trim is
-   coral, #121) with halftone, an ink edge, and a button in the trim. */
+   coral, #121) with an ink edge and a button in the trim. No halftone
+   since #209: it was behind the words. */
 .cta {
   position: relative; text-align: center;
-  background: radial-gradient(circle, rgba(0, 0, 0, 0.17) 1.6px, transparent 1.95px) 0 0 / 9px 9px, var(--red);
-  color: var(--ink); border: 3px solid var(--ink); box-shadow: 7px 7px 0 var(--drop);
+  background: var(--red);
+  color: var(--ink); border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop);
   padding: 50px 24px 44px;
 }
-.cta h2 { text-shadow: 0.05em 0.05em 0 var(--ink); }
+.cta h2 { text-shadow: 0.04em 0.04em 0 var(--ink); }
 .cta p { font-size: 1.2rem; margin: 0; color: var(--ink); }
 .cta .actions { justify-content: center; }
 .cta .btn { --face: var(--trim); --lip: var(--trim-lip); --fg: var(--ink); }
@@ -472,19 +481,19 @@ section { padding: 64px 0; }
 .cta :focus-visible { outline-color: var(--ink); }
 
 .project-support { text-align: center; padding-top: 8px; padding-bottom: 56px; }
-.project-support p { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
+.project-support p { color: var(--muted); font-size: 1rem; margin: 12px 0 0; }
 
 /* Starburst (the app's "IN 5 DAYS!"): decoration, lettered in the stencil.
    Candy like the app's: the picture (--burst: images/burst-coral.svg where
    the trim is coral, burst.svg, mustard, elsewhere) is the star in an
-   ink edge with a shine, sat on a darker copy of itself. The star fills the
+   ink edge, sat on a darker copy of itself. The star fills the
    box; the picture reaches past it for the edge and the lip (its viewBox
    is the box with 4% more on three sides and 12% under it). */
 .burst {
   position: absolute; z-index: 4; display: grid; place-items: center; text-align: center;
   width: var(--bs, 120px); height: var(--bs, 120px);
-  font: 900 calc(var(--bs, 120px) * 0.16)/1 var(--stencil); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink);
-  transform: rotate(10deg); pointer-events: none;
+  font: 900 calc(var(--bs, 120px) * 0.175)/1 var(--stencil); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink);
+  pointer-events: none;
 }
 .burst::before {
   content: ""; position: absolute; z-index: -1; inset: -4% -4% -12%;
@@ -500,17 +509,17 @@ section { padding: 64px 0; }
 .home { overflow-x: clip; }
 
 /* Hero: the title with BattlePlan in mustard, and three phones. */
-.home h1 { font-size: clamp(2.6rem, 12.9vw, 5.5rem); line-height: 1.04; text-wrap: wrap; transform: rotate(-2deg); transform-origin: 0 100%; margin-top: 4px; }
+.home h1 { font-size: clamp(2.6rem, 12.9vw, 5.5rem); line-height: 1.04; text-wrap: wrap; margin-top: 4px; }
 .home h1 .hl { color: var(--trim); }
-.home h1 .eyebrow { margin-bottom: 22px; transform: rotate(0deg); font-size: 0.84rem; }
+.home h1 .eyebrow { margin-bottom: 20px; }
 .home .lead { margin-top: 18px; }
 .hero-media { position: relative; min-width: 0; }
 .stage { position: relative; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 100 / 92; }
 .stage .phone { position: absolute; top: 7%; left: 50%; width: 41%; padding: 1.3%; border-radius: 12.95% / 6.18%; }
 .stage .phone img { border-radius: 11.07% / 5.12%; }
 .stage .p-mid { top: 0; width: 44%; z-index: 3; transform: translateX(-50%); }
-.stage .p-left { z-index: 2; transform: translateX(-106%) rotate(-8deg); }
-.stage .p-right { z-index: 2; transform: translateX(6%) rotate(8deg); }
+.stage .p-left { z-index: 2; transform: translateX(-112%); }
+.stage .p-right { z-index: 2; transform: translateX(12%); }
 .stage .burst { --bs: clamp(96px, 26vw, 140px); right: 0; top: -2%; }
 @media (max-width: 359px) { .home .hero .btn-lg { padding: 0 20px; font-size: 1.05rem; } }
 @media (min-width: 1024px) {
@@ -523,7 +532,7 @@ section { padding: 64px 0; }
    are all full: threes on a phone (four rows), fours from 600 px (three),
    sixes from 900 px (two). If the count changes, change the columns with
    it so that no row is left short. */
-.lp-schemes { padding: 30px 0 38px; background: var(--band); border-bottom: 3px solid var(--ink); }
+.lp-schemes { padding: 30px 0 38px; background: var(--band); border-bottom: var(--line) solid var(--ink); }
 .lp-schemes-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
 .lp-schemes h2 { margin: 0; font-size: 1.5rem; -webkit-text-stroke: 0; text-shadow: none; color: var(--text); letter-spacing: 0.01em; }
 .lp-schemes h2 b { color: var(--trim-text); font-weight: 400; }
@@ -539,23 +548,23 @@ section { padding: 64px 0; }
 .lp-look {
   display: flex; flex-direction: column; gap: 9px; width: 100%; padding: 0; margin: 0;
   background: none; border: 0; border-radius: 12px; cursor: pointer;
-  text-align: center; font: 700 0.8rem/1.2 var(--body); color: var(--muted);
+  text-align: center; font: 700 0.92rem/1.2 var(--body); color: var(--muted);
   -webkit-tap-highlight-color: transparent;
 }
 .lp-look:disabled { cursor: default; }
 .lp-look img {
   display: block; width: 100%; height: auto; aspect-ratio: 360 / 426;
-  border: 3px solid var(--ink); border-radius: 12px;
-  box-shadow: 4px 4px 0 var(--drop);
+  border: var(--line) solid var(--ink); border-radius: 12px;
+  box-shadow: var(--hard) var(--hard) 0 var(--drop);
 }
 .lp-look:not(:disabled):hover img { transform: translateY(-2px); }
-.lp-look:not(:disabled):active img { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--drop); }
+.lp-look:not(:disabled):active img { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--drop); }
 .lp-look[aria-pressed="true"] { color: var(--text); }
 .lp-look[aria-pressed="true"] img { outline: 3px solid var(--trim-text); outline-offset: 2px; }
 .lp-try { flex-basis: 100%; font-weight: 700; color: var(--trim-text); }
 .lp-schemes-head .lp-try { color: var(--trim-text); }
 @media (min-width: 600px) { .lp-looks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 18px; } }
-@media (min-width: 900px) { .lp-looks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .lp-look { font-size: 0.86rem; } }
+@media (min-width: 900px) { .lp-looks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .lp-look { font-size: 0.96rem; } }
 
 /* A step: its dog tag and caption tag, an outlined title, a line or two, a link. */
 .home section.lp-step { padding: 64px 0; }
@@ -563,23 +572,24 @@ section { padding: 64px 0; }
 .lp-copy { min-width: 0; }
 .lp-no { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; }
 .lp-no .eyebrow { margin: 0; }
-/* The dog tag: a candy tag with a punched hole and the step's number
-   stamped on it. */
+/* The dog tag: a candy tag hung upright, as in the app (#209; on its side
+   and turned before), with a punched hole at its top, the step's number
+   stamped on it, and a shine down its left side. */
 .lp-dog {
   position: relative; flex: none; display: inline-grid; place-items: center;
-  min-width: 52px; height: 38px; padding: 0 9px 0 22px; border-radius: 10px;
-  background: var(--trim); color: var(--ink); border: 3px solid var(--ink);
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 6px 0 -3px var(--trim-lip), 0 6px 0 0 var(--ink);
-  font: 900 1.05rem/1 var(--stencil); letter-spacing: 0.04em; transform: rotate(-7deg);
+  width: 42px; height: 50px; padding: 12px 0 0; border-radius: 12px;
+  background: var(--trim); color: var(--ink); border: var(--line) solid var(--ink);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 6px 0 calc(-1 * var(--line)) var(--trim-lip), 0 6px 0 0 var(--ink);
+  font: 900 1.35rem/1 var(--stencil); letter-spacing: 0.02em;
 }
-.lp-dog::before { content: ""; position: absolute; left: 6px; top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--page); border: 2px solid var(--ink); }
-.lp-dog::after { content: ""; position: absolute; left: 19px; top: 4px; width: 17px; height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.72); }
-.lp-step h2, .lp-faq h2 { font-size: clamp(2.25rem, 10.2vw, 3.9rem); line-height: 1.06; margin-bottom: 0.32em; transform: rotate(-1.5deg); transform-origin: 0 100%; }
-.lp-copy > p:not([class]) { margin: 0; max-width: 30em; color: var(--text); font-size: clamp(1.08rem, 2.4vw, 1.2rem); text-wrap: pretty; }
+.lp-dog::before { content: ""; position: absolute; left: calc(50% - 3.5px); top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+.lp-dog::after { content: ""; position: absolute; left: 3px; top: 9px; width: 4px; height: 18px; border-radius: 2px; background: rgba(255, 255, 255, 0.72); }
+.lp-step h2, .lp-faq h2 { font-size: clamp(2.25rem, 10.2vw, 3.9rem); line-height: 1.06; margin-bottom: 0.32em; }
+.lp-copy > p:not([class]) { margin: 0; max-width: 30em; color: var(--text); font-size: clamp(1.12rem, 2.4vw, 1.25rem); text-wrap: pretty; }
 .lp-copy > p:not([class]) + p:not([class]) { margin-top: 0.7em; }
-.lp-copy > .lp-note { display: flex; gap: 8px; margin: 16px 0 0; color: var(--trim-text); font: 700 0.98rem/1.35 var(--body); }
+.lp-copy > .lp-note { display: flex; gap: 8px; margin: 16px 0 0; color: var(--trim-text); font: 700 1.05rem/1.35 var(--body); }
 .lp-copy > .lp-note::before { content: "\2605"; }
-.lp-more { margin: 10px 0 0; font: 900 1.02rem/1.35 var(--body); }
+.lp-more { margin: 10px 0 0; font: 900 1.08rem/1.35 var(--body); }
 /* The arrow is glued to the last word, so it never wraps alone. */
 .lp-more a { display: inline-block; padding: 11px 0; color: var(--text); text-decoration: none; }
 .lp-more a span { text-decoration: underline 3px var(--trim); text-underline-offset: 0.35em; }
@@ -594,41 +604,48 @@ section { padding: 64px 0; }
 .lp-scene { position: relative; width: 100%; margin: 0 auto; }
 .lp-scene .phone { position: absolute; width: var(--pw, 60%); padding: 1.7%; border-radius: 12.95% / 6.18%; }
 .lp-scene .phone img { border-radius: 11.07% / 5.12%; }
-.lp-clip { position: absolute; margin: 0; border: 3px solid var(--ink); background: #000; box-shadow: 6px 6px 0 var(--drop); }
-.lp-clip img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); object-fit: cover; object-position: 50% var(--oy); }
+.lp-clip { position: absolute; margin: 0; border: var(--line) solid var(--ink); background: #000; box-shadow: var(--hard) var(--hard) 0 var(--drop); }
+.lp-clip img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); object-fit: cover; object-position: 50% var(--oy); border-radius: 13px; }
 .lp-clip figcaption { position: absolute; z-index: 2; left: -10px; top: -22px; margin: 0; }
-.lp-clip figcaption .eyebrow { margin: 0; font-size: 0.74rem; }
+.lp-clip figcaption .eyebrow { margin: 0; font-size: 0.92rem; white-space: nowrap; }
+/* On a phone a detail is about 200 px wide: its tag is a step smaller, so
+   the longest stays on a line, and from the right edge, so it isn't cut. */
+@media (max-width: 480px) {
+  .lp-clip figcaption { top: -25px; }
+  .lp-clip figcaption .eyebrow { font-size: 0.875rem; letter-spacing: 0.04em; padding-inline: 8px; }
+  .lp-clip-yours figcaption, .lp-clip-rank figcaption { left: auto; right: -6px; }
+}
 
 /* 1. Team chat: the chat on a phone, and the team's documents across it. */
 .lp-scene-chat { aspect-ratio: 100 / 118; max-width: 480px; }
 .lp-scene-chat .phone { --pw: 60%; left: 0; top: 0; }
-.lp-clip-docs { --ar: 600 / 546; --oy: 22.3%; right: 0; top: 30%; width: 62%; z-index: 2; transform: rotate(3deg); }
+.lp-clip-docs { --ar: 600 / 555; --oy: 25.57%; right: 0; top: 30%; width: 62%; z-index: 2; }
 
 /* 2. Schedule: the RSVP buttons as the app draws them (candy: the picked
    one green and sunk onto its lip), then the event, the reminder for people
    who haven't answered, and Your schedule. */
-.lp-rsvp { margin: 24px 0 0; padding: 16px; max-width: 470px; background: var(--card); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop); }
+.lp-rsvp { margin: 24px 0 0; padding: 16px; max-width: 470px; background: var(--card); border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop); }
 .lp-rsvp-q { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 12px; font: 400 1.15rem/1.15 var(--display); letter-spacing: 0.01em; }
-.lp-rsvp-q span { font: 400 0.9rem/1.15 var(--body); letter-spacing: 0; color: var(--card-muted); }
+.lp-rsvp-q span { font: 400 1rem/1.15 var(--body); letter-spacing: 0; color: var(--card-muted); }
 .lp-rsvp-row { display: flex; gap: 9px; padding-bottom: 7px; }
 .lp-rsvp-row span {
   position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 42px; border-radius: 17px; border: 3px solid var(--ink); background: var(--page); color: var(--text);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 7px 0 -3px var(--page-lip), 0 7px 0 0 var(--ink);
-  font: 900 clamp(0.82rem, 3.4vw, 0.95rem)/1 var(--body); white-space: nowrap;
+  height: 42px; border-radius: 17px; border: var(--line) solid var(--ink); background: var(--page); color: var(--text);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 7px 0 calc(-1 * var(--line)) var(--page-lip), 0 7px 0 0 var(--ink);
+  font: 900 clamp(0.9rem, 3.8vw, 1.05rem)/1 var(--body); white-space: nowrap;
 }
 .lp-rsvp-row span::after { content: ""; position: absolute; left: 10px; top: 4px; width: 16px; height: 4.5px; border-radius: 3px; background: rgba(255, 255, 255, 0.17); }
 .lp-rsvp-row .on {
   background: var(--green); color: var(--ink); transform: translateY(3px);
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 4px 0 -3px var(--green-lip), 0 4px 0 0 var(--ink);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 4px 0 calc(-1 * var(--line)) var(--green-lip), 0 4px 0 0 var(--ink);
 }
 .lp-rsvp-row .on::after { background: rgba(255, 255, 255, 0.75); }
 .lp-rsvp-row svg { width: 16px; height: 16px; flex: none; }
 .lp-aside { margin: 20px 0 0; color: var(--text); font-size: 1.08rem; }
-.lp-scene-sched { aspect-ratio: 100 / 112; max-width: 520px; }
+.lp-scene-sched { aspect-ratio: 100 / 115; max-width: 520px; }
 .lp-scene-sched .phone { --pw: 50%; left: 0; top: 0; }
-.lp-clip-remind { --ar: 600 / 595; --oy: 49.1%; right: 0; top: 4%; width: 54%; z-index: 2; transform: rotate(2deg); }
-.lp-clip-yours { --ar: 600 / 555; --oy: 84.8%; right: 3%; top: 52%; width: 54%; z-index: 3; transform: rotate(-2.5deg); }
+.lp-clip-remind { --ar: 600 / 595; --oy: 49.79%; right: 0; top: 4%; width: 54%; z-index: 2; }
+.lp-clip-yours { --ar: 600 / 560; --oy: 84.69%; right: 3%; top: 54%; width: 54%; z-index: 3; }
 
 /* 3. Players and guardians: picking your player on a phone, then the team
    admin's approval and a row for every player beside it. Here and in Polls
@@ -636,29 +653,29 @@ section { padding: 64px 0; }
    right edge (the picked box, the votes, the amounts) stays in view. */
 .lp-scene-players { aspect-ratio: 100 / 100; max-width: 520px; }
 .lp-scene-players .phone { --pw: 42%; left: 0; top: 4%; }
-.lp-clip-approve { --ar: 600 / 237; --oy: 46.9%; right: 0; top: 8%; width: 58%; z-index: 2; transform: rotate(2deg); }
-.lp-clip-rows { --ar: 600 / 450; --oy: 57.8%; right: 0; top: 50%; width: 58%; z-index: 3; transform: rotate(-2.5deg); }
+.lp-clip-approve { --ar: 600 / 232; --oy: 48.78%; right: 0; top: 8%; width: 58%; z-index: 2; }
+.lp-clip-rows { --ar: 600 / 401; --oy: 62.88%; right: 0; top: 52%; width: 58%; z-index: 3; }
 
 /* 4. Polls: a regular poll in the chat on a phone, then a ranked choice
    poll's points and the sheet where you drag your ranking. In the copy, a
    card of what each place is worth (#195): a panel like the RSVP row's,
    and on it a tag for each place, in the trim like the step's own tags,
    over its points. */
-.lp-points { margin: 24px 0 0; padding: 16px; max-width: 470px; background: var(--card); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop); }
+.lp-points { margin: 24px 0 0; padding: 16px; max-width: 470px; background: var(--card); border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop); }
 .lp-points-q { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; margin: 0 0 14px; color: var(--card-text); font: 400 1.15rem/1.15 var(--display); letter-spacing: 0.01em; }
-.lp-points-q span { font: 400 0.9rem/1.15 var(--body); letter-spacing: 0; color: var(--card-muted); white-space: nowrap; }
+.lp-points-q span { font: 400 1rem/1.15 var(--body); letter-spacing: 0; color: var(--card-muted); white-space: nowrap; }
 .lp-points-row { list-style: none; margin: 0; padding: 0 0 2px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.lp-points-row li { display: grid; justify-items: center; gap: 9px; color: var(--card-text); font: 900 clamp(0.82rem, 3.4vw, 0.95rem)/1.15 var(--body); text-align: center; white-space: nowrap; }
+.lp-points-row li { display: grid; justify-items: center; gap: 9px; color: var(--card-text); font: 900 clamp(0.88rem, 3.6vw, 1rem)/1.15 var(--body); text-align: center; white-space: nowrap; }
 .lp-points-row b {
   display: inline-grid; place-items: center; min-width: 46px; height: 30px; padding: 0 8px; border-radius: 9px;
-  background: var(--trim); color: var(--ink); border: 2.5px solid var(--ink);
-  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 -2.5px var(--trim-lip), 0 5px 0 0 var(--ink);
-  font: 900 0.86rem/1 var(--stencil); letter-spacing: 0.06em; text-transform: uppercase;
+  background: var(--trim); color: var(--ink); border: var(--line) solid var(--ink);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.45), 0 5px 0 calc(-1 * var(--line)) var(--trim-lip), 0 5px 0 0 var(--ink);
+  font: 900 1rem/1 var(--stencil); letter-spacing: 0.05em; text-transform: uppercase;
 }
 .lp-scene-polls { aspect-ratio: 100 / 126; max-width: 520px; }
 .lp-scene-polls .phone { --pw: 42%; left: 0; top: 12%; }
-.lp-clip-ranked { --ar: 600 / 640; --oy: 54.7%; right: 0; top: 1%; width: 58%; z-index: 2; transform: rotate(2deg); }
-.lp-clip-rank { --ar: 600 / 630; --oy: 49.4%; right: 0; top: 51%; width: 58%; z-index: 3; transform: rotate(-2deg); }
+.lp-clip-ranked { --ar: 600 / 618; --oy: 53.24%; right: 0; top: 1%; width: 58%; z-index: 2; }
+.lp-clip-rank { --ar: 600 / 635; --oy: 50.53%; right: 0; top: 51%; width: 58%; z-index: 3; }
 
 /* 5. The whiteboard, on an Army green camouflage band. */
 .home section.lp-board {
@@ -667,32 +684,32 @@ section { padding: 64px 0; }
   /* Army green's lettering in every scheme, as the band is (#111): its
      trim as words is Army green's coral, lightened to read here (#121). */
   --text: #f4ead0; --muted: #d3ccae; --trim-text: #ffbfa1; --strong: #ffffff;
-  border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink);
+  border-top: var(--line) solid var(--ink); border-bottom: var(--line) solid var(--ink);
 }
 .lp-board .lp-dog { --page: #3f4722; }
 .lp-scene-board { aspect-ratio: 100 / 104; max-width: 500px; }
 .lp-clip-field { --ar: 600 / 617; --oy: 44.35%; left: 0; top: 0; width: 86%; }
-.lp-clip-controls { --ar: 600 / 165; --oy: 91.35%; right: 0; bottom: 2%; width: 74%; z-index: 2; transform: rotate(-2deg); }
+.lp-clip-controls { --ar: 600 / 157; --oy: 90.45%; right: 0; bottom: 2%; width: 74%; z-index: 2; }
 
 /* 6. Accounting: the ledger on a phone, the admin's dues totals, and what
    a guardian owes. */
 .lp-scene-dues { aspect-ratio: 100 / 124; max-width: 520px; }
 .lp-scene-dues .phone { --pw: 42%; left: 0; top: 10%; }
-.lp-clip-admin { --ar: 600 / 674; --oy: 45.8%; right: 0; top: 1%; width: 58%; z-index: 2; transform: rotate(2deg); }
-.lp-clip-mine { --ar: 600 / 560; --oy: 38.6%; right: 0; top: 56%; width: 58%; z-index: 3; transform: rotate(-2.5deg); }
+.lp-clip-admin { --ar: 600 / 597; --oy: 42.23%; right: 0; top: 1%; width: 58%; z-index: 2; }
+.lp-clip-mine { --ar: 600 / 619; --oy: 42.12%; right: 0; top: 51%; width: 58%; z-index: 3; }
 
 /* 7. Switching: the five apps as push buttons (licorice, on the panel), a
    ball chain into BattlePlan. */
 .lp-links { list-style: none; padding: 0; margin: 18px 0 0; }
 .lp-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration-thickness: 3px; }
-.lp-merge { padding: 20px; background: var(--card); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop); }
+.lp-merge { padding: 20px; background: var(--card); border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop); }
 .lp-apps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .lp-apps li:last-child { grid-column: 1 / -1; }
 .lp-apps a { width: 100%; padding: 0 8px; font-size: clamp(0.9rem, 3.8vw, 1.05rem); --face: var(--page); --lip: var(--page-lip); --fg: var(--text); --shine: 0.09; --gloss: 0.17; }
 .lp-merge-end { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .lp-merge-end::before, .lp-merge-end::after { content: ""; flex: 1; height: 3px; background: radial-gradient(circle, #77786e 1.6px, transparent 1.9px) 0 0 / 8px 3px repeat-x; }
 .lp-merge-end img { width: 72px; height: 72px; }
-.lp-switch .fineprint { margin: 14px 0 0; max-width: 40em; font-size: 0.8rem; }
+.lp-switch .fineprint { margin: 14px 0 0; max-width: 40em; font-size: 0.88rem; }
 
 /* Timeout: the FAQ beside its title. */
 #faq h2 { margin-bottom: 0.6em; } /* every page's FAQ title, not only this one's */
@@ -701,10 +718,10 @@ section { padding: 64px 0; }
 /* The end: the red slab with a starburst, and the donation under it. */
 .home section.lp-close { padding: 48px 0 0; }
 .lp-end { display: grid; gap: 22px; padding: 46px 22px 40px; text-align: left; }
-.lp-end h2 { margin: 0 0 0.25em; font-size: clamp(2.25rem, 10.2vw, 3.9rem); line-height: 1.06; transform: rotate(-2deg); transform-origin: 0 100%; }
+.lp-end h2 { margin: 0 0 0.25em; font-size: clamp(2.25rem, 10.2vw, 3.9rem); line-height: 1.06; }
 .lp-end p { text-wrap: balance; }
 .lp-end .actions { margin-top: 0; justify-content: flex-start; }
-.lp-end .burst { --bs: clamp(96px, 26vw, 146px); right: 10px; top: -48px; transform: rotate(12deg); }
+.lp-end .burst { --bs: clamp(96px, 26vw, 146px); right: 10px; top: -48px; }
 .lp-close .project-support { padding: 40px 0 56px; }
 
 /* From a tablet up: the copy beside the screens, alternating sides. */
@@ -726,10 +743,10 @@ section { padding: 64px 0; }
 .page li { margin-bottom: 0.4em; }
 .note, .toc {
   background: var(--card); color: var(--text);
-  border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop);
+  border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop);
 }
 .note { position: relative; overflow: hidden; padding: 16px 20px 16px 30px; margin: 0 0 28px; }
-.note::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: var(--trim); border-right: 3px solid var(--ink); }
+.note::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: var(--trim); border-right: var(--line) solid var(--ink); }
 .note p:last-child { margin-bottom: 0; }
 .toc { padding: 18px 22px 8px; margin-bottom: 28px; }
 .toc h2 { font-size: 1.3rem; margin: 0 0 8px; }
@@ -749,7 +766,7 @@ kbd, .ui {
 }
 .app-jump { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .app-jump a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 700 1rem var(--body); }
-.app-jump .app-badge { width: 30px; height: 30px; border-radius: 9px; font-size: 1rem; border-width: 2.5px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 0 -2.5px var(--lip), 0 4px 0 0 var(--ink); }
+.app-jump .app-badge { width: 30px; height: 30px; border-radius: 9px; font-size: 1rem; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 0 calc(-1 * var(--line)) var(--lip), 0 4px 0 0 var(--ink); }
 .switch-app { padding: 8px 0 12px; }
 /* The app's badge sits beside its heading, outside it, so the heading reads
    "From GroupMe" to search engines, not "GFrom GroupMe". */
@@ -803,29 +820,29 @@ kbd, .ui {
 .related a {
   display: block; height: 100%; padding: 16px 18px 18px;
   background: var(--card); color: var(--text); text-decoration: none;
-  border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--drop);
+  border: var(--line) solid var(--ink); box-shadow: var(--hard) var(--hard) 0 var(--drop);
   transition: transform 0.12s, box-shadow 0.12s;
 }
-.related a:hover { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--drop); }
+.related a:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--drop); }
 .related b { display: block; font: 400 1.2rem/1.2 var(--display); letter-spacing: 0.01em; color: var(--strong); }
 .related span { display: block; margin-top: 6px; color: var(--card-muted); font-size: 0.98rem; line-height: 1.4; }
 /* Link chips (the 404 page): small licorice push buttons. */
 .link-chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 12px; }
 .link-chips a {
   position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; margin-bottom: 6px; border-radius: 14px;
-  background: var(--card); color: var(--text); border: 3px solid var(--ink);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 6px 0 -3px var(--card-lip), 0 6px 0 0 var(--ink);
+  background: var(--card); color: var(--text); border: var(--line) solid var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 6px 0 calc(-1 * var(--line)) var(--card-lip), 0 6px 0 0 var(--ink);
   font: 900 0.95rem/1.2 var(--body); text-decoration: none; transition: transform 0.12s, box-shadow 0.12s, filter 0.15s;
 }
 .link-chips a::after { content: ""; position: absolute; left: 9px; top: 4px; width: 13px; height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.17); }
 .link-chips a:hover { filter: brightness(1.25); }
-.link-chips a:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 3px 0 -3px var(--card-lip), 0 3px 0 0 var(--ink); }
+.link-chips a:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.09), 0 3px 0 calc(-1 * var(--line)) var(--card-lip), 0 3px 0 0 var(--ink); }
 .popular { margin-top: 12px; }
 
 /* ---------- Footer ---------- */
 .site-footer {
-  border-top: 3px solid var(--ink); background: var(--band);
-  padding: 34px 0 calc(40px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 0.95rem;
+  border-top: var(--line) solid var(--ink); background: var(--band);
+  padding: 34px 0 calc(40px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 1rem;
 }
 .site-footer .wrap { display: grid; gap: 12px; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; padding: 0; margin: 0; }
@@ -837,7 +854,7 @@ kbd, .ui {
 .site-footer p { margin: 0; }
 /* The feature pages and switching, on every page's footer. */
 .footer-nav { display: grid; gap: 12px 48px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--hairline); }
-.site-footer .footer-head { margin: 4px 0 0; font: 900 0.8rem/1.3 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--trim-text); }
+.site-footer .footer-head { margin: 4px 0 0; font: 900 0.9rem/1.3 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--trim-text); }
 /* Who made it, with the Battle Baseball wordmark (owner's request 2026-11-06). */
 .made-by {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
@@ -856,7 +873,7 @@ kbd, .ui {
 .made-by .battle-baseball:hover img { transform: translateY(-1px); }
 .made-by p { flex: 1 1 220px; color: var(--text); font: 400 1.05rem/1.4 var(--body); }
 /* Apple's credit line, on the pages that show the App Store badge. */
-.site-footer .credit { font-size: 0.85rem; }
+.site-footer .credit { font-size: 0.9rem; }
 @media (min-width: 760px) {
   .site-footer .wrap { grid-template-columns: 1fr auto; align-items: center; }
   .site-footer :is(.made-by, .credit, .footer-nav) { grid-column: 1 / -1; }
@@ -880,7 +897,6 @@ html[data-scheme="army"] {
   color-scheme: dark;
   --page: #474c2b;
   --band: #3d4124;
-  --dots: rgba(26, 26, 24, 0.2);
   --text: #f4ead0;
   --muted: #d3ccae;
   --hairline: rgba(244, 234, 208, 0.14);
@@ -919,7 +935,6 @@ html[data-scheme="light"] {
   color-scheme: light;
   --page: #f2ebe0;
   --band: #ffffff;
-  --dots: rgba(26, 26, 24, 0.102);
   --text: #1a1a18;
   --muted: #5e584b;
   --hairline: rgba(26, 26, 24, 0.14);
@@ -943,13 +958,13 @@ html[data-scheme="light"] {
   --red: #d4432c;
   --green: #86b93b;
   --orange: #ee9230;
-  --blue: #4a86a8;
-  --purple: #8c68ad;
+  --blue: #5491b3;
+  --purple: #9a77ba;
   --green-lip: #57742d;
   --trim-lip: #a17f19;
   --red-lip: #843225;
   --orange-lip: #a2611a;
-  --purple-lip: #5c4472;
+  --purple-lip: #664981;
   --card-lip: #a8a8a8;
   --page-lip: #bda277;
 }
@@ -958,7 +973,6 @@ html[data-scheme="skyblue"] {
   color-scheme: light;
   --page: #bcd9f5;
   --band: #ffffff;
-  --dots: rgba(11, 21, 49, 0.129);
   --text: #0b1531;
   --muted: #34476e;
   --hairline: rgba(11, 21, 49, 0.14);
@@ -997,7 +1011,6 @@ html[data-scheme="candypop"] {
   color-scheme: dark;
   --page: #17307f;
   --band: #0e1e54;
-  --dots: rgba(255, 255, 255, 0.071);
   --text: #ffffff;
   --muted: #c9d3f2;
   --hairline: rgba(255, 255, 255, 0.14);
@@ -1031,13 +1044,12 @@ html[data-scheme="candypop"] {
   --card-lip: #1d2d62;
   --page-lip: #14224f;
 }
-html[data-scheme="candypop"] :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
+html[data-scheme="candypop"] :is(.hero, .feature-hero) { background: var(--page); }
 html[data-scheme="graphite"] {
   /* Graphite */
   color-scheme: dark;
   --page: #23252a;
   --band: #191a1e;
-  --dots: rgba(255, 255, 255, 0.059);
   --text: #f4f5f7;
   --muted: #a9aeb8;
   --hairline: rgba(244, 245, 247, 0.14);
@@ -1071,13 +1083,12 @@ html[data-scheme="graphite"] {
   --card-lip: #212226;
   --page-lip: #101113;
 }
-html[data-scheme="graphite"] :is(.hero, .feature-hero) { background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }
+html[data-scheme="graphite"] :is(.hero, .feature-hero) { background: var(--page); }
 html[data-scheme="navy"] {
   /* Navy Steel */
   color-scheme: dark;
   --page: #101d3a;
   --band: #08101f;
-  --dots: rgba(242, 246, 255, 0.071);
   --text: #f2f6ff;
   --muted: #afbacb;
   --hairline: rgba(242, 246, 255, 0.14);
@@ -1116,7 +1127,6 @@ html[data-scheme="darkarmy"] {
   color-scheme: dark;
   --page: #0f2e1f;
   --band: #081f14;
-  --dots: rgba(255, 255, 255, 0.059);
   --text: #ffffff;
   --muted: #b5cfc0;
   --hairline: rgba(255, 255, 255, 0.14);
@@ -1155,7 +1165,6 @@ html[data-scheme="wildcat"] {
   color-scheme: dark;
   --page: #5e1224;
   --band: #0b0b0b;
-  --dots: rgba(192, 197, 204, 0.11);
   --text: #ffffff;
   --muted: #cdd1d8;
   --hairline: rgba(255, 255, 255, 0.14);
@@ -1194,7 +1203,6 @@ html[data-scheme="purplegold"] {
   color-scheme: dark;
   --page: #461d7c;
   --band: #2e1157;
-  --dots: rgba(253, 208, 35, 0.11);
   --text: #ffffff;
   --muted: #d5c6f0;
   --hairline: rgba(255, 255, 255, 0.14);
@@ -1233,7 +1241,6 @@ html[data-scheme="deserttan"] {
   color-scheme: light;
   --page: #e4d6b4;
   --band: #f4ecd8;
-  --dots: rgba(36, 35, 27, 0.122);
   --text: #24231b;
   --muted: #615a45;
   --hairline: rgba(36, 35, 27, 0.14);
@@ -1257,13 +1264,13 @@ html[data-scheme="deserttan"] {
   --red: #c9452e;
   --green: #6db33f;
   --orange: #e08a2e;
-  --blue: #4a86a8;
-  --purple: #8c68ad;
+  --blue: #5e9bbd;
+  --purple: #a07ebf;
   --green-lip: #49702f;
   --trim-lip: #696c3f;
   --red-lip: #7d3326;
   --orange-lip: #915b21;
-  --purple-lip: #5c4472;
+  --purple-lip: #6a4b87;
   --card-lip: #c9ad67;
   --page-lip: #b79b56;
 }
@@ -1272,7 +1279,6 @@ html[data-scheme="sugarrush"] {
   color-scheme: light;
   --page: #fff4ea;
   --band: #ffffff;
-  --dots: rgba(255, 95, 168, 0.141);
   --text: #2b1a4a;
   --muted: #6e5f87;
   --hairline: rgba(43, 26, 74, 0.14);
@@ -1293,14 +1299,14 @@ html[data-scheme="sugarrush"] {
   --hero-ground: #ffc4dd;
   --camo: url("/images/camo-sugarrush.svg");
   --burst: url("/images/burst.svg");
-  --red: #f2473d;
+  --red: #f65e54;
   --green: #5ed36a;
   --orange: #ff9a2e;
   --blue: #35b0ff;
   --purple: #b58bff;
   --green-lip: #34953e;
   --trim-lip: #ec1883;
-  --red-lip: #ae221a;
+  --red-lip: #c0241a;
   --orange-lip: #b8660f;
   --purple-lip: #6518ec;
   --card-lip: #a8a8a8;

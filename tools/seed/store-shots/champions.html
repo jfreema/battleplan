@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- The trophy on the field after the final, no people: the photo in
+     Cyclone's chat on the website's hero (website/README.md, Screenshots).
+     It stands in for a real team photo, so every retake can use it (#209).
+     4:3, so the chat draws it tall. Rendered to champions.jpg with headless
+     Chrome at 1280x960 (--headless=new --window-size=1280,960
+     --virtual-time-budget=3000 --screenshot), then saved as a JPEG at
+     quality 86. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 1280px; height: 960px; overflow: hidden; background: #35406b; }
+  svg { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<svg width="1280" height="960" viewBox="0 0 1280 960">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d5a94"/><stop offset="0.45" stop-color="#8f86ad"/>
+      <stop offset="0.75" stop-color="#f2a878"/><stop offset="1" stop-color="#ffdc9c"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6f9a47"/><stop offset="0.35" stop-color="#4c8a3c"/><stop offset="1" stop-color="#1f5229"/>
+    </linearGradient>
+    <!-- Polished gold: bright and dark bands across the cup. -->
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a4c08"/><stop offset="0.12" stop-color="#d79a1e"/><stop offset="0.24" stop-color="#fff0b0"/>
+      <stop offset="0.36" stop-color="#f3c23a"/><stop offset="0.58" stop-color="#b97a10"/><stop offset="0.78" stop-color="#f6cf57"/>
+      <stop offset="0.9" stop-color="#fff3c4"/><stop offset="1" stop-color="#8a5a0c"/>
+    </linearGradient>
+    <linearGradient id="goldin" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5e3a05"/><stop offset="0.5" stop-color="#a86f12"/><stop offset="1" stop-color="#e2ad38"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1c0f0a"/><stop offset="0.3" stop-color="#6b3a22"/><stop offset="0.6" stop-color="#40210f"/><stop offset="1" stop-color="#1a0d07"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff6d8"/><stop offset="0.25" stop-color="#ffe2a0" stop-opacity="0.8"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ball" cx="0.36" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#d9dbe2"/><stop offset="1" stop-color="#7d8496"/>
+    </radialGradient>
+    <radialGradient id="medal" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#fff3c0"/><stop offset="0.45" stop-color="#efbb35"/><stop offset="1" stop-color="#8f5f0d"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.4"/>
+    </radialGradient>
+    <filter id="far"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="near"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="shade" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="14"/></filter>
+    <!-- Blades of grass: noise stretched up and down. -->
+    <filter id="blades" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.16 0.035" numOctaves="3" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.06  0 0 0 0 0.2  0 0 0 0 0.06  0 0 0 2.6 -1.15"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.14 0"/>
+    </filter>
+    <clipPath id="ballclip"><circle cx="985" cy="770" r="98"/></clipPath>
+  </defs>
+
+  <!-- Out of focus behind: the sky at sundown, trees, lights, and a goal. -->
+  <rect width="1280" height="580" fill="url(#sky)"/>
+  <ellipse cx="300" cy="470" rx="430" ry="270" fill="url(#sun)"/>
+  <g filter="url(#far)">
+    <path d="M-40 520 C40 420 120 450 190 440 C260 380 340 430 400 445 C480 400 560 420 640 450 C740 400 830 430 900 440 C990 390 1080 420 1150 445 C1220 420 1290 430 1340 470 L1340 600 L-40 600 Z" fill="#33463a"/>
+    <g stroke="#2a3240" stroke-width="13"><path d="M150 180V540M1130 150V540"/></g>
+    <g fill="#fff4d2"><rect x="85" y="130" width="130" height="62" rx="10"/><rect x="1062" y="100" width="136" height="64" rx="10"/></g>
+    <g fill="none" stroke="#f4f4ee" stroke-width="13"><path d="M760 575V385H1085V575"/></g>
+    <g stroke="#e9ebe6" stroke-width="3" opacity="0.6"><path d="M800 385V570M845 385V570M890 385V570M935 385V570M980 385V570M1025 385V570M760 430H1085M760 480H1085M760 530H1085"/></g>
+  </g>
+  <rect y="560" width="1280" height="400" fill="url(#grass)"/>
+  <path d="M0 610 L1280 584 L1280 604 L0 634 Z" fill="#f3f3ea" opacity="0.8" filter="url(#near)"/>
+  <rect y="575" width="1280" height="385" filter="url(#blades)" opacity="0.75"/>
+
+  <!-- What the cup and the ball sit on: their shadows, away from the sun. -->
+  <ellipse cx="660" cy="868" rx="260" ry="34" fill="#0c2310" opacity="0.75" filter="url(#shade)"/>
+  <ellipse cx="1010" cy="862" rx="135" ry="22" fill="#0c2310" opacity="0.75" filter="url(#shade)"/>
+
+  <!-- The cup: its handles, its bowl, its stem, and its base. -->
+  <g>
+    <g fill="none" stroke="url(#gold)" stroke-width="30" stroke-linecap="round">
+      <path d="M392 236 C250 220 236 420 432 470"/><path d="M768 236 C910 220 924 420 728 470"/>
+    </g>
+    <path d="M372 176 C372 420 430 560 548 588 L612 588 C730 560 788 420 788 176 Z" fill="url(#gold)"/>
+    <ellipse cx="580" cy="176" rx="208" ry="40" fill="url(#goldin)"/>
+    <ellipse cx="580" cy="176" rx="208" ry="40" fill="none" stroke="#fff0b4" stroke-width="9"/>
+    <path d="M428 236 C436 390 470 490 520 536" fill="none" stroke="#fffbe6" stroke-width="16" stroke-linecap="round" opacity="0.75" filter="url(#near)"/>
+    <path d="M546 588 H614 C606 640 612 664 660 696 H500 C548 664 554 640 546 588 Z" fill="url(#gold)"/>
+    <ellipse cx="580" cy="590" rx="46" ry="11" fill="#fff0b4"/>
+    <rect x="470" y="692" width="220" height="30" rx="9" fill="url(#gold)"/>
+    <path d="M448 722 H712 L736 862 H424 Z" fill="url(#wood)"/>
+    <rect x="484" y="752" width="192" height="76" rx="6" fill="url(#gold)"/>
+    <!-- A star on the cup and the words on its plate. -->
+    <path d="M580 268 L604 334 L674 336 L619 379 L638 446 L580 406 L522 446 L541 379 L486 336 L556 334 Z" fill="#fff2bd" stroke="#9a6510" stroke-width="6" stroke-linejoin="round"/>
+    <g fill="#4a2c06" font-family="Helvetica, Arial, sans-serif" font-weight="700" text-anchor="middle"><text x="580" y="786" font-size="25" letter-spacing="2">CHAMPIONS</text><text x="580" y="815" font-size="21" letter-spacing="3">CYCLONE</text></g>
+  </g>
+
+  <!-- A medal hung over a handle by its ribbon. -->
+  <g>
+    <path d="M286 270 L262 610 L300 616 L322 272 Z" fill="#2f6fb4"/><path d="M322 272 L338 610 L300 616 L286 270 Z" fill="#1d4f8a"/>
+    <path d="M298 268 L292 614 L306 614 L312 268 Z" fill="#f4f6fa" opacity="0.85"/>
+    <circle cx="300" cy="668" r="62" fill="url(#medal)" stroke="#7a500b" stroke-width="5"/><circle cx="300" cy="668" r="45" fill="none" stroke="#fff0b8" stroke-width="5"/>
+    <text x="300" y="693" font-family="Helvetica, Arial, sans-serif" font-size="68" font-weight="700" fill="#7a500b" text-anchor="middle">1</text>
+  </g>
+
+  <!-- The ball. -->
+  <circle cx="985" cy="770" r="98" fill="url(#ball)"/>
+  <g clip-path="url(#ballclip)" fill="#23283a">
+    <path d="M985 728 L1026 757 L1010 804 L960 804 L944 757 Z"/>
+    <path d="M985 672 L1022 690 L1006 668 L964 668 L948 690 Z"/><path d="M1064 726 L1088 762 L1090 716 Z M1058 745 L1090 780 L1100 730 L1074 706 Z"/>
+    <path d="M912 745 L880 780 L870 730 L896 706 Z"/><path d="M1040 838 L1014 868 L1060 880 L1080 836 Z"/><path d="M930 838 L956 868 L910 880 L890 836 Z"/>
+    <g stroke="#7f8698" stroke-width="4" fill="none"><path d="M985 728V692M1026 757L1060 745M1010 804L1038 838M960 804L932 838M944 757L910 745"/></g>
+  </g>
+
+  <!-- Confetti on the grass and a little still falling. -->
+  <g id="confetti"></g>
+  <rect width="1280" height="960" fill="url(#vignette)"/>
+  <rect width="1280" height="960" filter="url(#grain)"/>
+</svg>
+<script>
+  // The same confetti every time: a small seeded random.
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const colors = ['#ffd34d', '#7bafd4', '#ffffff', '#ff7a5c', '#8fd16a'];
+  let out = '';
+  for (let i = 0; i < 90; i++) {
+    const falling = i < 26, x = r() * 1280, y = falling ? 40 + r() * 500 : 640 + r() * 300, k = falling ? 1 : 0.6 + (y - 640) / 420;
+    if (!falling && x > 420 && x < 740 && y < 880) continue;
+    out += `<rect x="${-8 * k}" y="${-4 * k}" width="${16 * k}" height="${(falling ? 9 : 6) * k}" rx="1.5" fill="${colors[Math.floor(r() * 5)]}" opacity="0.92" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(r() * 180).toFixed(0)})"/>`;
+  }
+  document.getElementById('confetti').innerHTML = out;
+</script>
+</body>
+</html>

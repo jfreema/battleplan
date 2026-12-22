@@ -14,8 +14,8 @@ hand; in Noir's look since #151):
     four camouflage colors: camo-army.svg (the Playbook band's, drawn by
     tools/make_web_camo.py) with its four colors swapped. A scheme whose
     headers are plain in the app (CandyTouches.plainHeader: True Royal,
-    #117; Black and Graphite in Noir's and Nightfall's looks, #151) gets none: its heroes are the page's
-    color under the page's dots, with no halftone.
+    #117; Black and Graphite in Noir's and Nightfall's looks, #151) gets none:
+    its heroes are the page's color, with no halftone.
 
 It also checks the hand-written :root against the app's Noir palette (Black's), token
 by token, and stops if a color there has fallen out of step.
@@ -84,8 +84,8 @@ BURST_COLORS = ["#f2c230", "#a78418"]
 # the ground, then the big, mid and small blotches.
 CAMO_FIELDS = ["camoGround", "camoBig", "camoMid", "camoSmall"]
 # What a plain header's hero is drawn with, in place of the camouflage: the
-# page's dots on the page's color, as body has.
-PLAIN_HERO = "{ background: radial-gradient(circle, var(--dots) 1.15px, transparent 1.45px) 0 0 / 8px 8px, var(--page); }"
+# page's color (its dots went with Fresh Coat, #209, as the app's did).
+PLAIN_HERO = "{ background: var(--page); }"
 
 
 def palettes():
@@ -202,7 +202,6 @@ def block(value, name, p):
         f"  color-scheme: {'light' if light_page else 'dark'};",
         f"  --page: {hex6(p['page'])};",
         f"  --band: {hex6(p['tabBar'])};",
-        f"  --dots: {rgba(p['pageDots'])};",
         f"  --text: {hex6(p['text'])};",
         f"  --muted: {hex6(readable(p['muted'], [p['page'], p['tabBar']]))};",
         f"  --hairline: {rgba(p['text'], 0.14)};",
@@ -238,7 +237,7 @@ def block(value, name, p):
         "}",
     ]
     if plain:
-        # Plain headers: the page's dots on the page's color, as body has.
+        # Plain headers: the page's color, as body has.
         lines.append(f'html[data-scheme="{value}"] :is(.hero, .feature-hero) {PLAIN_HERO}')
     return "\n".join(lines)
 
