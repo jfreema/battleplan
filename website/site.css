@@ -687,9 +687,12 @@ section { padding: 64px 0; }
   border-top: var(--line) solid var(--ink); border-bottom: var(--line) solid var(--ink);
 }
 .lp-board .lp-dog { --page: #3f4722; }
-.lp-scene-board { aspect-ratio: 100 / 104; max-width: 500px; }
-.lp-clip-field { --ar: 600 / 617; --oy: 44.35%; left: 0; top: 0; width: 86%; }
-.lp-clip-controls { --ar: 600 / 157; --oy: 90.45%; right: 0; bottom: 2%; width: 74%; z-index: 2; }
+/* Three whole phones side by side: the diamond in front and biggest, the
+   courts a step behind it with only their edges covered. */
+.lp-scene-board { aspect-ratio: 100 / 84; max-width: 600px; }
+.lp-play-mid { --pw: 38%; left: 31%; top: 0; z-index: 2; }
+.lp-play-left { --pw: 34%; left: 0; top: 10%; }
+.lp-play-right { --pw: 34%; right: 0; top: 10%; }
 
 /* 6. Accounting: the ledger on a phone, the admin's dues totals, and what
    a guardian owes. */
