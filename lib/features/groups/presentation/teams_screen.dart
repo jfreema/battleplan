@@ -12,6 +12,7 @@ import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/version.dart';
 import 'package:battleplan/core/widgets/about_battleplan.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/scheme_swatch.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
@@ -165,11 +166,13 @@ class TeamsScreen extends ConsumerWidget {
               actions: const [AdminPanelButton(), NotificationBell()],
             ),
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: body,
+              child: PageGround(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: body,
+                  ),
                 ),
               ),
             ),

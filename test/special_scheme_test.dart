@@ -17,6 +17,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/back_chevron.dart';
 import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/sweater_knit.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
@@ -24,15 +25,21 @@ import 'package:battleplan/features/admin/presentation/theme_editor_screen.dart'
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/special_edition.dart';
+import 'package:battleplan/features/plays/domain/play.dart';
+import 'package:battleplan/features/plays/presentation/board_painter.dart';
+import 'package:battleplan/features/plays/presentation/phone_board.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:battleplan/l10n/gen/app_localizations_en.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/pump_app.dart';
+import 'helpers/scenes.dart';
 
 const TeamScheme _sweater = TeamScheme.uglysweatergreen;
 const _coach = AuthUser(
@@ -156,6 +163,118 @@ void main() {
           findsOneWidget,
           reason: '$ratio',
         );
+      }
+    });
+
+    // Whether the words of [text] are outlined, by their shadows.
+    bool outlined(WidgetTester tester, Finder text) =>
+        tester
+            .renderObject<RenderParagraph>(
+              find.descendant(of: text, matching: find.byType(RichText)),
+            )
+            .text
+            .style
+            ?.shadows
+            ?.isNotEmpty ??
+        false;
+
+    testWidgets("a page of words is knitted in the page's one color, and the "
+        'words on a header are outlined (#209)', (tester) async {
+      for (final scheme in [_sweater, TeamScheme.army]) {
+        final sweater = scheme == _sweater;
+        await goldenScreens['dues']!(tester, scheme: scheme);
+        final knits = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((w) => w.painter)
+            .whereType<KnitPainter>();
+        expect(knits, sweater ? isNotEmpty : isEmpty, reason: scheme.value);
+        expect(knits.every((k) => k.plain), isTrue, reason: scheme.value);
+        // "‹ Team", the way back.
+        expect(
+          outlined(
+            tester,
+            find.descendant(
+              of: find.byType(BackChevron),
+              matching: find.text('Team'),
+            ),
+          ),
+          sweater,
+          reason: scheme.value,
+        );
+      }
+    });
+
+    testWidgets('the words on its pictures are outlined, and nobody '
+        "else's (#209)", (tester) async {
+      for (final scheme in [_sweater, TeamScheme.army]) {
+        await pumpSchedule(tester, scheme: scheme);
+        final sweater = scheme == _sweater;
+        for (final words in ['Past', 'Sync to my calendar']) {
+          expect(
+            outlined(tester, find.text(words)),
+            sweater,
+            reason: '$words, ${scheme.value}',
+          );
+        }
+        // Not on the picked view's own tile.
+        expect(outlined(tester, find.text('Upcoming')), isFalse);
+      }
+    });
+
+    testWidgets("a phone's board is on the sweater, under its lights "
+        '(#209)', (tester) async {
+      // The knit is around the field, so every board's draws; a phone's
+      // boards alone, since a picture of a play is seen in other schemes.
+      for (final board in PlayBoard.values) {
+        for (final scheme in [_sweater, TeamScheme.army]) {
+          await pumpWhiteboard(
+            tester,
+            scheme: scheme,
+            sport: Sport.soccer,
+            board: board,
+            variant: BoardVariant.full,
+            elements: const [],
+          );
+          final why = '${board.name}, ${scheme.value}';
+          expect(tester.takeException(), isNull, reason: why);
+          final painters = tester
+              .widgetList<CustomPaint>(find.byType(CustomPaint))
+              .map((w) => w.painter);
+          expect(
+            painters.whereType<LightStringPainter>(),
+            hasLength(scheme == _sweater ? 1 : 0),
+            reason: why,
+          );
+          final ground = painters.whereType<BoardGroundPainter>().single;
+          expect(
+            ground.colors.sweater,
+            scheme == _sweater ? same(CampPalette.uglySweaterGreen) : isNull,
+            reason: why,
+          );
+          // The clock over a knitted top is white, over wood dark.
+          final wood =
+              board == PlayBoard.basketball || board == PlayBoard.volleyball;
+          if (wood) {
+            expect(
+              tester
+                  .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+                    find
+                        .descendant(
+                          of: find.byType(PhoneBoard),
+                          matching: find.byType(
+                            AnnotatedRegion<SystemUiOverlayStyle>,
+                          ),
+                        )
+                        .first,
+                  )
+                  .value,
+              scheme == _sweater
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              reason: why,
+            );
+          }
+        }
       }
     });
 

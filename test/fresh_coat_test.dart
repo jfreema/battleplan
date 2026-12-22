@@ -173,8 +173,8 @@ void main() {
       );
     });
 
-    testWidgets('the saved plays and a play have the header and tabs again, '
-        'and changing a play is full screen', (tester) async {
+    testWidgets('the saved plays have the header and tabs again, and a play, '
+        'shown or being changed, is full screen', (tester) async {
       await pumpTeam(
         tester,
         scheme: TeamScheme.army,
@@ -189,16 +189,21 @@ void main() {
       expectFullScreen(tester, full: false);
       await tester.tap(find.text('Bunt defense'));
       await tester.pumpAndSettle();
-      expectFullScreen(tester, full: false);
+      expectFullScreen(tester, full: true);
+      expect(find.byType(PhonePlayPanel), findsOneWidget);
       await tester.tap(find.byTooltip('Edit'));
       await tester.pumpAndSettle();
       expectFullScreen(tester, full: true);
-      expect(find.byType(PhoneBoard), findsOneWidget);
-      // Back to the play, not out of Plays.
+      expect(find.byType(PhoneBoardPanel), findsOneWidget);
+      // Back to the play, then to the list, not out of Plays.
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expectFullScreen(tester, full: true);
+      expect(find.byType(PhonePlayPanel), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expectFullScreen(tester, full: false);
-      expect(find.text('Bunt defense'), findsWidgets);
+      expect(find.text('Bunt defense'), findsOneWidget);
     });
 
     testWidgets('a member, whose Plays is the list, keeps the header and '

@@ -56,7 +56,7 @@ class TeamShell extends ConsumerStatefulWidget {
     required this.groupId,
     required this.navigationShell,
     this.inTab = false,
-    this.editingPlay = false,
+    this.onPlay = false,
     super.key,
   });
 
@@ -68,9 +68,9 @@ class TeamShell extends ConsumerStatefulWidget {
   /// shows at a time.
   final bool inTab;
 
-  /// The page inside the tab is a play being changed (BOARD-2), which on a
-  /// phone has the whole screen as the whiteboard does.
-  final bool editingPlay;
+  /// The page inside the tab is a play, shown or being changed (BOARD-2),
+  /// which on a phone has the whole screen as the whiteboard does.
+  final bool onPlay;
 
   @override
   ConsumerState<TeamShell> createState() => _TeamShellState();
@@ -361,10 +361,9 @@ class _TeamShellState extends ConsumerState<TeamShell> {
     );
     // The branch showing is on this team now.
     _branchTeams[navigationShell.currentIndex] = groupId;
-    // On a phone, the whiteboard and a play being changed have the whole
-    // screen (BOARD-2; Fresh Coat, #209, from the owner's "i like the whole
-    // screen plays screen"): no header or tabs, and the board's own way
-    // back. A super admin viewing a team keeps the banner that says so.
+    // On a phone, the whiteboard and a play have the whole screen (BOARD-2;
+    // Fresh Coat, #209, from the owner's "i like the whole screen plays
+    // screen"): no header or tabs, and the board's own way back. A super admin viewing a team keeps the banner that says so.
     final onPlays = navigationShell.currentIndex == teamTabs.indexOf('plays');
     if (!onPlays) _beforePlays = navigationShell.currentIndex;
     final whiteboard =
@@ -375,7 +374,7 @@ class _TeamShellState extends ConsumerState<TeamShell> {
         MediaQuery.sizeOf(context).width < Breakpoints.phoneBoard &&
         onPlays &&
         !viewing &&
-        (whiteboard || widget.editingPlay);
+        (whiteboard || widget.onPlay);
     void backFromBoard() => _openBranch(_beforePlays);
 
     final Widget shell;

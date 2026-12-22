@@ -12,9 +12,11 @@ import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
+import 'package:battleplan/core/widgets/sweater_knit.dart';
 import 'package:battleplan/features/plays/domain/board_edit.dart';
-import 'package:battleplan/features/plays/domain/board_layout.dart';
+import 'package:battleplan/features/plays/domain/board_view.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
+import 'package:battleplan/features/plays/presentation/board_field.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -54,10 +56,10 @@ List<PopupMenuEntry<VoidCallback>> _items(List<PlayAction> actions) => [
 /// phone, edge to edge and under the status bar, with [top] floating over
 /// its top and [panel] over its foot.
 ///
-/// The [drawing], the part of the field a play is drawn on, keeps its real
-/// proportions, as wide as the screen, or as tall as the room between the
-/// two where that's less (a full court). The ground around it runs on to
-/// every edge ([BoardGroundPainter]).
+/// The [drawing], what a play is drawn on, has all the room between the two,
+/// and the field is drawn to fill it ([BoardView.phone]), corners, end lines
+/// and all. What's around it runs on to every edge ([BoardGroundPainter]):
+/// the ballpark's wall and grass, a gym's floor, the rest of a half court.
 class PhoneBoard extends StatelessWidget {
   const new({
     required this.board,
@@ -70,16 +72,22 @@ class PhoneBoard extends StatelessWidget {
 
   final PlayBoard board;
   final BoardVariant variant;
-  final Widget drawing;
+  final Widget Function(BoardView view) drawing;
   final Widget top;
   final Widget panel;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = BoardColors.of(GumdropColors.of(context));
+    // A sweater scheme's Christmas lights, across the top as they are over
+    // its headers (#200).
+    final sweater = colors.sweater;
+    final lights = sweater?.touches.lights;
     // The status bar's clock is on the field itself, whatever the scheme:
-    // white on grass, dark on a wooden floor.
+    // white on grass and on knitting, dark on a wooden floor.
     final light = switch (board) {
+      _ when sweater != null => true,
       PlayBoard.basketball || PlayBoard.volleyball => false,
       PlayBoard.blank => dark,
       _ => true,
@@ -88,25 +96,43 @@ class PhoneBoard extends StatelessWidget {
       value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: ClipRect(
         child: CustomMultiChildLayout(
-          delegate: _PhoneBoardDelegate(
-            aspect: boardAspect(board, variant),
-            insets: MediaQuery.paddingOf(context),
-          ),
+          delegate: _PhoneBoardDelegate(insets: MediaQuery.paddingOf(context)),
           children: [
             // First, so the floating pieces are over it.
             LayoutId(
               id: _Piece.board,
-              child: CustomPaint(
-                painter: BoardGroundPainter(
-                  board: board,
-                  variant: variant,
-                  dark: dark,
-                  reach: MediaQuery.sizeOf(context).longestSide,
-                ),
-                // The ground stays as it is while the play is drawn on.
-                child: RepaintBoundary(child: drawing),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final view = BoardView.phone(
+                    board,
+                    variant,
+                    width: box.maxWidth,
+                    height: box.maxHeight,
+                  );
+                  return CustomPaint(
+                    painter: BoardGroundPainter(
+                      board: board,
+                      variant: variant,
+                      view: view,
+                      colors: colors,
+                      dark: dark,
+                      reach: MediaQuery.sizeOf(context).longestSide,
+                    ),
+                    // The field stays as it is while the play is drawn on.
+                    child: RepaintBoundary(child: drawing(view)),
+                  );
+                },
               ),
             ),
+            if (sweater != null && lights != null)
+              LayoutId(
+                id: _Piece.lights,
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: LightStringPainter(lights, sweater.ink),
+                  ),
+                ),
+              ),
             LayoutId(id: _Piece.top, child: top),
             LayoutId(id: _Piece.panel, child: panel),
           ],
@@ -116,13 +142,10 @@ class PhoneBoard extends StatelessWidget {
   }
 }
 
-enum _Piece { board, top, panel }
+enum _Piece { board, lights, top, panel }
 
 class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
-  new({required this.aspect, required this.insets});
-
-  /// The drawing's width over its height.
-  final double aspect;
+  new({required this.insets});
 
   /// The status bar's room, the home indicator's, and a notch's.
   final EdgeInsets insets;
@@ -135,6 +158,12 @@ class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
 
   @override
   void performLayout(Size size) {
+    if (hasChild(_Piece.lights)) {
+      layoutChild(
+        _Piece.lights,
+        BoxConstraints.tightFor(width: size.width, height: LightString.height),
+      );
+    }
     final across = math.max<double>(0, size.width - insets.horizontal);
     final top = layoutChild(_Piece.top, BoxConstraints.tightFor(width: across));
     positionChild(_Piece.top, Offset(insets.left, insets.top));
@@ -147,18 +176,15 @@ class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
     positionChild(_Piece.panel, Offset(insets.left + _margin, panelTop));
     final above = insets.top + top.height + _gap;
     final room = math.max<double>(1, panelTop - _gap - above);
-    final width = math.max<double>(1, math.min(across, room * aspect));
-    final height = width / aspect;
-    layoutChild(_Piece.board, BoxConstraints.tight(Size(width, height)));
-    positionChild(
+    layoutChild(
       _Piece.board,
-      Offset(insets.left + (across - width) / 2, above + (room - height) / 2),
+      BoxConstraints.tight(Size(math.max(1, across), room)),
     );
+    positionChild(_Piece.board, Offset(insets.left, above));
   }
 
   @override
-  bool shouldRelayout(_PhoneBoardDelegate old) =>
-      old.aspect != aspect || old.insets != insets;
+  bool shouldRelayout(_PhoneBoardDelegate old) => old.insets != insets;
 }
 
 /// Glossy round buttons in the panel color, in an ink outline (#85, #87,
@@ -200,16 +226,17 @@ ButtonStyle _round(
 }
 
 /// Over the field's top: the way back, the playbook's tag over the play's
-/// or the board's [name], and undo, redo, More, and a saved play's Save.
+/// or the board's [name], and what can be done: undo and redo while it's
+/// drawn on, a saved play's Edit or Save, and More.
 class PhoneBoardTop extends StatelessWidget {
   const new({
     required this.name,
-    required this.onUndo,
-    required this.onRedo,
     required this.more,
+    this.history,
     this.onBack,
     this.onRename,
     this.boards = const [],
+    this.edit,
     this.save,
     super.key,
   });
@@ -218,8 +245,12 @@ class PhoneBoardTop extends StatelessWidget {
 
   /// Null where a header over the board has the way back.
   final VoidCallback? onBack;
-  final VoidCallback? onUndo;
-  final VoidCallback? onRedo;
+
+  /// Undo and redo, each null when there's nothing to: on a board that's
+  /// drawn on, not on a play that's only shown.
+  final ({VoidCallback? undo, VoidCallback? redo})? history;
+
+  /// What's in More, which is left out when there's nothing.
   final List<PlayAction> more;
 
   /// A saved play's: its name is a tap away from another.
@@ -228,6 +259,9 @@ class PhoneBoardTop extends StatelessWidget {
   /// The whiteboard's: what a tap on the name offers, the saved plays and
   /// a new board, as the team's name offers my other teams.
   final List<PlayAction> boards;
+
+  /// A shown play's Edit, for those who may.
+  final PlayAction? edit;
 
   /// A saved play's Save.
   final PlayAction? save;
@@ -240,6 +274,7 @@ class PhoneBoardTop extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
     final back = onBack;
+    final change = edit;
     final keep = save;
     return IconButtonTheme(
       data: IconButtonThemeData(style: _round(context)),
@@ -249,6 +284,11 @@ class PhoneBoardTop extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final redo = box.maxWidth >= _roomForRedo;
+            final menu = [
+              ...more,
+              if (history case final h? when !redo)
+                (label: l10n.playRedo, onPressed: h.redo),
+            ];
             return Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: ConstrainedBox(
@@ -274,23 +314,26 @@ class PhoneBoardTop extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    IconButton(
-                      tooltip: l10n.playUndo,
-                      icon: const Icon(AppIcons.undo),
-                      onPressed: onUndo,
-                    ),
-                    if (redo)
+                    if (history case final h?) ...[
                       IconButton(
-                        tooltip: l10n.playRedo,
-                        icon: const Icon(AppIcons.redo),
-                        onPressed: onRedo,
+                        tooltip: l10n.playUndo,
+                        icon: const Icon(AppIcons.undo),
+                        onPressed: h.undo,
                       ),
-                    PlayMoreButton(
-                      actions: [
-                        ...more,
-                        if (!redo) (label: l10n.playRedo, onPressed: onRedo),
-                      ],
-                    ),
+                      if (redo)
+                        IconButton(
+                          tooltip: l10n.playRedo,
+                          icon: const Icon(AppIcons.redo),
+                          onPressed: h.redo,
+                        ),
+                    ],
+                    if (change != null)
+                      IconButton(
+                        tooltip: change.label,
+                        icon: const Icon(AppIcons.edit),
+                        onPressed: change.onPressed,
+                      ),
+                    if (menu.isNotEmpty) PlayMoreButton(actions: menu),
                     if (keep != null)
                       IconButton(
                         tooltip: keep.label,
@@ -318,7 +361,8 @@ class _BoardName extends StatelessWidget {
   final VoidCallback? onTap;
   final List<PlayAction> boards;
 
-  /// The name's sizes, largest first; at the last one it ends in "…".
+  /// The name's sizes, largest first; at the last one it has two lines, and
+  /// ends in "…" past those.
   static const List<double> _sizes = [26, 23, 20, 18];
 
   /// The ▾ that says a tap opens more, as the team's name has.
@@ -341,6 +385,7 @@ class _BoardName extends StatelessWidget {
         // Less the outline's and the shadow's room, and the ▾'s.
         final room = box.maxWidth - 6 - (menu ? _chevron : 0);
         var style = _at(context, _sizes.last);
+        var lines = 2;
         for (final size in _sizes) {
           final at = _at(context, size);
           final painter = TextPainter(
@@ -353,36 +398,44 @@ class _BoardName extends StatelessWidget {
           painter.dispose();
           if (fits) {
             style = at;
+            lines = 1;
             break;
           }
         }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 5),
-              child: CampTag(l10n.headerPlaybook),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 2, right: 4),
-                    child: OutlinedText(
-                      name,
-                      header: true,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style,
+        // A finger's height, whatever the name's size.
+        return ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 5),
+                child: CampTag(l10n.headerPlaybook),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 2, right: 4),
+                      child: OutlinedText(
+                        name,
+                        header: true,
+                        maxLines: lines,
+                        overflow: TextOverflow.ellipsis,
+                        style: style,
+                      ),
                     ),
                   ),
-                ),
-                if (menu) const _OutlinedChevron(),
-              ],
-            ),
-          ],
+                  if (menu) const _OutlinedChevron(),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -477,66 +530,37 @@ class PhoneBoardPanel extends StatelessWidget {
   /// steps, and then in the name's menu and in More.
   final VoidCallback? onSaved;
 
-  static const double _radius = 22;
-
   @override
-  Widget build(BuildContext context) {
-    final c = GumdropColors.of(context);
-    final style = GumdropStyle.of(context);
-    final corners = BorderRadius.circular(_radius);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        boxShadow: style.panelShadows(shadow: c.pageShadow, ink: c.ink),
-      ),
-      child: Material(
-        color: c.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: c.ink, width: InkLine.width),
-          borderRadius: corners,
-        ),
-        child: GumdropSurface(
-          child: Builder(
-            // Inside the panel, for the card's colors.
-            builder: (context) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    // One height for every state, so the field doesn't
-                    // move when something's picked.
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 58),
-                      child: IconButtonTheme(
-                        data: IconButtonThemeData(style: _round(context)),
-                        child: TextButtonTheme(
-                          data: TextButtonThemeData(
-                            style: GumdropButtons.of(context).secondary(
-                              height: 46,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                            ),
-                          ),
-                          child: _row(context),
-                        ),
-                      ),
-                    ),
+  Widget build(BuildContext context) => _FootPanel(
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          // One height for every state, so the field doesn't move when
+          // something's picked.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 58),
+            child: IconButtonTheme(
+              data: IconButtonThemeData(style: _round(context)),
+              child: TextButtonTheme(
+                data: TextButtonThemeData(
+                  style: GumdropButtons.of(context).secondary(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
-                  const SizedBox(height: 4),
-                  tools,
-                ],
+                ),
+                child: _row(context),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 4),
+        tools,
+      ],
+    ),
+  );
 
   Widget _row(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -583,17 +607,98 @@ class PhoneBoardPanel extends StatelessWidget {
         ],
       );
     }
+    return _StepsRow(
+      step: edit.step,
+      total: total,
+      note: note,
+      playing: playing,
+      onPlay: onPlay,
+      onShow: onShow,
+      after: IconButton(
+        tooltip: l10n.playAddStep,
+        icon: const Icon(AppIcons.add),
+        onPressed: add,
+      ),
+    );
+  }
+}
+
+/// What a panel over the field's foot is drawn on: the panel color in the
+/// ink outline and shadow of every panel (#209).
+class _FootPanel extends StatelessWidget {
+  const new({required this.builder});
+
+  /// Its insides, built in the card's colors.
+  final WidgetBuilder builder;
+
+  static const double _radius = 22;
+
+  @override
+  Widget build(BuildContext context) {
     final c = GumdropColors.of(context);
-    final step = edit.step;
+    final style = GumdropStyle.of(context);
+    final corners = BorderRadius.circular(_radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: style.panelShadows(shadow: c.pageShadow, ink: c.ink),
+      ),
+      child: Material(
+        color: c.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: c.ink, width: InkLine.width),
+          borderRadius: corners,
+        ),
+        child: GumdropSurface(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Builder(builder: builder),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The steps (BOARD-3): Play in red, which one this is, and the ones before
+/// and [after] it, on round buttons.
+class _StepsRow extends StatelessWidget {
+  const new({
+    required this.step,
+    required this.total,
+    required this.playing,
+    required this.onPlay,
+    required this.onShow,
+    this.note = '',
+    this.after,
+  });
+
+  /// The step shown, from 0.
+  final int step;
+  final int total;
+  final String note;
+  final bool playing;
+  final VoidCallback onPlay;
+  final ValueChanged<int> onShow;
+  final Widget? after;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         IconButton(
           tooltip: playing ? l10n.playStopPlaying : l10n.playPlaySteps,
-          style: _round(context, size: 50, accent: c.cherry),
+          style: _round(
+            context,
+            size: 50,
+            accent: GumdropColors.of(context).cherry,
+          ),
           icon: Icon(playing ? AppIcons.stop : AppIcons.play, fill: 1),
           onPressed: onPlay,
         ),
-        gap,
+        const SizedBox(width: 10),
         Expanded(
           child: _StepName(step: step + 1, total: total, note: note),
         ),
@@ -607,12 +712,187 @@ class PhoneBoardPanel extends StatelessWidget {
           icon: const Icon(AppIcons.stepNext),
           onPressed: step < total - 1 ? () => onShow(step + 1) : null,
         ),
-        IconButton(
-          tooltip: l10n.playAddStep,
-          icon: const Icon(AppIcons.add),
-          onPressed: add,
-        ),
+        ?after,
       ],
+    );
+  }
+}
+
+/// A button on a shown play's panel: its picture over its name, the main
+/// one in the "you" color.
+typedef PanelAction = ({
+  Widget icon,
+  String label,
+  VoidCallback? onPressed,
+  bool main,
+});
+
+/// The panel over the field's foot while a play is shown (BOARD-4), as the
+/// owner's mockup had it (#209): its steps, its notes, and what can be done
+/// with it (BOARD-5), side by side.
+class PhonePlayPanel extends StatelessWidget {
+  const new({
+    required this.step,
+    required this.total,
+    required this.note,
+    required this.playing,
+    required this.onPlay,
+    required this.onShow,
+    required this.onNote,
+    required this.actions,
+    super.key,
+  });
+
+  /// The step shown, from 0.
+  final int step;
+  final int total;
+  final String note;
+  final bool playing;
+  final VoidCallback onPlay;
+  final ValueChanged<int> onShow;
+
+  /// Opens the notes whole, when there's more of them than fits here.
+  final VoidCallback onNote;
+  final List<PanelAction> actions;
+
+  @override
+  Widget build(BuildContext context) => _FootPanel(
+    builder: (context) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          if (total > 1)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 58),
+              child: IconButtonTheme(
+                data: IconButtonThemeData(style: _round(context)),
+                child: _StepsRow(
+                  step: step,
+                  total: total,
+                  playing: playing,
+                  onPlay: onPlay,
+                  onShow: onShow,
+                ),
+              ),
+            ),
+          if (note.trim().isNotEmpty) _Notes(note: note.trim(), onMore: onNote),
+          // All as tall as the one whose name takes the most lines.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                for (final a in actions) Expanded(child: _PanelButton(a)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The first lines of a play's notes; when there are more, a tap opens them
+/// all, which its arrow says.
+class _Notes extends StatelessWidget {
+  const new({required this.note, required this.onMore});
+
+  final String note;
+  final VoidCallback onMore;
+
+  static const int _lines = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    final style = Theme.of(context).textTheme.bodyLarge!
+        .copyWith(height: 1.25, color: c.textPrimary);
+    final text = Text(
+      note,
+      maxLines: _lines,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(text: note, style: style),
+          maxLines: _lines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: math.max(0, box.maxWidth - 8));
+        final whole = !painter.didExceedMaxLines;
+        painter.dispose();
+        const padding = EdgeInsets.symmetric(horizontal: 4, vertical: 2);
+        if (whole) return Padding(padding: padding, child: text);
+        return Semantics(
+          button: true,
+          child: FocusRingInk(
+            onTap: onMore,
+            radius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: padding,
+                child: Row(
+                  children: [
+                    Expanded(child: text),
+                    const SizedBox(width: 6),
+                    Icon(AppIcons.expand, size: 24, color: c.textPrimary),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One of a shown play's buttons: its picture over its name, so three stand
+/// side by side on the smallest phone with their names in full.
+class _PanelButton extends StatelessWidget {
+  const new(this.action);
+
+  final PanelAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = GumdropButtons.of(context);
+    const height = 64.0;
+    const small = Size(0, height);
+    const padding = EdgeInsets.symmetric(horizontal: 4, vertical: 4);
+    final name = buttons.style.label(
+      const TextStyle(fontSize: 15, height: 1.15, fontWeight: AppFonts.bold),
+    );
+    return TextButton(
+      style: action.main
+          ? buttons.accent(
+              buttons.colors.you,
+              height: height,
+              minimumSize: small,
+              padding: padding,
+              textStyle: name,
+            )
+          : buttons.secondary(
+              height: height,
+              minimumSize: small,
+              padding: padding,
+              textStyle: name,
+            ),
+      onPressed: action.onPressed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 3,
+        children: [
+          SizedBox.square(dimension: 22, child: Center(child: action.icon)),
+          Text(action.label, textAlign: TextAlign.center),
+        ],
+      ),
     );
   }
 }

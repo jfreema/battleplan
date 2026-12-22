@@ -1471,7 +1471,7 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: c.divider)),
       ),
-      child: row,
+      child: KnitWords(child: row),
     );
   }
 }
@@ -1591,15 +1591,17 @@ class _DateSeparator extends StatelessWidget {
     // face (Team Shirt, #104), at 12 on the 16 px line they had (#132; 11
     // before).
     return _RuledLabel(
-      child: Text(
-        label.toUpperCase(),
-        semanticsLabel: label,
-        textAlign: TextAlign.center,
-        style: GumdropStyle.caps(
-          TextStyle(
-            fontSize: TypeScale.label,
-            height: 16 / TypeScale.label,
-            color: c.textMutedOnPage,
+      child: KnitWords(
+        child: Text(
+          label.toUpperCase(),
+          semanticsLabel: label,
+          textAlign: TextAlign.center,
+          style: GumdropStyle.caps(
+            TextStyle(
+              fontSize: TypeScale.label,
+              height: 16 / TypeScale.label,
+              color: c.textMutedOnPage,
+            ),
           ),
         ),
       ),

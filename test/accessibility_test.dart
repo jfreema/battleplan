@@ -101,6 +101,15 @@ void main() {
     },
     // The emoji panel in the keyboard's place (CHAT-2, #170).
     'emoji panel': pumpChatEmoji,
+    // The whiteboard and saved plays on a phone's whole screen (BOARD-2,
+    // BOARD-4, #209), on grass, wood, and Sugar Rush's pink court.
+    for (final name in [
+      'plays',
+      'plays_volleyball',
+      'play_baseball',
+      'play_basketball',
+    ])
+      name: goldenScreens[name]!,
     // A canceled event's card in the chat, CANCELED across it in the
     // warning red (#196).
     'chat, canceled event':

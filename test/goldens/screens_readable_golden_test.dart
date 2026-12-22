@@ -70,8 +70,8 @@ void main() {
 
   // A special edition scheme (#200) on the screens that show the most of
   // it: the knitted page, the knitted headers under their lights, the
-  // cards and the bars. Not every screen, since each picture of knitting
-  // is a big file.
+  // cards, the bars and the boards on a sweater (#209). Not every screen,
+  // since each picture of knitting is a big file.
   for (final scheme in specialEditionSchemes) {
     for (final name in const [
       'chat',
@@ -79,6 +79,8 @@ void main() {
       'event_details',
       'teams',
       'team_settings',
+      'plays_volleyball',
+      'play_baseball',
     ]) {
       testWidgets('$name (${scheme.value})', skip: skip != null, (
         tester,

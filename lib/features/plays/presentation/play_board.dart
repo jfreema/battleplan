@@ -1,7 +1,9 @@
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
-import 'package:battleplan/features/plays/domain/board_layout.dart';
+import 'package:battleplan/features/plays/domain/board_view.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
+import 'package:battleplan/features/plays/presentation/board_field.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +37,7 @@ class PlayBoardView extends StatelessWidget {
           board: board,
           variant: variant,
           elements: elements,
+          colors: BoardColors.of(GumdropColors.of(context)),
           dark: Theme.of(context).brightness == Brightness.dark,
         ),
         child: Semantics(

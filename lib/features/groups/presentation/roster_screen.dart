@@ -9,6 +9,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/info_tag.dart';
@@ -139,344 +140,354 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
               child: const Icon(AppIcons.add, size: 28, weight: 700),
             )
           : null,
-      body: roster.when(
-        loading: () => const SkeletonList(),
-        error: (_, _) => LoadError(
-          onRetry: () => ref.invalidate(rosterProvider(widget.groupId)),
-        ),
-        data: (members) {
-          final q = _query.trim().toLowerCase();
-          Membership? memberOf(String? uid) =>
-              members.where((m) => m.uid.value == uid).firstOrNull;
-          String? nameOf(String? uid) => memberOf(uid)?.displayName;
-          // An adult player with their own account, linked to an active
-          // player as the player (`self`), shows once (#8): on the player's
-          // row, not again with the coaches, admins or members. One whose
-          // player is pending or gone shows as a member, as before.
-          final activePlayers = {for (final p in players) p.id};
-          final selfOf = <PlayerId, Membership>{
-            for (final l in links)
-              if (l.isSelf && activePlayers.contains(l.playerId))
-                l.playerId: ?memberOf(l.uid.value),
-          };
-          final onPlayerRows = {for (final m in selfOf.values) m.uid};
-          final shown = members
-              .where((m) => !onPlayerRows.contains(m.uid))
-              .where(
-                (m) => q.isEmpty || m.displayName.toLowerCase().contains(q),
-              )
-              .toList();
-          // By name (the roster comes that way), the owner first. Coaches
-          // have their own section (TEAM-3), their role on its chip.
-          // A group has no coaches (TEAM-14).
-          bool coach(Membership m) => hasPlayers && m.isCoach;
-          final coaches = [
-            ...shown.where((m) => coach(m) && m.role == MemberRole.owner),
-            ...shown.where((m) => coach(m) && m.role != MemberRole.owner),
-          ];
-          final admins = [
-            ...shown.where((m) => !coach(m) && m.role == MemberRole.owner),
-            ...shown.where((m) => !coach(m) && m.role == MemberRole.admin),
-          ];
-          final others = shown.where((m) => !m.isAdmin && !coach(m)).toList();
-          // A team can keep its people to its admins (TEAM-3): members
-          // still see the players, the coaches, and their own card, which
-          // has Leave team.
-          final seePeople =
-              isAdmin || (group?.settings.membersCanSeePeople ?? true);
-          if (!seePeople) {
-            admins.removeWhere((m) => m.uid != me?.uid);
-            others.removeWhere((m) => m.uid != me?.uid);
-          }
-          bool matches(Player p) =>
-              q.isEmpty ||
-              p.displayName.toLowerCase().contains(q) ||
-              (selfOf[p.id]?.displayName.toLowerCase().contains(q) ?? false);
-          // Players come by number (sortPlayers); by name on request.
-          final shownPlayers = players.where(matches).toList();
-          if (order == RosterOrder.name) {
-            shownPlayers.sort(
-              (a, b) => a.displayName.toLowerCase().compareTo(
-                b.displayName.toLowerCase(),
-              ),
+      body: PageGround(
+        plain: true,
+        child: roster.when(
+          loading: () => const SkeletonList(),
+          error: (_, _) => LoadError(
+            onRetry: () => ref.invalidate(rosterProvider(widget.groupId)),
+          ),
+          data: (members) {
+            final q = _query.trim().toLowerCase();
+            Membership? memberOf(String? uid) =>
+                members.where((m) => m.uid.value == uid).firstOrNull;
+            String? nameOf(String? uid) => memberOf(uid)?.displayName;
+            // An adult player with their own account, linked to an active
+            // player as the player (`self`), shows once (#8): on the player's
+            // row, not again with the coaches, admins or members. One whose
+            // player is pending or gone shows as a member, as before.
+            final activePlayers = {for (final p in players) p.id};
+            final selfOf = <PlayerId, Membership>{
+              for (final l in links)
+                if (l.isSelf && activePlayers.contains(l.playerId))
+                  l.playerId: ?memberOf(l.uid.value),
+            };
+            final onPlayerRows = {for (final m in selfOf.values) m.uid};
+            final shown = members
+                .where((m) => !onPlayerRows.contains(m.uid))
+                .where(
+                  (m) => q.isEmpty || m.displayName.toLowerCase().contains(q),
+                )
+                .toList();
+            // By name (the roster comes that way), the owner first. Coaches
+            // have their own section (TEAM-3), their role on its chip.
+            // A group has no coaches (TEAM-14).
+            bool coach(Membership m) => hasPlayers && m.isCoach;
+            final coaches = [
+              ...shown.where((m) => coach(m) && m.role == MemberRole.owner),
+              ...shown.where((m) => coach(m) && m.role != MemberRole.owner),
+            ];
+            final admins = [
+              ...shown.where((m) => !coach(m) && m.role == MemberRole.owner),
+              ...shown.where((m) => !coach(m) && m.role == MemberRole.admin),
+            ];
+            final others = shown.where((m) => !m.isAdmin && !coach(m)).toList();
+            // A team can keep its people to its admins (TEAM-3): members
+            // still see the players, the coaches, and their own card, which
+            // has Leave team.
+            final seePeople =
+                isAdmin || (group?.settings.membersCanSeePeople ?? true);
+            if (!seePeople) {
+              admins.removeWhere((m) => m.uid != me?.uid);
+              others.removeWhere((m) => m.uid != me?.uid);
+            }
+            bool matches(Player p) =>
+                q.isEmpty ||
+                p.displayName.toLowerCase().contains(q) ||
+                (selfOf[p.id]?.displayName.toLowerCase().contains(q) ?? false);
+            // Players come by number (sortPlayers); by name on request.
+            final shownPlayers = players.where(matches).toList();
+            if (order == RosterOrder.name) {
+              shownPlayers.sort(
+                (a, b) => a.displayName.toLowerCase().compareTo(
+                  b.displayName.toLowerCase(),
+                ),
+              );
+            }
+            // A claim from someone no longer on the team isn't shown (TEAM-8):
+            // the server drops it when they leave.
+            final claims = requests
+                .where((r) => members.any((m) => m.uid == r.uid))
+                .toList();
+            final toDecide = isAdmin ? pending : const <Player>[];
+            final mine = isAdmin
+                ? const <Player>[]
+                : pending.where(matches).toList();
+            // Each group of rows between hairlines, level with the title
+            // (SPEC §7.3).
+            Widget card(List<Widget> rows) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.page),
+              child: SettingsCard(children: rows),
             );
-          }
-          // A claim from someone no longer on the team isn't shown (TEAM-8):
-          // the server drops it when they leave.
-          final claims = requests
-              .where((r) => members.any((m) => m.uid == r.uid))
-              .toList();
-          final toDecide = isAdmin ? pending : const <Player>[];
-          final mine = isAdmin
-              ? const <Player>[]
-              : pending.where(matches).toList();
-          // Each group of rows between hairlines, level with the title
-          // (SPEC §7.3).
-          Widget card(List<Widget> rows) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.page),
-            child: SettingsCard(children: rows),
-          );
-          final memberRows = [
-            (l10n.rosterCoaches, coaches),
-            (l10n.rosterAdmins, admins),
-            (l10n.rosterMembers, others),
-          ];
-          return ListView(
-            // Clear of the coral + at the end.
-            padding: EdgeInsets.only(bottom: Space.xl + (canAdd ? 72 : 0)),
-            children: [
-              // The team, with Invite and Dues (SPEC §5.3): who owes what
-              // for admins, my own for everyone else (DUES-1).
-              if (group != null)
+            final memberRows = [
+              (l10n.rosterCoaches, coaches),
+              (l10n.rosterAdmins, admins),
+              (l10n.rosterMembers, others),
+            ];
+            return ListView(
+              // Clear of the coral + at the end.
+              padding: EdgeInsets.only(bottom: Space.xl + (canAdd ? 72 : 0)),
+              children: [
+                // The team, with Invite and Dues (SPEC §5.3): who owes what
+                // for admins, my own for everyone else (DUES-1).
+                if (group != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.page,
+                      14,
+                      Space.page,
+                      6,
+                    ),
+                    child: TeamCard(
+                      group: group,
+                      actions: [
+                        (
+                          icon: AppIcons.invite,
+                          label: l10n.inviteMenu,
+                          onTap: () => unawaited(context.push('/g/$id/invite')),
+                        ),
+                        // Dues, unless the admins turned them off (TEAM-17).
+                        if (group.has(TeamFeature.dues))
+                          (
+                            icon: AppIcons.payments,
+                            label: l10n.duesMenu,
+                            onTap: () => unawaited(context.push('/g/$id/dues')),
+                          ),
+                        // The ledger (LEDGER-1), only for its owner and the
+                        // treasurers the owner adds, and only once the admins
+                        // turn it on (TEAM-17): nobody else learns there's
+                        // one.
+                        if (ref.watch(myLedgerLevelProvider(group.id)) != null)
+                          (
+                            icon: AppIcons.ledger,
+                            label: l10n.ledgerTitle,
+                            onTap: () =>
+                                unawaited(context.push('/g/$id/ledger')),
+                          ),
+                      ],
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     Space.page,
-                    14,
-                    Space.page,
-                    6,
+                    10,
+                    Space.page - 8,
+                    4,
                   ),
-                  child: TeamCard(
-                    group: group,
-                    actions: [
-                      (
-                        icon: AppIcons.invite,
-                        label: l10n.inviteMenu,
-                        onTap: () => unawaited(context.push('/g/$id/invite')),
-                      ),
-                      // Dues, unless the admins turned them off (TEAM-17).
-                      if (group.has(TeamFeature.dues))
-                        (
-                          icon: AppIcons.payments,
-                          label: l10n.duesMenu,
-                          onTap: () => unawaited(context.push('/g/$id/dues')),
-                        ),
-                      // The ledger (LEDGER-1), only for its owner and the
-                      // treasurers the owner adds, and only once the admins
-                      // turn it on (TEAM-17): nobody else learns there's
-                      // one.
-                      if (ref.watch(myLedgerLevelProvider(group.id)) != null)
-                        (
-                          icon: AppIcons.ledger,
-                          label: l10n.ledgerTitle,
-                          onTap: () => unawaited(context.push('/g/$id/ledger')),
-                        ),
-                    ],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.page,
-                  10,
-                  Space.page - 8,
-                  4,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _search,
-                        style: gumdropFieldText(context),
-                        decoration: gumdropField(hint: l10n.searchByName)
-                            .copyWith(prefixIcon: const Icon(AppIcons.search)),
-                        onChanged: (v) => setState(() => _query = v),
-                      ),
-                    ),
-                    // By number or by name (TEAM-10).
-                    if (hasPlayers)
-                      PopupMenuButton<RosterOrder>(
-                        tooltip: l10n.sortRoster,
-                        icon: const Icon(AppIcons.sort),
-                        initialValue: order,
-                        onSelected: (o) =>
-                            ref.read(rosterViewProvider.notifier).order = o,
-                        itemBuilder: (_) => [
-                          CheckedPopupMenuItem(
-                            value: RosterOrder.number,
-                            checked: order == RosterOrder.number,
-                            child: Text(l10n.sortByNumber),
-                          ),
-                          CheckedPopupMenuItem(
-                            value: RosterOrder.name,
-                            checked: order == RosterOrder.name,
-                            child: Text(l10n.sortByName),
-                          ),
-                        ],
-                      )
-                    else
-                      const SizedBox(width: 8),
-                  ],
-                ),
-              ),
-              if (toDecide.isNotEmpty || claims.isNotEmpty) ...[
-                _Section(title: l10n.playerRequestsTitle),
-                // One plain sentence each, oldest first (PLAYER-4, #23).
-                // Keyed, so a row's spinner stays with its request when a
-                // decided one above it leaves the list.
-                card([
-                  for (final r in _oldestFirst([
-                    for (final p in toDecide)
-                      RosterRequest.player(
-                        pending: p,
-                        requester: memberOf(p.proposedBy),
-                        requesterName:
-                            nameOf(p.proposedBy) ?? l10n.formerMember,
-                      ),
-                    for (final r in claims)
-                      RosterRequest.claim(
-                        claim: r,
-                        claimed: players
-                            .where((p) => p.id == r.playerId)
-                            .firstOrNull,
-                        requester: memberOf(r.uid.value),
-                        requesterName: nameOf(r.uid.value) ?? l10n.formerMember,
-                        linked: [
-                          for (final l in links)
-                            if (l.playerId == r.playerId)
-                              if (nameOf(l.uid.value) case final name?)
-                                (
-                                  name: name,
-                                  relation: l.relation,
-                                  title: l.title,
-                                ),
-                        ],
-                      ),
-                  ]))
-                    RequestTile(key: ValueKey(r.key), request: r),
-                ]),
-              ],
-              // Not linked to a player yet: the way to "Who are you here
-              // for?", bold until they've answered (Not now, or a coach or
-              // another adult), and it stays so they can link later. Once
-              // they've asked, who they're waiting on, where it used to
-              // vanish (owner's go 2026-11-16); it still opens the screen,
-              // for a second player.
-              if (pick.unlinked || pick.stage == PlayerPickStage.waiting) ...[
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                  child: SettingsCard(
+                  child: Row(
                     children: [
-                      if (pick.stage == PlayerPickStage.waiting)
-                        SettingsRow(
-                          icon: AppIcons.time,
-                          title: playerPickWaitingText(l10n, pick),
-                          onTap: () => openPlayerPick(context, widget.groupId),
+                      Expanded(
+                        child: TextField(
+                          controller: _search,
+                          style: gumdropFieldText(context),
+                          decoration: gumdropField(
+                            hint: l10n.searchByName,
+                          ).copyWith(prefixIcon: const Icon(AppIcons.search)),
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                      // By number or by name (TEAM-10).
+                      if (hasPlayers)
+                        PopupMenuButton<RosterOrder>(
+                          tooltip: l10n.sortRoster,
+                          icon: const Icon(AppIcons.sort),
+                          initialValue: order,
+                          onSelected: (o) =>
+                              ref.read(rosterViewProvider.notifier).order = o,
+                          itemBuilder: (_) => [
+                            CheckedPopupMenuItem(
+                              value: RosterOrder.number,
+                              checked: order == RosterOrder.number,
+                              child: Text(l10n.sortByNumber),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: RosterOrder.name,
+                              checked: order == RosterOrder.name,
+                              child: Text(l10n.sortByName),
+                            ),
+                          ],
                         )
                       else
-                        SettingsRow(
-                          icon: AppIcons.invite,
-                          highlighted: pick.stage == PlayerPickStage.ask,
-                          title: l10n.whoAreYouHereFor,
-                          subtitle: l10n.whoAreYouHereForRosterHint,
-                          subtitleLines: 3,
-                          onTap: () => openPlayerPick(context, widget.groupId),
-                        ),
+                        const SizedBox(width: 8),
                     ],
                   ),
                 ),
-              ],
-              if (hasPlayers) _Section(title: l10n.rosterPlayers),
-              if (!hasPlayers)
-                const SizedBox.shrink()
-              else if (players.isEmpty && mine.isEmpty)
-                // Inline where the players go, so the team card, Invite and
-                // Dues stay above it (#3): "No players yet", and the way to
-                // add them, Add players for admins, and the player they're
-                // here for for members (PLAYER-4).
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Space.page,
-                    vertical: Space.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.adminNoPlayers,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: GumdropColors.of(context).textMutedOnPage,
-                        ),
-                      ),
-                      if (canAdd) ...[
-                        const SizedBox(height: Space.md),
-                        FilledButton(
-                          onPressed: () =>
-                              unawaited(context.push('/g/$id/players/add')),
-                          child: Text(
-                            isAdmin
-                                ? l10n.teamSetupPlayers
-                                : l10n.rosterAddYourPlayer,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                )
-              else if (mine.isNotEmpty || shownPlayers.isNotEmpty)
-                card([
-                  // My own players waiting for an admin (PLAYER-4).
-                  for (final p in mine)
-                    ListTile(
-                      leading: _JerseyDisc(
-                        number: p.jerseyNumber,
-                        name: p.displayName,
-                      ),
-                      title: Text(p.displayName),
-                      subtitle: Text(l10n.playerPending),
-                    ),
-                  for (final p in shownPlayers)
-                    _PlayerRow(
-                      player: p,
-                      age: details[p.id]?.ageAt(today),
-                      // TEAM-3: number, name, and who's linked: their
-                      // guardians, as the player is the row itself (#8).
-                      linked: [
-                        for (final l in links)
-                          if (l.playerId == p.id && !l.isSelf)
-                            ?nameOf(l.uid.value),
-                      ],
-                      // Their account's role (#8), as their member row had
-                      // it. With "Everyone can see who's on the team" off,
-                      // members see the players anyway, and the coaches
-                      // with their roles, so a player who's only an admin
-                      // shows here without the tag: nothing about the
-                      // admins shows that Players didn't already.
-                      tag: switch (selfOf[p.id]) {
-                        final m? when seePeople || coach(m) =>
-                          roleBadge(l10n, m.role) ??
-                              (coach(m) ? l10n.memberCoach : null),
-                        _ => null,
-                      },
-                    ),
-                ]),
-              for (final (title, people) in memberRows)
-                if (people.isNotEmpty) ...[
-                  _Section(title: title),
+                if (toDecide.isNotEmpty || claims.isNotEmpty) ...[
+                  _Section(title: l10n.playerRequestsTitle),
+                  // One plain sentence each, oldest first (PLAYER-4, #23).
+                  // Keyed, so a row's spinner stays with its request when a
+                  // decided one above it leaves the list.
                   card([
-                    for (final m in people)
-                      _MemberRow(
-                        member: m,
-                        me: me,
-                        who: whoLabel(l10n, m.uid, links, players),
-                      ),
+                    for (final r in _oldestFirst([
+                      for (final p in toDecide)
+                        RosterRequest.player(
+                          pending: p,
+                          requester: memberOf(p.proposedBy),
+                          requesterName:
+                              nameOf(p.proposedBy) ?? l10n.formerMember,
+                        ),
+                      for (final r in claims)
+                        RosterRequest.claim(
+                          claim: r,
+                          claimed: players
+                              .where((p) => p.id == r.playerId)
+                              .firstOrNull,
+                          requester: memberOf(r.uid.value),
+                          requesterName:
+                              nameOf(r.uid.value) ?? l10n.formerMember,
+                          linked: [
+                            for (final l in links)
+                              if (l.playerId == r.playerId)
+                                if (nameOf(l.uid.value) case final name?)
+                                  (
+                                    name: name,
+                                    relation: l.relation,
+                                    title: l.title,
+                                  ),
+                          ],
+                        ),
+                    ]))
+                      RequestTile(key: ValueKey(r.key), request: r),
                   ]),
                 ],
-              if (!seePeople)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Space.page,
-                    vertical: Space.lg,
-                  ),
-                  child: Text(
-                    l10n.rosterPeopleHidden,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: GumdropColors.of(context).textMutedOnPage,
+                // Not linked to a player yet: the way to "Who are you here
+                // for?", bold until they've answered (Not now, or a coach or
+                // another adult), and it stays so they can link later. Once
+                // they've asked, who they're waiting on, where it used to
+                // vanish (owner's go 2026-11-16); it still opens the screen,
+                // for a second player.
+                if (pick.unlinked || pick.stage == PlayerPickStage.waiting) ...[
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                    child: SettingsCard(
+                      children: [
+                        if (pick.stage == PlayerPickStage.waiting)
+                          SettingsRow(
+                            icon: AppIcons.time,
+                            title: playerPickWaitingText(l10n, pick),
+                            onTap: () =>
+                                openPlayerPick(context, widget.groupId),
+                          )
+                        else
+                          SettingsRow(
+                            icon: AppIcons.invite,
+                            highlighted: pick.stage == PlayerPickStage.ask,
+                            title: l10n.whoAreYouHereFor,
+                            subtitle: l10n.whoAreYouHereForRosterHint,
+                            subtitleLines: 3,
+                            onTap: () =>
+                                openPlayerPick(context, widget.groupId),
+                          ),
+                      ],
                     ),
                   ),
-                ),
-            ],
-          );
-        },
+                ],
+                if (hasPlayers) _Section(title: l10n.rosterPlayers),
+                if (!hasPlayers)
+                  const SizedBox.shrink()
+                else if (players.isEmpty && mine.isEmpty)
+                  // Inline where the players go, so the team card, Invite and
+                  // Dues stay above it (#3): "No players yet", and the way to
+                  // add them, Add players for admins, and the player they're
+                  // here for for members (PLAYER-4).
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.page,
+                      vertical: Space.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.adminNoPlayers,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: GumdropColors.of(context)
+                                    .textMutedOnPage,
+                              ),
+                        ),
+                        if (canAdd) ...[
+                          const SizedBox(height: Space.md),
+                          FilledButton(
+                            onPressed: () =>
+                                unawaited(context.push('/g/$id/players/add')),
+                            child: Text(
+                              isAdmin
+                                  ? l10n.teamSetupPlayers
+                                  : l10n.rosterAddYourPlayer,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                else if (mine.isNotEmpty || shownPlayers.isNotEmpty)
+                  card([
+                    // My own players waiting for an admin (PLAYER-4).
+                    for (final p in mine)
+                      ListTile(
+                        leading: _JerseyDisc(
+                          number: p.jerseyNumber,
+                          name: p.displayName,
+                        ),
+                        title: Text(p.displayName),
+                        subtitle: Text(l10n.playerPending),
+                      ),
+                    for (final p in shownPlayers)
+                      _PlayerRow(
+                        player: p,
+                        age: details[p.id]?.ageAt(today),
+                        // TEAM-3: number, name, and who's linked: their
+                        // guardians, as the player is the row itself (#8).
+                        linked: [
+                          for (final l in links)
+                            if (l.playerId == p.id && !l.isSelf)
+                              ?nameOf(l.uid.value),
+                        ],
+                        // Their account's role (#8), as their member row had
+                        // it. With "Everyone can see who's on the team" off,
+                        // members see the players anyway, and the coaches
+                        // with their roles, so a player who's only an admin
+                        // shows here without the tag: nothing about the
+                        // admins shows that Players didn't already.
+                        tag: switch (selfOf[p.id]) {
+                          final m? when seePeople || coach(m) =>
+                            roleBadge(l10n, m.role) ??
+                                (coach(m) ? l10n.memberCoach : null),
+                          _ => null,
+                        },
+                      ),
+                  ]),
+                for (final (title, people) in memberRows)
+                  if (people.isNotEmpty) ...[
+                    _Section(title: title),
+                    card([
+                      for (final m in people)
+                        _MemberRow(
+                          member: m,
+                          me: me,
+                          who: whoLabel(l10n, m.uid, links, players),
+                        ),
+                    ]),
+                  ],
+                if (!seePeople)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.page,
+                      vertical: Space.lg,
+                    ),
+                    child: Text(
+                      l10n.rosterPeopleHidden,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: GumdropColors.of(context).textMutedOnPage,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

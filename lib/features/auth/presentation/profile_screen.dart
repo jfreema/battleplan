@@ -9,6 +9,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zone_names.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/core/widgets/time_zone_picker.dart';
@@ -127,121 +128,126 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             // Over the rows' column on a wide screen (#29).
             TopLevelBar(title: l10n.profile, maxWidth: 560),
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, Space.xl),
-                    children: [
-                      PageRows(
-                        children: [
-                          if (profile != null) ...[
+              child: PageGround(
+                plain: true,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, Space.xl),
+                      children: [
+                        PageRows(
+                          children: [
+                            if (profile != null) ...[
+                              PageRow(
+                                // The Name row says the name.
+                                leading: ExcludeSemantics(
+                                  child: Avatar(
+                                    name: profile.displayName,
+                                    colorKey: profile.uid,
+                                    color: profile.avatarColor,
+                                    imageUrl: photoUrl,
+                                  ),
+                                ),
+                                title: l10n.yourIcon,
+                                subtitle: profile.photoPath != null
+                                    ? l10n.iconSubtitlePhoto
+                                    : switch (profile.avatarColor) {
+                                        final color? => candyName(l10n, color),
+                                        null => null,
+                                      },
+                                onTap: () =>
+                                    unawaited(context.push('/profile/icon')),
+                              ),
+                              PageRow(
+                                icon: AppIcons.person,
+                                title: l10n.nameLabel,
+                                subtitle: profile.displayName,
+                                onTap: () => unawaited(_editName(profile)),
+                              ),
+                              // One number for every team (#157), shared
+                              // with each from your card there.
+                              PageRow(
+                                icon: AppIcons.call,
+                                title: l10n.profilePhone,
+                                subtitle:
+                                    profile.phone ?? l10n.profilePhoneNone,
+                                onTap: () => unawaited(_editPhone(profile)),
+                              ),
+                            ],
+                            // The zone every time shows in, wherever I am
+                            // (SET-7).
                             PageRow(
-                              // The Name row says the name.
-                              leading: ExcludeSemantics(
-                                child: Avatar(
-                                  name: profile.displayName,
-                                  colorKey: profile.uid,
-                                  color: profile.avatarColor,
-                                  imageUrl: photoUrl,
+                              icon: AppIcons.timeZone,
+                              title: l10n.timeZoneLabel,
+                              subtitle: switch (profile?.timeZone) {
+                                final zone? => TimeZoneNames.label(zone),
+                                null => l10n.timeZoneAutomatic(
+                                  TimeZoneNames.label(
+                                    ref.watch(deviceTimeZoneProvider).value ??
+                                        '',
+                                  ),
+                                ),
+                              },
+                              onTap: profile == null
+                                  ? null
+                                  : () => unawaited(_pickTimeZone(profile)),
+                            ),
+                            // Your own settings in one place (#28): what you're
+                            // told about, how the app looks, then the rest.
+                            PageRow(
+                              icon: AppIcons.notifications,
+                              title: l10n.notificationsTooltip,
+                              onTap: () => unawaited(
+                                context.push(
+                                  '/settings/notifications',
+                                  extra: BackLabel(l10n.profile),
                                 ),
                               ),
-                              title: l10n.yourIcon,
-                              subtitle: profile.photoPath != null
-                                  ? l10n.iconSubtitlePhoto
-                                  : switch (profile.avatarColor) {
-                                      final color? => candyName(l10n, color),
-                                      null => null,
-                                    },
-                              onTap: () =>
-                                  unawaited(context.push('/profile/icon')),
                             ),
                             PageRow(
-                              icon: AppIcons.person,
-                              title: l10n.nameLabel,
-                              subtitle: profile.displayName,
-                              onTap: () => unawaited(_editName(profile)),
+                              icon: AppIcons.colorScheme,
+                              title: l10n.colorScheme,
+                              subtitle: ref
+                                  .watch(defaultSchemeControllerProvider)
+                                  .label(l10n),
+                              onTap: () => unawaited(
+                                context.push(
+                                  '/teams/scheme',
+                                  extra: BackLabel(l10n.profile),
+                                ),
+                              ),
                             ),
-                            // One number for every team (#157), shared
-                            // with each from your card there.
                             PageRow(
-                              icon: AppIcons.call,
-                              title: l10n.profilePhone,
-                              subtitle: profile.phone ?? l10n.profilePhoneNone,
-                              onTap: () => unawaited(_editPhone(profile)),
+                              icon: AppIcons.settings,
+                              title: l10n.settings,
+                              onTap: () => unawaited(context.push('/settings')),
+                            ),
+                            // The God admin panel (ADMIN), for super admins.
+                            if (superAdmin)
+                              PageRow(
+                                icon: AppIcons.admin,
+                                title: l10n.adminPanel,
+                                onTap: () => unawaited(context.push('/admin')),
+                              ),
+                            PageRow(
+                              icon: AppIcons.signOut,
+                              title: l10n.signOut,
+                              subtitle: switch (profile?.email) {
+                                final email? when email.isNotEmpty =>
+                                  l10n.signedInAs(email),
+                                _ => null,
+                              },
+                              chevron: false,
+                              onTap: () => unawaited(
+                                ref.read(sessionServiceProvider).signOut(),
+                              ),
                             ),
                           ],
-                          // The zone every time shows in, wherever I am
-                          // (SET-7).
-                          PageRow(
-                            icon: AppIcons.timeZone,
-                            title: l10n.timeZoneLabel,
-                            subtitle: switch (profile?.timeZone) {
-                              final zone? => TimeZoneNames.label(zone),
-                              null => l10n.timeZoneAutomatic(
-                                TimeZoneNames.label(
-                                  ref.watch(deviceTimeZoneProvider).value ?? '',
-                                ),
-                              ),
-                            },
-                            onTap: profile == null
-                                ? null
-                                : () => unawaited(_pickTimeZone(profile)),
-                          ),
-                          // Your own settings in one place (#28): what you're
-                          // told about, how the app looks, then the rest.
-                          PageRow(
-                            icon: AppIcons.notifications,
-                            title: l10n.notificationsTooltip,
-                            onTap: () => unawaited(
-                              context.push(
-                                '/settings/notifications',
-                                extra: BackLabel(l10n.profile),
-                              ),
-                            ),
-                          ),
-                          PageRow(
-                            icon: AppIcons.colorScheme,
-                            title: l10n.colorScheme,
-                            subtitle: ref
-                                .watch(defaultSchemeControllerProvider)
-                                .label(l10n),
-                            onTap: () => unawaited(
-                              context.push(
-                                '/teams/scheme',
-                                extra: BackLabel(l10n.profile),
-                              ),
-                            ),
-                          ),
-                          PageRow(
-                            icon: AppIcons.settings,
-                            title: l10n.settings,
-                            onTap: () => unawaited(context.push('/settings')),
-                          ),
-                          // The God admin panel (ADMIN), for super admins.
-                          if (superAdmin)
-                            PageRow(
-                              icon: AppIcons.admin,
-                              title: l10n.adminPanel,
-                              onTap: () => unawaited(context.push('/admin')),
-                            ),
-                          PageRow(
-                            icon: AppIcons.signOut,
-                            title: l10n.signOut,
-                            subtitle: switch (profile?.email) {
-                              final email? when email.isNotEmpty =>
-                                l10n.signedInAs(email),
-                              _ => null,
-                            },
-                            chevron: false,
-                            onTap: () => unawaited(
-                              ref.read(sessionServiceProvider).signOut(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

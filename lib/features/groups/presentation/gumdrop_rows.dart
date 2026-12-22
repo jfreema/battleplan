@@ -167,33 +167,36 @@ class _GumdropScaffoldState extends State<GumdropScaffold> {
         final max? => _ColumnEndFloat(max),
         null => null,
       },
-      body: NestedScrollView(
-        controller: _outer,
-        headerSliverBuilder: (context, _) => [
-          SliverToBoxAdapter(
-            child: switch (widget.maxWidth) {
-              final max? => Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: max),
-                  // The column's whole width, the title at its left edge.
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: PageTitle(widget.title, key: _title),
+      body: PageGround(
+        plain: true,
+        child: NestedScrollView(
+          controller: _outer,
+          headerSliverBuilder: (context, _) => [
+            SliverToBoxAdapter(
+              child: switch (widget.maxWidth) {
+                final max? => Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: max),
+                    // The column's whole width, the title at its left edge.
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: PageTitle(widget.title, key: _title),
+                    ),
                   ),
                 ),
-              ),
-              null => PageTitle(widget.title, key: _title),
-            },
-          ),
-        ],
-        // The page's list scrolls with the title on every platform, the
-        // web and desktop included, which don't take a primary scroll
-        // controller by themselves.
-        body: Builder(
-          builder: (context) => PrimaryScrollController(
-            controller: PrimaryScrollController.of(context),
-            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-            child: widget.body,
+                null => PageTitle(widget.title, key: _title),
+              },
+            ),
+          ],
+          // The page's list scrolls with the title on every platform, the
+          // web and desktop included, which don't take a primary scroll
+          // controller by themselves.
+          body: Builder(
+            builder: (context) => PrimaryScrollController(
+              controller: PrimaryScrollController.of(context),
+              automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+              child: widget.body,
+            ),
           ),
         ),
       ),

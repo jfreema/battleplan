@@ -15,6 +15,7 @@ import 'package:battleplan/core/haptics.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_balloon.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
@@ -969,7 +970,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
       children: [
-        ?header,
+        if (header != null) KnitWords(child: header),
         GestureDetector(
           onTap: () => setState(() => _showTime = !_showTime),
           // Swipe right to reply (CHAT-13, phones).
@@ -1100,13 +1101,15 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               left: mine ? 0 : 2,
               right: mine ? 2 : 0,
             ),
-            child: Text(
-              !mine
-                  ? time
-                  : widget.startsGroup
-                  ? l10n.messageSent
-                  : '$time · ${l10n.messageSent}',
-              style: pageMeta?.copyWith(fontSize: 16),
+            child: KnitWords(
+              child: Text(
+                !mine
+                    ? time
+                    : widget.startsGroup
+                    ? l10n.messageSent
+                    : '$time · ${l10n.messageSent}',
+                style: pageMeta?.copyWith(fontSize: 16),
+              ),
             ),
           ),
       ],
@@ -1349,13 +1352,15 @@ class ReadReceipt extends StatelessWidget {
           ),
           const SizedBox(width: 5),
         ],
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppFonts.body,
-            fontWeight: AppFonts.reading,
-            fontSize: 14,
-            color: c.textMutedOnPage,
+        KnitWords(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppFonts.body,
+              fontWeight: AppFonts.reading,
+              fontSize: 14,
+              color: c.textMutedOnPage,
+            ),
           ),
         ),
       ],

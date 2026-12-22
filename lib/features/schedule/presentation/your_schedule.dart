@@ -4,6 +4,7 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/application/providers.dart';
@@ -67,7 +68,7 @@ class YourScheduleSection extends ConsumerWidget {
         // with the team cards.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: PageHeading(l10n.yourSchedule),
+          child: KnitWords(child: PageHeading(l10n.yourSchedule)),
         ),
         const SizedBox(height: 4),
         if (zone != null && ready && shown.isNotEmpty)

@@ -7,6 +7,7 @@ import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
@@ -93,7 +94,7 @@ class MessagesScreen extends ConsumerWidget {
           child: Column(
             children: [
               TopLevelBar(title: l10n.messagesTitle, maxWidth: 560),
-              Expanded(child: body),
+              Expanded(child: PageGround(plain: true, child: body)),
             ],
           ),
         ),

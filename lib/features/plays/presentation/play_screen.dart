@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
@@ -18,6 +20,9 @@ import 'package:battleplan/features/plays/application/providers.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_gif.dart';
 import 'package:battleplan/features/plays/domain/play_rules.dart';
+import 'package:battleplan/features/plays/presentation/board_field.dart';
+import 'package:battleplan/features/plays/presentation/board_painter.dart';
+import 'package:battleplan/features/plays/presentation/phone_board.dart';
 import 'package:battleplan/features/plays/presentation/play_board.dart';
 import 'package:battleplan/features/plays/presentation/play_image.dart';
 import 'package:battleplan/features/plays/presentation/shared_play_screen.dart';
@@ -108,9 +113,10 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     // it wasn't open yet, so the post goes out from the chat that shows it.
     final chat = chatMessagesProvider(widget.groupId);
     final keep = ref.listenManual(chat, (_, _) {});
+    final colors = BoardColors.of(GumdropColors.of(context));
     setState(() => _posting = true);
     try {
-      final photo = await playImage(play);
+      final photo = await playImage(play, colors: colors);
       if (!mounted) return;
       final messages = ref.read(chat.notifier);
       context.go('/g/${widget.groupId.value}/chat');
@@ -134,6 +140,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     final l10n = AppLocalizations.of(context);
     final saver = ref.read(photoSaverProvider);
     final sharer = ref.read(sharerProvider);
+    final colors = BoardColors.of(GumdropColors.of(context));
     setState(() {
       _gifProgress = 0;
       _gifToShare = false;
@@ -141,6 +148,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     try {
       final gif = await playGif(
         play,
+        colors: colors,
         onProgress: (p) {
           if (mounted) setState(() => _gifProgress = p);
         },
@@ -175,6 +183,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     if (_gifProgress != null) return;
     final l10n = AppLocalizations.of(context);
     final sharer = ref.read(sharerProvider);
+    final colors = BoardColors.of(GumdropColors.of(context));
     setState(() {
       _gifProgress = 0;
       _gifToShare = true;
@@ -182,6 +191,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     try {
       final gif = await playGif(
         play,
+        colors: colors,
         onProgress: (p) {
           if (mounted) setState(() => _gifProgress = p);
         },
@@ -269,6 +279,131 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     }
   }
 
+  void _edit(Play play) => unawaited(
+    context.push('/g/${widget.groupId.value}/plays/${play.id.value}/edit'),
+  );
+
+  /// What's in More, for those who edit plays.
+  List<PlayAction> _more(Play play) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      (
+        label: l10n.playToWhiteboard,
+        onPressed: () => unawaited(_toWhiteboard(play)),
+      ),
+      (label: l10n.playDuplicate, onPressed: () => unawaited(_duplicate(play))),
+      (
+        label: l10n.playShareTeam,
+        onPressed: () => unawaited(_shareWithTeam(play)),
+      ),
+      (label: l10n.playDelete, onPressed: () => unawaited(_delete(play))),
+    ];
+  }
+
+  /// The play on a phone (#209, as the owner's mockup had it): the field is
+  /// the whole screen, with the play's name and the way back over its top
+  /// and its steps, notes and buttons over its foot.
+  Widget _onPhone(
+    Play play, {
+    required int step,
+    required bool canEdit,
+    required bool canPost,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final making = _gifProgress != null;
+    final progress = SizedBox.square(
+      dimension: 18,
+      child: CircularProgressIndicator(strokeWidth: 2, value: _gifProgress),
+    );
+    return Scaffold(
+      body: PhoneBoard(
+        board: play.board,
+        variant: play.variant,
+        drawing: (view) => Semantics(
+          label: l10n.playBoardLabel(boardName(l10n, play.board)),
+          image: true,
+          // While playing, the play is drawn anew each frame.
+          child: AnimatedBuilder(
+            animation: _player.controller,
+            builder: (context, _) => CustomPaint(
+              painter: PlayPainter(
+                board: play.board,
+                variant: play.variant,
+                view: view,
+                elements: _player.elements(
+                  play.steps,
+                  play.steps[step].elements,
+                ),
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+        top: PhoneBoardTop(
+          name: play.title,
+          onBack: (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+              ? () => Navigator.maybePop(context)
+              : null,
+          edit: canEdit
+              ? (label: l10n.playEdit, onPressed: () => _edit(play))
+              : null,
+          more: canEdit ? _more(play) : const [],
+        ),
+        panel: PhonePlayPanel(
+          step: step,
+          total: play.steps.length,
+          note: play.note,
+          playing: _player.playing,
+          onPlay: () => unawaited(_playSteps(play)),
+          onShow: (i) => setState(() => _step = i),
+          onNote: () => unawaited(_showNotes(play)),
+          actions: [
+            if (canPost)
+              (
+                icon: const Icon(AppIcons.send),
+                label: l10n.playPostToChat,
+                onPressed: _posting ? null : () => unawaited(_postToChat(play)),
+                main: true,
+              ),
+            (
+              icon: making && !_gifToShare
+                  ? progress
+                  : const Icon(AppIcons.download),
+              label: making && !_gifToShare
+                  ? l10n.playMakingGif
+                  : l10n.playSaveGif,
+              onPressed: making ? null : () => unawaited(_saveGif(play)),
+              main: false,
+            ),
+            (
+              icon: making && _gifToShare
+                  ? progress
+                  : const Icon(AppIcons.share),
+              label: making && _gifToShare ? l10n.playMakingGif : l10n.share,
+              onPressed: making ? null : () => unawaited(_shareGif(play)),
+              main: false,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The play's notes, whole, on a card.
+  Future<void> _showNotes(Play play) => showCardDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(play.title),
+      content: SingleChildScrollView(child: Text(play.note.trim())),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialog).pop(),
+          child: Text(MaterialLocalizations.of(dialog).closeButtonLabel),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -292,6 +427,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
       );
     }
     final step = _step.clamp(0, play.steps.length - 1);
+    if (MediaQuery.sizeOf(context).width < Breakpoints.phoneBoard) {
+      return _onPhone(play, step: step, canEdit: canEdit, canPost: canPost);
+    }
     return Scaffold(
       appBar: CampAppBar(
         title: Text(play.title, overflow: TextOverflow.ellipsis),
@@ -300,60 +438,34 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
             IconButton(
               tooltip: l10n.playEdit,
               icon: const Icon(AppIcons.edit),
-              onPressed: () => unawaited(
-                context.push(
-                  '/g/${widget.groupId.value}/plays/${play.id.value}/edit',
-                ),
-              ),
+              onPressed: () => _edit(play),
             ),
-            PopupMenuButton<String>(
-              tooltip: l10n.playMore,
-              // The app's dots, not the platform's (#14).
-              icon: const Icon(AppIcons.more),
-              onSelected: (v) => unawaited(switch (v) {
-                'board' => _toWhiteboard(play),
-                'copy' => _duplicate(play),
-                'team' => _shareWithTeam(play),
-                _ => _delete(play),
-              }),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'board',
-                  child: Text(l10n.playToWhiteboard),
-                ),
-                PopupMenuItem(value: 'copy', child: Text(l10n.playDuplicate)),
-                PopupMenuItem(value: 'team', child: Text(l10n.playShareTeam)),
-                PopupMenuItem(value: 'delete', child: Text(l10n.playDelete)),
-              ],
-            ),
+            PlayMoreButton(actions: _more(play)),
           ],
         ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
-            // On a phone the board runs the screen's width, as big as the
-            // team can see it.
-            final phone = MediaQuery.sizeOf(context).width < 600;
-            final board = Padding(
-              padding: phone
-                  ? const EdgeInsets.symmetric(vertical: Space.sm)
-                  : const EdgeInsets.all(Space.md),
-              child: Center(
-                // While playing, the board repaints each frame.
-                child: AnimatedBuilder(
-                  animation: _player.controller,
-                  builder: (context, _) => PlayBoardView(
-                    board: play.board,
-                    variant: play.variant,
-                    elements: _player.elements(
-                      play.steps,
-                      play.steps[step].elements,
+            // On what the whiteboard has round its board.
+            final board = PageGround(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.md),
+                child: Center(
+                  // While playing, the board repaints each frame.
+                  child: AnimatedBuilder(
+                    animation: _player.controller,
+                    builder: (context, _) => PlayBoardView(
+                      board: play.board,
+                      variant: play.variant,
+                      elements: _player.elements(
+                        play.steps,
+                        play.steps[step].elements,
+                      ),
+                      semanticLabel: l10n.playBoardLabel(
+                        boardName(l10n, play.board),
+                      ),
                     ),
-                    semanticLabel: l10n.playBoardLabel(
-                      boardName(l10n, play.board),
-                    ),
-                    edgeToEdge: phone,
                   ),
                 ),
               ),
@@ -473,26 +585,6 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
                     width: 320,
                     child: SingleChildScrollView(child: note),
                   ),
-                ],
-              );
-            }
-            // On a phone the notes follow the board, which keeps the
-            // screen's width: the page scrolls to them.
-            if (phone && note != null) {
-              return ListView(
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight:
-                          box.maxHeight -
-                          (steps == null ? 0 : kMinInteractiveDimension) -
-                          (kMinInteractiveDimension + Space.xs + Space.sm),
-                    ),
-                    child: board,
-                  ),
-                  ?steps,
-                  actions,
-                  note,
                 ],
               );
             }

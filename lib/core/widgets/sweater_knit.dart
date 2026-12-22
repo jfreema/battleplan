@@ -14,6 +14,9 @@ abstract final class LightString {
   /// One swag of the wire: four bulbs.
   static const double swag = 104;
 
+  /// The room the wire and its bulbs' glow take, from the top.
+  static const double height = 34;
+
   /// A bulb's glass, hanging from its socket at the origin: pointed at
   /// the bottom.
   static final Path _glass = Path()
@@ -102,6 +105,22 @@ abstract final class LightString {
       )
       ..restore();
   }
+}
+
+/// A [LightString] alone, over what isn't a header (a phone's whiteboard).
+class LightStringPainter extends CustomPainter {
+  const new(this.colors, this.wire);
+
+  final List<Color> colors;
+  final Color wire;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      LightString.paint(canvas, size, colors, wire);
+
+  @override
+  bool shouldRepaint(LightStringPainter old) =>
+      old.colors != colors || old.wire != wire;
 }
 
 /// A knitted design (#200): rows of V stitches, each row's letters naming
@@ -295,10 +314,14 @@ abstract final class SweaterKnit {
 /// trees and reindeer, more stripes, and a row of diamonds. `L` is the
 /// light yarn, `B` the second color, `D` the dark one, and `.` the page.
 class KnitPainter extends CustomPainter {
-  const new(this.palette);
+  const new(this.palette, {this.plain = false});
 
   /// The scheme: its page color and its yarns.
   final CampPalette palette;
+
+  /// Knitted in the page's own color alone, with no pictures: under a page
+  /// of words, which stay as easy to read as on the color itself.
+  final bool plain;
 
   /// Every row of the design, top down; each repeats across, and the lot
   /// repeats down the page.
@@ -356,12 +379,16 @@ class KnitPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    (yarns == null ? _plain : design).paint(
+    (yarns == null || plain ? _plain : design).paint(
       canvas,
       size,
       {
         '.': palette.page,
-        if (yarns != null) ...{'L': yarns[0], 'B': yarns[1], 'D': yarns[2]},
+        if (yarns != null && !plain) ...{
+          'L': yarns[0],
+          'B': yarns[1],
+          'D': yarns[2],
+        },
       },
       // Between the stitches, a shade of the page.
       Color.lerp(palette.page, const Color(0xFF000000), 0.16)!,
@@ -370,5 +397,6 @@ class KnitPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(KnitPainter old) => old.palette != palette;
+  bool shouldRepaint(KnitPainter old) =>
+      old.palette != palette || old.plain != plain;
 }

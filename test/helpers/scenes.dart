@@ -1707,7 +1707,56 @@ goldenScreens = {
       ball: ballSpot(PlayBoard.volleyball, BoardVariant.full),
     ).elements,
   ),
+  // Saved plays filling a phone (BOARD-4, #209): the relay with its steps
+  // and notes, and a half court with the team's lane.
+  'play_baseball': (tester, {required scheme}) => pumpSavedPlay(
+    tester,
+    scheme: scheme,
+    play: Play(
+      id: const PlayId('relay'),
+      groupId: const GroupId('a'),
+      board: PlayBoard.baseball,
+      variant: BoardVariant.full,
+      title: 'Relay home',
+      note:
+          'Center and right both go to the ball. The second baseman takes '
+          'the throw on the grass, turns toward home, and throws one hop to '
+          'the catcher.',
+      steps: [for (var i = 0; i < 3; i++) PlayStep(elements: sceneRelay)],
+      updatedAt: DateTime(2026, 10, 15),
+    ),
+  ),
+  'play_basketball': (tester, {required scheme}) => pumpSavedPlay(
+    tester,
+    scheme: scheme,
+    play: Play(
+      id: const PlayId('manToMan'),
+      groupId: const GroupId('a'),
+      board: PlayBoard.basketball,
+      variant: BoardVariant.half,
+      title: 'Man to man',
+      steps: [
+        startingStep(
+          teamFormations(PlayBoard.basketball, BoardVariant.half).first,
+          opponentFormations(PlayBoard.basketball, BoardVariant.half).first,
+          ball: ballSpot(PlayBoard.basketball, BoardVariant.half),
+        ),
+      ],
+      updatedAt: DateTime(2026, 10, 15),
+    ),
+  ),
 };
+
+/// The team's coach looking at [play], one of its saved plays, over the
+/// list it's in.
+Future<void> pumpSavedPlay(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+  required Play play,
+}) async {
+  await pumpTeam(tester, scheme: scheme, plays: FakePlayRepository([play]));
+  await goTo(tester, '/g/a/plays/${play.id.value}');
+}
 
 /// The team (playing [sport]) on its Plays tab, its coach's whiteboard
 /// holding [elements] on [board].
@@ -1740,11 +1789,12 @@ Future<void> pumpWhiteboard(
 /// nine in the field, a runner off second and the batter; center field and
 /// right field go to the ball, the second baseman out to take the throw
 /// and relay it home, the runner rounds third, the batter heads for first.
-/// Drawn from the mockup's own points, on its 390 by 401.8 board.
+/// Drawn from the mockup's own points, on its 390 by 401.8 board, which
+/// showed the field from 16 feet in at each side and 4% from the top.
 final List<BoardElement> sceneRelay = () {
   BoardPoint p(double x, double y) {
-    const f = BaseballField.frame;
-    return (x: f.left + x / 390 * f.width, y: f.top + y / 401.8 * f.height);
+    const side = 16 / BaseballField.widthFeet;
+    return (x: side + x / 390 * (1 - 2 * side), y: 0.04 + y / 401.8 * 0.96);
   }
 
   // A curved run: the mockup's quadratic curve, then its arrow's point.

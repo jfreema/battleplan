@@ -49,7 +49,8 @@ class BackChevron extends StatelessWidget {
       const Icon(AppIcons.chevronLeft, size: 28, weight: 700);
 
   /// The back label's text style: the plain face's Bold at 16 (Team Shirt,
-  /// #104), like every row that's a link.
+  /// #104), like every row that's a link, outlined where the icons beside
+  /// it are (a sweater's header, `CampHeaderTheme`).
   static TextStyle labelStyle(BuildContext context) =>
       GumdropStyle.of(context).label(
         TextStyle(
@@ -57,7 +58,7 @@ class BackChevron extends StatelessWidget {
           fontWeight: AppFonts.bold,
           height: 1.2,
           color: GumdropColors.of(context).textOnPage,
-          shadows: const [],
+          shadows: IconTheme.of(context).shadows ?? const [],
         ),
       );
 

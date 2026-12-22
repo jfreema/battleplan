@@ -19,6 +19,7 @@ import 'package:battleplan/features/plays/data/firestore_play_repository.dart';
 import 'package:battleplan/features/plays/data/prefs_whiteboard_store.dart';
 import 'package:battleplan/features/plays/domain/board_edit.dart';
 import 'package:battleplan/features/plays/domain/board_layout.dart';
+import 'package:battleplan/features/plays/domain/board_view.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_gif.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
@@ -45,62 +46,21 @@ const _marker = BoardElement.marker(
 
 void main() {
   group('boards and their starting spots (BOARD-1)', () {
-    test('every formation stands on its board, in the part it shows', () {
+    test('every formation stands on its board', () {
       for (final board in PlayBoard.values) {
-        final frame = boardFrame(board);
         for (final v in boardVariants(board)) {
           for (final f in [
             ...teamFormations(board, v),
             ...opponentFormations(board, v),
           ]) {
             for (final s in f.spots) {
-              expect(
-                s.at.x,
-                inInclusiveRange(frame.left, frame.left + frame.width),
-                reason: '${f.id} ${s.label}',
-              );
-              expect(
-                s.at.y,
-                inInclusiveRange(frame.top, frame.top + frame.height),
-                reason: '${f.id} ${s.label}',
-              );
+              final reason = '${f.id} ${s.label}';
+              expect(s.at.x, inInclusiveRange(0, 1), reason: reason);
+              expect(s.at.y, inInclusiveRange(0, 1), reason: reason);
             }
           }
         }
       }
-    });
-
-    test("baseball's board is cut to the fence, so the field fills it", () {
-      const frame = BaseballField.frame;
-      // The center-field fence runs to the top edge, a few feet short of
-      // it; the foul poles' corners run off the sides.
-      expect(
-        (BaseballField.center.y - frame.top) * BaseballField.widthFeet,
-        inInclusiveRange(1, 6),
-      );
-      expect(BaseballField.leftPole.x, lessThan(frame.left));
-      expect(BaseballField.rightPole.x, greaterThan(frame.left + frame.width));
-      // Behind home there's room for the pitcher backing up the plate.
-      expect(
-        (frame.top + frame.height - BaseballField.home.y) *
-            BaseballField.widthFeet,
-        greaterThanOrEqualTo(45),
-      );
-      // A little taller than wide, for a phone held upright; the other
-      // boards show all of their fields.
-      expect(
-        boardAspect(PlayBoard.baseball, BoardVariant.full),
-        inInclusiveRange(0.9, 1),
-      );
-      expect(
-        boardAspect(PlayBoard.soccer, BoardVariant.full),
-        fieldAspect(PlayBoard.soccer, BoardVariant.full),
-      );
-      // A point kept on the board stays in what it shows.
-      expect(onBoard((x: 0, y: 1), frame), (
-        x: frame.left,
-        y: frame.top + frame.height,
-      ));
     });
 
     test("baseball's nine stand at their positions on the diamond", () {
@@ -285,12 +245,14 @@ void main() {
         expect(at(width * 0.6, middle), BoardPieces.chalk);
         // A 13 disc on a 390-wide board (Fresh Coat, #209; 10.5 before), in
         // the mockup's 2.4 ink edge.
-        final r = PlayPainter.markerRadius(width, PlayBoard.blank);
+        final r = PlayPainter.markerRadius(
+          BoardView.flat(PlayBoard.blank, BoardVariant.full),
+          PlayBoard.blank,
+        );
         expect(r, closeTo(13, 1e-9));
         expect(at(width * 0.2 + r, middle), BoardPieces.ink);
         expect(at(width * 0.4 - r, middle), BoardPieces.ink);
         // The arrow: its 2.8 chalk down the middle, the ink 6.4 wide under it.
-        expect(PlayPainter.strokeFor(width), closeTo(2.8, 1e-9));
         final line = size.height * 0.2;
         expect(at(width * 0.5, line), BoardPieces.chalk);
         expect(at(width * 0.5, line + 2), BoardPieces.ink);
@@ -1035,8 +997,8 @@ void main() {
         size: phone,
         tab: true,
       );
-      // The field, edge to edge at its real proportions, the ground around
-      // it running on to every edge; what floats is over it.
+      // The field, edge to edge between what floats over it, the ground
+      // around it running on under that to every edge.
       final board = tester.getRect(find.byKey(const ValueKey('playBoard')));
       expect(board.width, 390);
       expect(tester.getRect(find.byType(PhoneBoard)), Offset.zero & phone);
@@ -1049,6 +1011,7 @@ void main() {
         tester.getRect(find.byType(PhoneBoardPanel)).top,
         greaterThan(board.bottom),
       );
+      expect(board.height, greaterThan(phone.height * 0.6));
       expect(find.byTooltip('Undo'), findsOneWidget);
       expect(find.byTooltip('Redo'), findsOneWidget);
       // Until there are steps, the saved plays and Add step by name, so
@@ -1065,11 +1028,22 @@ void main() {
       expect(find.text('New board'), findsOneWidget);
       await tester.tapAt(const Offset(200, 700));
       await tester.pumpAndSettle();
-      // A tap in the board's corner lands at the corner of the field it
-      // shows: baseball's is cut to the fence.
+      // The left field corner is in sight (the owner's "dont cut off the
+      // outfield corners"), and a tap there lands there.
+      final view = BoardView.phone(
+        PlayBoard.baseball,
+        BoardVariant.full,
+        width: board.width,
+        height: board.height,
+      );
+      final corner = view.show(BaseballField.leftPole);
+      expect(corner.x, inExclusiveRange(0, 0.1));
+      expect(corner.y, inExclusiveRange(0, 1));
       await tester.tap(find.byTooltip('Add an opponent'));
       await tester.pumpAndSettle();
-      await tester.tapAt(board.topLeft + const Offset(1, 1));
+      await tester.tapAt(
+        board.topLeft + Offset(corner.x * board.width, corner.y * board.height),
+      );
       await tester.pumpAndSettle();
       final painted = tester.widget<CustomPaint>(
         find.descendant(
@@ -1080,8 +1054,8 @@ void main() {
       final added = (painted.painter! as PlayPainter).elements
           .whereType<MarkerElement>()
           .firstWhere((m) => m.side == MarkerSide.opponent);
-      expect(added.at.x, closeTo(BaseballField.frame.left, 0.01));
-      expect(added.at.y, closeTo(BaseballField.frame.top, 0.01));
+      expect(added.at.x, closeTo(BaseballField.leftPole.x, 0.005));
+      expect(added.at.y, closeTo(BaseballField.leftPole.y, 0.005));
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       expect(find.text('Save to plays'), findsOneWidget);
@@ -1120,30 +1094,37 @@ void main() {
         tab: true,
       );
       final board = tester.getRect(find.byKey(const ValueKey('playBoard')));
+      PlayPainter painter() =>
+          tester
+                  .widget<CustomPaint>(
+                    find.descendant(
+                      of: find.byKey(const ValueKey('playBoard')),
+                      matching: find.byType(CustomPaint),
+                    ),
+                  )
+                  .painter!
+              as PlayPainter;
       List<MarkerElement> markers() =>
-          (tester
-                      .widget<CustomPaint>(
-                        find.descendant(
-                          of: find.byKey(const ValueKey('playBoard')),
-                          matching: find.byType(CustomPaint),
-                        ),
-                      )
-                      .painter!
-                  as PlayPainter)
-              .elements
-              .whereType<MarkerElement>()
-              .toList();
+          painter().elements.whereType<MarkerElement>().toList();
+      Offset onScreenAt(BoardPoint at) {
+        final shown = painter().view!.show(at);
+        return Offset(
+          board.left + shown.x * board.width,
+          board.top + shown.y * board.height,
+        );
+      }
+
       // Where the center fielder stands on screen.
       final center = markers().firstWhere((m) => m.label == 'CF').at;
-      const frame = BaseballField.frame;
-      final onScreen = Offset(
-        board.left + (center.x - frame.left) / frame.width * board.width,
-        board.top + (center.y - frame.top) / frame.height * board.height,
-      );
+      final onScreen = onScreenAt(center);
       await tester.dragFrom(onScreen, const Offset(0, 40));
       await tester.pumpAndSettle();
       final moved = markers().firstWhere((m) => m.label == 'CF');
       expect(moved.at.y, greaterThan(center.y));
+      // By as much as the finger, on a field that's drawn taller out there.
+      final by = onScreenAt(moved.at) - onScreen;
+      expect(by.dx, closeTo(0, 1));
+      expect(by.dy, closeTo(40, 1));
       // Still the step's controls, not the center fielder's.
       expect(find.widgetWithText(TextButton, 'Add step'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Label'), findsNothing);
@@ -1156,6 +1137,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(markers().where((m) => m.label == 'CF'), isEmpty);
       expect(find.widgetWithText(TextButton, 'Add step'), findsOneWidget);
+    });
+
+    testWidgets("a saved play fills a phone too, as the owner's mockup had it "
+        '(#209): its steps, notes and buttons over the foot of the field', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final long = saved.copyWith(
+        note:
+            'Corners crash and the second baseman covers first. The '
+            'shortstop breaks for third as soon as the batter squares, and '
+            'the outfield comes in behind every base for the throw.',
+      );
+      await open(
+        tester,
+        role: MemberRole.member,
+        plays: FakePlayRepository([long]),
+        size: phone,
+        tab: true,
+        path: '/g/a/plays/p9',
+      );
+      expect(find.byType(AppBar), findsNothing);
+      expect(tester.getRect(find.byType(PhoneBoard)), Offset.zero & phone);
+      expect(find.bySemanticsLabel(RegExp('^Step 1 of 2')), findsOneWidget);
+      // A member sees it, posts it, and shares it, but doesn't change it.
+      for (final action in ['Post to chat', 'Save as GIF', 'Share']) {
+        expect(find.widgetWithText(TextButton, action), findsOneWidget);
+      }
+      for (final change in ['Edit', 'More', 'Undo', 'Redo']) {
+        expect(find.byTooltip(change), findsNothing);
+      }
+      await tester.tap(find.byTooltip('Next step'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('^Step 2 of 2')), findsOneWidget);
+      // The start of the notes here, and all of them a tap away.
+      await tester.tap(find.text(long.note));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(long.note),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      semantics.dispose();
     });
 
     testWidgets('playing the steps glides everyone to the last one', (

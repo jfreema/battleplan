@@ -447,7 +447,7 @@ class _ViewLabel extends StatelessWidget {
         style: lettering.copyWith(fontSize: lettering.fontSize! * shrink),
       ),
     );
-    if (!current) return text;
+    if (!current) return KnitWords(child: text);
     // A lemon drop (#98): corners of 13, on a lip of a darker mustard 5 px
     // deep, with a shine at its top left.
     return CandyBox(
@@ -501,33 +501,35 @@ class _SyncRow extends ConsumerWidget {
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    AppIcons.calendarLink,
-                    size: 20,
-                    color: c.textMutedOnPage,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      l10n.scheduleSyncCalendar,
-                      style: GumdropStyle.of(context).label(
-                        TextStyle(
-                          fontSize: 17,
-                          fontWeight: AppFonts.bold,
-                          color: c.textMutedOnPage,
+              child: KnitWords(
+                child: Row(
+                  children: [
+                    Icon(
+                      AppIcons.calendarLink,
+                      size: 20,
+                      color: c.textMutedOnPage,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l10n.scheduleSyncCalendar,
+                        style: GumdropStyle.of(context).label(
+                          TextStyle(
+                            fontSize: 17,
+                            fontWeight: AppFonts.bold,
+                            color: c.textMutedOnPage,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Icon(
-                    AppIcons.chevronRight,
-                    size: 18,
-                    weight: 700,
-                    color: c.textMutedOnPage,
-                  ),
-                ],
+                    Icon(
+                      AppIcons.chevronRight,
+                      size: 18,
+                      weight: 700,
+                      color: c.textMutedOnPage,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

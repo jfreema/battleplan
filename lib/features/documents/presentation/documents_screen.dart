@@ -4,6 +4,7 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_buttons.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
@@ -178,85 +179,90 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               child: const Icon(AppIcons.add),
             )
           : null,
-      body: Column(
-        children: [
-          if (group?.isArchived ?? false)
-            Padding(
-              padding: EdgeInsets.fromLTRB(gutter, Space.sm, gutter, 0),
-              child: Text(
-                l10n.documentsReadOnly,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(gutter, Space.sm, gutter, Space.xs),
-            child: _FilterBar(
-              filter: TextField(
-                controller: _filter,
-                decoration: InputDecoration(
-                  hintText: l10n.documentsFilterHint,
-                  prefixIcon: const Icon(AppIcons.search),
-                  isDense: true,
-                  suffixIcon: view.filter.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: l10n.cancel,
-                          icon: const Icon(AppIcons.close),
-                          onPressed: () {
-                            _filter.clear();
-                            ref
-                                .read(documentsViewOptionsProvider.notifier)
-                                .setFilter('');
-                          },
-                        ),
+      body: PageGround(
+        plain: true,
+        child: Column(
+          children: [
+            if (group?.isArchived ?? false)
+              Padding(
+                padding: EdgeInsets.fromLTRB(gutter, Space.sm, gutter, 0),
+                child: Text(
+                  l10n.documentsReadOnly,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                onChanged: (v) {
-                  _searchFailed = false;
-                  ref.read(documentsViewOptionsProvider.notifier).setFilter(v);
-                },
               ),
-              sort: SegmentedButton<DocumentSort>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: DocumentSort.recent,
-                    label: Text(l10n.documentsSortRecent),
-                  ),
-                  ButtonSegment(
-                    value: DocumentSort.name,
-                    label: Text(l10n.documentsSortName),
-                  ),
-                ],
-                selected: {view.sort},
-                onSelectionChanged: (s) => ref
-                    .read(documentsViewOptionsProvider.notifier)
-                    .setSort(s.first),
-              ),
-            ),
-          ),
-          // The list stopped after showing what it has: kept, with this
-          // (#40).
-          if (state.failed && state.documents.isNotEmpty)
-            RefreshFailedNotice(onRetry: retry),
-          // Hidden while a filter looks through the documents.
-          if (view.filter.trim().isEmpty)
             Padding(
-              padding: EdgeInsets.fromLTRB(gutter, Space.xs, gutter, 0),
-              child: SettingsCard(
-                children: [
-                  SettingsRow(
-                    icon: AppIcons.photo,
-                    title: l10n.photosTitle,
-                    subtitle: l10n.photosSubtitle,
-                    onTap: () => unawaited(
-                      context.push('/g/${groupId.value}/documents/photos'),
-                    ),
+              padding: EdgeInsets.fromLTRB(gutter, Space.sm, gutter, Space.xs),
+              child: _FilterBar(
+                filter: TextField(
+                  controller: _filter,
+                  decoration: InputDecoration(
+                    hintText: l10n.documentsFilterHint,
+                    prefixIcon: const Icon(AppIcons.search),
+                    isDense: true,
+                    suffixIcon: view.filter.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: l10n.cancel,
+                            icon: const Icon(AppIcons.close),
+                            onPressed: () {
+                              _filter.clear();
+                              ref
+                                  .read(documentsViewOptionsProvider.notifier)
+                                  .setFilter('');
+                            },
+                          ),
                   ),
-                ],
+                  onChanged: (v) {
+                    _searchFailed = false;
+                    ref
+                        .read(documentsViewOptionsProvider.notifier)
+                        .setFilter(v);
+                  },
+                ),
+                sort: SegmentedButton<DocumentSort>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: DocumentSort.recent,
+                      label: Text(l10n.documentsSortRecent),
+                    ),
+                    ButtonSegment(
+                      value: DocumentSort.name,
+                      label: Text(l10n.documentsSortName),
+                    ),
+                  ],
+                  selected: {view.sort},
+                  onSelectionChanged: (s) => ref
+                      .read(documentsViewOptionsProvider.notifier)
+                      .setSort(s.first),
+                ),
               ),
             ),
-          Expanded(child: body),
-        ],
+            // The list stopped after showing what it has: kept, with this
+            // (#40).
+            if (state.failed && state.documents.isNotEmpty)
+              RefreshFailedNotice(onRetry: retry),
+            // Hidden while a filter looks through the documents.
+            if (view.filter.trim().isEmpty)
+              Padding(
+                padding: EdgeInsets.fromLTRB(gutter, Space.xs, gutter, 0),
+                child: SettingsCard(
+                  children: [
+                    SettingsRow(
+                      icon: AppIcons.photo,
+                      title: l10n.photosTitle,
+                      subtitle: l10n.photosSubtitle,
+                      onTap: () => unawaited(
+                        context.push('/g/${groupId.value}/documents/photos'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }

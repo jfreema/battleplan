@@ -283,16 +283,49 @@ class DotGridPainter extends CustomPainter {
 /// the page knitted (#200, [KnitPainter]); on every other scheme nothing
 /// more than its color. Until Fresh Coat (#209) the others had a grid of
 /// dots here, and Sugar Rush its candy dots, under everything to be read.
+///
+/// The sweater's pictures are for the pages of cards and balloons (the chat,
+/// the schedule, Teams); a page whose words are on the page itself is
+/// [plain], knitted in its one color.
 class PageGround extends StatelessWidget {
+  const new({required this.child, this.plain = false, super.key});
+
+  final Widget child;
+  final bool plain;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = GumdropColors.of(context).roles.palette;
+    if (!palette.touches.sweater) return child;
+    return CustomPaint(
+      painter: KnitPainter(palette, plain: plain),
+      child: child,
+    );
+  }
+}
+
+/// [child]'s words and icons as they stand on the page itself where
+/// [PageGround] knits its pictures: outlined in ink, thinner than in the
+/// headers, so a time or a heading reads across a red stripe. On every
+/// other scheme it's [child] as it is.
+class KnitWords extends StatelessWidget {
   const new({required this.child, super.key});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final palette = GumdropColors.of(context).roles.palette;
-    if (!palette.touches.sweater) return child;
-    return CustomPaint(painter: KnitPainter(palette), child: child);
+    final c = GumdropColors.of(context);
+    final palette = c.roles.palette;
+    if (c.onCard || !palette.touches.sweater) return child;
+    final outline = CampHeaderTheme.outlineIn(palette.ink, 1.2);
+    return DefaultTextStyle.merge(
+      style: TextStyle(shadows: outline),
+      child: IconTheme.merge(
+        data: IconThemeData(shadows: outline),
+        child: child,
+      ),
+    );
   }
 }
 
@@ -325,14 +358,59 @@ class CandyStripesPainter extends CustomPainter {
 /// lettering isn't its page's text (Sky Blue's white on its blue
 /// camouflage, over a page lettered in navy), the page's text colors, the
 /// icons, and the app bar's lettering take the header's. Elsewhere it's
-/// [child] as it is.
+/// [child] as it is. On a sweater's knitting (#200) the plain words and the
+/// icons are outlined in ink, as the titles are everywhere, so "Schedule"
+/// beside a back button reads over snowflakes and reindeer.
 class CampHeaderTheme extends StatelessWidget {
   const new({required this.child, super.key});
 
   final Widget child;
 
+  /// An outline in [ink], [width] wide, for words and icons, drawn as
+  /// their shadows: eight copies around them, and a last one a little
+  /// lower.
+  static List<Shadow> outlineIn(Color ink, [double width = 1.7]) => [
+    for (var i = 0; i < 8; i++)
+      Shadow(color: ink, offset: Offset.fromDirection(i * math.pi / 4, width)),
+    Shadow(color: ink, offset: Offset(0, width * 1.5)),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    final palette = c.roles.palette;
+    if (c.onCard || !palette.touches.sweater) return _lettered(context);
+    final theme = Theme.of(context);
+    final outline = outlineIn(palette.ink);
+    final bar = theme.appBarTheme;
+    IconThemeData outlined(IconThemeData? icons) =>
+        (icons ?? theme.iconTheme).copyWith(shadows: outline);
+    return Theme(
+      data: theme.copyWith(
+        iconTheme: outlined(theme.iconTheme),
+        appBarTheme: bar.copyWith(
+          iconTheme: outlined(bar.iconTheme),
+          titleTextStyle: bar.titleTextStyle?.copyWith(shadows: outline),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: ButtonStyle(
+            textStyle: WidgetStateProperty.resolveWith(
+              (s) =>
+                  (theme.textButtonTheme.style?.textStyle?.resolve(s) ??
+                          theme.textTheme.labelLarge)
+                      ?.copyWith(shadows: outline),
+            ),
+          ).merge(theme.textButtonTheme.style),
+        ),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(shadows: outline),
+        child: Builder(builder: _lettered),
+      ),
+    );
+  }
+
+  Widget _lettered(BuildContext context) {
     final theme = Theme.of(context);
     final c = GumdropColors.of(context);
     final lettering = c.roles.palette.headerLettering;

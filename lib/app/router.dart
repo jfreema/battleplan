@@ -1229,9 +1229,10 @@ GoRouter router(Ref ref) {
                   [_, _, 'chat', 'm', ...] => false,
                   final s => s.length > 3,
                 },
-                // A saved play's editor, full screen on a phone (#209).
-                editingPlay: switch (state.uri.pathSegments) {
-                  [_, _, 'plays', _, 'edit'] => true,
+                // A play and its editor, full screen on a phone (#209).
+                onPlay: switch (state.uri.pathSegments) {
+                  [_, _, 'plays', 'saved'] => false,
+                  [_, _, 'plays', _] || [_, _, 'plays', _, 'edit'] => true,
                   _ => false,
                 },
               ),
@@ -1370,6 +1371,9 @@ GoRouter router(Ref ref) {
                           GoRoute(
                             path: ':playId',
                             builder: (_, state) => PlayScreen(
+                              // Each play starts at its first step, opened
+                              // over another one too (from the chat).
+                              key: ValueKey(state.pathParameters['playId']),
                               groupId: GroupId(
                                 state.pathParameters['groupId']!,
                               ),

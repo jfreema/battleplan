@@ -5,6 +5,7 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/plays_icon.dart';
@@ -112,7 +113,7 @@ class SavedPlaysScreen extends ConsumerWidget {
         },
       );
     }
-    if (tabRoot) return Scaffold(body: body);
+    if (tabRoot) return Scaffold(body: PageGround(plain: true, child: body));
     return GumdropScaffold(
       title: canEdit ? l10n.playsSaved : l10n.tabPlays,
       // A play another coach shared, by its code (BOARD-6, #141), for

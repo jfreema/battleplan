@@ -21,7 +21,9 @@ import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/plays/application/providers.dart';
 import 'package:battleplan/features/plays/domain/board_edit.dart';
 import 'package:battleplan/features/plays/domain/board_layout.dart';
+import 'package:battleplan/features/plays/domain/board_view.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
+import 'package:battleplan/features/plays/presentation/board_field.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
 import 'package:battleplan/features/plays/presentation/pass_arrow_icon.dart';
 import 'package:battleplan/features/plays/presentation/phone_board.dart';
@@ -107,14 +109,8 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
   String? _dragId;
   BoardPoint? _dragLast;
 
-  /// An arrow or line being drawn.
+  /// An arrow or line being drawn, in the points of the view it's drawn on.
   List<BoardPoint>? _drawing;
-
-  /// The field's width over its height, for distances on it.
-  double get _aspect => fieldAspect(_board, _variant);
-
-  /// The part of the field the board shows.
-  BoardFrame get _frame => boardFrame(_board);
 
   @override
   void dispose() {
@@ -166,17 +162,25 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
   }
 
   // ---- Touch ---------------------------------------------------------------------
+  //
+  // A touch is on the [BoardView] the field is shown in, 0 to 1 across and
+  // down it and [width] pixels across: what's near it is what looks near
+  // it, and what it draws or drags goes into the play in the field's points.
 
-  /// A tap at [p] on the board, the whole field [width] pixels across.
-  Future<void> _tap(BoardPoint p, double width) async {
+  /// The element under a finger at [p].
+  BoardElement? _hit(BoardPoint p, BoardView view, double width) => hitTest(
+    [for (final e in _edit.elements) view.showElement(e)],
+    p,
+    view.aspect,
+    tolerance: _reachPixels / width,
+  );
+
+  /// A tap at [p].
+  Future<void> _tap(BoardPoint p, BoardView view, double width) async {
     if (_player.playing) return;
     final l10n = AppLocalizations.of(context);
-    final hit = hitTest(
-      _edit.elements,
-      p,
-      _aspect,
-      tolerance: _reachPixels / width,
-    );
+    final hit = _hit(p, view, width);
+    final at = view.fieldAt(p);
     switch (_tool) {
       case BoardTool.move:
         setState(() => _selected = hit?.id);
@@ -199,7 +203,7 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
           _edit.add(
             BoardElement.marker(
               id: newElementId(),
-              at: p,
+              at: at,
               side: side,
               label: side == MarkerSide.team ? _nextNumber() : '',
             ),
@@ -214,23 +218,18 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
         );
         if (text == null || text.isEmpty || !mounted) return;
         _set(
-          _edit.add(BoardElement.note(id: newElementId(), at: p, text: text)),
+          _edit.add(BoardElement.note(id: newElementId(), at: at, text: text)),
         );
       case BoardTool.run || BoardTool.pass || BoardTool.block || BoardTool.draw:
         break;
     }
   }
 
-  void _panStart(BoardPoint p, double width) {
+  void _panStart(BoardPoint p, BoardView view, double width) {
     if (_player.playing) return;
     switch (_tool) {
       case BoardTool.move:
-        final hit = hitTest(
-          _edit.elements,
-          p,
-          _aspect,
-          tolerance: _reachPixels / width,
-        );
+        final hit = _hit(p, view, width);
         if (hit == null) return;
         setState(() {
           // A drag moves it; only a tap picks it, so the step's controls
@@ -252,7 +251,7 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
     }
   }
 
-  void _panUpdate(BoardPoint p) {
+  void _panUpdate(BoardPoint p, BoardView view) {
     if (_drawing case final path?) {
       setState(() => _drawing = [...path, p]);
       return;
@@ -260,38 +259,25 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
     final last = _dragLast;
     final dragged = _byId(_dragId);
     if (last == null || dragged == null) return;
-    _set(
-      _edit.moveLive(moveElement(dragged, p.x - last.x, p.y - last.y, _frame)),
-      persist: false,
+    final moved = moveElement(
+      view.showElement(dragged),
+      p.x - last.x,
+      p.y - last.y,
     );
+    _set(_edit.moveLive(view.fieldElement(moved)), persist: false);
     _dragLast = p;
   }
 
-  void _panEnd(double width) {
+  void _panEnd(BoardView view, double width) {
     if (_drawing case final path?) {
       setState(() => _drawing = null);
-      final points = simplifyPath(path, _aspect);
+      final points = simplifyPath(path, view.aspect);
       // A tap-length scribble isn't an arrow.
-      if (boardDistance(points.first, points.last, _aspect) * width < 12 &&
+      if (boardDistance(points.first, points.last, view.aspect) * width < 12 &&
           points.length <= 2) {
         return;
       }
-      final id = newElementId();
-      _set(
-        _edit.add(
-          _tool == BoardTool.draw
-              ? BoardElement.line(id: id, points: points)
-              : BoardElement.arrow(
-                  id: id,
-                  kind: switch (_tool) {
-                    BoardTool.pass => ArrowKind.pass,
-                    BoardTool.block => ArrowKind.block,
-                    _ => ArrowKind.run,
-                  },
-                  points: points,
-                ),
-        ),
-      );
+      _set(_edit.add(_drawn(newElementId(), points, view)));
       return;
     }
     if (_dragStart case final start?) {
@@ -304,19 +290,19 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
     });
   }
 
-  BoardElement? get _draft {
-    final path = _drawing;
-    if (path == null || path.length < 2) return null;
+  /// What the tool in hand draws along [path] in [view].
+  BoardElement _drawn(String id, List<BoardPoint> path, BoardView view) {
+    final points = [for (final p in path) view.fieldAt(p)];
     return _tool == BoardTool.draw
-        ? BoardElement.line(id: '_', points: path)
+        ? BoardElement.line(id: id, points: points)
         : BoardElement.arrow(
-            id: '_',
+            id: id,
             kind: switch (_tool) {
               BoardTool.pass => ArrowKind.pass,
               BoardTool.block => ArrowKind.block,
               _ => ArrowKind.run,
             },
-            points: path,
+            points: points,
           );
   }
 
@@ -719,7 +705,7 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
     return PhoneBoard(
       board: _board,
       variant: _variant,
-      drawing: _drawnBoard(boardAspect(_board, _variant)),
+      drawing: _drawnBoard,
       top: PhoneBoardTop(
         name: _title.isNotEmpty
             ? _title
@@ -727,8 +713,7 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
             ? boardName(l10n, _board)
             : l10n.playUntitled,
         onBack: back,
-        onUndo: onUndo,
-        onRedo: onRedo,
+        history: (undo: onUndo, redo: onRedo),
         onRename: widget.whiteboard ? null : () => unawaited(_rename()),
         boards: boards,
         save: save,
@@ -771,43 +756,42 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
           ),
           child: Padding(
             padding: const EdgeInsets.all(InkLine.width),
-            child: _drawnBoard(boardAspect(_board, _variant)),
+            child: _drawnBoard(BoardView.flat(_board, _variant)),
           ),
         ),
       ),
     ),
   );
 
-  /// The board itself, [aspect] wide for its height, drawn and touched.
-  Widget _drawnBoard(double aspect) => AspectRatio(
-    aspectRatio: aspect,
+  /// The board itself as [view] shows it, drawn and touched.
+  Widget _drawnBoard(BoardView view) => AspectRatio(
+    aspectRatio: view.aspect,
     child: LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
-        // The board may show only part of the field (baseball's is cut
-        // to the fence): where a touch is on the field, and how wide
-        // the whole field is on screen.
-        final frame = _frame;
-        BoardPoint at(Offset o) => onBoard(
-          frame.pointAt(o.dx / size.width, o.dy / size.height),
-          frame,
+        final width = size.width;
+        BoardPoint at(Offset o) => (
+          x: (o.dx / size.width).clamp(0.0, 1.0),
+          y: (o.dy / size.height).clamp(0.0, 1.0),
         );
-        final width = size.width / frame.width;
+        final path = _drawing;
         return GestureDetector(
           key: const ValueKey('playBoard'),
           behavior: HitTestBehavior.opaque,
           // Report where a drag began, not where it was recognized:
           // arrows start at the finger.
           dragStartBehavior: DragStartBehavior.down,
-          onTapUp: (d) => unawaited(_tap(at(d.localPosition), width)),
+          onTapUp: (d) => unawaited(_tap(at(d.localPosition), view, width)),
           onDoubleTap: _selected == null
               ? null
               : () => unawaited(_editSelected()),
-          onPanStart: (d) => _panStart(at(d.localPosition), width),
-          onPanUpdate: (d) => _panUpdate(at(d.localPosition)),
-          onPanEnd: (_) => _panEnd(width),
-          // Square, inside its ink (#87).
+          onPanStart: (d) => _panStart(at(d.localPosition), view, width),
+          onPanUpdate: (d) => _panUpdate(at(d.localPosition), view),
+          onPanEnd: (_) => _panEnd(view, width),
+          // Square, inside its ink (#87); on a phone's full screen a player
+          // at the edge stands whole on the ground around it.
           child: ClipRect(
+            clipBehavior: view.onPhone ? Clip.none : Clip.hardEdge,
             // While playing, the board repaints each frame.
             child: AnimatedBuilder(
               animation: _player.controller,
@@ -819,7 +803,11 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
                   elements: _player.elements(_edit.steps, _edit.elements),
                   // What's being dragged is ringed while it moves.
                   selectedId: _dragId ?? _selected,
-                  draft: _draft,
+                  draft: path == null || path.length < 2
+                      ? null
+                      : _drawn('_', path, view),
+                  view: view,
+                  colors: BoardColors.of(GumdropColors.of(context)),
                   dark: Theme.of(context).brightness == Brightness.dark,
                 ),
                 child: child,
@@ -916,19 +904,25 @@ class _Tools extends StatelessWidget {
       for (final (t, icon, label) in items)
         Padding(
           padding: EdgeInsets.all(compact ? 3 : Space.xs),
-          child: Tooltip(
-            message: label,
-            child: Semantics(
-              selected: t == tool,
-              button: true,
-              label: label,
-              child: IconButton.filledTonal(
-                isSelected: t == tool,
-                style: toolStyle,
-                iconSize: compact ? 23 : 24,
-                constraints: BoxConstraints.tightFor(width: side, height: side),
-                onPressed: () => onTool(t),
-                icon: icon,
+          // One button to a screen reader, its name and its tap together.
+          child: MergeSemantics(
+            child: Tooltip(
+              message: label,
+              child: Semantics(
+                selected: t == tool,
+                button: true,
+                label: label,
+                child: IconButton.filledTonal(
+                  isSelected: t == tool,
+                  style: toolStyle,
+                  iconSize: compact ? 23 : 24,
+                  constraints: BoxConstraints.tightFor(
+                    width: side,
+                    height: side,
+                  ),
+                  onPressed: () => onTool(t),
+                  icon: icon,
+                ),
               ),
             ),
           ),

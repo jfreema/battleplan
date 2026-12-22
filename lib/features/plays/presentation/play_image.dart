@@ -4,9 +4,10 @@ import 'dart:ui' as ui;
 import 'package:battleplan/core/gif.dart';
 import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/plays/domain/board_edit.dart';
-import 'package:battleplan/features/plays/domain/board_layout.dart';
+import 'package:battleplan/features/plays/domain/board_view.dart';
 import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/play_gif.dart';
+import 'package:battleplan/features/plays/presentation/board_field.dart';
 import 'package:battleplan/features/plays/presentation/board_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,13 +18,17 @@ const playImageWidth = 1200.0;
 const playGifSide = 720.0;
 
 /// [play]'s last step as a PNG, as the board draws it, for posting to the
-/// chat (BOARD-5): where the play ends up, which opens the play itself.
-Future<NewPhoto> playImage(Play play) async {
+/// chat (BOARD-5): where the play ends up, which opens the play itself. Its
+/// court is in the team's [colors].
+Future<NewPhoto> playImage(
+  Play play, {
+  BoardColors colors = const BoardColors(),
+}) async {
   final size = Size(
     playImageWidth,
     (playImageWidth / boardAspect(play.board, play.variant)).roundToDouble(),
   );
-  final image = await _render(play, play.steps.last.elements, size);
+  final image = await _render(play, play.steps.last.elements, size, colors);
   final data = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
   return (bytes: data!.buffer.asUint8List(), contentType: 'image/png');
@@ -32,7 +37,11 @@ Future<NewPhoto> playImage(Play play) async {
 /// [play] as an animated GIF that plays its steps as the board does and
 /// starts over (BOARD-5), timed by [playGifFrames]. [onProgress] hears
 /// from 0 to 1 as the frames are drawn.
-Future<Uint8List> playGif(Play play, {ValueChanged<double>? onProgress}) async {
+Future<Uint8List> playGif(
+  Play play, {
+  BoardColors colors = const BoardColors(),
+  ValueChanged<double>? onProgress,
+}) async {
   final aspect = boardAspect(play.board, play.variant);
   final size = aspect >= 1
       ? Size(playGifSide, (playGifSide / aspect).roundToDouble())
@@ -40,7 +49,8 @@ Future<Uint8List> playGif(Play play, {ValueChanged<double>? onProgress}) async {
   // Every step as it stands, which also gives the palette: the frames
   // between them are the same things in other places.
   final stills = [
-    for (final step in play.steps) await _rgba(play, step.elements, size),
+    for (final step in play.steps)
+      await _rgba(play, step.elements, size, colors),
   ];
   final gif = GifEncoder(
     width: size.width.round(),
@@ -60,6 +70,7 @@ Future<Uint8List> playGif(Play play, {ValueChanged<double>? onProgress}) async {
                 Curves.easeInOut.transform(f.t),
               ),
               size,
+              colors,
             ),
       delay: f.delay,
     );
@@ -72,8 +83,9 @@ Future<Uint8List> _rgba(
   Play play,
   List<BoardElement> elements,
   Size size,
+  BoardColors colors,
 ) async {
-  final image = await _render(play, elements, size);
+  final image = await _render(play, elements, size, colors);
   final data = await image.toByteData();
   image.dispose();
   return data!.buffer.asUint8List();
@@ -84,6 +96,7 @@ Future<ui.Image> _render(
   Play play,
   List<BoardElement> elements,
   Size size,
+  BoardColors colors,
 ) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
@@ -91,6 +104,7 @@ Future<ui.Image> _render(
     board: play.board,
     variant: play.variant,
     elements: elements,
+    colors: colors,
   ).paint(canvas, size);
   final picture = recorder.endRecording();
   final image = await picture.toImage(size.width.round(), size.height.round());
