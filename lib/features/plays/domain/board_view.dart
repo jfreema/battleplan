@@ -79,6 +79,11 @@ sealed class BoardView {
   /// Where the field's point [p] is drawn, in the view's points.
   ({double x, double y}) place(BoardPoint p);
 
+  /// Where a piece standing on the field's point [p] is drawn: in its place,
+  /// or, where that's past the screen's sides, just inside them, so it can
+  /// be seen and picked up.
+  ({double x, double y}) stand(BoardPoint p) => place(p);
+
   /// The field's point drawn at [x], [y] in the view, before it's kept on
   /// the field.
   BoardPoint _find(double x, double y);
@@ -96,8 +101,15 @@ sealed class BoardView {
     return (x: p.x.clamp(0.0, 1.0), y: p.y.clamp(0.0, 1.0));
   }
 
-  /// [e] as the view shows it: every point through [show].
-  BoardElement showElement(BoardElement e) => _through(e, show);
+  /// [e] as the view shows it: every point through [show], and a piece
+  /// where it [stand]s.
+  BoardElement showElement(BoardElement e) => _through(e, switch (e) {
+    MarkerElement() || NoteElement() => (p) {
+      final at = stand(p);
+      return (x: at.x / width, y: at.y / height);
+    },
+    ArrowElement() || LineElement() => show,
+  });
 
   /// [e], drawn in the view's points, in the field's.
   BoardElement fieldElement(BoardElement e) => _through(e, fieldAt);
@@ -176,7 +188,7 @@ final class AxisView extends BoardView {
 const double _roundEnough = 1.12;
 
 /// The court nearly as wide as the phone, from the top (the mockup's): a
-/// half court's other half runs on below it, under the panel. A whole one is
+/// half court's other half runs on below it, under the buttons. A whole one is
 /// as tall as its room.
 AxisView _phoneBasketball(BoardVariant variant, double height) {
   const top = 8.0;
@@ -273,38 +285,42 @@ AxisView _phoneVolleyball(BoardVariant variant, double height) {
 
 /// The ball field, measured from home plate: straight lines from home stay
 /// straight, so the foul lines and base paths do. [BaseballView.flat] is the
-/// field as it is. [BaseballView.filling] fills a phone (#209): the diamond a
-/// half bigger, and past the infield each line from home stretched or drawn
-/// in to end at the fence, which runs up the sides of the screen and rounds
-/// over its top. The corners where the foul lines meet the fence are always
-/// in view (the owner, 2026-12-21: "dont cut off the outfield corners in
-/// right field and left field on the baseball view").
+/// field as it is. [BaseballView.filling] fills a phone (#210, the owner's
+/// pick C of the mockups of 2026-12-22): the infield about half again its
+/// real share, and past it each line from home drawn in to end at the
+/// fence, one wide curve across the outfield. The screen's sides cut it a
+/// little short of the foul poles, so the field is closer up; what stands
+/// out there is drawn at the edge ([stand]).
 final class BaseballView extends BoardView {
   factory flat() => BaseballView._scaled(1, 358, onPhone: false);
 
   factory filling(double height) {
-    // Too short for its corners at the edges: the field as it is, as big as
-    // fits.
+    // Too short for an outfield past a bigger infield: the field as it is,
+    // as big as fits.
     if (height < 260) {
       return BaseballView._scaled(height / 358, height, onPhone: true);
     }
-    // As tall as the field really is (380) or less, only its infield gets
-    // more than its share, so the infielders have room; more than that and
-    // the whole is a little taller, eased in so none of it jumps.
-    final steep = 1 + 0.08 * ((height - 380) / 120).clamp(0.0, 1.0);
-    final share = 1.15 + 0.25 * ((380 - height) / 80).clamp(0.0, 1.0);
-    final feet = math.min<double>(
-      1.32,
-      share * (height - _above) / (400 * steep + 54),
-    );
+    // A tall room has a little more of everything up the screen: the
+    // foul lines steeper, and center field nearer its real depth.
+    final steep = 1 + 0.1 * ((height - 380) / 100).clamp(0.0, 1.6);
+    final depth = 1.56 + 0.15 * ((height - 480) / 100).clamp(0.0, 1.0);
+    final feet = math.min<double>(1.46, (height - _above) / 340);
+    final most = height - _above - _behindHome * feet;
+    // Where the room is short the poles come in, so the fence still curves.
+    final poleX = math.min<double>(214, most / (1.2 * steep));
+    final centerUp = math.min<double>(most, poleX * steep * depth);
+    // What's left over is mostly past the fence, and some behind home.
+    final spare = most - centerUp;
     return BaseballView._(
       height: height,
       onPhone: true,
       feet: feet,
-      homeY: height - _behindHome * feet,
-      poleX: 172,
+      homeY: height - _behindHome * feet - spare * 0.25,
+      poleX: poleX,
+      centerUp: centerUp,
       steep: steep,
       stretched: true,
+      wall: 24,
       // Smaller where the infield is, so its discs stand apart.
       pieces: (feet * 1.3).clamp(1.0, 16 / 13),
     );
@@ -320,8 +336,10 @@ final class BaseballView extends BoardView {
       feet: feet,
       homeY: height + across - _behindHome * feet,
       poleX: _pole * feet,
+      centerUp: _deep * feet,
       steep: 1,
       stretched: false,
+      wall: 15 * scale,
       pieces: scale,
     );
   }
@@ -332,8 +350,10 @@ final class BaseballView extends BoardView {
     required this.feet,
     required this.homeY,
     required this.poleX,
+    required this.centerUp,
     required this.steep,
     required this.stretched,
+    required this.wall,
     required super.pieces,
   });
 
@@ -343,8 +363,12 @@ final class BaseballView extends BoardView {
   /// Home plate, down the middle.
   final double homeY;
 
-  /// The foul poles, this far from the middle.
+  /// The foul poles, this far from the middle: past the screen's sides on
+  /// all but the shortest phones.
   final double poleX;
+
+  /// Center field's fence, this far up from home.
+  final double centerUp;
 
   /// How much further up the view a foot is than across it.
   final double steep;
@@ -352,10 +376,14 @@ final class BaseballView extends BoardView {
   /// Past the infield, stretched to the fence.
   final bool stretched;
 
-  /// Room for the wall over center field's fence.
-  static const double _above = 24;
+  /// How tall the wall stands, up the view from its foot at the fence.
+  final double wall;
 
-  /// Behind home, to the board's foot, in feet.
+  /// Room for the wall over center field's fence, on a phone.
+  static const double _above = 30;
+
+  /// Behind home, to the foot of the field, in feet: room for the pitcher
+  /// backing up the plate.
   static const double _behindHome = 47;
 
   /// Each foul pole across from home, and as far out, in feet.
@@ -374,14 +402,14 @@ final class BaseballView extends BoardView {
   /// The least of the infield's scale that the rest is drawn at.
   static const double _least = 0.38;
 
-  /// How square the stretched fence's shoulders are.
-  static const double _shoulders = 2.9;
+  /// The poles, up from home.
+  double get _poleUp => poleX * steep;
 
-  double get _top => stretched ? _above : homeY - _deep * feet;
-
-  /// Center field's fence, up from home in the view.
-  double get _centerUp => homeY - _top;
-  double get _poleUp => stretched ? poleX * steep : _pole * feet;
+  /// The stretched fence's circle, through both poles and dead center.
+  double get _round {
+    final rise = centerUp - _poleUp;
+    return (poleX * poleX + rise * rise) / (2 * rise);
+  }
 
   /// From home to the fence at [angle] off straight out, in feet; in foul
   /// ground, to where the wall would be.
@@ -393,16 +421,14 @@ final class BaseballView extends BoardView {
         math.sqrt(_curve * _curve - _curveFrom * _curveFrom * across * across);
   }
 
-  /// How far up the view the stretched fence is, [x] from the middle.
-  double _fenceUp(double x) =>
-      _poleUp +
-      (_centerUp - _poleUp) *
-          math
-              .pow(
-                math.max(0, 1 - math.pow(x.abs() / poleX, _shoulders)),
-                1 / _shoulders,
-              )
-              .toDouble();
+  /// How far up the view the stretched fence is, [x] from the middle, out
+  /// to the poles.
+  double _fenceUp(double x) {
+    final across = math.min(x.abs(), poleX);
+    return centerUp -
+        _round +
+        math.sqrt(math.max(0, _round * _round - across * across));
+  }
 
   /// The same from home, along [angle], as the view shows it before
   /// [steep].
@@ -412,7 +438,7 @@ final class BaseballView extends BoardView {
     if (a >= math.pi / 4) return poleX / across;
     final out = math.cos(a) * steep;
     var lo = 0.0;
-    var hi = across < 1e-6 ? 2 * _centerUp : poleX / across;
+    var hi = across < 1e-6 ? 2 * centerUp : poleX / across;
     for (var i = 0; i < 40; i++) {
       final r = (lo + hi) / 2;
       if (r * out > _fenceUp(r * across)) {
@@ -442,8 +468,9 @@ final class BaseballView extends BoardView {
     final span = fence - infield;
     final average = (shown - from) / span;
     // A smooth curve that leaves the infield at its scale, and at the fence
-    // still rises.
-    final last = (2 * average - feet).clamp(0.35 * average, 3 * average);
+    // still rises, faster than on the way: an outfielder stands well in
+    // from the warning track.
+    final last = 1.35 * average;
     if (r >= fence) return shown + (r - fence) * last;
     final t = (r - infield) / span;
     final t2 = t * t;
@@ -462,6 +489,16 @@ final class BaseballView extends BoardView {
     if (r < 1e-9) return (x: BoardView.width / 2, y: homeY);
     final out = _out(r, math.atan2(x, up)) / r;
     return (x: BoardView.width / 2 + x * out, y: homeY - up * out * steep);
+  }
+
+  /// In from the screen's sides by a player's width, on a phone, where the
+  /// far corners are past them.
+  @override
+  ({double x, double y}) stand(BoardPoint p) {
+    final at = place(p);
+    if (!onPhone) return at;
+    final edge = 13 * pieces;
+    return (x: at.x.clamp(edge, BoardView.width - edge), y: at.y);
   }
 
   @override
@@ -491,8 +528,7 @@ final class BaseballView extends BoardView {
   /// The fence in the view, from the left pole over center to the right.
   List<({double x, double y})> get fence => [
     for (var i = -40; i <= 40; i++)
-      // Closer together toward the poles, where the stretched one turns
-      // most.
+      // Closer together toward the poles, where it falls away most.
       if (math.sin(i / 40 * math.pi / 2) * poleX case final x)
         (
           x: BoardView.width / 2 + x,

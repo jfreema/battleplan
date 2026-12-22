@@ -54,19 +54,21 @@ List<PopupMenuEntry<VoidCallback>> _items(List<PlayAction> actions) => [
 /// A phone's whiteboard or play editor (BOARD-2; Fresh Coat, #209, from the
 /// owner's "i like the whole screen plays screen"): the field fills the
 /// phone, edge to edge and under the status bar, with [top] floating over
-/// its top and [panel] over its foot.
+/// its top and [foot] over its foot.
 ///
 /// The [drawing], what a play is drawn on, has all the room between the two,
 /// and the field is drawn to fill it ([BoardView.phone]), corners, end lines
 /// and all. What's around it runs on to every edge ([BoardGroundPainter]):
-/// the ballpark's wall and grass, a gym's floor, the rest of a half court.
+/// the ballpark's grass, a gym's floor, the rest of a half court. It shows
+/// between the buttons too, which float with no panel behind them (#210,
+/// the owner's pick 1 of the mockups of 2026-12-22, on every sport's board).
 class PhoneBoard extends StatelessWidget {
   const new({
     required this.board,
     required this.variant,
     required this.drawing,
     required this.top,
-    required this.panel,
+    required this.foot,
     super.key,
   });
 
@@ -74,7 +76,7 @@ class PhoneBoard extends StatelessWidget {
   final BoardVariant variant;
   final Widget Function(BoardView view) drawing;
   final Widget top;
-  final Widget panel;
+  final Widget foot;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +136,7 @@ class PhoneBoard extends StatelessWidget {
                 ),
               ),
             LayoutId(id: _Piece.top, child: top),
-            LayoutId(id: _Piece.panel, child: panel),
+            LayoutId(id: _Piece.foot, child: foot),
           ],
         ),
       ),
@@ -142,7 +144,7 @@ class PhoneBoard extends StatelessWidget {
   }
 }
 
-enum _Piece { board, lights, top, panel }
+enum _Piece { board, lights, top, foot }
 
 class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
   new({required this.insets});
@@ -150,7 +152,7 @@ class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
   /// The status bar's room, the home indicator's, and a notch's.
   final EdgeInsets insets;
 
-  /// The panel's room at each side and under it.
+  /// The least room under the foot.
   static const double _margin = 12;
 
   /// The least room between the drawing and what floats.
@@ -167,15 +169,16 @@ class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
     final across = math.max<double>(0, size.width - insets.horizontal);
     final top = layoutChild(_Piece.top, BoxConstraints.tightFor(width: across));
     positionChild(_Piece.top, Offset(insets.left, insets.top));
-    final panel = layoutChild(
-      _Piece.panel,
-      BoxConstraints.tightFor(width: math.max<double>(0, across - 2 * _margin)),
+    // From side to side, so its tools slide off the screen's edge.
+    final foot = layoutChild(
+      _Piece.foot,
+      BoxConstraints.tightFor(width: across),
     );
-    final panelTop =
-        size.height - math.max(insets.bottom, _margin) - panel.height;
-    positionChild(_Piece.panel, Offset(insets.left + _margin, panelTop));
+    final footTop =
+        size.height - math.max(insets.bottom, _margin) - foot.height;
+    positionChild(_Piece.foot, Offset(insets.left, footTop));
     final above = insets.top + top.height + _gap;
-    final room = math.max<double>(1, panelTop - _gap - above);
+    final room = math.max<double>(1, footTop - _gap - above);
     layoutChild(
       _Piece.board,
       BoxConstraints.tight(Size(math.max(1, across), room)),
@@ -188,8 +191,8 @@ class _PhoneBoardDelegate extends MultiChildLayoutDelegate {
 }
 
 /// Glossy round buttons in the panel color, in an ink outline (#85, #87,
-/// #98): what floats over the field, and the panel's own. [accent] is Play's
-/// red, or Save's "you".
+/// #98): what floats over the field. [accent] is Play's red, or Save's
+/// "you".
 ButtonStyle _round(
   BuildContext context, {
   double size = 42,
@@ -495,9 +498,9 @@ class _OutlinedChevron extends StatelessWidget {
   );
 }
 
-/// The panel over the field's foot: the steps (BOARD-3), or what to do
-/// with the picked thing, over the [tools].
-class PhoneBoardPanel extends StatelessWidget {
+/// Floating over the field's foot: the steps (BOARD-3), or what to do with
+/// the picked thing, over the [tools].
+class PhoneBoardFoot extends StatelessWidget {
   const new({
     required this.edit,
     required this.playing,
@@ -531,7 +534,7 @@ class PhoneBoardPanel extends StatelessWidget {
   final VoidCallback? onSaved;
 
   @override
-  Widget build(BuildContext context) => _FootPanel(
+  Widget build(BuildContext context) => _Floating(
     builder: (context) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -623,42 +626,18 @@ class PhoneBoardPanel extends StatelessWidget {
   }
 }
 
-/// What a panel over the field's foot is drawn on: the panel color in the
-/// ink outline and shadow of every panel (#209).
-class _FootPanel extends StatelessWidget {
+/// What floats over the field's foot, in the colors of what's on a panel:
+/// each button and card has its own face in an ink outline, so it reads on
+/// any field without a panel behind it (#210).
+class _Floating extends StatelessWidget {
   const new({required this.builder});
 
   /// Its insides, built in the card's colors.
   final WidgetBuilder builder;
 
-  static const double _radius = 22;
-
   @override
-  Widget build(BuildContext context) {
-    final c = GumdropColors.of(context);
-    final style = GumdropStyle.of(context);
-    final corners = BorderRadius.circular(_radius);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        boxShadow: style.panelShadows(shadow: c.pageShadow, ink: c.ink),
-      ),
-      child: Material(
-        color: c.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: c.ink, width: InkLine.width),
-          borderRadius: corners,
-        ),
-        child: GumdropSurface(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Builder(builder: builder),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      GumdropSurface(child: Builder(builder: builder));
 }
 
 /// The steps (BOARD-3): Play in red, which one this is, and the ones before
@@ -702,6 +681,7 @@ class _StepsRow extends StatelessWidget {
         Expanded(
           child: _StepName(step: step + 1, total: total, note: note),
         ),
+        const SizedBox(width: 4),
         IconButton(
           tooltip: l10n.playStepBack,
           icon: const Icon(AppIcons.stepBack),
@@ -718,19 +698,19 @@ class _StepsRow extends StatelessWidget {
   }
 }
 
-/// A button on a shown play's panel: its picture over its name, the main
-/// one in the "you" color.
-typedef PanelAction = ({
+/// A button at a shown play's foot: its picture over its name, the main one
+/// in the "you" color.
+typedef FootAction = ({
   Widget icon,
   String label,
   VoidCallback? onPressed,
   bool main,
 });
 
-/// The panel over the field's foot while a play is shown (BOARD-4), as the
-/// owner's mockup had it (#209): its steps, its notes, and what can be done
-/// with it (BOARD-5), side by side.
-class PhonePlayPanel extends StatelessWidget {
+/// Floating over the field's foot while a play is shown (BOARD-4, #209): its
+/// steps, its notes on a card, and what can be done with it (BOARD-5), side
+/// by side.
+class PhonePlayFoot extends StatelessWidget {
   const new({
     required this.step,
     required this.total,
@@ -753,16 +733,16 @@ class PhonePlayPanel extends StatelessWidget {
 
   /// Opens the notes whole, when there's more of them than fits here.
   final VoidCallback onNote;
-  final List<PanelAction> actions;
+  final List<FootAction> actions;
 
   @override
-  Widget build(BuildContext context) => _FootPanel(
+  Widget build(BuildContext context) => _Floating(
     builder: (context) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
+        spacing: 8,
         children: [
           if (total > 1)
             ConstrainedBox(
@@ -778,14 +758,17 @@ class PhonePlayPanel extends StatelessWidget {
                 ),
               ),
             ),
-          if (note.trim().isNotEmpty) _Notes(note: note.trim(), onMore: onNote),
+          if (note.trim().isNotEmpty)
+            _Card(
+              child: _Notes(note: note.trim(), onMore: onNote),
+            ),
           // All as tall as the one whose name takes the most lines.
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                for (final a in actions) Expanded(child: _PanelButton(a)),
+                for (final a in actions) Expanded(child: _FootButton(a)),
               ],
             ),
           ),
@@ -793,6 +776,41 @@ class PhonePlayPanel extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// What words that run on are read on, over the field: a small panel in the
+/// ink outline and shadow of every panel (#209).
+class _Card extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    final corners = BorderRadius.circular(_radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: GumdropStyle.of(context)
+            .panelShadows(shadow: c.pageShadow, ink: c.ink),
+      ),
+      child: Material(
+        color: c.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: c.ink, width: InkLine.width),
+          borderRadius: corners,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  static const double _radius = 15;
 }
 
 /// The first lines of a play's notes; when there are more, a tap opens them
@@ -855,10 +873,10 @@ class _Notes extends StatelessWidget {
 
 /// One of a shown play's buttons: its picture over its name, so three stand
 /// side by side on the smallest phone with their names in full.
-class _PanelButton extends StatelessWidget {
+class _FootButton extends StatelessWidget {
   const new(this.action);
 
-  final PanelAction action;
+  final FootAction action;
 
   @override
   Widget build(BuildContext context) {
@@ -897,8 +915,9 @@ class _PanelButton extends StatelessWidget {
   }
 }
 
-/// "Step 2 of 3" in the bubbly letters, "2/3" where that doesn't fit, over
-/// the start of the play's notes.
+/// "Step 2 of 3" in outlined bubbly letters, which read on any field, "2/3"
+/// where that doesn't fit; or, where the play has notes, over the start of
+/// them on a card.
 class _StepName extends StatelessWidget {
   const new({required this.step, required this.total, required this.note});
 
@@ -911,6 +930,7 @@ class _StepName extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
     final theme = Theme.of(context).textTheme;
+    final notes = note.trim();
     final style = theme.titleLarge!.copyWith(
       fontSize: 21,
       height: 1.15,
@@ -919,41 +939,51 @@ class _StepName extends StatelessWidget {
       shadows: const [],
     );
     final whole = l10n.playStepOf(step, total);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LayoutBuilder(
-          builder: (context, box) {
-            final painter = TextPainter(
-              text: TextSpan(text: whole, style: style),
-              maxLines: 1,
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-            )..layout();
-            // A little smaller is still easy to read; much smaller isn't.
-            final fits = painter.width * 0.8 <= box.maxWidth;
-            painter.dispose();
-            return FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                fits ? whole : l10n.playStepShort(step, total),
-                semanticsLabel: whole,
-                maxLines: 1,
-                style: style,
-              ),
-            );
-          },
-        ),
-        if (note.trim().isNotEmpty)
+    final name = LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(text: whole, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        // A little smaller is still easy to read; much smaller isn't.
+        final fits = painter.width * 0.8 <= box.maxWidth;
+        painter.dispose();
+        final text = fits ? whole : l10n.playStepShort(step, total);
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: notes.isEmpty
+              ? Padding(
+                  // The outline's room and the shadow's.
+                  padding: const EdgeInsets.fromLTRB(2, 2, 5, 5),
+                  child: OutlinedText(
+                    text,
+                    semanticsLabel: whole,
+                    maxLines: 1,
+                    style: style,
+                  ),
+                )
+              : Text(text, semanticsLabel: whole, maxLines: 1, style: style),
+        );
+      },
+    );
+    if (notes.isEmpty) return name;
+    return _Card(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          name,
           Text(
-            note.trim(),
+            notes,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.bodyMedium?.copyWith(height: 1.2, color: c.textMuted),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

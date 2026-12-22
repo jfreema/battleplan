@@ -120,7 +120,7 @@ class PlayPainter extends CustomPainter {
 
 /// The field on a phone's full screen (#209): drawn at the board's own
 /// place, out to [reach] past each of its edges, so it fills the phone, the
-/// status bar's room and the panel's too. It stays as it is while the play
+/// status bar's room and the buttons' too. It stays as it is while the play
 /// is drawn over it.
 class BoardGroundPainter extends CustomPainter {
   const new({
@@ -226,7 +226,8 @@ class _Pieces {
   // a board, #209's for a phone's full screen.
 
   void _marker(MarkerElement m, {required bool selected}) {
-    final c = _at(m.at);
+    final stand = view.stand(m.at);
+    final c = Offset(stand.x, stand.y);
     final r = PlayPainter.markerRadius(view, board);
     // A 2.4 edge on football's 10.5 disc, and no heavier on the bigger ones
     // the other boards have.
@@ -447,7 +448,8 @@ class _Pieces {
   /// A note: ink lettering on a chalk tag in an ink edge, on a hard ink
   /// shadow, like Boot Camp's panels.
   void _note(NoteElement n, {required bool selected}) {
-    final c = _at(n.at);
+    final stand = view.stand(n.at);
+    final c = Offset(stand.x, stand.y);
     // 14 on a phone's full screen; in a picture, by its size, 9 to 20
     // pixels.
     final fontSize = view.onPhone

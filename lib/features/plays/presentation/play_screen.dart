@@ -349,7 +349,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
               : null,
           more: canEdit ? _more(play) : const [],
         ),
-        panel: PhonePlayPanel(
+        foot: PhonePlayFoot(
           step: step,
           total: play.steps.length,
           note: play.note,

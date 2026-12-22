@@ -1008,7 +1008,7 @@ void main() {
         lessThan(board.top),
       );
       expect(
-        tester.getRect(find.byType(PhoneBoardPanel)).top,
+        tester.getRect(find.byType(PhoneBoardFoot)).top,
         greaterThan(board.bottom),
       );
       expect(board.height, greaterThan(phone.height * 0.6));
@@ -1028,16 +1028,27 @@ void main() {
       expect(find.text('New board'), findsOneWidget);
       await tester.tapAt(const Offset(200, 700));
       await tester.pumpAndSettle();
-      // The left field corner is in sight (the owner's "dont cut off the
-      // outfield corners"), and a tap there lands there.
+      // The field shows between the buttons (#210): no panel behind them,
+      // from one side of the screen to the other.
+      final foot = find.byType(PhoneBoardFoot);
+      expect(tester.getSize(foot).width, 390);
+      for (final box in tester.widgetList<DecoratedBox>(
+        find.descendant(of: foot, matching: find.byType(DecoratedBox)),
+      )) {
+        final size = tester.getSize(find.byWidget(box));
+        expect(size.width * size.height, lessThan(390 * 58));
+      }
+      // Deep left field, by the fence, is in sight, and a tap there lands
+      // there.
       final view = BoardView.phone(
         PlayBoard.baseball,
         BoardVariant.full,
         width: board.width,
         height: board.height,
       );
-      final corner = view.show(BaseballField.leftPole);
-      expect(corner.x, inExclusiveRange(0, 0.1));
+      final deep = BaseballField.fromHome(330, -36);
+      final corner = view.show(deep);
+      expect(corner.x, inExclusiveRange(0, 0.15));
       expect(corner.y, inExclusiveRange(0, 1));
       await tester.tap(find.byTooltip('Add an opponent'));
       await tester.pumpAndSettle();
@@ -1054,8 +1065,8 @@ void main() {
       final added = (painted.painter! as PlayPainter).elements
           .whereType<MarkerElement>()
           .firstWhere((m) => m.side == MarkerSide.opponent);
-      expect(added.at.x, closeTo(BaseballField.leftPole.x, 0.005));
-      expect(added.at.y, closeTo(BaseballField.leftPole.y, 0.005));
+      expect(added.at.x, closeTo(deep.x, 0.005));
+      expect(added.at.y, closeTo(deep.y, 0.005));
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       expect(find.text('Save to plays'), findsOneWidget);
@@ -1064,7 +1075,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Saved'));
       await tester.pumpAndSettle();
-      // A play's steps in the panel: playing them, where they are, back,
+      // A play's steps over the field: playing them, where they are, back,
       // next, and one more.
       await tester.tap(find.text('Bunt defense'));
       await tester.pumpAndSettle();
@@ -1085,7 +1096,7 @@ void main() {
     });
 
     testWidgets('on a phone, a drag moves a player; a tap picks one, and the '
-        'panel shows what to do with it', (tester) async {
+        'buttons say what to do with it', (tester) async {
       await open(
         tester,
         role: MemberRole.admin,

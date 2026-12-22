@@ -830,7 +830,7 @@ async function main() {
   // SS covering second, LF backing up third, P backing up home.
   const relay: Record<string, [number, number]> = {
     P: fh(-36, -9), C: fh(5, -64), '1B': fh(86, 20.5), '2B': fh(216, 20.5),
-    SS: fh(111, -11), '3B': fh(99, -41), LF: fh(122, -66), CF: fh(331, 15), RF: fh(341, 19),
+    SS: fh(111, -11), '3B': fh(99, -41), LF: fh(122, -66), CF: fh(326, 10), RF: fh(341, 19),
   };
   const second = fh(90 * Math.SQRT2, 0);
   const batter: [number, number] = [0.465, 0.9];

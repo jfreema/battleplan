@@ -719,7 +719,7 @@ class _PlayEditorState extends ConsumerState<PlayEditorScreen>
         save: save,
         more: more,
       ),
-      panel: PhoneBoardPanel(
+      foot: PhoneBoardFoot(
         edit: _edit,
         playing: _player.playing,
         selected: selected,
@@ -841,8 +841,8 @@ class _Tools extends StatelessWidget {
   final bool vertical;
   final ValueChanged<BoardTool> onTool;
 
-  /// A phone's: a finger's size, no more, on the panel that floats over
-  /// the field.
+  /// A phone's: a finger's size, no more, floating over the field's foot
+  /// with no panel behind them (#210).
   final bool compact;
 
   @override
@@ -932,11 +932,15 @@ class _Tools extends StatelessWidget {
     // are a little bolder, as the mockup's are (#87).
     final rule = BorderSide(color: c.ink, width: InkLine.width);
     if (compact) {
-      // Bare, in the panel over the field (#209).
+      // Bare, floating over the field, off the phone's edge as they scroll
+      // (#210).
       return IconTheme.merge(
         data: const IconThemeData(weight: 600),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          // The row is as wide as the phone, and the buttons' undersides
+          // hang a little below it: cut, they'd have flat feet.
+          clipBehavior: Clip.none,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           child: Row(children: buttons),
         ),

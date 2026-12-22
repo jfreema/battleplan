@@ -190,16 +190,16 @@ void main() {
       await tester.tap(find.text('Bunt defense'));
       await tester.pumpAndSettle();
       expectFullScreen(tester, full: true);
-      expect(find.byType(PhonePlayPanel), findsOneWidget);
+      expect(find.byType(PhonePlayFoot), findsOneWidget);
       await tester.tap(find.byTooltip('Edit'));
       await tester.pumpAndSettle();
       expectFullScreen(tester, full: true);
-      expect(find.byType(PhoneBoardPanel), findsOneWidget);
+      expect(find.byType(PhoneBoardFoot), findsOneWidget);
       // Back to the play, then to the list, not out of Plays.
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expectFullScreen(tester, full: true);
-      expect(find.byType(PhonePlayPanel), findsOneWidget);
+      expect(find.byType(PhonePlayFoot), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expectFullScreen(tester, full: false);

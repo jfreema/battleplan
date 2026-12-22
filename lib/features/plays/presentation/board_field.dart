@@ -216,29 +216,62 @@ class BoardField {
           ),
       ], true);
 
-    // The wall: over the fence from pole to pole, and down both sides past
-    // the corners to the foot of the board, with its yellow top, and the
-    // warning track inside it. The park is past it.
-    final size = v.poleX / 172;
+    // The wall stands along the fence from pole to pole, and in foul ground
+    // turns away past the board's sides, so grass runs on to every edge
+    // below. It's drawn up the board from its foot, and its yellow top runs
+    // from one foul pole to the other and no further (#210, the owner,
+    // 2026-12-22: "the yellow to just be from foul pole to foul pole").
+    // The warning track is inside it, the park past it.
+    final wall = v.wall;
     final fence = [for (final p in v.fence) Offset(p.x, p.y)];
-    final foot = area.bottom + 60;
+    final right = fence.last;
+    final bend = right + const Offset(0.4, 1.6) * wall;
+    final edge = Offset(
+      BoardView.width + 60,
+      bend.dy + (BoardView.width + 60 - right.dx) * 0.9,
+    );
+    // Well past the ground's own edges.
+    final past = area.width + BoardView.width;
+    final foul = [
+      for (var i = 1; i <= 12; i++)
+        if (i / 12 case final t)
+          Offset.lerp(
+            Offset.lerp(right, bend, t),
+            Offset.lerp(bend, edge, t),
+            t,
+          )!,
+      edge + Offset(past, past * 0.9),
+    ];
+    // The left side is the right one's, over the middle.
+    Offset across(Offset p) => Offset(BoardView.width - p.dx, p.dy);
+    final foot = [for (final p in foul.reversed) across(p), ...fence, ...foul];
+    final top = Offset(0, -wall);
     final inside = Path()
       ..addPolygon([
-        Offset(fence.first.dx, foot),
-        ...fence,
-        Offset(fence.last.dx, foot),
+        ...foot,
+        Offset(foot.last.dx, area.bottom + past),
+        Offset(foot.first.dx, area.bottom + past),
       ], true);
-    Paint round(Color c, double width) =>
-        _stroke(c, 2 * width * size)..strokeJoin = StrokeJoin.round;
     _around(canvas, _park);
     canvas
-      ..drawPath(inside, round(_wallTop, 18))
-      ..drawPath(inside, round(_wall, 14))
+      ..drawPath(
+        Path()
+          ..addPolygon([...foot, for (final p in foot.reversed) p + top], true),
+        _fill(_wall),
+      )
+      ..drawPath(
+        Path()..addPolygon([for (final p in fence) p + top], false),
+        _stroke(_wallTop, wall * 0.21)..strokeJoin = StrokeJoin.round,
+      )
       ..save()
       ..clipPath(inside);
     _mow(canvas, v.homeY - 4 * 52, 52);
     canvas
-      ..drawPath(inside, round(_dirt, 15))
+      ..drawPath(
+        Path()..addPolygon(foot, false),
+        // Its inner half: the outer is past the fence.
+        _stroke(_dirt, wall * 1.7)..strokeJoin = StrokeJoin.round,
+      )
       // The infield's dirt: an arc 95 feet from the rubber, to a stride
       // past the foul lines.
       ..save()
@@ -290,11 +323,11 @@ class BoardField {
       )
       ..restore();
     // The foul poles stand where the lines meet the fence.
-    for (final pole in [fence.first, fence.last]) {
+    for (final pole in [fence.first, right]) {
       canvas.drawLine(
-        pole + Offset(0, 2 * size),
-        pole - Offset(0, 22 * size),
-        _stroke(_wallTop, 5 * size)..strokeCap = StrokeCap.round,
+        pole,
+        pole + top * 1.9,
+        _stroke(_wallTop, wall * 0.21)..strokeCap = StrokeCap.round,
       );
     }
   }

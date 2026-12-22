@@ -2,6 +2,7 @@
 // flat in lists and pictures, and drawn to fill a phone, with a touch
 // always landing on the point of the field that's drawn under it.
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
@@ -85,8 +86,8 @@ void main() {
     }
   });
 
-  group("baseball on a phone (the owner's \"dont cut off the outfield corners "
-      'in right field and left field")', () {
+  group("baseball on a phone (#210, the owner's pick of the field with the "
+      'foul poles just past the edge)', () {
     for (final (width, height) in _rooms) {
       final view = BoardView.phone(
         PlayBoard.baseball,
@@ -95,25 +96,57 @@ void main() {
         height: height,
       ) as BaseballView;
 
-      test('shows the whole fence in $width by $height', () {
+      test('is one wide curve of fence, over all but the very corners, in '
+          '$width by $height', () {
         final left = view.place(BaseballField.leftPole);
         final right = view.place(BaseballField.rightPole);
         final center = view.place(BaseballField.center);
-        // Both corners and dead center, with room for the wall past them.
-        for (final p in [left, right, center, ...view.fence]) {
-          expect(p.x, inInclusiveRange(16, BoardView.width - 16));
-          expect(p.y, inInclusiveRange(16, view.height));
-        }
-        // The fence is drawn where the field has it.
+        // Its top is in sight, with room for the wall over it.
+        expect(center.y, greaterThanOrEqualTo(view.wall));
+        // The poles are at the screen's sides or a little past them, and
+        // the corners' height is on it: "zoom out a little bit and it would
+        // show more of the outfield corners".
+        expect(left.x, inInclusiveRange(-20, 20));
+        expect(right.x, closeTo(BoardView.width - left.x, 1e-6));
+        expect(left.y, inInclusiveRange(center.y, view.height));
+        // The fence is drawn where the field has it, falling away from
+        // center to each pole.
         expect(view.fence.first.x, closeTo(left.x, 0.5));
         expect(view.fence.first.y, closeTo(left.y, 0.5));
         expect(view.fence.last.x, closeTo(right.x, 0.5));
         expect(view.fence[40].y, closeTo(center.y, 0.5));
-        // The corners are at the screen's sides, but on the shortest.
-        if (view.stretched) {
-          expect(left.x, lessThan(30));
-          expect(right.x, greaterThan(BoardView.width - 30));
+        for (var i = 41; i < view.fence.length; i++) {
+          expect(view.fence[i].y, greaterThan(view.fence[i - 1].y));
         }
+      });
+
+      test('draws whoever is past the edge whole, just inside it, in $width '
+          'by $height', () {
+        final r = PlayPainter.markerRadius(view, PlayBoard.baseball);
+        for (final at in [
+          BaseballField.leftPole,
+          BaseballField.rightPole,
+          (x: 0.0, y: 0.9),
+          (x: 1.0, y: 0.5),
+        ]) {
+          expect(
+            view.stand(at).x,
+            inInclusiveRange(r - 1e-9, BoardView.width - r + 1e-9),
+          );
+          // A finger finds it where it's drawn.
+          final shown = view.showElement(
+            BoardElement.marker(id: 'm', at: at, side: MarkerSide.team),
+          );
+          expect(
+            (shown as MarkerElement).at.x * BoardView.width,
+            closeTo(view.stand(at).x, 1e-9),
+          );
+        }
+        // Everyone else stands in their own place.
+        expect(
+          view.stand(BaseballField.second),
+          view.place(BaseballField.second),
+        );
       });
 
       test('keeps the foul lines and base paths straight, and everyone in '
@@ -138,6 +171,51 @@ void main() {
           }
         }
       });
+    }
+  });
+
+  testWidgets("the fence's yellow runs from foul pole to foul pole and no "
+      'further (#210)', (tester) async {
+    const yellow = Color(0xFFFFE240);
+    for (final view in [
+      BaseballView.flat(),
+      for (final (width, height) in _rooms)
+        BoardView.phone(
+          PlayBoard.baseball,
+          BoardVariant.full,
+          width: width,
+          height: height,
+        ) as BaseballView,
+    ]) {
+      final size = Size(BoardView.width, view.height);
+      final recorder = PictureRecorder();
+      BoardField(
+        board: PlayBoard.baseball,
+        variant: BoardVariant.full,
+        view: view,
+        area: Offset.zero & size,
+        colors: const BoardColors(),
+        dark: false,
+      ).paint(Canvas(recorder));
+      final picture = recorder.endRecording();
+      final (width, height) = (size.width.ceil(), size.height.ceil());
+      final pixels = (await tester.runAsync(() async {
+        final image = await picture.toImage(width, height);
+        return await image.toByteData();
+      }))!;
+      var over = 0;
+      final foot = view.fence.first.y + 4;
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          if (pixels.getUint32((y * width + x) * 4) >> 8 !=
+              yellow.toARGB32() & 0xFFFFFF) {
+            continue;
+          }
+          over++;
+          expect(y, lessThan(foot), reason: 'yellow at $x, $y');
+        }
+      }
+      expect(over, greaterThan(BoardView.width), reason: 'the line is there');
     }
   });
 
