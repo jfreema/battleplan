@@ -357,6 +357,44 @@ class FunctionsAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<BlockedEmails> blockedEmails() async =>
+      _blockedEmails(await _call('listBlockedEmails'));
+
+  @override
+  Future<({String pattern, BlockedEmails list})> blockEmail(
+    String typed, {
+    bool sure = false,
+  }) async {
+    final r = await _call('blockEmail', {
+      'pattern': typed.trim(),
+      if (sure) 'sure': true,
+    });
+    return (pattern: _str(r['pattern']), list: _blockedEmails(r));
+  }
+
+  @override
+  Future<BlockedEmails> unblockEmail(String pattern) async =>
+      _blockedEmails(await _call('unblockEmail', {'pattern': pattern}));
+
+  /// The list of addresses never emailed (#215), as every op about it
+  /// answers: `{ entries: [{ pattern, by, at }], always: [pattern] }`.
+  static BlockedEmails _blockedEmails(Map<String, dynamic> r) => BlockedEmails(
+    entries: [
+      for (final row in _list(r['entries']).map(_map))
+        if (_str(row['pattern']) case final pattern when pattern.isNotEmpty)
+          BlockedEmail(
+            pattern: pattern,
+            by: switch (row['by']) {
+              final String uid when uid.isNotEmpty => UserId(uid),
+              _ => null,
+            },
+            at: _date(row['at']),
+          ),
+    ],
+    always: [for (final p in _strings(r['always'])) BlockedEmail(pattern: p)],
+  );
+
+  @override
   Future<PlanSaveResult> savePlan(TeamPlan plan, PlanSettings settings) async {
     final r = await _call('savePlan', planToCallable(plan, settings));
     final off = _map(r['turnedOff']);
@@ -539,7 +577,7 @@ class FunctionsAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<UserId> createUser({
+  Future<({UserId uid, bool emailBlocked})> createUser({
     required String email,
     required String displayName,
     GroupId? groupId,
@@ -551,7 +589,10 @@ class FunctionsAdminRepository implements AdminRepository {
       'groupId': ?groupId?.value,
       if (groupId != null) 'role': ?role?.value,
     });
-    return UserId(_str(r['uid']));
+    return (
+      uid: UserId(_str(r['uid'])),
+      emailBlocked: r['emailBlocked'] == true,
+    );
   }
 
   @override

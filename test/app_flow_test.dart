@@ -2016,6 +2016,23 @@ void main() {
         ),
         findsOneWidget,
       );
+      // It's an address BattlePlan never emails (#215): trying again
+      // won't help, and it doesn't say to.
+      playerRepo.guardianInvite = GuardianInvite.emailBlocked;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a guardian'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'jo@rival.com');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "Guardian added, but BattlePlan can't send email to that address, "
+          "so they won't get a setup email.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a guardian picks a co-parent already on the team, or invites '

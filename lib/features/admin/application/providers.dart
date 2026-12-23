@@ -395,6 +395,31 @@ class AdminEmailProblems extends _$AdminEmailProblems {
 Future<EmailFailure?> adminEmailProblem(Ref ref, String id) =>
     ref.watch(adminRepositoryProvider).emailFailure(id);
 
+/// ADMIN-21 (#215): the addresses BattlePlan never emails. Read when the
+/// page opens; each change answers with the list as it is after it.
+@riverpod
+class AdminBlockedEmails extends _$AdminBlockedEmails {
+  @override
+  Future<BlockedEmails> build() =>
+      ref.watch(adminRepositoryProvider).blockedEmails();
+
+  /// Puts [typed] on the list, as [AdminRepository.blockEmail] does, and
+  /// returns the entry as it's kept.
+  Future<String> block(String typed, {bool sure = false}) async {
+    final r = await ref
+        .read(adminRepositoryProvider)
+        .blockEmail(typed, sure: sure);
+    if (ref.mounted) state = AsyncData(r.list);
+    return r.pattern;
+  }
+
+  /// Takes [pattern] off the list.
+  Future<void> unblock(String pattern) async {
+    final list = await ref.read(adminRepositoryProvider).unblockEmail(pattern);
+    if (ref.mounted) state = AsyncData(list);
+  }
+}
+
 /// ADMIN-6: the audit log matching [filter], newest first.
 @riverpod
 class AdminAudit extends _$AdminAudit {

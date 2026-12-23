@@ -37,8 +37,8 @@ abstract interface class InviteRepository {
 
   /// Emails single-use invites that expire in 14 days (INV-4). Returns how
   /// many were sent, and the addresses today's email limit had no room for
-  /// (#47), which weren't invited, to try again tomorrow. Throws
-  /// EmailNotVerified or RateLimited.
+  /// (#47), which weren't invited, to try again tomorrow, and those it
+  /// never emails (#215). Throws EmailNotVerified or RateLimited.
   Future<EmailInvitesSent> sendEmailInvites(
     GroupId groupId,
     List<String> emails, {
@@ -57,5 +57,10 @@ abstract interface class InviteRepository {
 }
 
 /// What sending email invites did (INV-4, #47): how many went out, and the
-/// addresses left for another day because today's email limit was reached.
-typedef EmailInvitesSent = ({int sent, List<String> notSent});
+/// addresses left for another day because today's email limit was reached,
+/// and the ones BattlePlan never emails (#215), which got no invite.
+typedef EmailInvitesSent = ({
+  int sent,
+  List<String> notSent,
+  List<String> blocked,
+});

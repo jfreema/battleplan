@@ -245,6 +245,9 @@ describe('only super admins (ADMIN-8)', () => {
     ['ownerEmails', { groupIds: ['thunder'] }],
     ['listTags', { kind: 'team' }],
     ['editTags', { kind: 'team', ids: ['thunder'], add: ['test'] }],
+    ['listBlockedEmails', {}],
+    ['blockEmail', { pattern: '*@rival.test' }],
+    ['unblockEmail', { pattern: '*@rival.test' }],
   ];
 
   it('lists every op', () => {

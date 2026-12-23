@@ -761,6 +761,8 @@ class MemberCard extends ConsumerWidget {
             PermissionDenied() => l10n.notAllowed,
             // Resending a setup email past the day's email limit.
             RateLimited() => l10n.setupEmailNotSent,
+            // To an address BattlePlan never emails (#215).
+            ActionRefused(reason: 'email-blocked') => l10n.emailBlocked,
             _ => l10n.errorMemberAction,
           });
         }

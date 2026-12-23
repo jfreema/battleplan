@@ -3,6 +3,7 @@
 import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/v2';
 import { readKillSwitchesOrNone, stops } from '../admin/kill_switches.js';
+import { isEmailBlocked } from './blocklist.js';
 import { emailTier, takeEmailSlot, type EmailKind } from './budget.js';
 import { recordEmailFailure, type EmailContext } from './failures.js';
 
@@ -32,7 +33,8 @@ export interface Email {
  * the Email problems page and told to the super admins in the app
  * ([recordEmailFailure]), with [who] it was to, which team it was about
  * and who caused it, as far as the caller knows. The emulators' logged
- * emails aren't failures.
+ * emails aren't failures, and neither is one to a blocked address (#215,
+ * blocklist.ts), which is never tried.
  */
 export async function sendEmail(email: Email, about: EmailKind, who: EmailContext = {}): Promise<boolean> {
   // A super admin turned outbound email off (#206, ADMIN-20): nothing goes
@@ -41,6 +43,13 @@ export async function sendEmail(email: Email, about: EmailKind, who: EmailContex
   // fresh, so the switch works at once.
   if (stops(await readKillSwitchesOrNone(), 'emails')) {
     logger.info('email_switched_off', { about });
+    return false;
+  }
+  // An address super admins blocked, or one set aside for testing (#215,
+  // ADMIN-21): never tried, so it takes nothing of the day's budget and
+  // isn't an email problem. Logged without the address.
+  if (await isEmailBlocked(email.to)) {
+    logger.info('email_blocked', { about });
     return false;
   }
   let key = '';

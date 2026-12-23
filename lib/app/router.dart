@@ -677,6 +677,14 @@ GoRouter router(Ref ref) {
                 focusId: state.uri.queryParameters['id'],
               ),
             ),
+            routes: [
+              // The addresses BattlePlan never emails (ADMIN-21, #215).
+              GoRoute(
+                path: 'blocked',
+                builder: (_, _) =>
+                    _AdminPanel(() => admin_panel.AdminBlockedEmailsScreen()),
+              ),
+            ],
           ),
           GoRoute(
             path: 'audit',

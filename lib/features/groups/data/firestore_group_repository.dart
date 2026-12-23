@@ -762,6 +762,9 @@ class FirestoreMemberRepository implements MemberRepository {
         emailLimited: [
           for (final e in (d['emailLimited'] as List?) ?? const []) '$e',
         ],
+        emailBlocked: [
+          for (final e in (d['emailBlocked'] as List?) ?? const []) '$e',
+        ],
       );
     } on FirebaseFunctionsException catch (e) {
       // A kill switch a super admin turned on (#206).
@@ -810,6 +813,10 @@ class FirestoreMemberRepository implements MemberRepository {
       return (await _functions.httpsCallable(name).call<Object?>(data)).data;
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);
+      // A setup email to an address BattlePlan never emails (#215).
+      if (e.code == 'failed-precondition' && message == 'email-blocked') {
+        throw const ActionRefused('email-blocked');
+      }
       throw switch (e.code) {
         'permission-denied' => PermissionDenied(message),
         'not-found' => NotFound(message),

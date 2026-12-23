@@ -156,11 +156,11 @@ describe('where people send email', () => {
   it('email invites send what fits and give back the rest, uncounted', async () => {
     await used(5); // bulk room: 7 - 5 = 2
     const emails = ['a@example.com', 'b@example.com', 'c@example.com', 'd@example.com'];
-    const result = await call<{ invited: number; sent: number; notSent: string[] }>(inviteOp('sendEmailInvites'), 'coach', {
+    const result = await call<{ invited: number; sent: number; notSent: string[]; blocked: string[] }>(inviteOp('sendEmailInvites'), 'coach', {
       groupId: G,
       emails,
     });
-    expect(result).toEqual({ invited: 2, sent: 2, notSent: ['c@example.com', 'd@example.com'] });
+    expect(result).toEqual({ invited: 2, sent: 2, notSent: ['c@example.com', 'd@example.com'], blocked: [] });
     expect(delivered).toEqual(['a@example.com', 'b@example.com']);
     // Only the invites that went out were made.
     const invites = await db().collection(Collections.invites).where('groupId', '==', G).get();
@@ -169,11 +169,11 @@ describe('where people send email', () => {
 
   it('with no room, sends nothing and makes nothing', async () => {
     await used(7);
-    const result = await call<{ invited: number; sent: number; notSent: string[] }>(inviteOp('sendEmailInvites'), 'coach', {
+    const result = await call<{ invited: number; sent: number; notSent: string[]; blocked: string[] }>(inviteOp('sendEmailInvites'), 'coach', {
       groupId: G,
       emails: ['a@example.com'],
     });
-    expect(result).toEqual({ invited: 0, sent: 0, notSent: ['a@example.com'] });
+    expect(result).toEqual({ invited: 0, sent: 0, notSent: ['a@example.com'], blocked: [] });
     expect(delivered).toHaveLength(0);
     expect((await db().collection(Collections.invites).get()).size).toBe(0);
   });

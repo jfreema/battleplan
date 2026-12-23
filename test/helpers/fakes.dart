@@ -937,11 +937,16 @@ class FakeMemberRepository implements MemberRepository {
       ],
       emailFailed: [
         for (final e in entries)
-          if (emailFails.contains(e.email)) e.email,
+          if (emailFails.contains(e.email) || emailBlocks.contains(e.email))
+            e.email,
       ],
       emailLimited: [
         for (final e in entries)
           if (emailFails.contains(e.email) && emailLimitReached) e.email,
+      ],
+      emailBlocked: [
+        for (final e in entries)
+          if (emailBlocks.contains(e.email)) e.email,
       ],
     );
   }
@@ -955,10 +960,18 @@ class FakeMemberRepository implements MemberRepository {
   /// Set to make resending a setup email fail, as past the day's limit.
   bool resendLimited = false;
 
+  /// Addresses BattlePlan never emails (#215): someone added by one is on
+  /// the team with no setup email.
+  final Set<String> emailBlocks = {};
+
+  /// Set to make resending a setup email fail as to one of those.
+  bool resendBlocked = false;
+
   @override
   Future<void> resendSetupEmail(GroupId groupId, UserId uid) async {
     calls.add('resend ${uid.value}');
     if (resendLimited) throw const RateLimited('email-not-sent');
+    if (resendBlocked) throw const ActionRefused('email-blocked');
   }
 
   /// Account emails and profile phones by uid (TEAM-3, tasks 621 and
@@ -1791,14 +1804,20 @@ class FakeInviteRepository implements InviteRepository {
   /// is no limit.
   int? emailRoom;
 
+  /// Addresses BattlePlan never emails (#215).
+  final Set<String> emailBlocks = {};
+
   @override
   Future<EmailInvitesSent> sendEmailInvites(
     GroupId groupId,
     List<String> all, {
     String? note,
   }) async {
-    final room = emailRoom ?? all.length;
-    final emails = all.take(room).toList();
+    // Addresses BattlePlan never emails (#215) aren't invited or counted.
+    final blocked = all.where(emailBlocks.contains).toList();
+    final rest = all.where((e) => !emailBlocks.contains(e)).toList();
+    final room = emailRoom ?? rest.length;
+    final emails = rest.take(room).toList();
     if (emailRoom != null) emailRoom = emailRoom! - emails.length;
     for (final (i, e) in emails.indexed) {
       sent.insert(
@@ -1810,7 +1829,11 @@ class FakeInviteRepository implements InviteRepository {
         ),
       );
     }
-    return (sent: emails.length, notSent: all.skip(room).toList());
+    return (
+      sent: emails.length,
+      notSent: rest.skip(room).toList(),
+      blocked: blocked,
+    );
   }
 
   @override
@@ -4677,7 +4700,7 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<UserId> createUser({
+  Future<({UserId uid, bool emailBlocked})> createUser({
     required String email,
     required String displayName,
     GroupId? groupId,
@@ -4696,7 +4719,10 @@ class FakeAdminRepository implements AdminRepository {
         status: UserStatus.provisioned,
       ),
     );
-    return uid;
+    return (
+      uid: uid,
+      emailBlocked: blocked.entries.any((e) => e.pattern == email),
+    );
   }
 
   @override
@@ -4816,6 +4842,58 @@ class FakeAdminRepository implements AdminRepository {
     return (
       items: emailProblems.sublist(start, end),
       next: end < emailProblems.length ? PageCursor(end) : null,
+    );
+  }
+
+  /// The addresses never emailed (ADMIN-21, #215), as the server keeps
+  /// them: super admins' own, newest first, and what's always blocked.
+  BlockedEmails blocked = const BlockedEmails(
+    always: [
+      BlockedEmail(pattern: '*example.com'),
+      BlockedEmail(pattern: '*test'),
+    ],
+  );
+
+  /// Set to have the next entry asked about first, as `common-domain`.
+  bool blockAsks = false;
+
+  @override
+  Future<BlockedEmails> blockedEmails() async {
+    _read();
+    return blocked;
+  }
+
+  /// Blocks [typed] as it is, as `block *@rival.com`, or `block! gmail.com`
+  /// once they're [sure]. The server is what reads and checks it: set
+  /// [failWith] to have it refused.
+  @override
+  Future<({String pattern, BlockedEmails list})> blockEmail(
+    String typed, {
+    bool sure = false,
+  }) async {
+    if (blockAsks && !sure) throw const ActionRefused('common-domain');
+    await _act('block${sure ? '!' : ''} $typed');
+    blocked = blocked.copyWith(
+      entries: [
+        BlockedEmail(
+          pattern: typed,
+          by: UserId(killSwitchBy),
+          at: DateTime.now(),
+        ),
+        ...blocked.entries,
+      ],
+    );
+    return (pattern: typed, list: blocked);
+  }
+
+  @override
+  Future<BlockedEmails> unblockEmail(String pattern) async {
+    await _act('unblock $pattern');
+    return blocked = blocked.copyWith(
+      entries: [
+        for (final e in blocked.entries)
+          if (e.pattern != pattern) e,
+      ],
     );
   }
 

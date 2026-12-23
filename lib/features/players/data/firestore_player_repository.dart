@@ -254,6 +254,7 @@ class FirestorePlayerRepository implements PlayerRepository {
       'name': name,
     });
     if (d['invited'] != true) return GuardianInvite.added;
+    if (d['emailBlocked'] == true) return GuardianInvite.emailBlocked;
     return d['emailFailed'] == true
         ? GuardianInvite.emailFailed
         : GuardianInvite.invited;

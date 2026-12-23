@@ -19,6 +19,7 @@ import { normalizeCode } from './codes.js';
 import { requireAuth } from '../shared/guards.js';
 import { requireOpenTeam, requireTeamAdmin, roleOf, teamCountOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
+import { emailBlocked, isEmailBlocked, readEmailBlocks } from '../email/blocklist.js';
 import { emailRoom } from '../email/budget.js';
 import { resendApiKey, sendEmail } from '../email/service.js';
 import { inviteEmail } from '../email/templates.js';
@@ -245,7 +246,9 @@ const SendInvitesInput = z.object({
  * Emails single-use invites that expire in 14 days (INV-4). Needs a verified
  * email; 50 a day per person and 200 a day per team. Invites are bulk email
  * (#47): only as many as fit in today's room are made and sent, and the rest
- * come back in `notSent`, for the app to keep for tomorrow, uncounted.
+ * come back in `notSent`, for the app to keep for tomorrow, uncounted. A
+ * blocked address (#215) gets no invite, since the email with its link would
+ * never go; those come back in `blocked`, uncounted too.
  */
 async function sendEmailInvitesOp(request: CallableRequest) {
   const uid = requireAuth(request);
@@ -255,13 +258,16 @@ async function sendEmailInvitesOp(request: CallableRequest) {
   if (request.auth?.token.email_verified !== true) {
     throw new HttpsError('failed-precondition', 'email-not-verified');
   }
-  const all = [...new Set(input.emails.map((e) => e.toLowerCase()))];
+  const isBlocked = await readEmailBlocks();
+  const asked = [...new Set(input.emails.map((e) => e.toLowerCase()))];
+  const blocked = asked.filter(isBlocked);
+  const all = asked.filter((e) => !isBlocked(e));
   // What today's email budget has room for (#47); the emulators send
   // nothing and count nothing, so they never run out.
   const room = process.env.FUNCTIONS_EMULATOR === 'true' ? all.length : await emailRoom('bulk');
   const emails = all.slice(0, room);
   const notSent = all.slice(room);
-  if (!emails.length) return { invited: 0, sent: 0, notSent };
+  if (!emails.length) return { invited: 0, sent: 0, notSent, blocked };
   await consumeRateLimits([
     { key: uid, action: 'emailInvite', max: Limits.emailInvitesPerUserPerDay, count: emails.length },
     { key: input.groupId, action: 'emailInvite', max: Limits.emailInvitesPerGroupPerDay, count: emails.length },
@@ -276,7 +282,7 @@ async function sendEmailInvitesOp(request: CallableRequest) {
     const about = { groupId: input.groupId, teamName: group.get('name') as string, byUid: uid, byName: inviterName };
     if (await sendEmail(message, 'invite', about)) sent++;
   }
-  return { invited: emails.length, sent, notSent };
+  return { invited: emails.length, sent, notSent, blocked };
 }
 
 /** The team's email invites with their state (INV-4). */
@@ -333,7 +339,7 @@ async function revokeInviteOp(request: CallableRequest) {
   return { ok: true };
 }
 
-/** Sends an email invite again with a fresh 14 days (INV-4 Resend). */
+/** Sends an email invite again with a fresh 14 days (INV-4 Resend). A blocked address (#215) gets none: `email-blocked`. */
 async function resendEmailInviteOp(request: CallableRequest) {
   const uid = requireAuth(request);
   const { code } = parse(z.object({ code: z.string().min(4) }), request.data);
@@ -344,6 +350,7 @@ async function resendEmailInviteOp(request: CallableRequest) {
   await requireInviter(groupId, uid, request.auth?.token.superAdmin === true);
   await requireOpenTeam(groupId, request.auth?.token.superAdmin === true);
   if ((invite.get('useCount') ?? 0) >= 1) throw new HttpsError('failed-precondition', 'already-joined');
+  if (await isEmailBlocked(String(invite.get('email')))) throw emailBlocked();
   // Today's email budget has no room for another invite (#47).
   if (process.env.FUNCTIONS_EMULATOR !== 'true' && (await emailRoom('bulk')) < 1) {
     throw new HttpsError('resource-exhausted', 'email-limit');

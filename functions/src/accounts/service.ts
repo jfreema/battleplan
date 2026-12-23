@@ -27,6 +27,7 @@ import {
   securityNoticeEmail,
   setupEmail,
 } from '../email/templates.js';
+import { emailBlocked, isEmailBlocked } from '../email/blocklist.js';
 import { recordEmailFailure, type EmailContext } from '../email/failures.js';
 import { sendEmail } from '../email/service.js';
 import { alertNewAccount } from '../admin/alerts.js';
@@ -552,12 +553,18 @@ export async function sendSetupEmail(
  * reason was lost: 18 testers' setup emails failed with nothing logged.
  * The email it was for is never sent, so that's an email failure too
  * (ADMIN-14, #39), kept with Firebase's code and told to the super admins.
+ * Null too for a blocked address (#215), which Firebase is never asked
+ * about: that isn't a failure, so nothing is kept and nobody is told.
  */
 async function setupLinkOrNull(
   email: string,
   kind: 'setup' | 'accountSetup',
   who: EmailContext,
 ): Promise<string | null> {
+  if (await isEmailBlocked(email)) {
+    logger.info('email_blocked', { about: kind });
+    return null;
+  }
   try {
     return await setupLink(email);
   } catch (e) {
@@ -655,12 +662,14 @@ export async function setAccountDisabled(uid: string, disabled: boolean): Promis
 /**
  * Emails [uid] a link to choose a new password (ADMIN-4, AUTH-6). Nobody
  * but the person ever sets or sees the password; the link isn't returned.
+ * A blocked address (#215) gets nothing: `email-blocked`.
  */
 export async function sendPasswordReset(uid: string, by?: { uid: string; name: string }): Promise<void> {
   const profile = await profileOrThrow(uid);
   const user = await requireAccount(uid);
   const email = (profile.get('email') as string | null | undefined) ?? user.email;
   if (!email) throw new HttpsError('failed-precondition', 'no-email');
+  if (await isEmailBlocked(email)) throw emailBlocked();
   // After the new password is set, Continue goes to email sign-in in the
   // app (AUTH-2), which the sign-in screen doesn't link to.
   const link = await auth().generatePasswordResetLink(email, { url: appUrl('/emaillogin') });

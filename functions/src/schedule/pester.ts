@@ -29,6 +29,7 @@ import { logger } from 'firebase-functions/v2';
 import { questionOf } from '../answers/page.js';
 import { answerLinkId, answerUrl, newAnswerToken, rsvpEmailAudience, type AskedPlayer } from '../answers/service.js';
 import { afterHiddenChange, hiddenFields, hidesPastReminders, type HiddenChange } from '../chat/service.js';
+import { readEmailBlocks } from '../email/blocklist.js';
 import { bulkLimitOf, dailyEmailBudget, emailBudgetDocId } from '../email/budget.js';
 import { sendEmail } from '../email/service.js';
 import { pesterEmail, type PesterEvent } from '../email/templates.js';
@@ -380,7 +381,8 @@ async function postPesterCard(
  * an answer link for each of their players (SCHED-14). Emails are about
  * players, as the ones an admin sends are. Nobody who turned the team's
  * notifications off, muted it, or turned their Reminders switch off gets
- * one, nor a disabled account or one with no address. Each person at most
+ * one, nor a disabled account, or one with no address or a blocked one
+ * (#215). Each person at most
  * once an hour for a team, and within today's limits ([planPesterEmails]):
  * the people left out are counted and logged, never reported as failures,
  * and the next hour's run starts with them.
@@ -405,6 +407,7 @@ async function sendPesterEmails(
     db().getAll(...uids.map((uid) => db().collection(Collections.users).doc(uid))),
     db().getAll(...uids.map((uid) => db().collection(Collections.groupMembers).doc(groupMemberId(groupId, uid)))),
   ]);
+  const isBlocked = await readEmailBlocks();
   const reachable = users.filter((u, i) => {
     const profile = u.data();
     const email: unknown = u.get('email');
@@ -413,6 +416,7 @@ async function sendPesterEmails(
       canReceive(profile) &&
       typeof email === 'string' &&
       email !== '' &&
+      !isBlocked(email) &&
       members[i].exists &&
       levelAllowsPush('eventReminder', memberSettingsOf(u.id, members[i].data()), nowMs) &&
       prefAllowsPush('eventReminder', profile?.notificationPrefs as Record<string, unknown> | undefined)

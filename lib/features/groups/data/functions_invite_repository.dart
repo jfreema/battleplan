@@ -84,6 +84,7 @@ class FunctionsInviteRepository implements InviteRepository {
       // The ones made: a send the provider refused can be resent.
       sent: (d['invited'] as num?)?.toInt() ?? 0,
       notSent: [for (final e in (d['notSent'] as List?) ?? const []) '$e'],
+      blocked: [for (final e in (d['blocked'] as List?) ?? const []) '$e'],
     );
   }
 
@@ -137,6 +138,10 @@ class FunctionsInviteRepository implements InviteRepository {
         ('failed-precondition', 'too-many-teams') => TooManyTeams(message),
         ('failed-precondition', 'email-not-verified') => EmailNotVerified(
           message,
+        ),
+        // A resend to an address BattlePlan never emails (#215).
+        ('failed-precondition', 'email-blocked') => const ActionRefused(
+          'email-blocked',
         ),
         ('resource-exhausted', _) => RateLimited(message),
         ('permission-denied', _) => PermissionDenied(message),

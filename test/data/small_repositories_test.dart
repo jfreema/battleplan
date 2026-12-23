@@ -415,6 +415,8 @@ void main() {
         'sent': 2,
         // Today's email limit had no room for this one (#47).
         'notSent': ['c@example.com'],
+        // BattlePlan never emails this one (#215).
+        'blocked': ['d@rival.com'],
       };
       functions.handlers['invites.listEmailInvites'] = (_) => {
         'invites': [
@@ -443,6 +445,7 @@ void main() {
       ], note: 'Hi');
       expect(sent.sent, 2);
       expect(sent.notSent, ['c@example.com']);
+      expect(sent.blocked, ['d@rival.com']);
       expect(
         (functions.lastData('invites.sendEmailInvites')! as Map)['note'],
         'Hi',
@@ -465,6 +468,22 @@ void main() {
       expect(
         functions.calls.map((c) => c.$1),
         containsAll(['invites.resendEmailInvite', 'invites.revokeInvite']),
+      );
+      // To an address BattlePlan never emails (#215).
+      functions.fail(
+        'invites.resendEmailInvite',
+        'failed-precondition',
+        'email-blocked',
+      );
+      await expectLater(
+        repo.resendEmailInvite('A'),
+        throwsA(
+          isA<ActionRefused>().having(
+            (e) => e.reason,
+            'reason',
+            'email-blocked',
+          ),
+        ),
       );
     });
 

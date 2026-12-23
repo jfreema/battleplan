@@ -154,8 +154,9 @@ abstract interface class AdminRepository {
   Future<AdminUserDetail> user(UserId uid);
 
   /// Creates an account and sends its setup email (AUTH-6), optionally
-  /// adding it to [groupId] as [role]. Returns the new uid.
-  Future<UserId> createUser({
+  /// adding it to [groupId] as [role]. Returns the new uid, and whether the
+  /// address is one BattlePlan never emails (#215), so no email went.
+  Future<({UserId uid, bool emailBlocked})> createUser({
     required String email,
     required String displayName,
     GroupId? groupId,
@@ -214,6 +215,22 @@ abstract interface class AdminRepository {
   /// One email problem, or null when it's gone (they're kept 90 days):
   /// the one a notification opens, when it isn't on the first page.
   Future<EmailFailure?> emailFailure(String id);
+
+  /// The addresses BattlePlan never emails (ADMIN-21, #215).
+  Future<BlockedEmails> blockedEmails();
+
+  /// Puts what was typed on the list of addresses never emailed (#215): an
+  /// address, `*@example.com` or `*example.com`. Returns the entry as the
+  /// server keeps it, and the list. Audited. Throws ActionRefused with
+  /// `not-an-address`, `already-blocked`, `list-full`, or `common-domain`
+  /// for everyone at a big email provider, unless [sure].
+  Future<({String pattern, BlockedEmails list})> blockEmail(
+    String typed, {
+    bool sure,
+  });
+
+  /// Takes the entry [pattern] off the list, and returns the list. Audited.
+  Future<BlockedEmails> unblockEmail(String pattern);
 
   /// Platform settings, live. Everyone signed in reads them, for the
   /// announcement banner (ADMIN-7).

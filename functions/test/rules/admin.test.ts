@@ -377,4 +377,18 @@ describe('the audit log, reports, and settings (ADMIN-5 to ADMIN-7)', () => {
     await assertFails(as('bob').doc('config/superAdmins').get());
     await assertFails(root().doc('config/superAdmins').get());
   });
+
+  // The blocked emails (#215, ADMIN-21) are people's addresses: they go only
+  // through the admin callable, so not even a super admin's app reads or
+  // writes them here.
+  it('keeps the blocked emails to Functions', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('config/blockedEmails').set({ entries: [{ pattern: 'pat@example.com', by: 'root' }] }),
+    );
+    for (const db of [as('bob'), root(), env.unauthenticatedContext().firestore()]) {
+      await assertFails(db.doc('config/blockedEmails').get());
+      await assertFails(db.doc('config/blockedEmails').set({ entries: [] }));
+      await assertFails(db.doc('config/blockedEmails').delete());
+    }
+  });
 });

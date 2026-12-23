@@ -131,6 +131,14 @@ describe("Email people who haven't RSVP'd", () => {
     expect(links.docs.every((d) => (d.get('expiresAt') as Timestamp).toMillis() === NOW + 2 * 24 * HOUR)).toBe(true);
   });
 
+  it("leaves out a blocked address (#215), as one it can't reach", async () => {
+    await db().doc('config/blockedEmails').set({ entries: [{ pattern: 'sam@example.com', by: 'root', at: Timestamp.now() }] });
+    const without = { people: 2, players: 1, unreachable: 2, failed: 0, skipped: 0 };
+    expect(await send('coach', 'game', true)).toEqual(without);
+    expect(await send('coach')).toEqual(without);
+    expect(outbox.map((e) => e.to).sort()).toEqual(['dan@example.com', 'maria@example.com']);
+  });
+
   it('emails each person once a week per event, counting first too', async () => {
     await game('later', { startAt: Timestamp.fromMillis(NOW + 30 * 24 * HOUR), endAt: Timestamp.fromMillis(NOW + 30 * 24 * HOUR + HOUR) });
     const coach = { uid: 'coach', superAdmin: false };

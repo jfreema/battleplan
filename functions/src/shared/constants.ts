@@ -170,6 +170,8 @@ export const Limits = {
   emailFailureAlertsPerHour: 5,
   emailFailureMessageMax: 300,
   emailFailurePageSize: 30,
+  blockedEmailsMax: 500,
+  blockedEmailLengthMax: 200,
   auditLogTtlDays: 365,
   rateLimitTtlDays: 2,
   inviteCodeLength: 8,

@@ -735,7 +735,7 @@ describe('claims and pending players (PLAYER-3, PLAYER-4)', () => {
     await members().doc('open_lee').set({ groupId: 'open', uid: 'lee', role: 'member', displayName: 'Lee' });
     await db().collection(Collections.playerGuardians).doc('open-p1_lee').set({ groupId: 'open', playerId: 'open-p1', uid: 'lee', relation: 'self' });
     expect(await run(players.inviteGuardian, 'lee', { groupId: 'open', playerId: 'open-p1', email: 'sam@example.com' }))
-      .toEqual({ uid: 'sam', invited: false, emailFailed: false });
+      .toEqual({ uid: 'sam', invited: false, emailFailed: false, emailBlocked: false });
     expect(await link('open-p1', 'sam')).toMatchObject({ relation: 'guardian', via: 'guardian', addedBy: 'lee' });
   });
 });

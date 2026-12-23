@@ -160,7 +160,7 @@ Players and RSVPs under one team type: members list players with `status == 'act
 | `teamTags`, `userTags` (#203, ADMIN-18: a super admin's tags) | any | ✗ | ✗ (the person they're on) | ✗ (the team's owner) | ✗ (Functions only; the panel reads them through the admin callable) | C |
 | `config/app` | get | ✗ | ✓ | · | ✓ | A |
 | | write | ✗\* | ✗ | · | ✗ | A |
-| `config/*` (others; the kill switches' markers, #206) | any | · | ✗ | · | ✗ | A, Dm |
+| `config/*` (others; the kill switches' markers, #206; `blockedEmails`, the addresses never emailed, #215) | any | · | ✗ | · | ✗ | A, Dm |
 | `invites` | any | ✗ | · | ✗ (owner) | ✗\* | T, F, C |
 | `rateLimits` | any | ✗\* | ✗ | · | ✗\* | F, T, C |
 

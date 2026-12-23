@@ -1050,7 +1050,9 @@ void main() {
           'invited': 2,
           'alreadyMembers': 0,
           'problems': ['bad@'],
-          'emailFailed': ['pat@example.com'],
+          'emailFailed': ['pat@example.com', 'bo@rival.com'],
+          // BattlePlan never emails this one (#215).
+          'emailBlocked': ['bo@rival.com'],
         };
         final repo = FirestoreMemberRepository(db, functions);
         await repo.updateMember(
@@ -1120,7 +1122,24 @@ void main() {
         ]);
         expect(added.invited, 2);
         expect(added.problems, ['bad@']);
-        expect(added.emailFailed, ['pat@example.com']);
+        expect(added.emailFailed, ['pat@example.com', 'bo@rival.com']);
+        expect(added.emailBlocked, ['bo@rival.com']);
+        expect(added.emailLimited, isEmpty);
+        functions.fail(
+          'resendSetupEmail',
+          'failed-precondition',
+          'email-blocked',
+        );
+        await expectLater(
+          repo.resendSetupEmail(_g, const UserId('sam')),
+          throwsA(
+            isA<ActionRefused>().having(
+              (e) => e.reason,
+              'reason',
+              'email-blocked',
+            ),
+          ),
+        );
         for (final (code, type) in [
           ('permission-denied', isA<PermissionDenied>()),
           ('not-found', isA<NotFound>()),

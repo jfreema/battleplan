@@ -21,6 +21,14 @@ import {
 } from '../accounts/service.js';
 import { eraseMessage } from '../chat/service.js';
 import { deleteDocumentOf } from '../documents/service.js';
+import {
+  BlockEmailInput,
+  UnblockEmailInput,
+  blockEmail,
+  isEmailBlocked,
+  listBlockedEmails,
+  unblockEmail,
+} from '../email/blocklist.js';
 import { resendApiKey } from '../email/service.js';
 import { alertTeamDeleted, alertTeamsDeleted } from './alerts.js';
 import { editTags, listTags } from './tags.js';
@@ -571,7 +579,8 @@ async function adminCreateUser(actor: string, data: unknown) {
       role: input.groupId ? (input.role ?? 'member') : null,
     },
   });
-  return { uid };
+  // The app says a setup email went, unless the address is blocked (#215).
+  return { uid, emailBlocked: await isEmailBlocked(input.email) };
 }
 
 /** Renames someone and/or adds them to a team (ADMIN-4); `already-member` if they're on it. */
@@ -919,6 +928,33 @@ async function adminSetMinVersions(actor: string, data: unknown) {
   return view;
 }
 
+// ---- Blocked emails (ADMIN-21, #215) -------------------------------------------
+
+/** The addresses and domains BattlePlan never emails: { entries, always }. */
+async function adminListBlockedEmails() {
+  return listBlockedEmails();
+}
+
+/**
+ * Blocks an address or a domain, and returns it as it was kept (`pattern`)
+ * with the whole list. `common-domain` asks for `sure` first (blockEmail).
+ */
+async function adminBlockEmail(actor: string, data: unknown) {
+  const { pattern, view } = await blockEmail(parse(BlockEmailInput, data), actor);
+  await audit({ actorId: actor, action: 'blockEmail', targetType: 'config', targetId: 'blockedEmails', after: { pattern } });
+  return { pattern, ...view };
+}
+
+/** Takes an entry off the list, and returns the whole list. Audited when it was there. */
+async function adminUnblockEmail(actor: string, data: unknown) {
+  const { pattern } = parse(UnblockEmailInput, data);
+  const { removed, view } = await unblockEmail(pattern);
+  if (removed) {
+    await audit({ actorId: actor, action: 'unblockEmail', targetType: 'config', targetId: 'blockedEmails', before: { pattern } });
+  }
+  return view;
+}
+
 // ---- The one callable (#54) ----------------------------------------------------
 
 /**
@@ -967,6 +1003,9 @@ export const ADMIN_OPS: Record<string, (actor: string, data: unknown) => Promise
   setKillSwitch: adminSetKillSwitch,
   getMinVersions: adminGetMinVersions,
   setMinVersions: adminSetMinVersions,
+  listBlockedEmails: adminListBlockedEmails,
+  blockEmail: adminBlockEmail,
+  unblockEmail: adminUnblockEmail,
 };
 
 /**

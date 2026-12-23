@@ -2002,7 +2002,9 @@ service cloud.firestore {
     // banner, the upload limit, the support email). Super admins change it
     // through adminUpdateConfig, which validates it and writes the audit
     // entry (ADMIN-8), so no client writes it directly. Other config docs
-    // (superAdmins, the super-admin lock) are Functions only.
+    // (superAdmins, the super-admin lock; blockedEmails, the addresses never
+    // emailed, #215, which the admin callable reads to super admins) are
+    // Functions only.
     match /config/{configId} {
       allow get: if signedIn() && configId == 'app';
     }

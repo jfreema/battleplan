@@ -5399,6 +5399,557 @@ as DateTime?,
 }
 
 /// @nodoc
+mixin _$BlockedEmail {
+
+ String get pattern;/// Who put it there, and when.
+ UserId? get by; DateTime? get at;
+/// Create a copy of BlockedEmail
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BlockedEmailCopyWith<BlockedEmail> get copyWith => _$BlockedEmailCopyWithImpl<BlockedEmail>(this as BlockedEmail, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as BlockedEmail;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockedEmail&&(identical(other.pattern, _this.pattern) || other.pattern == _this.pattern)&&(identical(other.by, _this.by) || other.by == _this.by)&&(identical(other.at, _this.at) || other.at == _this.at));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as BlockedEmail;
+  return Object.hash(runtimeType,_this.pattern,_this.by,_this.at);
+}
+
+@override
+String toString() {
+  final _this = this as BlockedEmail;
+  return 'BlockedEmail(pattern: ${_this.pattern}, by: ${_this.by}, at: ${_this.at})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BlockedEmailCopyWith<$Res>  {
+  factory $BlockedEmailCopyWith(BlockedEmail value, $Res Function(BlockedEmail) _then) = _$BlockedEmailCopyWithImpl;
+@useResult
+$Res call({
+ String pattern, UserId? by, DateTime? at
+});
+
+
+
+
+}
+/// @nodoc
+class _$BlockedEmailCopyWithImpl<$Res>
+    implements $BlockedEmailCopyWith<$Res> {
+  _$BlockedEmailCopyWithImpl(this._self, this._then);
+
+  final BlockedEmail _self;
+  final $Res Function(BlockedEmail) _then;
+
+/// Create a copy of BlockedEmail
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? pattern = null,Object? by = freezed,Object? at = freezed,}) {
+  return _then(BlockedEmail(
+pattern: null == pattern ? _self.pattern : pattern // ignore: cast_nullable_to_non_nullable
+as String,by: freezed == by ? _self.by : by // ignore: cast_nullable_to_non_nullable
+as UserId?,at: freezed == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [BlockedEmail].
+extension BlockedEmailPatterns on BlockedEmail {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BlockedEmail value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BlockedEmail() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BlockedEmail value)  $default,){
+final _that = this;
+switch (_that) {
+case _BlockedEmail():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BlockedEmail value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BlockedEmail() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String pattern,  UserId? by,  DateTime? at)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BlockedEmail() when $default != null:
+return $default(_that.pattern,_that.by,_that.at);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String pattern,  UserId? by,  DateTime? at)  $default,) {final _that = this;
+switch (_that) {
+case _BlockedEmail():
+return $default(_that.pattern,_that.by,_that.at);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String pattern,  UserId? by,  DateTime? at)?  $default,) {final _that = this;
+switch (_that) {
+case _BlockedEmail() when $default != null:
+return $default(_that.pattern,_that.by,_that.at);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _BlockedEmail extends BlockedEmail {
+  const _BlockedEmail({required this.pattern, this.by, this.at}): super._();
+  
+
+@override final  String pattern;
+/// Who put it there, and when.
+@override final  UserId? by;
+@override final  DateTime? at;
+
+/// Create a copy of BlockedEmail
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BlockedEmailCopyWith<_BlockedEmail> get copyWith => __$BlockedEmailCopyWithImpl<_BlockedEmail>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BlockedEmail&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.by, by) || other.by == by)&&(identical(other.at, at) || other.at == at));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pattern,by,at);
+}
+
+@override
+String toString() {
+    return 'BlockedEmail(pattern: $pattern, by: $by, at: $at)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BlockedEmailCopyWith<$Res> implements $BlockedEmailCopyWith<$Res> {
+  factory _$BlockedEmailCopyWith(_BlockedEmail value, $Res Function(_BlockedEmail) _then) = __$BlockedEmailCopyWithImpl;
+@override @useResult
+$Res call({
+ String pattern, UserId? by, DateTime? at
+});
+
+
+
+
+}
+/// @nodoc
+class __$BlockedEmailCopyWithImpl<$Res>
+    implements _$BlockedEmailCopyWith<$Res> {
+  __$BlockedEmailCopyWithImpl(this._self, this._then);
+
+  final _BlockedEmail _self;
+  final $Res Function(_BlockedEmail) _then;
+
+/// Create a copy of BlockedEmail
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? pattern = null,Object? by = freezed,Object? at = freezed,}) {
+  return _then(_BlockedEmail(
+pattern: null == pattern ? _self.pattern : pattern // ignore: cast_nullable_to_non_nullable
+as String,by: freezed == by ? _self.by : by // ignore: cast_nullable_to_non_nullable
+as UserId?,at: freezed == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$BlockedEmails {
+
+ List<BlockedEmail> get entries; List<BlockedEmail> get always;
+/// Create a copy of BlockedEmails
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BlockedEmailsCopyWith<BlockedEmails> get copyWith => _$BlockedEmailsCopyWithImpl<BlockedEmails>(this as BlockedEmails, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as BlockedEmails;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockedEmails&&const DeepCollectionEquality().equals(other.entries, _this.entries)&&const DeepCollectionEquality().equals(other.always, _this.always));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as BlockedEmails;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.entries),const DeepCollectionEquality().hash(_this.always));
+}
+
+@override
+String toString() {
+  final _this = this as BlockedEmails;
+  return 'BlockedEmails(entries: ${_this.entries}, always: ${_this.always})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BlockedEmailsCopyWith<$Res>  {
+  factory $BlockedEmailsCopyWith(BlockedEmails value, $Res Function(BlockedEmails) _then) = _$BlockedEmailsCopyWithImpl;
+@useResult
+$Res call({
+ List<BlockedEmail> entries, List<BlockedEmail> always
+});
+
+
+
+
+}
+/// @nodoc
+class _$BlockedEmailsCopyWithImpl<$Res>
+    implements $BlockedEmailsCopyWith<$Res> {
+  _$BlockedEmailsCopyWithImpl(this._self, this._then);
+
+  final BlockedEmails _self;
+  final $Res Function(BlockedEmails) _then;
+
+/// Create a copy of BlockedEmails
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? entries = null,Object? always = null,}) {
+  return _then(BlockedEmails(
+entries: null == entries ? _self.entries : entries // ignore: cast_nullable_to_non_nullable
+as List<BlockedEmail>,always: null == always ? _self.always : always // ignore: cast_nullable_to_non_nullable
+as List<BlockedEmail>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [BlockedEmails].
+extension BlockedEmailsPatterns on BlockedEmails {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BlockedEmails value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BlockedEmails() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BlockedEmails value)  $default,){
+final _that = this;
+switch (_that) {
+case _BlockedEmails():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BlockedEmails value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BlockedEmails() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<BlockedEmail> entries,  List<BlockedEmail> always)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BlockedEmails() when $default != null:
+return $default(_that.entries,_that.always);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<BlockedEmail> entries,  List<BlockedEmail> always)  $default,) {final _that = this;
+switch (_that) {
+case _BlockedEmails():
+return $default(_that.entries,_that.always);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<BlockedEmail> entries,  List<BlockedEmail> always)?  $default,) {final _that = this;
+switch (_that) {
+case _BlockedEmails() when $default != null:
+return $default(_that.entries,_that.always);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _BlockedEmails implements BlockedEmails {
+  const _BlockedEmails({ List<BlockedEmail> entries = const <BlockedEmail>[],  List<BlockedEmail> always = const <BlockedEmail>[]}): _entries = entries,_always = always;
+  
+
+ final  List<BlockedEmail> _entries;
+@override@JsonKey() List<BlockedEmail> get entries {
+  if (_entries is EqualUnmodifiableListView) return _entries;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_entries);
+}
+
+ final  List<BlockedEmail> _always;
+@override@JsonKey() List<BlockedEmail> get always {
+  if (_always is EqualUnmodifiableListView) return _always;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_always);
+}
+
+
+/// Create a copy of BlockedEmails
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BlockedEmailsCopyWith<_BlockedEmails> get copyWith => __$BlockedEmailsCopyWithImpl<_BlockedEmails>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BlockedEmails&&const DeepCollectionEquality().equals(other.entries, _entries)&&const DeepCollectionEquality().equals(other.always, _always));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_entries),const DeepCollectionEquality().hash(_always));
+}
+
+@override
+String toString() {
+    return 'BlockedEmails(entries: $entries, always: $always)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BlockedEmailsCopyWith<$Res> implements $BlockedEmailsCopyWith<$Res> {
+  factory _$BlockedEmailsCopyWith(_BlockedEmails value, $Res Function(_BlockedEmails) _then) = __$BlockedEmailsCopyWithImpl;
+@override @useResult
+$Res call({
+ List<BlockedEmail> entries, List<BlockedEmail> always
+});
+
+
+
+
+}
+/// @nodoc
+class __$BlockedEmailsCopyWithImpl<$Res>
+    implements _$BlockedEmailsCopyWith<$Res> {
+  __$BlockedEmailsCopyWithImpl(this._self, this._then);
+
+  final _BlockedEmails _self;
+  final $Res Function(_BlockedEmails) _then;
+
+/// Create a copy of BlockedEmails
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? entries = null,Object? always = null,}) {
+  return _then(_BlockedEmails(
+entries: null == entries ? _self._entries : entries // ignore: cast_nullable_to_non_nullable
+as List<BlockedEmail>,always: null == always ? _self._always : always // ignore: cast_nullable_to_non_nullable
+as List<BlockedEmail>,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$AuditFilter {
 
  String? get actorId; String? get action; GroupId? get groupId;/// From the instant [from] up to [until]: the start of the first day

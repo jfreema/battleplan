@@ -526,6 +526,48 @@ abstract class EmailFailure with _$EmailFailure {
   }) = _EmailFailure;
 }
 
+/// One entry on the list of addresses BattlePlan never emails (ADMIN-21,
+/// #215), as a super admin put it there. [pattern] is one of three things,
+/// in lower case, which the server checks and matches:
+///
+/// - `pat@example.com`: that one address.
+/// - `*@example.com`: everyone at example.com, not its subdomains.
+/// - `*example.com`: everyone at example.com and at its subdomains, but
+///   not at a longer name with the same end (notexample.com).
+@freezed
+abstract class BlockedEmail with _$BlockedEmail {
+  const factory({
+    required String pattern,
+
+    /// Who put it there, and when.
+    UserId? by,
+    DateTime? at,
+  }) = _BlockedEmail;
+
+  const new _();
+
+  /// The domain it blocks everyone at, or null for one address.
+  String? get domain => pattern.startsWith('*@')
+      ? pattern.substring(2)
+      : pattern.startsWith('*')
+      ? pattern.substring(1)
+      : null;
+
+  /// Whether [domain]'s subdomains are blocked with it.
+  bool get subdomains => pattern.startsWith('*') && !pattern.startsWith('*@');
+}
+
+/// Every address BattlePlan never emails (ADMIN-21, #215): what super
+/// admins put on the list, newest first, and what's always on it (the
+/// domains set aside for tests and examples), which can't be taken off.
+@freezed
+abstract class BlockedEmails with _$BlockedEmails {
+  const factory({
+    @Default(<BlockedEmail>[]) List<BlockedEmail> entries,
+    @Default(<BlockedEmail>[]) List<BlockedEmail> always,
+  }) = _BlockedEmails;
+}
+
 /// The audit log's columns, in the table's order, each of which it sorts
 /// by (ADMIN-6). When is the default: newest first.
 enum AuditSort {

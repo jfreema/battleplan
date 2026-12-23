@@ -47,6 +47,94 @@ void main() {
     );
   });
 
+  group('Blocked emails (ADMIN-21, #215)', () {
+    /// The list as the server answers with it, and as it's read.
+    const answer = {
+      'entries': [
+        {'pattern': '*rival.com', 'by': 'boss', 'at': '2026-12-22T15:05:00Z'},
+        {'pattern': 'pat@thunder.org', 'by': null, 'at': null},
+        {'pattern': ''},
+      ],
+      'always': ['*example.com', '*test'],
+    };
+    final list = BlockedEmails(
+      entries: [
+        BlockedEmail(
+          pattern: '*rival.com',
+          by: const UserId('boss'),
+          at: DateTime.utc(2026, 12, 22, 15, 5).toLocal(),
+        ),
+        const BlockedEmail(pattern: 'pat@thunder.org'),
+      ],
+      always: const [
+        BlockedEmail(pattern: '*example.com'),
+        BlockedEmail(pattern: '*test'),
+      ],
+    );
+
+    test('reads the list, and nothing at all as an empty one', () async {
+      functions.handlers['admin.listBlockedEmails'] = (_) => answer;
+      expect(await repo.blockedEmails(), list);
+      functions.handlers['admin.listBlockedEmails'] = (_) =>
+          <String, Object?>{};
+      expect(await repo.blockedEmails(), const BlockedEmails());
+    });
+
+    test('an entry knows who it takes in', () {
+      final [sub, one] = list.entries;
+      expect((sub.domain, sub.subdomains), ('rival.com', true));
+      expect((one.domain, one.subdomains), (null, false));
+      const at = BlockedEmail(pattern: '*@rival.com');
+      expect((at.domain, at.subdomains), ('rival.com', false));
+    });
+
+    test('blocks, saying they are sure only once they are, and '
+        'unblocks', () async {
+      functions.handlers['admin.blockEmail'] = (_) => {
+        ...answer,
+        'pattern': '*rival.com',
+      };
+      functions.handlers['admin.unblockEmail'] = (_) => answer;
+      expect(await repo.blockEmail(' *Rival.com '), (
+        pattern: '*rival.com',
+        list: list,
+      ));
+      expect(functions.lastData('admin.blockEmail'), {'pattern': '*Rival.com'});
+      await repo.blockEmail('gmail.com', sure: true);
+      expect(functions.lastData('admin.blockEmail'), {
+        'pattern': 'gmail.com',
+        'sure': true,
+      });
+      expect(await repo.unblockEmail('*rival.com'), list);
+      expect(functions.lastData('admin.unblockEmail'), {
+        'pattern': '*rival.com',
+      });
+    });
+
+    test('a refusal keeps its reason', () async {
+      for (final reason in ['not-an-address', 'common-domain']) {
+        functions.fail('admin.blockEmail', 'failed-precondition', reason);
+        await expectLater(
+          repo.blockEmail('*com'),
+          throwsA(
+            isA<ActionRefused>().having((e) => e.reason, 'reason', reason),
+          ),
+        );
+      }
+    });
+
+    test('a new account says when its address is blocked', () async {
+      functions.handlers['admin.createUser'] = (_) => {
+        'uid': 'new1',
+        'emailBlocked': true,
+      };
+      expect(await repo.createUser(email: 'p@rival.com', displayName: 'Pat'), (
+        uid: const UserId('new1'),
+        emailBlocked: true,
+      ));
+    });
+  });
+
   group('Email problems (ADMIN-14, #39)', () {
     Future<void> put(String id, int minute, [Map<String, Object?>? more]) =>
         db.doc('emailFailures/$id').set({
@@ -971,7 +1059,7 @@ void main() {
         groupId: _g,
         role: MemberRole.admin,
       ),
-      const UserId('new1'),
+      (uid: const UserId('new1'), emailBlocked: false),
     );
     expect(functions.lastData('admin.createUser'), {
       'email': 'p@example.com',

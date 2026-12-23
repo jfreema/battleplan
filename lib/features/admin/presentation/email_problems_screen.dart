@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
+import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
@@ -26,7 +27,8 @@ import 'package:material_ui/material_ui.dart';
 /// hairlines: what it was and who it was to, the address with the team
 /// and who caused it, then the error in plain words with the provider's
 /// or Firebase's code after it, and when. A row opens its details: the
-/// whole error, Open person, Open team, and Copy details.
+/// whole error, Open person, Open team, Block this address, and Copy
+/// details. A row at the top opens Blocked emails (ADMIN-21, #215).
 ///
 /// A notification opens the page at one failure ([focusId]): its row is
 /// scrolled to and tinted once. One that isn't on the first page is read
@@ -101,6 +103,7 @@ class _AdminEmailProblemsScreenState
       body: AdminBody(
         maxWidth: 840,
         children: [
+          const _BlockedEmailsLink(),
           switch (problems) {
             AsyncValue(:final AdminList<EmailFailure> value)
                 when value.items.isEmpty && opened == null =>
@@ -178,9 +181,33 @@ String _about(AppLocalizations l10n, EmailFailure f) => [
   if (f.byName case final by?) l10n.adminEmailProblemFrom(by),
 ].join(' · ');
 
+/// The way to Blocked emails (ADMIN-21, #215), on a card over the
+/// problems: the addresses BattlePlan never emails, and so never fails to.
+class _BlockedEmailsLink extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Card.outlined(
+      margin: const EdgeInsets.only(bottom: Space.lg),
+      child: GumdropSurface(
+        child: ListTile(
+          key: const Key('blockedEmails'),
+          leading: const Icon(AppIcons.block),
+          title: Text(l10n.adminBlockedEmails),
+          subtitle: Text(l10n.adminBlockedEmailsLinkHelp),
+          trailing: const Icon(AppIcons.chevronRight),
+          onTap: () => unawaited(context.push('/admin/email-problems/blocked')),
+        ),
+      ),
+    );
+  }
+}
+
 /// One failed email: three lines and when, on the page between hairlines.
 /// The whole row is one button that opens its details.
-class _ProblemRow extends StatelessWidget {
+class _ProblemRow extends ConsumerWidget {
   const new({
     required this.failure,
     required this.opened,
@@ -197,17 +224,30 @@ class _ProblemRow extends StatelessWidget {
   /// Tinted, for the moment after it's opened.
   final bool tinted;
 
-  void _open(BuildContext context) => unawaited(
-    showAdaptiveSheet<void>(
+  /// Opens the details, then blocks the address if they asked to (#215),
+  /// once they've said yes: the page says how it went.
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final block = await showAdaptiveSheet<bool>(
       context,
       // Under the row on a wide screen, a sheet on a phone.
       anchor: context,
       builder: (_) => _ProblemDetails(failure: failure),
-    ),
-  );
+    );
+    if (block != true || !context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final done = await confirmAndRun(
+      context,
+      title: l10n.adminBlockTitle(failure.to),
+      message: l10n.adminBlockBody,
+      confirmLabel: l10n.adminBlock,
+      action: () => ref.read(adminRepositoryProvider).blockEmail(failure.to),
+      done: l10n.adminBlockedDone(failure.to),
+    );
+    if (done && context.mounted) ref.invalidate(adminBlockedEmailsProvider);
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final c = GumdropColors.of(context);
@@ -238,14 +278,14 @@ class _ProblemRow extends StatelessWidget {
       ].join(', '),
       hint: l10n.adminEmailProblemHint,
       excludeSemantics: true,
-      onTap: () => _open(context),
+      onTap: () => unawaited(_open(context, ref)),
       child: AnimatedContainer(
         duration: Motion.of(context, Motion.slow),
         curve: Motion.curve,
         // The scheme's well: a quiet tint every text here reads on.
         color: tinted ? c.well : c.well.withValues(alpha: 0),
         child: FocusRingInk(
-          onTap: () => _open(context),
+          onTap: () => unawaited(_open(context, ref)),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: Space.sm,
@@ -305,7 +345,8 @@ class _ProblemRow extends StatelessWidget {
 /// row on a wide screen: who it was to, the team, who caused it, when,
 /// the error in plain words over the provider's or Firebase's own code and
 /// message, then Open person and Open team (the Super Admin Panel's pages
-/// for them, when they're known) and Copy details.
+/// for them, when they're known), Block this address (#215), which closes
+/// it with true for the row to ask and do, and Copy details.
 class _ProblemDetails extends StatelessWidget {
   const new({required this.failure});
 
@@ -400,6 +441,12 @@ class _ProblemDetails extends StatelessWidget {
               ),
               const SizedBox(height: Space.sm),
             ],
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pop(true),
+              icon: const Icon(AppIcons.block),
+              label: Text(l10n.adminBlockThis),
+            ),
+            const SizedBox(height: Space.sm),
             OutlinedButton.icon(
               onPressed: () {
                 // The page says it's copied once the details close: a

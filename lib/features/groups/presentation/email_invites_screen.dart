@@ -65,6 +65,8 @@ class _EmailInvitesScreenState extends ConsumerState<EmailInvitesScreen> {
             RateLimited(message: 'email-limit') => l10n.emailLimitTryTomorrow,
             RateLimited() => l10n.emailInvitesRateLimited,
             PermissionDenied() => l10n.invitesAdminsOnly,
+            // An address BattlePlan never emails (#215).
+            ActionRefused(reason: 'email-blocked') => l10n.emailBlocked,
             _ => l10n.errorEmailInvites,
           }),
         ),
@@ -87,10 +89,18 @@ class _EmailInvitesScreenState extends ConsumerState<EmailInvitesScreen> {
       // note, for tomorrow (#47).
       _emails.text = r.notSent.join('\n');
       if (r.notSent.isEmpty) _note.clear();
-      if (r.notSent.isEmpty) return l10n.emailInvitesSent(r.sent);
-      return r.sent == 0
-          ? l10n.emailLimitTryTomorrow
-          : l10n.emailInvitesSomeSent(r.sent, r.notSent.length);
+      return [
+        // An address BattlePlan never emails (#215) isn't one to try again,
+        // so it's named, and leaves the box.
+        if (r.blocked.isNotEmpty)
+          l10n.emailInvitesBlocked(r.blocked.length, r.blocked.join(', ')),
+        if (r.notSent.isEmpty) ...[
+          if (r.sent > 0 || r.blocked.isEmpty) l10n.emailInvitesSent(r.sent),
+        ] else if (r.sent == 0)
+          l10n.emailLimitTryTomorrow
+        else
+          l10n.emailInvitesSomeSent(r.sent, r.notSent.length),
+      ].join(' ');
     });
     if (mounted) setState(() => _sending = false);
   }

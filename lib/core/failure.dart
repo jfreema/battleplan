@@ -187,7 +187,8 @@ final class LastSuperAdmin extends AppFailure {
 
 /// An admin action the server refused for a stated [reason] (ADMIN-3,
 /// ADMIN-4, ADMIN-5): `already-member`, `cannot-delete-self`,
-/// `cannot-disable-self`, `name-mismatch`, `owner`, `nothing-to-delete`.
+/// `cannot-disable-self`, `name-mismatch`, `owner`, `nothing-to-delete`. Or
+/// a resend to an address BattlePlan never emails: `email-blocked` (#215).
 final class ActionRefused extends AppFailure {
   const new(this.reason, [super.message]);
 

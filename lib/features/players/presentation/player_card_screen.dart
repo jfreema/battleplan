@@ -424,6 +424,7 @@ class PlayerCardScreen extends ConsumerWidget {
           GuardianInvite.added => l10n.guardianAdded,
           GuardianInvite.invited => l10n.guardianInvited,
           GuardianInvite.emailFailed => l10n.guardianEmailFailed,
+          GuardianInvite.emailBlocked => l10n.guardianEmailBlocked,
         });
       }
     } on AppFailure catch (e) {

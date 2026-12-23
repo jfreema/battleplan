@@ -282,6 +282,7 @@ class AddMembersResult {
     this.problems = const [],
     this.emailFailed = const [],
     this.emailLimited = const [],
+    this.emailBlocked = const [],
   });
 
   final int added;
@@ -304,4 +305,8 @@ class AddMembersResult {
   /// Of [emailFailed], those today's email limit had no room for (#47), to
   /// resend tomorrow.
   final List<String> emailLimited;
+
+  /// Of [emailFailed], the addresses BattlePlan never emails (#215), so
+  /// resending won't help.
+  final List<String> emailBlocked;
 }

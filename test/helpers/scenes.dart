@@ -910,7 +910,7 @@ Future<void> pumpTeam(
         ],
       ),
       emailProblems: sceneEmailProblems(),
-    ),
+    )..blocked = sceneBlockedEmails(),
     size: size,
     overrides: overrides,
   );
@@ -1002,6 +1002,36 @@ List<EmailFailure> sceneEmailProblems() {
   ];
 }
 
+/// One of each kind of entry on Blocked emails (#215), and the test domains
+/// that are always there.
+BlockedEmails sceneBlockedEmails() => BlockedEmails(
+  entries: [
+    BlockedEmail(
+      pattern: '*rival.com',
+      by: const UserId('boss'),
+      at: DateTime(2026, 12, 22, 9, 5),
+    ),
+    BlockedEmail(
+      pattern: '*@thunder.org',
+      by: const UserId('boss'),
+      at: DateTime(2026, 12, 21, 15, 40),
+    ),
+    BlockedEmail(
+      pattern: 'pat@lightning.org',
+      by: const UserId('boss'),
+      at: DateTime(2026, 12, 21, 15, 38),
+    ),
+  ],
+  always: const [
+    BlockedEmail(pattern: '*example.com'),
+    BlockedEmail(pattern: '*example.org'),
+    BlockedEmail(pattern: '*example.net'),
+    BlockedEmail(pattern: '*example'),
+    BlockedEmail(pattern: '*test'),
+    BlockedEmail(pattern: '*invalid'),
+  ],
+);
+
 /// The Super Admin Panel's Email problems page (ADMIN-14, #39), as a super
 /// admin opens it on a phone.
 Future<void> pumpEmailProblems(
@@ -1019,7 +1049,22 @@ Future<void> pumpEmailProblemDetails(
   required TeamScheme scheme,
 }) async {
   await pumpEmailProblems(tester, scheme: scheme);
+  // Under the Blocked emails row, large text leaves it past the foot.
+  await tester.ensureVisible(find.text('Setup email · Nia Cole'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Setup email · Nia Cole'));
+  await tester.pumpAndSettle();
+}
+
+/// Blocked emails (ADMIN-21, #215), from the row over the problems: the box
+/// to block one more, a domain, a domain with its subdomains and one
+/// address on the list, and what's always blocked.
+Future<void> pumpBlockedEmails(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpEmailProblems(tester, scheme: scheme);
+  await tester.tap(find.byKey(const Key('blockedEmails')));
   await tester.pumpAndSettle();
 }
 

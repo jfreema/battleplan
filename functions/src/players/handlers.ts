@@ -13,6 +13,7 @@ import { requireOpenTeam, requireRoomForAnotherTeam, requireTeamAdmin, roleOf } 
 import { parse } from '../shared/validate.js';
 import { displayNameOf, findOrProvisionUser, sendSetupEmail } from '../accounts/service.js';
 import { readKillSwitches, stops, switchedOff } from '../admin/kill_switches.js';
+import { isEmailBlocked } from '../email/blocklist.js';
 import { resendApiKey, sendEmail } from '../email/service.js';
 import { addedToTeamEmail } from '../email/templates.js';
 import { teamUrl } from '../links/service.js';
@@ -535,7 +536,8 @@ export const inviteGuardian = onCall({ secrets: [resendApiKey] }, async (request
   // skip it or the audit entry.
   if (!wasMember) await notifyAddedToTeam(input.groupId, teamName, { uid: actor, name: actorName }, [user.uid]);
   // The setup email can fail, most often past the day's email limit: the
-  // app says so, and they can be sent another from the roster.
+  // app says so, and they can be sent another from the roster. One to a
+  // blocked address (#215) never sends, which the app says instead.
   let emailFailed = false;
   // Who the email is to and about, for the record if it fails (ADMIN-14).
   const about = {
@@ -568,7 +570,7 @@ export const inviteGuardian = onCall({ secrets: [resendApiKey] }, async (request
     targetId: input.playerId,
     after: { uid: user.uid },
   });
-  return { uid: user.uid, invited: user.provisioned, emailFailed };
+  return { uid: user.uid, invited: user.provisioned, emailFailed, emailBlocked: emailFailed && (await isEmailBlocked(email)) };
 });
 
 /**

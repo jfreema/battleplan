@@ -2112,6 +2112,61 @@ final class AdminEmailProblemFamily extends $Family
   String toString() => r'adminEmailProblemProvider';
 }
 
+/// ADMIN-21 (#215): the addresses BattlePlan never emails. Read when the
+/// page opens; each change answers with the list as it is after it.
+
+@ProviderFor(AdminBlockedEmails)
+final adminBlockedEmailsProvider = AdminBlockedEmailsProvider._();
+
+/// ADMIN-21 (#215): the addresses BattlePlan never emails. Read when the
+/// page opens; each change answers with the list as it is after it.
+final class AdminBlockedEmailsProvider
+    extends $AsyncNotifierProvider<AdminBlockedEmails, BlockedEmails> {
+  /// ADMIN-21 (#215): the addresses BattlePlan never emails. Read when the
+  /// page opens; each change answers with the list as it is after it.
+  AdminBlockedEmailsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminBlockedEmailsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminBlockedEmailsHash();
+
+  @$internal
+  @override
+  AdminBlockedEmails create() => AdminBlockedEmails();
+}
+
+String _$adminBlockedEmailsHash() =>
+    r'fb56116556068d5e01de031a2e3d9557949f2146';
+
+/// ADMIN-21 (#215): the addresses BattlePlan never emails. Read when the
+/// page opens; each change answers with the list as it is after it.
+
+abstract class _$AdminBlockedEmails extends $AsyncNotifier<BlockedEmails> {
+  FutureOr<BlockedEmails> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<BlockedEmails>, BlockedEmails>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<BlockedEmails>, BlockedEmails>,
+              AsyncValue<BlockedEmails>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// ADMIN-6: the audit log matching [filter], newest first.
 
 @ProviderFor(AdminAudit)

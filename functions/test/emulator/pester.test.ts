@@ -154,6 +154,15 @@ describe('the daily reminder (#202)', () => {
     expect(links.docs[0].get('expiresAt').toMillis()).toBe(at('2027-01-13', '18:00'));
   });
 
+  it('emails nobody at a blocked address (#215), who still get the push and the center line', async () => {
+    await db().doc('config/blockedEmails').set({ entries: [{ pattern: 'dan@example.com', by: 'root', at: Timestamp.now() }] });
+    await event('e1', at('2027-01-13', '18:00'));
+    await answer('e1', 'liam');
+    expect(await run(sixMonday)).toMatchObject({ emails: 1, emailsSkipped: 0 });
+    expect(mail.sent.map((m) => m.to)).toEqual(['maria@example.com']);
+    expect(pushedTo()).toEqual(['dan', 'maria']);
+  });
+
   it('runs again in the same hour without sending anything twice', async () => {
     await event('e1', at('2027-01-13', '18:00'));
     await run(sixMonday);

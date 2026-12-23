@@ -56,6 +56,8 @@ const ADMIN_OPS_SINCE = [
   'setGroupHidden', 'alertTeamsDeleted', 'ownerEmails', 'listTags', 'editTags',
   // Kill switches (#206).
   'setKillSwitch',
+  // Blocked emails (#215).
+  'listBlockedEmails', 'blockEmail', 'unblockEmail',
 ];
 const ADMIN_OPS_THEN = () => Object.keys(ADMIN_OPS).filter((op) => !ADMIN_OPS_SINCE.includes(op));
 

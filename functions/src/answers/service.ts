@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { FieldPath, FieldValue, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { readEmailBlocks } from '../email/blocklist.js';
 import { bulkLimitOf, dailyEmailBudget, emailBudgetDocId } from '../email/budget.js';
 import { sendEmail } from '../email/service.js';
 import { rsvpReminderEmail } from '../email/templates.js';
@@ -187,8 +188,11 @@ export async function emailRsvpReminder(
   const users = people.size
     ? await db().getAll(...[...people.keys()].map((uid) => db().collection(Collections.users).doc(uid)))
     : [];
+  // A blocked address (#215) can't be emailed any more than a missing one.
+  const isBlocked = await readEmailBlocks();
   const reachable = users
     .filter((u) => u.exists && u.get('status') !== 'disabled' && typeof u.get('email') === 'string' && u.get('email'))
+    .filter((u) => !isBlocked(String(u.get('email'))))
     .slice(0, Limits.rsvpEmailPeopleMax);
   const asked = new Set(reachable.flatMap((u) => people.get(u.id)!.map((p) => p.id)));
   if (!reachable.length) return { people: 0, players: 0, unreachable: open, failed: 0, skipped: 0 };

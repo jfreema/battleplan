@@ -173,6 +173,8 @@ abstract final class Limits {
   static const int emailFailureAlertsPerHour = 5;
   static const int emailFailureMessageMax = 300;
   static const int emailFailurePageSize = 30;
+  static const int blockedEmailsMax = 500;
+  static const int blockedEmailLengthMax = 200;
   static const int auditLogTtlDays = 365;
   static const int rateLimitTtlDays = 2;
   static const int inviteCodeLength = 8;

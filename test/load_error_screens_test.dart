@@ -399,6 +399,7 @@ void main() {
       ('/admin/users', 'Users'),
       ('/admin/reports', 'Reports'),
       ('/admin/email-problems', 'Email problems'),
+      ('/admin/email-problems/blocked', 'Blocked emails'),
       ('/admin/audit', 'Audit log'),
       ('/admin/settings/versions', 'the minimum app versions'),
     ]) {

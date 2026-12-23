@@ -131,24 +131,31 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       builder: (_) => const _CreateUserDialog(),
     );
     if (input == null || !mounted) return;
-    UserId? created;
-    final ok = await runAdminAction(
-      context,
-      () async => created = await ref
+    var uid = '';
+    var blocked = false;
+    final ok = await runAdminAction(context, () async {
+      final r = await ref
           .read(adminRepositoryProvider)
           .createUser(
             email: input.email,
             displayName: input.name,
             groupId: input.team?.id,
             role: input.team == null ? null : input.role,
-          ),
-      done: l10n.adminUserCreated(input.email),
-    );
+          );
+      uid = r.uid.value;
+      blocked = r.emailBlocked;
+    });
     if (!ok || !mounted) return;
+    // No email goes to a blocked address (#215), so it doesn't say one did.
+    showAppSnackBar(
+      context,
+      blocked
+          ? l10n.adminUserCreatedBlocked(input.email)
+          : l10n.adminUserCreated(input.email),
+    );
     ref
       ..invalidate(adminUsersProvider)
       ..invalidate(adminTotalsProvider);
-    final uid = created?.value ?? '';
     if (uid.isNotEmpty) unawaited(context.push('/admin/users/$uid'));
   }
 

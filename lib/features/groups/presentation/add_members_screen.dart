@@ -85,13 +85,25 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
             l10n.resultsEmailFailed,
             [
               for (final p in r.invitedPeople)
-                if (r.emailFailed.contains(p.email)) person(p),
+                if (r.emailFailed.contains(p.email) &&
+                    !r.emailBlocked.contains(p.email))
+                  person(p),
             ],
             problem: true,
             // Today's email limit (#47) says so, with when to resend.
             note: r.emailLimited.isEmpty
                 ? l10n.resultsEmailFailedNote
                 : l10n.resultsEmailLimitedNote(r.emailLimited.length),
+          ),
+          // Addresses BattlePlan never emails (#215): resending won't help.
+          ResultSection(
+            l10n.resultsEmailBlocked,
+            [
+              for (final p in r.invitedPeople)
+                if (r.emailBlocked.contains(p.email)) person(p),
+            ],
+            problem: true,
+            note: l10n.resultsEmailBlockedNote,
           ),
           ResultSection(l10n.resultsAlreadyMembers, [
             if (r.alreadyMembers > 0)

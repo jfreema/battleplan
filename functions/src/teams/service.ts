@@ -9,6 +9,7 @@ import { tryDeleteCalendarLinksOf } from '../calendar/service.js';
 import { joinedLine, nameJoinLines, postSystemMessage } from '../chat/service.js';
 import { deleteDuesAdmin } from '../dues/admins.js';
 import { renameDueCharges } from '../dues/service.js';
+import { isEmailBlocked } from '../email/blocklist.js';
 import { emailRoom } from '../email/budget.js';
 import { deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
 import { sendEmail } from '../email/service.js';
@@ -971,6 +972,8 @@ export interface AddMembersResult {
   emailFailed: string[];
   /** Of [emailFailed], those refused because today's email budget ran out (#47): resend tomorrow. */
   emailLimited: string[];
+  /** Of [emailFailed], the blocked addresses (#215), which BattlePlan never emails: resending won't help. */
+  emailBlocked: string[];
 }
 
 /**
@@ -1026,6 +1029,7 @@ export async function addMembersByEmail(
     problems: [],
     emailFailed: [],
     emailLimited: [],
+    emailBlocked: [],
   };
   const group = await db().collection(Collections.groups).doc(groupId).get();
   const teamName = group.get('name') as string;
@@ -1077,7 +1081,8 @@ export async function addMembersByEmail(
         }).catch(() => false);
         if (!sent) {
           result.emailFailed.push(person.email);
-          if ((await emailRoom('essential').catch(() => 1)) < 1) result.emailLimited.push(person.email);
+          if (await isEmailBlocked(person.email)) result.emailBlocked.push(person.email);
+          else if ((await emailRoom('essential').catch(() => 1)) < 1) result.emailLimited.push(person.email);
         }
       } else {
         // An added account joins when it first signs in (clearPendingMemberships).

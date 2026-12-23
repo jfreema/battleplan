@@ -128,5 +128,6 @@ abstract interface class PlayerRepository {
 
 /// How adding a guardian by email went (PLAYER-5): added to an account
 /// they had, invited with a setup email for a new one, or invited but the
-/// setup email didn't send (most often past the day's email limit).
-enum GuardianInvite { added, invited, emailFailed }
+/// setup email didn't send: most often past the day's email limit, or never
+/// going to, since it's an address BattlePlan never emails (#215).
+enum GuardianInvite { added, invited, emailFailed, emailBlocked }

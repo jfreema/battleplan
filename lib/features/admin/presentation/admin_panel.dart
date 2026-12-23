@@ -6,6 +6,7 @@ library;
 export 'admin_reports_screen.dart' show AdminReportsScreen;
 export 'audit_screen.dart' show AdminAuditScreen;
 export 'backups_screen.dart' show AdminBackupsScreen, AdminTeamBackupsScreen;
+export 'blocked_emails_screen.dart' show AdminBlockedEmailsScreen;
 export 'dashboard_screen.dart' show AdminDashboardScreen;
 export 'due_tags_screen.dart' show AdminDueTagsScreen;
 export 'email_problems_screen.dart' show AdminEmailProblemsScreen;

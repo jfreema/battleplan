@@ -139,6 +139,25 @@ void main() {
           await pumpEmailProblemDetails(tester, scheme: scheme);
           expect(find.text('Copy details'), findsOneWidget, reason: 'open');
         },
+    // The addresses never emailed (#215), from the row over the problems.
+    'blocked emails':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpBlockedEmails(tester, scheme: scheme);
+          // Large text leaves the list past the foot, under the box.
+          await tester.scrollUntilVisible(
+            find.text('*rival.com'),
+            200,
+            // The page's own: the box scrolls sideways inside it.
+            scrollable: find
+                .ancestor(
+                  of: find.byType(TextField),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Unblock'), findsWidgets, reason: 'the list');
+        },
     'notifications, email failed':
         (WidgetTester tester, {required TeamScheme scheme}) async {
           await pumpNotificationsEmailFailed(tester, scheme: scheme);

@@ -391,6 +391,20 @@ void main() {
         ),
         GuardianInvite.emailFailed,
       );
+      // One BattlePlan never emails (#215).
+      functions.handlers['inviteGuardian'] = (_) => {
+        'invited': true,
+        'emailFailed': true,
+        'emailBlocked': true,
+      };
+      expect(
+        await repo.inviteGuardian(
+          _g,
+          const PlayerId('emma'),
+          email: 'l@rival.com',
+        ),
+        GuardianInvite.emailBlocked,
+      );
       // Someone already on the team: by uid, with no email (PLAYER-5).
       await repo.addTeamMemberAsGuardian(
         _g,

@@ -258,6 +258,12 @@ String adminFailureText(AppLocalizations l10n, Object failure) =>
         'min-versions-changed' => l10n.adminMinVersionsChanged,
         // Tags (#203).
         'too-many-tags' => l10n.adminTooManyTags(adminTagsPerItemMax),
+        // Blocked emails (ADMIN-21, #215): an email to one, or an entry the
+        // list can't take.
+        'email-blocked' => l10n.adminEmailBlocked,
+        'not-an-address' => l10n.adminBlockedNotAnAddress,
+        'already-blocked' => l10n.adminBlockedAlready,
+        'list-full' => l10n.adminBlockedFull(Limits.blockedEmailsMax),
         _ => l10n.errorAdminAction,
       },
       _ => l10n.errorAdminAction,
