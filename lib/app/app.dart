@@ -1,4 +1,5 @@
 import 'package:battleplan/app/app_services.dart';
+import 'package:battleplan/app/opening_team.dart';
 import 'package:battleplan/app/push_handler.dart';
 import 'package:battleplan/app/router.dart';
 import 'package:battleplan/core/design/app_theme.dart';
@@ -38,6 +39,8 @@ class BattleplanApp extends ConsumerWidget {
       // Which app and version this is, on the profile for the Super Admin
       // Panel (#169).
       ..watch(appOpenRecorderProvider)
+      // The chat the app opens on, read while my memberships load.
+      ..watch(warmOpeningTeamProvider)
       // This device's copy of my team schemes, for a cold start (SET-2).
       ..watch(teamSchemeCacheProvider);
     final banner = ref.watch(appEnvProvider).bannerLabel;
