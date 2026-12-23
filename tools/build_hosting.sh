@@ -192,6 +192,23 @@ if not renamed:
 with open(manifest_path, "w") as f:
     json.dump(manifest, f, separators=(",", ":"))
 print(f"Gave {len(renamed)} fonts hashed names in {manifest_path}.")
+
+# The engine asks for the manifest, then for every font in it, only once it
+# runs, and the first frame waits for them all. A preload link for each in
+# index.html starts them with the page instead (ARCH §5.6). crossorigin
+# because the engine reads them with fetch(), which only picks up a preload
+# made that way.
+index_path = os.path.join(os.path.dirname(assets), "index.html")
+with open(index_path) as f:
+    html = f.read()
+if "</head>" not in html:
+    sys.exit(f"{index_path} has no </head> to put the fonts' preloads before.")
+links = "".join(
+    f'  <link rel="preload" as="fetch" crossorigin href="assets/{name}">\n'
+    for name in ["FontManifest.json", *renamed.values()]
+)
+with open(index_path, "w") as f:
+    f.write(html.replace("</head>", links + "</head>", 1))
 PY
 grep -q '<base href="/app/">' "$app/index.html" || {
   echo "$app/index.html doesn't have base href /app/." >&2
