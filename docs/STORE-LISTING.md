@@ -47,6 +47,12 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.19** (ROADMAP task 630; made 2026-12-22, after 1.5.18 (750, `4d66ccf4`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.18: nothing yet. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
+
+```
+(no lines yet)
+```
+
 **What's New in 1.5.18** (ROADMAP task 628; made 2026-12-22, after 1.5.17 (748, `0c089874`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.17: the baseball field and the floating buttons in Plays (629, #210). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
 
 ```

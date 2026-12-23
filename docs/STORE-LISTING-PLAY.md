@@ -167,7 +167,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.18** (ROADMAP task 628; 124 characters so far: the baseball field and the floating buttons (629, #210). It follows `748 (1.5.17)` (`0c089874`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.19** (ROADMAP task 630; 0 characters so far. It follows `750 (1.5.18)` (`4d66ccf4`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+
+```
+(no lines yet)
+```
+
+**1.5.18** (ROADMAP task 628; 124 characters, sent as `750 (1.5.18)` on 2026-12-22: the baseball field and the floating buttons (629, #210). It follows `748 (1.5.17)` (`0c089874`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • On phones, Plays has a closer baseball field with a real outfield fence, and buttons that float over every field and court
