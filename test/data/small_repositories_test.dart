@@ -1062,12 +1062,13 @@ void main() {
       "keeps each team's queued messages across restarts (CHAT-4)",
       () async {
         final store = await open();
-        expect(store.load(_g), isEmpty);
-        await store.save(_g, [
-          const SavedText(id: 'm1', text: 'On my way'),
+        expect(store.load(_g, _me), isEmpty);
+        await store.save(_g, _me, [
+          const SavedText(id: 'm1', text: 'On my way', authorId: 'u1'),
           const SavedText(
             id: 'm2',
             text: 'Yes',
+            authorId: 'u1',
             replyToId: 'm0',
             mentions: ['sam'],
             mentionNames: {'sam': 'Sam Rivera'},
@@ -1075,16 +1076,17 @@ void main() {
             announcement: true,
           ),
         ]);
-        await store.save(const GroupId('g2'), [
-          const SavedText(id: 'm3', text: 'Hi'),
+        await store.save(const GroupId('g2'), _me, [
+          const SavedText(id: 'm3', text: 'Hi', authorId: 'u1'),
         ]);
         final again = await open();
         // Mentions and announcements stay with the text (CHAT-14, CHAT-15).
-        expect(again.load(_g), [
-          const SavedText(id: 'm1', text: 'On my way'),
+        expect(again.load(_g, _me), [
+          const SavedText(id: 'm1', text: 'On my way', authorId: 'u1'),
           const SavedText(
             id: 'm2',
             text: 'Yes',
+            authorId: 'u1',
             replyToId: 'm0',
             mentions: ['sam'],
             mentionNames: {'sam': 'Sam Rivera'},
@@ -1092,20 +1094,57 @@ void main() {
             announcement: true,
           ),
         ]);
-        await again.save(_g, const []);
-        expect(again.load(_g), isEmpty);
-        expect(again.load(const GroupId('g2')), hasLength(1));
-        await again.save(const GroupId('g2'), const []);
-        expect((await open()).load(const GroupId('g2')), isEmpty);
+        await again.save(_g, _me, const []);
+        expect(again.load(_g, _me), isEmpty);
+        expect(again.load(const GroupId('g2'), _me), hasLength(1));
+        await again.save(const GroupId('g2'), _me, const []);
+        expect((await open()).load(const GroupId('g2'), _me), isEmpty);
       },
     );
+
+    test("keeps each person's apart on a shared device (#214)", () async {
+      const sam = UserId('sam');
+      const mine = SavedText(id: 'm1', text: 'Mine', authorId: 'u1');
+      const sams = SavedText(id: 's1', text: "Sam's", authorId: 'sam');
+      final store = await open();
+      await store.save(_g, _me, [mine]);
+      expect(store.load(_g, sam), isEmpty);
+      await store.save(_g, sam, [sams]);
+      final again = await open();
+      expect(again.load(_g, _me), [mine]);
+      expect(again.load(_g, sam), [sams]);
+      // Nobody signed in has nothing waiting.
+      expect(again.load(_g, null), isEmpty);
+      // Clearing one leaves the other.
+      await again.save(_g, sam, const []);
+      expect((await open()).load(_g, _me), [mine]);
+      expect((await open()).load(_g, sam), isEmpty);
+    });
+
+    test('a message an older app saved has no writer, and stays that way '
+        'until someone takes it (#214)', () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            PrefsChatQueueStore.key:
+                '{"g1":[{"id":"m1","text":"Old","replyToId":null}]}',
+          });
+      const old = SavedText(id: 'm1', text: 'Old');
+      const mine = SavedText(id: 'm2', text: 'New', authorId: 'u1');
+      final store = await open();
+      expect(store.load(_g, _me), [old]);
+      expect(store.load(_g, const UserId('sam')), [old]);
+      await store.save(_g, _me, [old, mine]);
+      final again = await open();
+      expect(again.load(_g, _me), [old, mine]);
+      expect(again.load(_g, const UserId('sam')), [old]);
+    });
 
     test('ignores a corrupt queue and malformed items', () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({
             PrefsChatQueueStore.key: 'not json',
           });
-      expect((await open()).load(_g), isEmpty);
+      expect((await open()).load(_g, _me), isEmpty);
 
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({
@@ -1113,8 +1152,8 @@ void main() {
                 '{"g1":[{"id":"m1","text":"ok"},{"id":2},"x"],"g2":"nope"}',
           });
       final store = await open();
-      expect(store.load(_g), [const SavedText(id: 'm1', text: 'ok')]);
-      expect(store.load(const GroupId('g2')), isEmpty);
+      expect(store.load(_g, _me), [const SavedText(id: 'm1', text: 'ok')]);
+      expect(store.load(const GroupId('g2'), _me), isEmpty);
     });
   });
 }

@@ -97,6 +97,12 @@ class FakeAuthRepository implements AuthRepository {
     _controller.add(null);
   }
 
+  /// Someone signs in on this device, whoever was here before.
+  void signInAs(AuthUser user) {
+    _user = user;
+    _controller.add(user);
+  }
+
   @override
   Stream<AuthUser?> watchUser() async* {
     yield _user;
@@ -2470,6 +2476,10 @@ class FakeMessageRepository implements MessageRepository {
   /// When set, sends fail with this, as a server refusal would.
   AppFailure? failSends;
 
+  /// While set, texts wait for it before they reach the chat, as a write
+  /// made with no connection does.
+  Completer<void>? holdSends;
+
   /// What each sent text named with @, and whether it was an
   /// announcement (CHAT-14, CHAT-15), in the order sent.
   final List<({List<String> mentions, bool everyone, bool announcement})>
@@ -2488,6 +2498,7 @@ class FakeMessageRepository implements MessageRepository {
     bool announcement = false,
   }) async {
     if (failSends case final error?) throw error;
+    if (holdSends case final hold?) await hold.future;
     sent.add(text);
     sentDetails.add((
       mentions: mentions,

@@ -568,7 +568,7 @@ final class ChatMessagesProvider
   }
 }
 
-String _$chatMessagesHash() => r'9fe6f52431a7241f4bf58610b95f54ea76de0047';
+String _$chatMessagesHash() => r'ab4ea0b38624abf39091c846b901e6b09ff3f01b';
 
 /// One team's chat: the live newest page plus any older pages loaded by
 /// scrolling up, merged by message ID (ARCH §5.3). Messages that slide out

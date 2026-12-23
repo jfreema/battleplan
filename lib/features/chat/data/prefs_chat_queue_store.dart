@@ -5,7 +5,8 @@ import 'package:battleplan/features/chat/domain/chat_queue_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The send queue in SharedPreferences (localStorage on web), one JSON map
-/// of team ID to its queued messages (CHAT-4).
+/// of team ID to its queued messages (CHAT-4), everyone's who uses this
+/// device, each with its writer (#214).
 class PrefsChatQueueStore implements ChatQueueStore {
   new(this._prefs);
 
@@ -24,8 +25,8 @@ class PrefsChatQueueStore implements ChatQueueStore {
     }
   }
 
-  @override
-  List<SavedText> load(GroupId groupId) {
+  /// Everyone's messages waiting for a team, oldest first.
+  List<SavedText> _saved(GroupId groupId) {
     final list = _all()[groupId.value];
     if (list is! List) return const [];
     return [
@@ -34,6 +35,11 @@ class PrefsChatQueueStore implements ChatQueueStore {
           SavedText(
             id: e['id'] as String,
             text: e['text'] as String,
+            // Missing from what an app before 1.5.19 saved.
+            authorId: switch (e['authorId']) {
+              final String uid => uid,
+              _ => null,
+            },
             replyToId: e['replyToId'] as String?,
             mentions: [
               for (final uid in (e['mentions'] as List?) ?? const [])
@@ -51,16 +57,28 @@ class PrefsChatQueueStore implements ChatQueueStore {
   }
 
   @override
-  Future<void> save(GroupId groupId, List<SavedText> items) {
+  List<SavedText> load(GroupId groupId, UserId? uid) => [
+    for (final i in _saved(groupId))
+      if (i.isFor(uid)) i,
+  ];
+
+  @override
+  Future<void> save(GroupId groupId, UserId? uid, List<SavedText> items) {
     final all = _all();
-    if (items.isEmpty) {
+    final queue = [
+      for (final i in _saved(groupId))
+        if (!i.isFor(uid)) i,
+      ...items,
+    ];
+    if (queue.isEmpty) {
       all.remove(groupId.value);
     } else {
       all[groupId.value] = [
-        for (final i in items)
+        for (final i in queue)
           {
             'id': i.id,
             'text': i.text,
+            if (i.authorId != null) 'authorId': i.authorId,
             'replyToId': i.replyToId,
             if (i.mentions.isNotEmpty) 'mentions': i.mentions,
             if (i.mentionNames.isNotEmpty) 'mentionNames': i.mentionNames,

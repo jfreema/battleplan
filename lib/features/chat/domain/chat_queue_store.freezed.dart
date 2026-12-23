@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SavedText {
 
- String get id; String get text; String? get replyToId; List<String> get mentions; Map<String, String> get mentionNames; bool get mentionsEveryone; bool get announcement;
+ String get id; String get text;/// Who wrote it, so it's only ever sent as theirs (#214). Null when
+/// that isn't known: apps before 1.5.19 didn't save it.
+ String? get authorId; String? get replyToId; List<String> get mentions; Map<String, String> get mentionNames; bool get mentionsEveryone; bool get announcement;
 /// Create a copy of SavedText
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +29,20 @@ $SavedTextCopyWith<SavedText> get copyWith => _$SavedTextCopyWithImpl<SavedText>
 @override
 bool operator ==(Object other) {
   final _this = this as SavedText;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SavedText&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.replyToId, _this.replyToId) || other.replyToId == _this.replyToId)&&const DeepCollectionEquality().equals(other.mentions, _this.mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _this.mentionNames)&&(identical(other.mentionsEveryone, _this.mentionsEveryone) || other.mentionsEveryone == _this.mentionsEveryone)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SavedText&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.authorId, _this.authorId) || other.authorId == _this.authorId)&&(identical(other.replyToId, _this.replyToId) || other.replyToId == _this.replyToId)&&const DeepCollectionEquality().equals(other.mentions, _this.mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _this.mentionNames)&&(identical(other.mentionsEveryone, _this.mentionsEveryone) || other.mentionsEveryone == _this.mentionsEveryone)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SavedText;
-  return Object.hash(runtimeType,_this.id,_this.text,_this.replyToId,const DeepCollectionEquality().hash(_this.mentions),const DeepCollectionEquality().hash(_this.mentionNames),_this.mentionsEveryone,_this.announcement);
+  return Object.hash(runtimeType,_this.id,_this.text,_this.authorId,_this.replyToId,const DeepCollectionEquality().hash(_this.mentions),const DeepCollectionEquality().hash(_this.mentionNames),_this.mentionsEveryone,_this.announcement);
 }
 
 @override
 String toString() {
   final _this = this as SavedText;
-  return 'SavedText(id: ${_this.id}, text: ${_this.text}, replyToId: ${_this.replyToId}, mentions: ${_this.mentions}, mentionNames: ${_this.mentionNames}, mentionsEveryone: ${_this.mentionsEveryone}, announcement: ${_this.announcement})';
+  return 'SavedText(id: ${_this.id}, text: ${_this.text}, authorId: ${_this.authorId}, replyToId: ${_this.replyToId}, mentions: ${_this.mentions}, mentionNames: ${_this.mentionNames}, mentionsEveryone: ${_this.mentionsEveryone}, announcement: ${_this.announcement})';
 }
 
 
@@ -51,7 +53,7 @@ abstract mixin class $SavedTextCopyWith<$Res>  {
   factory $SavedTextCopyWith(SavedText value, $Res Function(SavedText) _then) = _$SavedTextCopyWithImpl;
 @useResult
 $Res call({
- String id, String text, String? replyToId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement
+ String id, String text, String? authorId, String? replyToId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement
 });
 
 
@@ -68,11 +70,12 @@ class _$SavedTextCopyWithImpl<$Res>
 
 /// Create a copy of SavedText
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? text = null,Object? replyToId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? text = null,Object? authorId = freezed,Object? replyToId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,}) {
   return _then(SavedText(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
-as String,replyToId: freezed == replyToId ? _self.replyToId : replyToId // ignore: cast_nullable_to_non_nullable
+as String,authorId: freezed == authorId ? _self.authorId : authorId // ignore: cast_nullable_to_non_nullable
+as String?,replyToId: freezed == replyToId ? _self.replyToId : replyToId // ignore: cast_nullable_to_non_nullable
 as String?,mentions: null == mentions ? _self.mentions : mentions // ignore: cast_nullable_to_non_nullable
 as List<String>,mentionNames: null == mentionNames ? _self.mentionNames : mentionNames // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,mentionsEveryone: null == mentionsEveryone ? _self.mentionsEveryone : mentionsEveryone // ignore: cast_nullable_to_non_nullable
@@ -162,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String text,  String? replyToId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String text,  String? authorId,  String? replyToId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SavedText() when $default != null:
-return $default(_that.id,_that.text,_that.replyToId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement);case _:
+return $default(_that.id,_that.text,_that.authorId,_that.replyToId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement);case _:
   return orElse();
 
 }
@@ -183,10 +186,10 @@ return $default(_that.id,_that.text,_that.replyToId,_that.mentions,_that.mention
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String text,  String? replyToId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String text,  String? authorId,  String? replyToId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement)  $default,) {final _that = this;
 switch (_that) {
 case _SavedText():
-return $default(_that.id,_that.text,_that.replyToId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement);case _:
+return $default(_that.id,_that.text,_that.authorId,_that.replyToId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +206,10 @@ return $default(_that.id,_that.text,_that.replyToId,_that.mentions,_that.mention
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String text,  String? replyToId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String text,  String? authorId,  String? replyToId,  List<String> mentions,  Map<String, String> mentionNames,  bool mentionsEveryone,  bool announcement)?  $default,) {final _that = this;
 switch (_that) {
 case _SavedText() when $default != null:
-return $default(_that.id,_that.text,_that.replyToId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement);case _:
+return $default(_that.id,_that.text,_that.authorId,_that.replyToId,_that.mentions,_that.mentionNames,_that.mentionsEveryone,_that.announcement);case _:
   return null;
 
 }
@@ -217,12 +220,15 @@ return $default(_that.id,_that.text,_that.replyToId,_that.mentions,_that.mention
 /// @nodoc
 
 
-class _SavedText implements SavedText {
-  const _SavedText({required this.id, required this.text, this.replyToId,  List<String> mentions = const <String>[],  Map<String, String> mentionNames = const <String, String>{}, this.mentionsEveryone = false, this.announcement = false}): _mentions = mentions,_mentionNames = mentionNames;
+class _SavedText extends SavedText {
+  const _SavedText({required this.id, required this.text, this.authorId, this.replyToId,  List<String> mentions = const <String>[],  Map<String, String> mentionNames = const <String, String>{}, this.mentionsEveryone = false, this.announcement = false}): _mentions = mentions,_mentionNames = mentionNames,super._();
   
 
 @override final  String id;
 @override final  String text;
+/// Who wrote it, so it's only ever sent as theirs (#214). Null when
+/// that isn't known: apps before 1.5.19 didn't save it.
+@override final  String? authorId;
 @override final  String? replyToId;
  final  List<String> _mentions;
 @override@JsonKey() List<String> get mentions {
@@ -251,18 +257,18 @@ _$SavedTextCopyWith<_SavedText> get copyWith => __$SavedTextCopyWithImpl<_SavedT
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SavedText&&(identical(other.id, id) || other.id == id)&&(identical(other.text, text) || other.text == text)&&(identical(other.replyToId, replyToId) || other.replyToId == replyToId)&&const DeepCollectionEquality().equals(other.mentions, _mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _mentionNames)&&(identical(other.mentionsEveryone, mentionsEveryone) || other.mentionsEveryone == mentionsEveryone)&&(identical(other.announcement, announcement) || other.announcement == announcement));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SavedText&&(identical(other.id, id) || other.id == id)&&(identical(other.text, text) || other.text == text)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.replyToId, replyToId) || other.replyToId == replyToId)&&const DeepCollectionEquality().equals(other.mentions, _mentions)&&const DeepCollectionEquality().equals(other.mentionNames, _mentionNames)&&(identical(other.mentionsEveryone, mentionsEveryone) || other.mentionsEveryone == mentionsEveryone)&&(identical(other.announcement, announcement) || other.announcement == announcement));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,text,replyToId,const DeepCollectionEquality().hash(_mentions),const DeepCollectionEquality().hash(_mentionNames),mentionsEveryone,announcement);
+    return Object.hash(runtimeType,id,text,authorId,replyToId,const DeepCollectionEquality().hash(_mentions),const DeepCollectionEquality().hash(_mentionNames),mentionsEveryone,announcement);
 }
 
 @override
 String toString() {
-    return 'SavedText(id: $id, text: $text, replyToId: $replyToId, mentions: $mentions, mentionNames: $mentionNames, mentionsEveryone: $mentionsEveryone, announcement: $announcement)';
+    return 'SavedText(id: $id, text: $text, authorId: $authorId, replyToId: $replyToId, mentions: $mentions, mentionNames: $mentionNames, mentionsEveryone: $mentionsEveryone, announcement: $announcement)';
 }
 
 
@@ -273,7 +279,7 @@ abstract mixin class _$SavedTextCopyWith<$Res> implements $SavedTextCopyWith<$Re
   factory _$SavedTextCopyWith(_SavedText value, $Res Function(_SavedText) _then) = __$SavedTextCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String text, String? replyToId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement
+ String id, String text, String? authorId, String? replyToId, List<String> mentions, Map<String, String> mentionNames, bool mentionsEveryone, bool announcement
 });
 
 
@@ -290,11 +296,12 @@ class __$SavedTextCopyWithImpl<$Res>
 
 /// Create a copy of SavedText
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? text = null,Object? replyToId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? text = null,Object? authorId = freezed,Object? replyToId = freezed,Object? mentions = null,Object? mentionNames = null,Object? mentionsEveryone = null,Object? announcement = null,}) {
   return _then(_SavedText(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
-as String,replyToId: freezed == replyToId ? _self.replyToId : replyToId // ignore: cast_nullable_to_non_nullable
+as String,authorId: freezed == authorId ? _self.authorId : authorId // ignore: cast_nullable_to_non_nullable
+as String?,replyToId: freezed == replyToId ? _self.replyToId : replyToId // ignore: cast_nullable_to_non_nullable
 as String?,mentions: null == mentions ? _self._mentions : mentions // ignore: cast_nullable_to_non_nullable
 as List<String>,mentionNames: null == mentionNames ? _self._mentionNames : mentionNames // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,mentionsEveryone: null == mentionsEveryone ? _self.mentionsEveryone : mentionsEveryone // ignore: cast_nullable_to_non_nullable

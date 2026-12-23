@@ -786,6 +786,7 @@ Players that others answer for never get accounts, and every account belongs to 
 - **CHAT-4 · MVP · Delivery states.**
   - Each message shows sending, sent, or failed (tap to retry or delete).
   - Offline, text messages queue and send by themselves when the connection returns. Photos wait for a connection.
+  - **A message waits for the person who wrote it** (#214, owner's go 2026-12-22). One still unsent when they sign out stays on that device, and goes out by itself, as theirs, when they sign in there again and open the chat. Anyone else who signs in on the same phone or browser neither sees it nor sends it. A message an app from before 1.5.19 left waiting has no writer saved, so it isn't sent by itself: it shows as "Not sent", with Retry and Delete, to whoever opens that chat.
   - The send queue spaces messages at least 1 second apart, which keeps everyone under the posting limit (SAFE-5) without noticing.
 - **CHAT-5 · MVP · Links.** URLs are tappable and open in the browser. On phones, phone numbers and email addresses are tappable too.
 - **CHAT-6 · MVP · Reactions: 👍 Like · ❤️ Love · 👎 Dislike · 😂 LOL, plus 🔥 👏 🎉 💯 🙏 😮 😢 😡 ⚾ 🏀 ⚽ 🏆.**

@@ -27,6 +27,10 @@ import 'helpers/fakes.dart';
 import 'helpers/pump_app.dart';
 import 'helpers/scenes.dart';
 
+const _a = GroupId('a');
+const _coach = UserId('coach');
+const _sam = UserId('sam');
+
 void main() {
   final start = DateTime.now().subtract(const Duration(days: 1));
 
@@ -60,6 +64,7 @@ void main() {
   Future<void> openChat(
     WidgetTester tester,
     FakeMessageRepository repo, {
+    FakeAuthRepository? auth,
     DateTime? readAt,
     FakeMemberRepository? members,
     FakeSafetyRepository? safety,
@@ -70,7 +75,7 @@ void main() {
   }) => pumpApp(
     tester,
     size: size,
-    auth: FakeAuthRepository(user: coach),
+    auth: auth ?? FakeAuthRepository(user: coach),
     groups: {'a': group ?? testGroup('a', 'Thunder')},
     memberRepo:
         members ??
@@ -398,10 +403,10 @@ void main() {
     testWidgets('texts queued offline survive the app closing, and go out '
         'when it opens the chat again', (tester) async {
       final store = MemoryChatQueueStore();
-      await store.save(const GroupId('a'), [
-        const SavedText(id: 'q1', text: 'Running late'),
+      await store.save(_a, _coach, [
+        const SavedText(id: 'q1', text: 'Running late', authorId: 'coach'),
         // Already in the chat (the offline cache kept it): not sent twice.
-        const SavedText(id: 'm1', text: 'Message 1'),
+        const SavedText(id: 'm1', text: 'Message 1', authorId: 'coach'),
       ]);
       final repo = FakeMessageRepository([msg(1)]);
       await openChat(
@@ -415,8 +420,138 @@ void main() {
       repo.refresh();
       await tester.pumpAndSettle();
       expect(repo.sent, ['Running late']);
-      expect(store.load(const GroupId('a')), isEmpty);
+      expect(store.load(_a, _coach), isEmpty);
       expect(find.text('Running late'), findsOneWidget);
+    });
+
+    testWidgets('a text left unsent at sign-out waits for its writer, and '
+        "never goes out as the next person's (#214)", (tester) async {
+      final store = MemoryChatQueueStore();
+      final repo = FakeMessageRepository([msg(1)]);
+      final auth = FakeAuthRepository(user: coach);
+      await openChat(
+        tester,
+        repo,
+        auth: auth,
+        readAt: msg(1).createdAt,
+        overrides: [chatQueueStoreProvider.overrideWithValue(store)],
+      );
+      Future<void> send(String text) async {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pump();
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+      }
+
+      // Coach writes two with no connection, then signs out.
+      repo.holdSends = Completer<void>();
+      await send('Running late');
+      await send('Start without me');
+      expect(find.text('Sending…'), findsNWidgets(2));
+      auth.endSessionElsewhere();
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomScrollView), findsNothing);
+
+      // Sam signs in on the same phone, online, and opens the same chat.
+      repo.holdSends = null;
+      auth.signInAs(sam);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Message 1'), findsOneWidget);
+      expect(find.text('Running late'), findsNothing);
+      expect(find.text('Start without me'), findsNothing);
+      expect(repo.sent, isEmpty);
+
+      // Sam's own go out as Sam's, and leave Coach's waiting.
+      await send('On my way');
+      expect(repo.sent, ['On my way']);
+      expect(repo.messages.first.authorId, 'sam');
+      expect(store.load(_a, _sam), isEmpty);
+      expect(
+        [for (final t in store.load(_a, _coach)) t.text],
+        ['Running late', 'Start without me'],
+      );
+
+      // Coach is back: they go out by themselves, as Coach's, in order.
+      auth.endSessionElsewhere();
+      await tester.pumpAndSettle();
+      auth.signInAs(coach);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(repo.sent, ['On my way', 'Running late', 'Start without me']);
+      expect(
+        [for (final m in repo.messages.take(2)) m.authorId],
+        ['coach', 'coach'],
+      );
+      expect(store.load(_a, _coach), isEmpty);
+    });
+
+    testWidgets('a text an older app saved without its writer waits for '
+        'Retry or Delete (#214)', (tester) async {
+      final store = MemoryChatQueueStore();
+      await store.save(_a, _coach, [
+        const SavedText(id: 'q1', text: 'Running late'),
+        const SavedText(id: 'q2', text: 'Never mind'),
+        // Already in the chat: nothing to ask about.
+        const SavedText(id: 'm1', text: 'Message 1'),
+      ]);
+      final repo = FakeMessageRepository([msg(1)]);
+      await openChat(
+        tester,
+        repo,
+        readAt: msg(1).createdAt,
+        overrides: [chatQueueStoreProvider.overrideWithValue(store)],
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      // Not sent by itself: it may be someone else's.
+      expect(repo.sent, isEmpty);
+      expect(find.text('Not sent'), findsNWidgets(2));
+      expect(find.text('Message 1'), findsOneWidget);
+      // Left alone, it's still nobody's.
+      expect(
+        [for (final t in store.load(_a, _sam)) (t.id, t.authorId)],
+        [('q1', null), ('q2', null)],
+      );
+      // Retry sends it, as the person who chose to.
+      await tester.tap(find.widgetWithText(TextButton, 'Retry').first);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(repo.sent, ['Running late']);
+      expect(repo.messages.first.authorId, 'coach');
+      // Delete drops the other.
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Never mind'), findsNothing);
+      expect(repo.sent, ['Running late']);
+      expect(store.load(_a, _coach), isEmpty);
+    });
+
+    testWidgets('one retried with no connection is saved as mine (#214)', (
+      tester,
+    ) async {
+      final store = MemoryChatQueueStore();
+      await store.save(_a, _coach, [
+        const SavedText(id: 'q1', text: 'Running late'),
+      ]);
+      final repo = FakeMessageRepository([msg(1)])
+        ..holdSends = Completer<void>();
+      await openChat(
+        tester,
+        repo,
+        readAt: msg(1).createdAt,
+        overrides: [chatQueueStoreProvider.overrideWithValue(store)],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('Sending…'), findsOneWidget);
+      expect(store.load(_a, _coach).single.authorId, 'coach');
+      expect(store.load(_a, _sam), isEmpty);
     });
 
     testWidgets('a message not sent yet stays saved on the device', (
@@ -433,10 +568,12 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await tester.pumpAndSettle();
-      expect(store.load(const GroupId('a')).single.text, 'See you at 6');
+      final saved = store.load(_a, _coach).single;
+      expect(saved.text, 'See you at 6');
+      expect(saved.authorId, 'coach');
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect(store.load(const GroupId('a')), isEmpty);
+      expect(store.load(_a, _coach), isEmpty);
     });
 
     testWidgets('photos wait for a connection, then send by themselves', (

@@ -92,6 +92,10 @@ abstract class OutgoingText with _$OutgoingText {
     /// The message ID it will have on the server.
     required String id,
     required String text,
+
+    /// Who wrote it: it's sent only while they're signed in (#214). Null
+    /// for one saved without its writer, by an app before 1.5.19.
+    String? authorId,
     String? replyToId,
 
     /// Who it names with @, their names, and an admin's @everyone
@@ -346,6 +350,12 @@ class ChatMessages extends _$ChatMessages {
   /// not watched, so becoming an admin shows them without starting over.
   bool _seesHidden = false;
 
+  /// Who's signed in: whose queue this is (#214).
+  UserId? get _me => switch (ref.read(authUserProvider).value?.uid) {
+    final uid? => UserId(uid),
+    null => null,
+  };
+
   @override
   ChatState build(GroupId groupId) {
     _seesHidden = ref.listen(seesHiddenMessagesProvider(groupId), (_, sees) {
@@ -353,7 +363,7 @@ class ChatMessages extends _$ChatMessages {
       _seesHidden = sees;
       if (!state.loading) _publish();
     }).read();
-    final saved = ref.read(chatQueueStoreProvider).load(groupId);
+    final saved = ref.read(chatQueueStoreProvider).load(groupId, _me);
     _restore = saved.isEmpty ? null : saved;
     final sub = ref
         .watch(messageRepositoryProvider)
@@ -409,8 +419,11 @@ class ChatMessages extends _$ChatMessages {
   /// Listens for the newest page again after it failed.
   void retry() => ref.invalidateSelf();
 
-  /// Sends texts saved from an earlier run (CHAT-4). One already in the
-  /// chat (the server has it, or the offline cache will send it) is done.
+  /// Sends texts I left waiting in an earlier run (CHAT-4). One already in
+  /// the chat (the server has it, or the offline cache will send it) is
+  /// done. One saved without its writer, by an app before 1.5.19, may be
+  /// someone else's who used this device, so it isn't sent by itself: it
+  /// shows as "Not sent", for the person here to retry or delete (#214).
   void _restoreQueue() {
     final saved = _restore;
     if (saved == null) return;
@@ -421,30 +434,33 @@ class ChatMessages extends _$ChatMessages {
           OutgoingText(
             id: s.id,
             text: s.text,
+            authorId: s.authorId,
             replyToId: s.replyToId,
             mentions: s.mentions,
             mentionNames: s.mentionNames,
             mentionsEveryone: s.mentionsEveryone,
             announcement: s.announcement,
+            failed: s.authorId == null,
           ),
     ];
     state = state.copyWith(queued: [...state.queued, ...items]);
     _saveQueue();
     for (final item in items) {
-      unawaited(_sendText(item));
+      if (!item.failed) unawaited(_sendText(item));
     }
   }
 
   /// Keeps the queued texts on the device, so closing the app offline
-  /// loses none of them (CHAT-4).
+  /// loses none of them (CHAT-4), each with its writer (#214).
   void _saveQueue() => unawaited(
     ref
         .read(chatQueueStoreProvider)
-        .save(groupId, [
+        .save(groupId, _me, [
           for (final q in state.queued)
             SavedText(
               id: q.id,
               text: q.text,
+              authorId: q.authorId,
               replyToId: q.replyToId,
               mentions: q.mentions,
               mentionNames: q.mentionNames,
@@ -750,6 +766,7 @@ class ChatMessages extends _$ChatMessages {
     final item = OutgoingText(
       id: ref.read(messageRepositoryProvider).newMessageId(),
       text: _filtered(trimmed),
+      authorId: _me?.value,
       replyToId: replyToId,
       mentions: mentions,
       mentionNames: mentionNames,
@@ -811,12 +828,23 @@ class ChatMessages extends _$ChatMessages {
     }
   }
 
-  /// Tries a refused message again.
+  /// Tries a refused message again. One saved without its writer becomes
+  /// mine, since I chose to send it (#214).
   Future<void> retryText(String id) {
     final item = state.queued.where((q) => q.id == id).firstOrNull;
     if (item == null) return Future.value();
-    _setQueued(id, failed: false);
-    return _sendText(item);
+    final again = item.copyWith(
+      authorId: item.authorId ?? _me?.value,
+      failed: false,
+    );
+    state = state.copyWith(
+      queued: [
+        for (final q in state.queued)
+          if (q.id == id) again else q,
+      ],
+    );
+    _saveQueue();
+    return _sendText(again);
   }
 
   /// Drops a refused message.
@@ -827,22 +855,23 @@ class ChatMessages extends _$ChatMessages {
     _saveQueue();
   }
 
-  void _setQueued(String id, {required bool failed}) => state = state.copyWith(
+  void _setFailed(String id) => state = state.copyWith(
     queued: [
       for (final q in state.queued)
-        if (q.id == id) q.copyWith(failed: failed) else q,
+        if (q.id == id) q.copyWith(failed: true) else q,
     ],
   );
 
   Future<void> _sendText(OutgoingText item) async {
-    final uid = ref.read(authUserProvider).value?.uid;
-    if (uid == null) return;
+    final me = _me;
+    // Only ever as the person who wrote it (#214).
+    if (me == null || item.authorId != me.value) return;
     final repo = ref.read(messageRepositoryProvider);
     try {
       await _enqueue(
         () => repo.sendText(
           groupId,
-          UserId(uid),
+          me,
           item.text,
           id: item.id,
           replyToId: item.replyToId,
@@ -855,7 +884,7 @@ class ChatMessages extends _$ChatMessages {
       discardText(item.id);
     } on Object {
       // Shown in the chat as "Not sent" with Retry and Delete.
-      _setQueued(item.id, failed: true);
+      _setFailed(item.id);
     }
   }
 
