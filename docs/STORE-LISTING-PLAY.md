@@ -167,7 +167,13 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.19** (ROADMAP task 630; 194 characters so far: an unsent message waits for its writer (631, #214), and the last team's chat loads sooner (632, #211). It follows `750 (1.5.18)` (`4d66ccf4`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.20** (ROADMAP task 635; 0 characters so far. It follows `755 (1.5.19)` (`0ad082a9`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+
+```
+(no lines yet)
+```
+
+**1.5.19** (ROADMAP task 630; 194 characters, built as `755 (1.5.19)`: an unsent message waits for its writer (631, #214), and the last team's chat loads sooner (632, #211). It follows `750 (1.5.18)` (`4d66ccf4`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • A message you write with no connection now waits for you if you sign out first, and is never sent under someone else's name

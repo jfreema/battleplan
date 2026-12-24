@@ -47,6 +47,12 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
+**What's New in 1.5.20** (ROADMAP task 635; made 2026-12-24, with 1.5.19 (755, `0ad082a9`) live at both stores, so main carries the version being worked on. What people see since 1.5.19: nothing yet. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
+
+```
+(no lines yet)
+```
+
 **What's New in 1.5.19** (ROADMAP task 630; made 2026-12-22, after 1.5.18 (750, `4d66ccf4`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.18: an unsent message waits for its writer (631, #214), and the last team's chat loads sooner (632, #211). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans. No emoji.)
 
 ```
