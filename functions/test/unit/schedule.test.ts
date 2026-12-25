@@ -938,6 +938,21 @@ describe('who hears about an event (SCHED-6, SCHED-8, PLAYER-7, Q14)', () => {
     expect(audienceOf({ members, links: both, playerNames: names, statuses: new Map(), mode: 'reminder' }).get('dan')).toEqual(['You', 'Ava']);
   });
 
+  it('asks no read-only member to answer (TEAM-18), who still hears of the event', () => {
+    // Emma has two guardians; maria, one of them, is read-only.
+    const people = members.map((m) => (m.uid === 'maria' ? { ...m, readOnly: true } : m));
+    const both = [...links, { uid: 'dan', playerId: 'emma' }];
+    const of = (mode: 'change' | 'reminder' | 'unanswered') =>
+      sorted(audienceOf({ members: people, links: both, playerNames, statuses: new Map(), mode }));
+    expect(of('unanswered')).toEqual({ dan: ['Ava', 'Emma'] });
+    for (const mode of ['change', 'reminder'] as const) expect(Object.keys(of(mode))).toContain('maria');
+    // In a group they'd answer for themselves, and don't.
+    const group = audienceOf({ members: people, links: [], playerNames, statuses: new Map(), mode: 'unanswered', group: true });
+    expect([...group.keys()].sort()).toEqual(['aunt', 'coach', 'dan']);
+    // Nor are they one of the coaches a team asks (#199), if marked both ways.
+    expect([...askedCoaches([{ uid: 'coach', coach: true }, { uid: 'maria', coach: true, readOnly: true }], [], playerNames)]).toEqual(['coach']);
+  });
+
   it('ignores links to players not on the roster (pending or removed)', () => {
     const pending = [{ uid: 'aunt', playerId: 'pending1', relation: 'self' }];
     // The aunt counts as unlinked, so her own answer decides.

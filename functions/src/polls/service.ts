@@ -7,6 +7,7 @@ import { db } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { compositeId, groupMemberId } from '../shared/ids.js';
+import { isReadOnly, readOnlyRefusal } from '../shared/roles.js';
 import { trySend } from '../notify/service.js';
 import { joinNames } from '../players/roster.js';
 
@@ -403,6 +404,8 @@ export async function setPlayerVotes(
       ...playerIds.map((p) => tx.get(db().collection(Collections.pollPlayerVotes).doc(compositeId(pollId, p)))),
     ]);
     if (!member.exists) throw new HttpsError('permission-denied', 'not-a-member');
+    // A read-only member votes for nobody, their own players included (#218).
+    if (isReadOnly(member.data())) throw readOnlyRefusal();
     // Closed meanwhile (POLL-4): the rules would refuse a direct vote too.
     if (!fresh.exists || !pollIsOpen(fresh.data()!)) throw new HttpsError('failed-precondition', 'poll-closed');
     const out: ReplacedVote[] = [];

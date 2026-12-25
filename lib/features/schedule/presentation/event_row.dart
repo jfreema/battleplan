@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
@@ -38,6 +40,7 @@ class EventRow extends StatelessWidget {
     this.answers = const {},
     this.showTeam = false,
     this.playerCount = 0,
+    this.groupTotal,
     this.noteCount = 0,
     this.padding = listPadding,
     this.twinkle = false,
@@ -75,6 +78,10 @@ class EventRow extends StatelessWidget {
 
   /// The team's active players, for "7/12 going" (PLAYER-6).
   final int playerCount;
+
+  /// In a basic group with read-only members, how many can answer (see
+  /// [groupAnsweringProvider]); null when the group's own count says it.
+  final int? groupTotal;
 
   /// How many notes on its answers I may read (#198): a note icon and the
   /// number after the counts, so a coach sees there's something to read.
@@ -145,9 +152,16 @@ class EventRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final canceled = event.isCanceled;
-    // A team counts players only; a group, everyone (PLAYER-6).
+    // A team counts players only; a group, everyone (PLAYER-6) but its
+    // read-only members with no answer (TEAM-18), and never fewer than have
+    // answered, which is as near as it comes until [groupTotal] is here.
     final isTeam = group?.hasPlayers ?? true;
-    final total = isTeam ? playerCount : group?.memberCount ?? 0;
+    final total = isTeam
+        ? playerCount
+        : math.max(
+            groupTotal ?? group?.answeringCount ?? 0,
+            (event.rsvpCounts + event.staffCounts).answered,
+          );
     // The players I'm here for; my own player needs no name (PLAYER-9).
     final players = [
       for (final p in participants)

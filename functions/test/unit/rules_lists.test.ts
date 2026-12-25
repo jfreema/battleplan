@@ -124,6 +124,9 @@ const TABLE: Entry[] = [
   // Who's an admin of a team: the owner and the admins, a part of the roles on purpose.
   { file: F, subject: 'member(g).role', from: 'enums.memberRole', values: () => en('memberRole'),
     part: 'only the owner and the admins run a team; members and the rest do not' },
+  // The same for @everyone, without isAdmin's cost (mentionsOk).
+  { file: F, subject: 'member(m.groupId).role', from: 'enums.memberRole', values: () => en('memberRole'),
+    part: 'only the owner and the admins run a team; members and the rest do not' },
   { file: S, subject: 'data.role', from: 'enums.memberRole', values: () => en('memberRole'),
     part: 'only the owner and the admins run a team; members and the rest do not' },
 

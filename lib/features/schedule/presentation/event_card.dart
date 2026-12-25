@@ -522,8 +522,8 @@ class _CardRsvps extends ConsumerWidget {
     final allowMaybe = group.settings.allowMaybe;
     // How many haven't answered, which only a reminder's card says
     // (SCHED-8), so only it counts the players. A basic group's members
-    // answer for themselves (TEAM-14): there it's out of everyone, not the
-    // players.
+    // answer for themselves (TEAM-14): there it's out of everyone who can
+    // (not a read-only member, TEAM-18: groupAnswering), not the players.
     final unanswered = !reminder
         ? 0
         : group.hasPlayers
@@ -532,10 +532,12 @@ class _CardRsvps extends ConsumerWidget {
             (ref.watch(playersProvider(groupId)).value?.length ?? 0) -
                 event.rsvpCounts.answered,
           )
-        : math.max(
-            0,
-            group.memberCount - (event.rsvpCounts + event.staffCounts).answered,
-          );
+        : ref.watch(groupAnsweringProvider(group.id, event.id))?.open ??
+              math.max(
+                0,
+                group.answeringCount -
+                    (event.rsvpCounts + event.staffCounts).answered,
+              );
     final muted = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,

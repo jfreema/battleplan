@@ -171,6 +171,7 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ReadOnlyPage.showsOn(ref, widget.groupId)) return const ReadOnlyPage();
     final l10n = AppLocalizations.of(context);
     // The app's frame (#14, 2026-11-16; it had a plain bar), back to the
     // Team tab, or to the event whose RSVP section opened it.

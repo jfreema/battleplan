@@ -1096,6 +1096,10 @@ class _RsvpSection extends ConsumerWidget {
     final links = linksAsync?.value ?? const <GuardianLink>[];
     final mine = ref.watch(myParticipantsProvider(group.id));
     final open = canAnswerNow(event, group, me, now);
+    // A read-only member (TEAM-18) sees who's going, their own people
+    // included, and is asked nothing.
+    final readOnly = me?.isReadOnly ?? false;
+    final asked = readOnly ? const <Participant>[] : mine;
     // Super admins answer for anyone too, on any team (§3).
     final isAdmin =
         (me?.isAdmin ?? false) ||
@@ -1107,6 +1111,7 @@ class _RsvpSection extends ConsumerWidget {
       isTeam: isTeam,
       links: links,
       coachesRsvp: group.asksCoaches,
+      rsvps: rsvps,
     );
     final activePlayers = everyone.main.length;
     // The coaches who answer for themselves (#199), counted and listed
@@ -1115,10 +1120,10 @@ class _RsvpSection extends ConsumerWidget {
     // Who I answer for: my players, each on a row, and me as a coach, asked
     // on my own ("Are you coaching?").
     final myPlayers = [
-      for (final p in mine)
+      for (final p in asked)
         if (!p.isCoach) p,
     ];
-    final meAsCoach = mine.where((p) => p.isCoach).firstOrNull;
+    final meAsCoach = asked.where((p) => p.isCoach).firstOrNull;
     // Someone on a team with nobody to answer for, as every "Who are you
     // here for?" prompt tests it ([myPlayerPickProvider]): told who they're
     // waiting on, or, on a team with players, given the next step
@@ -1181,16 +1186,23 @@ class _RsvpSection extends ConsumerWidget {
       height: 22 / 16,
       color: c.textMutedOnPage,
     );
-    final asking = !event.isCanceled && mine.isNotEmpty;
+    final asking = !event.isCanceled && asked.isNotEmpty;
+    // Why there are no buttons, for someone read-only who'd have them, for
+    // themselves or their player (TEAM-18). Not on an archived team, where
+    // no admin can set one either. No deadline then: it's not theirs to
+    // meet.
+    final cantAnswer =
+        readOnly && mine.isNotEmpty && !event.isCanceled && !group.isArchived;
     // Nothing would sit under the heading, like for an admin who answers
     // for nobody (spec 6.3): no section, and Who's going comes first.
     final bare =
-        mine.isEmpty &&
+        asked.isEmpty &&
+        !cantAnswer &&
         !addPlayers &&
         !waiting &&
         !pointToWho &&
         !event.isCanceled &&
-        event.rsvpDeadline == null;
+        (event.rsvpDeadline == null || readOnly);
 
     // A question over answer buttons: 14 above it (SPEC §7.3).
     Widget question(String text) => Padding(
@@ -1215,7 +1227,7 @@ class _RsvpSection extends ConsumerWidget {
         if (!bare)
           question(
             asking
-                ? rsvpHeading(l10n, myPlayers.isEmpty ? mine : myPlayers)
+                ? rsvpHeading(l10n, myPlayers.isEmpty ? asked : myPlayers)
                 : l10n.eventRsvpTitle,
           ),
         if (addPlayers)
@@ -1278,7 +1290,9 @@ class _RsvpSection extends ConsumerWidget {
           ),
         if (event.isCanceled)
           padded(Text(l10n.eventRsvpClosed, style: muted))
-        else if (event.rsvpDeadline != null)
+        else if (cantAnswer)
+          padded(Text(l10n.rsvpReadOnly, style: muted))
+        else if (event.rsvpDeadline != null && !readOnly)
           padded(
             Text(
               event.deadlinePassedAt(now)
@@ -1434,7 +1448,16 @@ class _RsvpSection extends ConsumerWidget {
                   )
                 : l10n.rsvpMembersGoing(
                     tally[RsvpStatus.going] ?? 0,
-                    group.memberCount,
+                    // Everyone but the read-only members with no answer
+                    // (TEAM-18), as they're not listed either.
+                    group.memberCount -
+                        roster
+                            .where(
+                              (m) =>
+                                  m.isReadOnly &&
+                                  answerOf(rsvps, m.uid.value) == null,
+                            )
+                            .length,
                   ),
             style: countLine,
           ),
@@ -2374,6 +2397,8 @@ Future<void> _setRsvpForSomeone(
         ? ref.read(guardianLinksProvider(group.id)).value ?? const []
         : const [],
     coachesRsvp: group.asksCoaches,
+    // An admin answers for a read-only member too (TEAM-18).
+    withReadOnly: true,
   );
   final title = coaches
       ? l10n.eventRsvpForCoach

@@ -16,7 +16,7 @@ import {
 } from '../chat/service.js';
 import { chunk, NOTIFY_GIVE_UP_MS, trySend } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
-import { requireOpenTeam } from '../shared/roles.js';
+import { isReadOnly, readOnlyRefusal, requireOpenTeam } from '../shared/roles.js';
 import { restoreWrite } from '../backups/mark.js';
 import { deleteEventAssignments } from './assignments.js';
 import { deleteEventPlans } from './event_plans.js';
@@ -506,8 +506,11 @@ export function reminderDedupeKey(eventId: string, offset: number, startMs: numb
 
 /** What choosing an event's audience reads. */
 export interface AudienceInput {
-  /** [coach]: a coach of the team, as the app's Membership.isCoach decides it. */
-  members: { uid: string; coach: boolean }[];
+  /**
+   * [coach]: a coach of the team, as the app's Membership.isCoach decides
+   * it. [readOnly]: a read-only member (#218), who answers for nobody.
+   */
+  members: { uid: string; coach: boolean; readOnly?: boolean }[];
   /** Player links; a missing relation is a guardian's. */
   links: { uid: string; playerId: string; relation?: string }[];
   /** Active players on the team, by ID (pending ones aren't on the roster). */
@@ -539,15 +542,16 @@ export function asksCoaches(group: DocumentData | undefined): boolean {
  * RSVP too on (#199, PLAYER-6): each member marked Coach ([coach], as the
  * app's Membership.isCoach decides it), unless they're one of its active
  * players themselves (a 'self' link to a player in [activePlayers]), who
- * answer once, on the player's row, and count as a player.
+ * answer once, on the player's row, and count as a player. Nor a read-only
+ * member (#218), whom updateGroupMember never leaves marked Coach.
  */
 export function askedCoaches(
-  members: { uid: string; coach: boolean }[],
+  members: { uid: string; coach: boolean; readOnly?: boolean }[],
   links: { uid: string; playerId: string; relation?: string }[],
   activePlayers: { has(id: string): boolean },
 ): Set<string> {
   const players = new Set(links.filter((l) => l.relation === 'self' && activePlayers.has(l.playerId)).map((l) => l.uid));
-  return new Set(members.filter((m) => m.coach && !players.has(m.uid)).map((m) => m.uid));
+  return new Set(members.filter((m) => m.coach && !m.readOnly && !players.has(m.uid)).map((m) => m.uid));
 }
 
 /**
@@ -598,7 +602,10 @@ export function statusesOf(
  * "You and Emma" beside a player of theirs with no answer). Nobody else
  * for themselves, since only players and those coaches answer there
  * (PLAYER-6): other coaches and unlinked members hear nothing. In a
- * group, it's the members with no answer of their own.
+ * group, it's the members with no answer of their own. Never a read-only
+ * member (#218), for themselves or a player: they can't RSVP, so nobody
+ * asks them to. They hear of changes and get the plain reminders like
+ * anyone else, and a player's other guardians are still asked.
  */
 export function audienceOf(a: AudienceInput): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -611,6 +618,7 @@ export function audienceOf(a: AudienceInput): Map<string, string[]> {
     linksOf.set(l.uid, [...(linksOf.get(l.uid) ?? []), { playerId: l.playerId, self: l.relation === 'self' }]);
   }
   for (const m of a.members) {
+    if (unanswered && m.readOnly) continue;
     const links = linksOf.get(m.uid) ?? [];
     const counted = links.filter((l) => counts(l.playerId));
     const self = counted.some((l) => l.self);
@@ -641,7 +649,7 @@ export async function eventAudience(
 ): Promise<Map<string, string[]>> {
   const [group, members, rsvps, links, players] = await Promise.all([
     db().collection(Collections.groups).doc(groupId).get(),
-    db().collection(Collections.groupMembers).where('groupId', '==', groupId).select('uid', 'role', 'coach').get(),
+    db().collection(Collections.groupMembers).where('groupId', '==', groupId).select('uid', 'role', 'coach', 'readOnly').get(),
     db()
       .collection(Collections.rsvps)
       .where('eventId', '==', eventId)
@@ -653,6 +661,7 @@ export async function eventAudience(
   const memberList = members.docs.map((d) => ({
     uid: String(d.get('uid')),
     coach: isCoach(d.data()),
+    readOnly: isReadOnly(d.data()),
   }));
   const linkList = links.docs.map((d) => ({
     uid: String(d.get('uid')),
@@ -1243,6 +1252,8 @@ export async function repostEventToChat(
   if (!isAdmin && data.createdBy !== caller.uid) {
     throw new HttpsError('permission-denied', 'Only team admins can post a reminder.');
   }
+  // The event's creator, made read-only since (#218), posts nothing.
+  if (!isAdmin && isReadOnly(member.data())) throw readOnlyRefusal();
   const view = eventView(data);
   if (view.canceled) throw new HttpsError('failed-precondition', 'event-canceled');
   if (view.endMs <= nowMs) throw new HttpsError('failed-precondition', 'event-over');

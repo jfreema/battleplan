@@ -8,7 +8,7 @@ import { Collections, Limits } from '../shared/constants.js';
 import { requireAuth } from '../shared/guards.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { groupMemberId } from '../shared/ids.js';
-import { requireOpenTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
+import { isReadOnly, readOnlyRefusal, refuseReadOnly, requireOpenTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { callerIsSuperAdmin, readKillSwitches, requireSwitchOff, type KillSwitches } from '../admin/kill_switches.js';
 import { openDirectChat as open } from '../teams/direct.js';
@@ -44,7 +44,9 @@ export const openDirectChat = onCall(async (request) => {
  * super admin moderating it (§3, TEAM-9). In a direct conversation
  * (CHAT-19) only the author, or a super admin acting on a report, deletes,
  * and the author still can once it's read-only (the other person deleted
- * their account).
+ * their account). Someone a team's admins made read-only (#218) doesn't
+ * delete what they wrote there before: it's a change to the chat like any
+ * other, and an admin can make it.
  */
 export const deleteMessage = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -66,6 +68,7 @@ export const deleteMessage = onCall(async (request) => {
       throw new HttpsError('permission-denied', 'Only the author or a team admin can delete this.');
     }
   }
+  if (isAuthor && !direct) await refuseReadOnly(groupId, uid, superAdmin);
   await eraseMessage(messageId, uid, isAuthor ? 'author' : 'admin');
   if (!isAuthor) {
     await audit({
@@ -153,7 +156,8 @@ export const hideMessage = onCall(async (request) => {
 /**
  * Reminds everyone who hasn't seen an announcement or a pinned message
  * (#50): `{ messageId }`, once per message. The team's owner and admins,
- * and the message's author while still on the team; nobody else, super
+ * and the message's author while still on the team and not read-only
+ * (#218); nobody else, super
  * admins included, who aren't on it. Not on a suspended or archived team,
  * nor in a direct conversation. `{ reminded }`, how many people it went
  * to: 0 when everyone has seen it, which doesn't use the one reminder up.
@@ -172,6 +176,7 @@ export const remindUnseen = onCall(async (request) => {
   if (!admin && !(role === 'member' && message.get('authorId') === uid)) {
     throw new HttpsError('permission-denied', "Only a team admin or the message's author can send this.");
   }
+  if (isReadOnly(member.data())) throw readOnlyRefusal();
   const group = await requireOpenTeam(groupId, false);
   const name = String(member.get('displayName') ?? '').trim() || 'Someone';
   return { reminded: await remind(message, group, { uid, name }) };

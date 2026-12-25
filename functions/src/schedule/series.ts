@@ -17,6 +17,7 @@ import {
   REMINDER_OFFSETS_MINUTES,
 } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
+import { isReadOnly } from '../shared/roles.js';
 import { quotaBytesOf } from '../teams/storage.js';
 import { deleteEventAssignments } from './assignments.js';
 import { countEventPlans, deleteEventPlans, seesPlans } from './event_plans.js';
@@ -316,6 +317,8 @@ interface TeamContext {
   group: DocumentSnapshot;
   memberName: string;
   isMember: boolean;
+  /** On the team and not read-only (#218), as the rules' takesPart. */
+  takesPart: boolean;
   isAdmin: boolean;
   /** Whether they see the coaches' plans (#216). */
   seesPlans: boolean;
@@ -341,6 +344,7 @@ async function teamContext(groupId: string, caller: Caller): Promise<TeamContext
     group,
     memberName: member.exists ? String(member.get('displayName') ?? '') : '',
     isMember: member.exists,
+    takesPart: member.exists && !isReadOnly(member.data()),
     isAdmin: caller.superAdmin || role === 'owner' || role === 'admin',
     seesPlans: caller.superAdmin || seesPlans(member.data()),
     membersCanCreate: group.get('settings.membersCanCreateEvents') === true,
@@ -387,8 +391,9 @@ export async function saveSeries(input: SaveSeriesInput, caller: Caller, nowMs =
   const ctx = await teamContext(String(target.get('groupId')), caller);
   const isCreator = series.get('createdBy') === caller.uid && ctx.isMember;
   // SCHED-6, §3 "own only": admins, or the member who made the series, even
-  // after the team stops letting members create events.
-  if (!ctx.isAdmin && !isCreator) {
+  // after the team stops letting members create events, but not once
+  // they're read-only (#218).
+  if (!ctx.isAdmin && !(isCreator && ctx.takesPart)) {
     throw new HttpsError('permission-denied', 'Only team admins can change this series.');
   }
   const run = { target, series, ctx, caller, nowMs };
@@ -487,7 +492,7 @@ async function createSeries(
   nowMs: number,
 ): Promise<SeriesResult> {
   const ctx = await teamContext(input.groupId, caller);
-  if (!ctx.isAdmin && !(ctx.isMember && ctx.membersCanCreate)) {
+  if (!ctx.isAdmin && !(ctx.takesPart && ctx.membersCanCreate)) {
     throw new HttpsError('permission-denied', 'Only team admins can create events.');
   }
   requireRoom(ctx.group);

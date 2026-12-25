@@ -17,7 +17,7 @@ import { db } from '../shared/admin.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { groupMemberId, rsvpId } from '../shared/ids.js';
 import { consumeRateLimit, rateLimitDocId } from '../shared/rate_limit.js';
-import { requireOpenTeam } from '../shared/roles.js';
+import { isReadOnly, readOnlyRefusal, requireOpenTeam } from '../shared/roles.js';
 import {
   answeredPage,
   answerFormPage,
@@ -75,18 +75,27 @@ export interface AskedPlayer extends AnswerFor {
  * Who to email for [eventId]: everyone linked to an active player with no
  * answer yet (the player, when they're a member, and their guardians),
  * each with those players, the self player first. [excludeUid], the person
- * sending, answers in the app.
+ * sending, answers in the app. The team's read-only members (#218) aren't
+ * asked, since they can't answer; a player linked to nobody else stays
+ * [open], with nobody to email.
  */
 export async function rsvpEmailAudience(
   groupId: string,
   eventId: string,
   excludeUid: string,
 ): Promise<{ people: Map<string, AskedPlayer[]>; open: number }> {
-  const [players, links, rsvps] = await Promise.all([
+  const [players, links, rsvps, readOnly] = await Promise.all([
     db().collection(Collections.players).where('groupId', '==', groupId).select('displayName', 'status').get(),
     db().collection(Collections.playerGuardians).where('groupId', '==', groupId).select('uid', 'playerId', 'relation').get(),
     db().collection(Collections.rsvps).where('eventId', '==', eventId).select('participantId').get(),
+    db()
+      .collection(Collections.groupMembers)
+      .where('groupId', '==', groupId)
+      .where('readOnly', '==', true)
+      .select('uid', 'role', 'readOnly')
+      .get(),
   ]);
+  const cantAnswer = new Set(readOnly.docs.filter((d) => isReadOnly(d.data())).map((d) => String(d.get('uid'))));
   const answered = new Set(rsvps.docs.map((d) => String(d.get('participantId'))));
   const open = new Map(
     players.docs
@@ -98,7 +107,7 @@ export async function rsvpEmailAudience(
     const playerId = String(l.get('playerId'));
     const uid = String(l.get('uid'));
     const name = open.get(playerId);
-    if (name === undefined || uid === excludeUid) continue;
+    if (name === undefined || uid === excludeUid || cantAnswer.has(uid)) continue;
     people.set(uid, [...(people.get(uid) ?? []), { id: playerId, name, self: l.get('relation') === 'self' }]);
   }
   for (const list of people.values()) {
@@ -177,6 +186,8 @@ export async function emailRsvpReminder(
   if (!isAdmin && !(member.exists && data.createdBy === caller.uid)) {
     throw new HttpsError('permission-denied', 'Only team admins can email people.');
   }
+  // The event's creator, made read-only since (#218), emails nobody.
+  if (!isAdmin && isReadOnly(member.data())) throw readOnlyRefusal();
   const view = eventView(data);
   const deadlineMs = msOf(data.rsvpDeadline);
   if (data.rsvpEnabled === false) throw new HttpsError('failed-precondition', 'no-rsvps');
@@ -347,7 +358,8 @@ function problem(status: number, heading: string, body: string, url = appUrl('/'
 /**
  * The answer page at [path] (GET shows the form, POST records the answers
  * from [form]): the link must still exist and be in time, the event must
- * take answers, and the person must still be linked to each player. Each
+ * take answers, and the person must still be linked to each player, and not
+ * have been made read-only since (#218; the link writes past the rules). Each
  * player is answered on their own (PLAYER-11): `status-<i>` and `note-<i>`
  * for the player at i in the link's list, and a player given no answer is
  * left as they were. The answers are written as theirs, like answers in the
@@ -372,10 +384,11 @@ export async function answerPage(
   const tooLate = () =>
     problem(410, "It's too late to answer here", 'The event has started or RSVPs are closed.', eventUrl, 'Open in BattlePlan');
 
-  const [event, team, user] = await db().getAll(
+  const [event, team, user, member] = await db().getAll(
     db().collection(Collections.events).doc(eventId),
     db().collection(Collections.groups).doc(groupId),
     db().collection(Collections.users).doc(uid),
+    db().collection(Collections.groupMembers).doc(groupMemberId(groupId, uid)),
   );
   // A team closed to its people (suspended, or archived by a super admin,
   // #203) takes no answers, as a read-only one doesn't.
@@ -384,6 +397,9 @@ export async function answerPage(
   }
   if (!user.exists || user.get('status') === 'disabled') {
     return problem(404, "This link doesn't work anymore", 'Open BattlePlan to RSVP.');
+  }
+  if (isReadOnly(member.data())) {
+    return problem(403, "You can't RSVP on this team", "You're read-only there. Ask a team admin to answer.", eventUrl, 'Open in BattlePlan');
   }
   const data = event.data() as DocumentData;
   const view = eventView(data);

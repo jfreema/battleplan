@@ -250,6 +250,7 @@ class EventAssignmentsScreen extends ConsumerWidget {
                       : names[a.assigneeUid] ?? '',
                   mine: myUid != null && a.isHeldBy(myUid),
                   canVolunteer: volunteer && a.isOpen,
+                  canGiveUp: volunteer,
                   canManage: canManage,
                   me: myUid == null ? null : UserId(myUid),
                   roster: roster,
@@ -358,6 +359,7 @@ class _AssignmentTile extends ConsumerWidget {
     required this.holder,
     required this.mine,
     required this.canVolunteer,
+    required this.canGiveUp,
     required this.canManage,
     required this.me,
     required this.roster,
@@ -369,6 +371,10 @@ class _AssignmentTile extends ConsumerWidget {
   final String? holder;
   final bool mine;
   final bool canVolunteer;
+
+  /// Whether I may drop out of [mine]: whoever may volunteer, so not a
+  /// read-only member (TEAM-18), whom an admin takes off it.
+  final bool canGiveUp;
   final bool canManage;
   final UserId? me;
   final List<Membership> roster;
@@ -439,7 +445,7 @@ class _AssignmentTile extends ConsumerWidget {
               ),
               child: Text(l10n.assignmentVolunteer),
             )
-          else if (mine)
+          else if (mine && canGiveUp)
             OutlinedButton(
               style: buttons.secondary(
                 height: 40,

@@ -53,6 +53,7 @@ import { canReadLedger, deleteLedgerAccess, handOverLedger } from '../ledger/ser
 import { copyTeamForSeason, seasonCopyId } from './season.js';
 import { removeGuardianFromTeam } from '../players/service.js';
 import { planOf, planQuotaMb, readPlans } from './plans.js';
+import { endReadOnly, leaveKeepingReadOnly } from './read_only.js';
 import { defaultQuotaMbOf, setGroupQuota, updateStorageAlert } from './storage.js';
 import { markNewGroup } from './uploads.js';
 import { requireSwitchOff } from '../admin/kill_switches.js';
@@ -270,11 +271,20 @@ const UpdateMemberInput = z.object({
   coach: z.boolean().optional(),
   // A play maker (BOARD-4, #63): draws and changes the team's plays.
   playMaker: z.boolean().optional(),
+  // Read-only (TEAM-18, #218): sees everything, changes nothing.
+  readOnly: z.boolean().optional(),
 });
 
 /**
- * Changes a member's role, title, whether they coach, or whether they make
- * plays (TEAM-3, TEAM-4, BOARD-4).
+ * Changes a member's role, title, whether they coach, whether they make
+ * plays, or whether they're read-only (TEAM-3, TEAM-4, BOARD-4, TEAM-18).
+ *
+ * Read-only (#218) is for plain members, on a basic group too: an admin or
+ * the owner is refused (`admins-not-read-only`), and making a read-only
+ * member an admin ends it. It turns Coach and Play maker off, which are
+ * both about changing things, and neither goes on while it's on
+ * (`read-only`): an admin turns it off first, so nobody lifts it by
+ * accident, as with an older app that doesn't show it.
  */
 export const updateGroupMember = onCall(async (request) => {
   const actorUid = requireAuth(request);
@@ -301,8 +311,24 @@ export const updateGroupMember = onCall(async (request) => {
       if (input.playMaker !== undefined) update.playMaker = input.playMaker;
     }
   }
+  const wasReadOnly = target.get('readOnly') === true;
+  if (update.role === 'admin') {
+    if (input.readOnly === true) throw new HttpsError('failed-precondition', 'admins-not-read-only');
+    Object.assign(update, endReadOnly(target.data()));
+  } else if (targetRole === 'member' || update.role === 'member') {
+    const readOnly = input.readOnly ?? wasReadOnly;
+    if (readOnly && (update.coach === true || update.playMaker === true)) {
+      throw new HttpsError('failed-precondition', 'read-only');
+    }
+    if (readOnly !== wasReadOnly) update.readOnly = readOnly;
+    if (readOnly && target.get('coach') === true) update.coach = false;
+    if (readOnly && target.get('playMaker') === true) update.playMaker = false;
+  } else if (input.readOnly === true) {
+    throw new HttpsError('failed-precondition', 'admins-not-read-only');
+  }
   if (Object.keys(update).length === 0) return { ok: true };
   await ref.update(update);
+  if (update.readOnly !== undefined) await refreshMemberCount(input.groupId);
   await audit({
     actorId: actorUid,
     action: 'updateGroupMember',
@@ -314,6 +340,7 @@ export const updateGroupMember = onCall(async (request) => {
       title: target.get('title') ?? null,
       coach: target.get('coach') ?? null,
       playMaker: target.get('playMaker') ?? null,
+      readOnly: target.get('readOnly') ?? null,
     },
     after: update,
   });
@@ -376,13 +403,16 @@ export const transferOwnership = onCall(async (request) => {
   const ownerId = (await groupRef.get()).get('ownerId') as string;
   if (input.uid === ownerId) return { ok: true };
   const newRef = db().collection(Collections.groupMembers).doc(groupMemberId(input.groupId, input.uid));
-  if (!(await newRef.get()).exists) throw new HttpsError('not-found', 'Not a member.');
+  const heir = await newRef.get();
+  if (!heir.exists) throw new HttpsError('not-found', 'Not a member.');
   await db()
     .batch()
-    .update(newRef, { role: 'owner' })
+    // An owner isn't read-only (#218).
+    .update(newRef, { role: 'owner', ...endReadOnly(heir.data()) })
     .update(db().collection(Collections.groupMembers).doc(groupMemberId(input.groupId, ownerId)), { role: 'admin' })
     .update(groupRef, { ownerId: input.uid, updatedAt: FieldValue.serverTimestamp() })
     .commit();
+  if (heir.get('readOnly') === true) await refreshMemberCount(input.groupId);
   // The old owner stays a Read and write treasurer (#182, LEDGER-2). The
   // new owner runs the dues as owner, so a Dues Admin record goes.
   await handOverLedger(input.groupId, ownerId, input.uid);
@@ -402,18 +432,16 @@ export const transferOwnership = onCall(async (request) => {
 
 /**
  * Leaves a team (TEAM-8). The owner transfers ownership first. Their tasks
- * on the team's events open again (SCHED-15).
+ * on the team's events open again (SCHED-15). A read-only member who comes
+ * back is read-only still (#218, leaveKeepingReadOnly).
  */
 export const leaveGroup = onCall(async (request) => {
   const uid = requireAuth(request);
   const input = parse(GroupOnly, request.data);
-  const ref = db().collection(Collections.groupMembers).doc(groupMemberId(input.groupId, uid));
-  const me = await ref.get();
-  if (!me.exists) return { ok: true };
-  if (me.get('role') === 'owner') {
-    throw new HttpsError('failed-precondition', 'owner-must-transfer');
-  }
-  await ref.delete();
+  const me = await leaveKeepingReadOnly(input.groupId, uid, (member) => {
+    if (member.role === 'owner') throw new HttpsError('failed-precondition', 'owner-must-transfer');
+  });
+  if (!me) return { ok: true };
   // What they shared with the team goes with them (TEAM-10, #45).
   await deleteSharedContact(input.groupId, uid);
   // And any ledger access (#182), and their Dues Admin record (DUES-6).
@@ -422,7 +450,7 @@ export const leaveGroup = onCall(async (request) => {
   // They stop being a guardian here too (TEAM-8, PLAYER-3).
   await removeGuardianFromTeam(input.groupId, uid);
   await refreshMemberCount(input.groupId);
-  const name = (me.get('displayName') as string) || 'Someone';
+  const name = (me.displayName as string) || 'Someone';
   await postSystemMessage(input.groupId, 'left', `${name} left`, uid);
   await clearTeamNotifications(input.groupId, uid);
   await tryDeleteCalendarLinksOf(uid, input.groupId);

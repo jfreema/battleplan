@@ -78,7 +78,7 @@ async function fall(extra: object = {}): Promise<void> {
     ['gia', { role: 'admin', title: 'Treasurer' }],
     ['sam', { role: 'member', notificationLevel: 'important', contactPhone: '555-0100', colorScheme: 'navy', avatarColor: 'grape' }],
     ['lee', { role: 'member', playMaker: true }],
-    ['una', { role: 'member', title: 'Team parent', hereFor: 'nobody' }],
+    ['una', { role: 'member', title: 'Team parent', hereFor: 'nobody', readOnly: true }],
     ['pen', { role: 'member', pending: true }],
   ];
   for (const [uid, fields] of people) {
@@ -209,6 +209,10 @@ describe('starting a new season (TEAM-16)', () => {
     expect((await member(groupId, 'sam'))!.playMaker).toBeUndefined();
     // So does saying they're not here for a player (PLAYER-3): nobody asks again.
     expect(await member(groupId, 'una')).toMatchObject({ role: 'member', title: 'Team parent', playerSummary: null, hereFor: 'nobody' });
+    // And being read-only (TEAM-18): a new season doesn't lift it, or put it on anyone.
+    expect((await member(groupId, 'una'))!.readOnly).toBe(true);
+    expect((await member(groupId, 'sam'))!.readOnly).toBeUndefined();
+    expect((await groups().doc(groupId).get()).get('readOnlyCount')).toBe(1);
     expect(await member(groupId, 'pen')).toMatchObject({ pending: true });
 
     // Active players only, under new IDs, with their links: parents keep answering.

@@ -264,14 +264,28 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     }
   }
 
+  /// Whether the menu would have nothing in it: a read-only member's own
+  /// message (TEAM-18), which they can't change or delete, with no text to
+  /// copy and no reactions to look at, such as a photo.
+  bool _nothingToDo({required bool readOnly}) =>
+      readOnly &&
+      widget.mine &&
+      widget.message.text.trim().isEmpty &&
+      widget.message.reactions.isEmpty &&
+      !(ref.read(authUserProvider).value?.isSuperAdmin ?? false);
+
   /// React, Reply, Copy text, Delete (and Report with task 66). A super
-  /// admin viewing the team gets Copy text and Delete only (ADMIN-3).
+  /// admin viewing the team gets Copy text and Delete only (ADMIN-3). A
+  /// read-only member (TEAM-18) gets what changes nothing: who reacted,
+  /// Copy text, Report, and Block.
   Future<void> _openMenu() async {
     final m = widget.message;
     final l10n = AppLocalizations.of(context);
     final user = ref.read(authUserProvider).value;
     final me = user?.uid;
     final viewing = ref.read(viewingAsSuperAdminProvider(m.groupId));
+    final readOnly = ref.read(readOnlyHereProvider(m.groupId));
+    if (_nothingToDo(readOnly: readOnly)) return;
     final superAdmin = user?.isSuperAdmin ?? false;
     // A direct conversation (CHAT-19) has no admins: each person deletes
     // their own, and super admins act on reports from the admin panel.
@@ -284,7 +298,9 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     // everyone there but a super admin.
     final archived =
         ref.read(groupProvider(m.groupId)).value?.isArchived ?? false;
-    final canDelete = (widget.mine || canModerate) && (!archived || superAdmin);
+    final canDelete =
+        ((widget.mine && !readOnly) || canModerate) &&
+        (!archived || superAdmin);
     setState(() => _menuOpen = true);
     await showAdaptiveSheet<void>(
       context,
@@ -295,7 +311,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!viewing) ...[
+              if (!viewing && !readOnly) ...[
                 ReactionPicker(
                   mine: me == null ? null : m.reactions[me],
                   onPick: (r) {
@@ -327,6 +343,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 ),
               // Edit my own text or photo caption (CHAT-15).
               if (widget.mine &&
+                  !readOnly &&
                   !m.pending &&
                   (m.type == MessageType.text || m.type == MessageType.image))
                 ListTile(
@@ -965,6 +982,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           )
         : null;
 
+    // Not while viewing as a super admin (ADMIN-3), nor a read-only member
+    // (TEAM-18).
+    final readOnly = ref.watch(readOnlyHereProvider(m.groupId));
+    final canReact =
+        !readOnly && !ref.watch(viewingAsSuperAdminProvider(m.groupId));
+    final nothingToDo = _nothingToDo(readOnly: readOnly);
     final column = Column(
       crossAxisAlignment: mine
           ? CrossAxisAlignment.end
@@ -990,12 +1013,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           // Long-press and right-click open the menu from anywhere on
           // the row (#19), below. Double-tap loves it (CHAT-6).
           // Not on polls: waiting for a second tap would hold up voting.
-          onDoubleTap:
-              deleted ||
-                  web ||
-                  isPoll ||
-                  isEvent ||
-                  ref.watch(viewingAsSuperAdminProvider(m.groupId))
+          onDoubleTap: deleted || web || isPoll || isEvent || !canReact
               ? null
               : () {
                   Haptics.light();
@@ -1025,7 +1043,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 // to its own cap.
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (mine && _hovering && !deleted) _hoverButton(),
+                  if (mine && _hovering && !deleted && !nothingToDo)
+                    _hoverButton(),
                   Flexible(
                     // The visible focus ring (SPEC §7.6): around the
                     // balloon or card.
@@ -1064,8 +1083,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             me: ref.watch(authUserProvider).value?.uid,
             alignEnd: mine,
             onShowWho: () => unawaited(_showWho()),
-            // As the picker: not while viewing as a super admin.
-            onReact: ref.watch(viewingAsSuperAdminProvider(m.groupId))
+            // As the picker.
+            onReact: !canReact
                 ? null
                 : (r) {
                     Haptics.light();
@@ -1483,7 +1502,9 @@ class OutgoingPhotosTile extends StatelessWidget {
 
   /// False while the chat is offline: the photos wait for the connection.
   final bool online;
-  final VoidCallback onRetry;
+
+  /// Null when trying again could only fail: no Retry then (TEAM-18).
+  final VoidCallback? onRetry;
   final VoidCallback onDiscard;
 
   @override
@@ -1552,11 +1573,12 @@ class OutgoingPhotosTile extends StatelessWidget {
                   sent: false,
                   failed: item.failed,
                 ),
-                TextButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(AppIcons.retry),
-                  label: Text(l10n.retry),
-                ),
+                if (onRetry != null)
+                  TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(AppIcons.retry),
+                    label: Text(l10n.retry),
+                  ),
                 TextButton(onPressed: onDiscard, child: Text(l10n.delete)),
               ],
             )
@@ -1591,7 +1613,9 @@ class OutgoingTextTile extends StatelessWidget {
   /// My bubbles' color from the team's chat look (CHAT-18), as on the
   /// messages already sent; null uses the brand color.
   final Color? bubbleColor;
-  final VoidCallback onRetry;
+
+  /// Null when trying again could only fail: no Retry then (TEAM-18).
+  final VoidCallback? onRetry;
   final VoidCallback onDiscard;
 
   @override
@@ -1656,7 +1680,8 @@ class OutgoingTextTile extends StatelessWidget {
                   sent: false,
                   failed: true,
                 ),
-                TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+                if (onRetry != null)
+                  TextButton(onPressed: onRetry, child: Text(l10n.retry)),
                 TextButton(onPressed: onDiscard, child: Text(l10n.delete)),
               ],
             )

@@ -291,6 +291,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ref.read(switchedOffProvider(KillSwitch.privateMessages))) {
       return false;
     }
+    // Nor for a read-only member (TEAM-18).
+    if (ref.read(readOnlyHereProvider(widget.groupId))) return false;
     return group != null && !group.isArchived && !_blockedOther(group);
   }
 
@@ -565,6 +567,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // A super admin viewing the team reads it and moderates, nothing more
     // (ADMIN-3): no composer, replies, or reactions.
     final viewing = ref.watch(viewingAsSuperAdminProvider(widget.groupId));
+    // A read-only member (TEAM-18) reads the chat and posts nothing in it.
+    final readOnly = ref.watch(readOnlyHereProvider(widget.groupId));
     // Kill switches a super admin turned on (#206): no messages in a
     // direct conversation, and no photos anywhere, for now.
     final privateOff =
@@ -715,8 +719,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         OutgoingPhotosTile(
           item: item,
           online: chat.online,
-          // Retrying into full storage would only fail again (STORE-4).
-          onRetry: storageFull
+          // Retrying into full storage would only fail again (STORE-4), and
+          // so would anything from a read-only member (TEAM-18).
+          onRetry: readOnly
+              ? null
+              : storageFull
               ? _showFull
               : () => unawaited(
                   controller.retryPhotos(item.id).catchError((_) {}),
@@ -728,8 +735,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           OutgoingTextTile(
             item: q,
             bubbleColor: bubbleColor,
-            onRetry: () =>
-                unawaited(controller.retryText(q.id).catchError((_) {})),
+            onRetry: readOnly
+                ? null
+                : () =>
+                      unawaited(controller.retryText(q.id).catchError((_) {})),
             onDiscard: () => controller.discardText(q.id),
           ),
       // Polls waiting their turn, shown by their question (POLL-1).
@@ -742,8 +751,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               failed: p.failed,
             ),
             bubbleColor: bubbleColor,
-            onRetry: () =>
-                unawaited(controller.retryPoll(p.id).catchError((_) {})),
+            onRetry: readOnly
+                ? null
+                : () =>
+                      unawaited(controller.retryPoll(p.id).catchError((_) {})),
             onDiscard: () => controller.discardPoll(p.id),
           ),
     ];
@@ -799,7 +810,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             // Until the server writes the quote, show it from the
             // original if it's loaded.
             quoted: m.replyToId == null ? null : byId[m.replyToId],
-            onReply: archived || viewing
+            onReply: archived || viewing || readOnly
                 ? null
                 : () => setState(() => _replyTo = m),
             onOpenQuote: m.replyToId == null
@@ -827,7 +838,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       list = ListView(children: [setupCard]);
     } else if (messages.isEmpty && pending.isEmpty) {
       // An admin with nobody else on the team yet is told so, with the
-      // way to change it (#3); everyone else is asked to say hi.
+      // way to change it (#3); everyone else is asked to say hi, but for a
+      // read-only member, who can't (TEAM-18).
       final onlyMe =
           !direct &&
           !viewing &&
@@ -840,6 +852,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ? l10n.directEmpty(otherName)
             : onlyMe
             ? (group.isGroup ? l10n.chatOnlyYouGroup : l10n.chatOnlyYou)
+            : readOnly
+            ? l10n.chatEmptyReadOnly
             : l10n.chatEmpty,
         actionLabel: onlyMe ? l10n.inviteMenu : null,
         onAction: onlyMe
@@ -958,7 +972,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                   ),
                 // Files dragged over the page (web): where they'll go.
-                if (_dragging && !viewing && !archived && !blockedOther)
+                if (_dragging &&
+                    !viewing &&
+                    !archived &&
+                    !blockedOther &&
+                    !readOnly)
                   Positioned.fill(
                     child: _DropHint(storageFull: storageFull, direct: direct),
                   ),
@@ -987,6 +1005,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
                   if (group.nextSeasonId case final next?) _NextSeason(next),
                 ],
+              ),
+            )
+          else if (readOnly)
+            // In the composer's place (TEAM-18), so it's plain why there's
+            // no box to type in.
+            Padding(
+              padding: const EdgeInsets.all(Space.lg),
+              child: Text(
+                group.isGroup
+                    ? l10n.chatReadOnlyMemberGroup
+                    : l10n.chatReadOnlyMember,
+                key: const Key('chat-read-only'),
+                textAlign: TextAlign.center,
               ),
             )
           else if (blockedOther)

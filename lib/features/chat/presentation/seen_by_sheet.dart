@@ -182,6 +182,8 @@ class _SeenBySheetState extends ConsumerState<SeenBySheet> {
     final isAdmin = ref.watch(myMembershipProvider(groupId))?.isAdmin ?? false;
     final seePeople = isAdmin || (group?.settings.membersCanSeePeople ?? true);
     final archived = group?.isArchived ?? false;
+    // A read-only author sees who's seen it, and reminds nobody (TEAM-18).
+    final readOnly = ref.watch(readOnlyHereProvider(groupId));
     final muted = theme.textTheme.bodyMedium?.copyWith(color: c.textMuted);
 
     final Widget body;
@@ -221,7 +223,7 @@ class _SeenBySheetState extends ConsumerState<SeenBySheet> {
           ] else if (remindedAt != null) ...[
             const SizedBox(height: Space.lg),
             _Sent(l10n.seenByReminded(_when(context, l10n, remindedAt))),
-          ] else if (unseen.isNotEmpty && !archived && !_used) ...[
+          ] else if (unseen.isNotEmpty && !archived && !readOnly && !_used) ...[
             const SizedBox(height: Space.lg),
             Text(l10n.seenByRemindHelp, style: muted),
             const SizedBox(height: Space.md),

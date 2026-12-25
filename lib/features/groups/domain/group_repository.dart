@@ -171,8 +171,9 @@ abstract interface class MemberRepository {
   Stream<List<Membership>> fetchRosterCacheFirst(GroupId groupId);
 
   /// Makes someone an admin or a member, sets their title (TEAM-4), makes
-  /// them a coach or not (TEAM-3), or a play maker or not (BOARD-4, #63).
-  /// Only the owner (or a super admin) can take admin away.
+  /// them a coach or not (TEAM-3), a play maker or not (BOARD-4, #63), or
+  /// read-only or not (TEAM-18), which turns the other two off. Only the
+  /// owner (or a super admin) can take admin away.
   Future<void> updateMember(
     GroupId groupId,
     UserId uid, {
@@ -181,6 +182,7 @@ abstract interface class MemberRepository {
     bool clearTitle = false,
     bool? coach,
     bool? playMaker,
+    bool? readOnly,
   });
 
   /// Removes someone from the team (TEAM-3).

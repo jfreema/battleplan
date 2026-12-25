@@ -17,7 +17,7 @@ import { refreshPlayerCount } from '../players/service.js';
 import { db, storage } from '../shared/admin.js';
 import { Collections, Limits, hereForValues } from '../shared/constants.js';
 import { compositeId, groupMemberId } from '../shared/ids.js';
-import { teamCountOf } from '../shared/roles.js';
+import { isReadOnly, teamCountOf } from '../shared/roles.js';
 import { DEFAULT_SETTINGS, newMemberLevelOf, pesterOf, refreshMemberCount, specialSchemeOf } from './service.js';
 import { planOf, planQuotaMb, type Plans } from './plans.js';
 import { maxUploadBytes } from './storage.js';
@@ -270,6 +270,7 @@ export async function copyTeamForSeason(
       ...(typeof old.pesterDays === 'number' ? { pesterDays: pesterOf(old, plans).days } : {}),
       ...(typeof old.pesterHours === 'number' ? { pesterHours: pesterOf(old, plans).hours } : {}),
       memberCount: uids.size,
+      readOnlyCount: coming.filter(({ doc }) => isReadOnly(doc.data())).length,
       playerCount: comingPlayers.length,
       lastMessageAt: null,
       lastMessagePreview: null,
@@ -346,6 +347,8 @@ export async function copyTeamForSeason(
       ...(place.coach === null ? {} : { coach: place.coach }),
       // A play maker (#63) still makes plays on the new team.
       ...(m.playMaker === true ? { playMaker: true } : {}),
+      // A read-only member (#218) still is one.
+      ...(isReadOnly(m) ? { readOnly: true } : {}),
       displayName: m.displayName ?? '',
       photoPath: m.photoPath ?? null,
       playerSummary: playerSummaryOf(summaries.get(who) ?? []),

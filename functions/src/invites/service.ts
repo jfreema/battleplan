@@ -6,6 +6,7 @@ import { joinUrl } from '../links/service.js';
 import { groupMemberId } from '../shared/ids.js';
 import { memberSnapshotOf, newMemberLevelOf } from '../teams/service.js';
 import { formatCode, newInviteCode } from './codes.js';
+import { leftReadOnlyRef, readOnlyMarkOf } from '../teams/read_only.js';
 import { closedToMembers } from '../teams/status.js';
 import { switchedOff } from '../admin/kill_switches.js';
 
@@ -218,6 +219,7 @@ export async function previewInvite(code: string): Promise<InvitePreview | Invit
  * the team (INV-5). People already on the team just get the team back.
  * With [options.joinsOff] (the kill switch, #206), anyone else is refused
  * (`failed-precondition`, `joins-off`) and the invite isn't counted.
+ * Someone who left while read-only comes back read-only (#218).
  */
 export async function redeem(
   code: string,
@@ -243,11 +245,14 @@ export async function redeem(
     if (problem || !groupId || !memberRef) return problem ?? 'unknown';
     const group = await tx.get(db().collection(Collections.groups).doc(groupId));
     if (!group.exists || group.get('archivedAt') || closedToMembers(group.data())) return 'unknown';
+    const left = await tx.get(leftReadOnlyRef(groupId, uid));
     const now = FieldValue.serverTimestamp();
+    if (left.exists) tx.delete(left.ref);
     tx.set(memberRef, {
       groupId,
       uid,
       role: data?.role ?? 'member',
+      ...readOnlyMarkOf(left),
       title: null,
       ...memberSnapshotOf(member),
       playerSummary: null,

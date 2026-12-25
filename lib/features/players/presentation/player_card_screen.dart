@@ -97,14 +97,19 @@ class PlayerCardScreen extends ConsumerWidget {
         if (l.playerId == playerId) l,
     ]..sort((a, b) => a.isSelf == b.isSelf ? 0 : (a.isSelf ? -1 : 1));
     final myLink = playerLinks.where((l) => l.uid.value == me).firstOrNull;
-    final canEdit = isAdmin || myLink != null;
+    // A read-only guardian or player sees all their player's people see and
+    // changes none of it (TEAM-18): an admin or another guardian does.
+    final readOnly = !isAdmin && (membership?.isReadOnly ?? false);
+    final canEdit = isAdmin || (myLink != null && !readOnly);
     // Any linked member vouches for a guardian, the player themselves
     // included (PLAYER-5).
-    final canAddGuardian = isAdmin || myLink != null;
-    // The rules let only linked members and the team's admins write a
-    // player, so a super admin who is neither saves through the audited
-    // admin callable.
-    final viaAdmin = superAdmin && !teamAdmin && myLink == null;
+    final canAddGuardian = canEdit;
+    // The rules let only linked members who aren't read-only and the team's
+    // admins write a player, so a super admin who is neither saves through
+    // the audited admin callable.
+    final readOnlyMember = membership?.isReadOnly ?? false;
+    final viaAdmin =
+        superAdmin && !teamAdmin && (myLink == null || readOnlyMember);
     // Details only for the team's admins and members linked to this player
     // (PLAYER-12), who also edit them, and super admins, who only read
     // them for support; for anyone else they're never asked for. Read-only
@@ -118,7 +123,10 @@ class PlayerCardScreen extends ConsumerWidget {
     final seesDetails = writesDetails || superAdmin;
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final detailsEditable =
-        group != null && !group.isArchived && group.suspendedAt == null;
+        group != null &&
+        !group.isArchived &&
+        group.suspendedAt == null &&
+        !readOnlyMember;
     // A linked person's row opens their card (#8), as their row on the
     // roster does: a player with their own account is listed only as the
     // player there now, so this is where their card is, with their role,
@@ -218,8 +226,10 @@ class PlayerCardScreen extends ConsumerWidget {
                 onTitle: !l.isSelf && m.uid.value == me && detailsEditable
                     ? (t) => unawaited(_setTitle(context, ref, t))
                     : null,
-                // Admins unlink anyone; a member can unlink themselves.
-                onUnlink: isAdmin || m.uid.value == me
+                // Admins unlink anyone; a member can unlink themselves,
+                // unless they're read-only and couldn't ask to be linked
+                // again.
+                onUnlink: isAdmin || (m.uid.value == me && !readOnly)
                     ? () => unawaited(
                         _unlink(
                           context,
@@ -258,8 +268,9 @@ class PlayerCardScreen extends ConsumerWidget {
                 label: Text(l10n.addGuardian),
               ),
             ),
-          // PLAYER-3: a member who isn't linked can claim the player.
-          if (membership != null && myLink == null)
+          // PLAYER-3: a member who isn't linked can claim the player, but
+          // for a read-only one (TEAM-18).
+          if (membership != null && !membership.isReadOnly && myLink == null)
             _Claim(
               player: player,
               // Nobody is this player yet, and I'm not a player here and

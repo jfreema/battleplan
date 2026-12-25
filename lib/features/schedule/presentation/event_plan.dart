@@ -143,8 +143,9 @@ class EventPlanScreen extends ConsumerWidget {
       zone: zone,
       by: UserId(user.uid),
       canEdit: canEditPlan(event, group, me, superAdmin: superAdmin),
-      // The chat takes messages from the team's members only (ADMIN-3).
-      canShare: me != null && !group.isArchived,
+      // The chat takes messages from the team's members only (ADMIN-3), and
+      // none from a read-only one (TEAM-18).
+      canShare: me != null && !me.isReadOnly && !group.isArchived,
     );
   }
 }

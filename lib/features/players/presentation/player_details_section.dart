@@ -17,7 +17,8 @@ import 'package:material_ui/material_ui.dart';
 /// opens the form at `/g/:groupId/team/players/:playerId/details`. The
 /// card shows it only to the team's admins and the members linked to the
 /// player ([seesPlayerDetails]), so nobody else's app asks for the details;
-/// [canEdit] is false on an archived team, where they're read-only.
+/// [canEdit] is false on an archived team, and for a read-only member
+/// (TEAM-18).
 class PlayerDetailsSection extends ConsumerWidget {
   const new({
     required this.groupId,

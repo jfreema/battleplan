@@ -6,9 +6,11 @@ import 'package:battleplan/core/widgets/plays_icon.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/plays/application/providers.dart';
 import 'package:battleplan/features/plays/domain/play_rules.dart';
 import 'package:battleplan/features/plays/presentation/play_editor_screen.dart';
+import 'package:battleplan/features/plays/presentation/play_screen.dart';
 import 'package:battleplan/features/plays/presentation/plays_screen.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,7 +54,8 @@ class PlaysRoute extends ConsumerWidget {
   }
 }
 
-/// `/g/:groupId/plays/:playId/edit`: the editor on a saved play.
+/// `/g/:groupId/plays/:playId/edit`: the editor on a saved play. A
+/// read-only member (TEAM-18) who opens the address sees the play instead.
 class EditPlayRoute extends ConsumerWidget {
   const new({required this.groupId, required this.playId, super.key});
 
@@ -61,6 +64,9 @@ class EditPlayRoute extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ReadOnlyPage.showsOn(ref, groupId)) {
+      return PlayScreen(groupId: groupId, playId: playId);
+    }
     final async = ref.watch(playProvider(playId));
     final play = async.value;
     if (play == null) {

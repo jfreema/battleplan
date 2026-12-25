@@ -9,7 +9,13 @@ import { onCall } from '../shared/callable.js';
 import { Collections, Limits } from '../shared/constants.js';
 import { requireAuth, requireVerifiedEmail } from '../shared/guards.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
-import { requireOpenTeam, requireRoomForAnotherTeam, requireTeamAdmin, roleOf } from '../shared/roles.js';
+import {
+  refuseReadOnly,
+  requireOpenTeam,
+  requireRoomForAnotherTeam,
+  requireTeamAdmin,
+  roleOf,
+} from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { displayNameOf, findOrProvisionUser, sendSetupEmail } from '../accounts/service.js';
 import { readKillSwitches, stops, switchedOff } from '../admin/kill_switches.js';
@@ -158,7 +164,9 @@ export const removePlayer = onCall(async (request) => {
 
 /**
  * Throws unless [groupId] is an open team (requireOpenTeam, which lets a
- * super admin act on a suspended one) the caller belongs to. A super admin
+ * super admin act on a suspended one) the caller belongs to and takes part
+ * in: a read-only member (#218) claims no player, adds none, and brings in
+ * no guardian. A super admin
  * who isn't on it acts as an admin (role 'superAdmin', §3: adding a
  * guardian) unless [onTeam]: calls that link the caller themselves (claims,
  * adding yourself) need them on the team.
@@ -171,6 +179,7 @@ async function requireTeamMember(
 ): Promise<{ role: string; teamName: string }> {
   const role = (await roleOf(groupId, uid)) ?? (superAdmin && !onTeam ? 'superAdmin' : null);
   if (!role) throw new HttpsError('permission-denied', 'Not a member.');
+  if (role === 'member') await refuseReadOnly(groupId, uid, superAdmin);
   // Claims, new players, and guardians: never in a basic group (TEAM-14).
   const group = await requireOpenTeam(groupId, superAdmin, { players: true });
   return { role, teamName: group.get('name') as string };
@@ -614,7 +623,11 @@ async function linkTeamMemberAsGuardian(
   return { uid, invited: false };
 }
 
-/** Removes a link from a player (PLAYER-2): admins, or the linked member themselves. */
+/**
+ * Removes a link from a player (PLAYER-2): admins, or the linked member
+ * themselves, unless they're read-only (#218), who couldn't claim the
+ * player again.
+ */
 export const removeGuardian = onCall(async (request) => {
   const actor = requireAuth(request);
   const input = parse(
@@ -625,6 +638,7 @@ export const removeGuardian = onCall(async (request) => {
     await requireTeamAdmin(input.groupId, actor, request.auth?.token.superAdmin === true);
   } else {
     await requireOpenTeam(input.groupId, request.auth?.token.superAdmin === true);
+    await refuseReadOnly(input.groupId, actor, request.auth?.token.superAdmin === true);
   }
   const player = await db().collection(Collections.players).doc(input.playerId).get();
   if (!player.exists || player.get('groupId') !== input.groupId) return { ok: true };
@@ -644,7 +658,8 @@ export const removeGuardian = onCall(async (request) => {
  * A guardian picks what they're called on the player's card (#95):
  * "Guardian" or "Parent". Purely a label, so it changes nothing else, and
  * only their own link: Input { playerId, title, groupId? }; returns { ok }.
- * Not on an archived or suspended team, which are read-only (TEAM-9).
+ * Not on an archived or suspended team, which are read-only (TEAM-9), nor
+ * by a read-only member (#218).
  */
 export const setGuardianTitle = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -654,6 +669,7 @@ export const setGuardianTitle = onCall(async (request) => {
   );
   const groupId = await teamOfPlayer(input.playerId, input.groupId);
   await requireOpenTeam(groupId, request.auth?.token.superAdmin === true);
+  await refuseReadOnly(groupId, uid, request.auth?.token.superAdmin === true);
   await setTitle(input.playerId, uid, input.title);
   return { ok: true };
 });

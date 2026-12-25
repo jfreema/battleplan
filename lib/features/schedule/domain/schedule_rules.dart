@@ -12,16 +12,20 @@ import 'package:battleplan/features/schedule/domain/rsvp.dart';
 
 /// Making events (SCHED-3, Q12): admins, and members when the team turns
 /// on `membersCanCreateEvents`; super admins on any team, as the rules and
-/// saveEventSeries let them (§3). Never on an archived team (TEAM-9). Full
-/// storage blocks it too, but the + button stays to say why (STORE-4).
+/// saveEventSeries let them (§3). Never on an archived team (TEAM-9), nor
+/// by a read-only member (TEAM-18). Full storage blocks it too, but the +
+/// button stays to say why (STORE-4).
 bool canCreateEvents(Group group, Membership? me, {bool superAdmin = false}) =>
     !group.isArchived &&
     (superAdmin ||
-        (me != null && (me.isAdmin || group.settings.membersCanCreateEvents)));
+        (me != null &&
+            (me.isAdmin ||
+                (group.settings.membersCanCreateEvents && !me.isReadOnly))));
 
 /// Editing, canceling, and deleting [event]: admins and super admins, or
 /// its creator, even after the team stops letting members make events
-/// (§3 "own only", as the rules and saveEventSeries decide it).
+/// (§3 "own only", as the rules and saveEventSeries decide it), but not
+/// once they're read-only (TEAM-18).
 bool canManageEvent(
   Event event,
   Group group,
@@ -30,7 +34,9 @@ bool canManageEvent(
 }) =>
     !group.isArchived &&
     (superAdmin ||
-        (me != null && (me.isAdmin || event.createdBy == me.uid.value)));
+        (me != null &&
+            (me.isAdmin ||
+                (event.createdBy == me.uid.value && !me.isReadOnly))));
 
 /// Adding, changing, and removing an event's assignments, and assigning
 /// people (SCHED-15): the team's admins and super admins, on a team that
@@ -42,9 +48,10 @@ bool canManageAssignments(
 }) => !group.isArchived && (superAdmin || (me?.isAdmin ?? false));
 
 /// Taking an open assignment, or giving up one's own (SCHED-15): anyone on
-/// the team, on a team that isn't archived.
+/// the team, on a team that isn't archived, but for its read-only members
+/// (TEAM-18), whom an admin can still assign or take off one.
 bool canVolunteer(Group group, Membership? me) =>
-    !group.isArchived && me != null;
+    !group.isArchived && me != null && !me.isReadOnly;
 
 /// Seeing the coaches' plan for [event] (SCHED-17, #216): a team's coaches
 /// (TEAM-3), its admins, and super admins, on a practice, a game or a
@@ -60,13 +67,17 @@ bool canSeePlan(
     PlanKind.of(event.type) != null &&
     (superAdmin || (me != null && (me.isAdmin || me.isCoach)));
 
-/// Changing it (SCHED-17): whoever sees it, on a team that isn't archived.
+/// Changing it (SCHED-17): whoever sees it, on a team that isn't archived,
+/// but for a read-only member (TEAM-18), if one is marked Coach.
 bool canEditPlan(
   Event event,
   Group group,
   Membership? me, {
   bool superAdmin = false,
-}) => !group.isArchived && canSeePlan(event, group, me, superAdmin: superAdmin);
+}) =>
+    !group.isArchived &&
+    (superAdmin || !(me?.isReadOnly ?? false)) &&
+    canSeePlan(event, group, me, superAdmin: superAdmin);
 
 /// Posting [event] in the chat again as a reminder (SCHED-8): whoever
 /// manages it ([canManageEvent]), while it's on and not over, as
@@ -116,9 +127,11 @@ bool canEmailRsvpReminder(
     canRemindUnanswered(event, group, me, superAdmin: superAdmin, now: now);
 
 /// Whether [me] may answer on [event] at [now]: RSVPs on, not canceled,
-/// an active team, and before the deadline unless an admin (SCHED-5).
+/// an active team, and before the deadline unless an admin (SCHED-5). A
+/// read-only member (TEAM-18) answers for nobody, their players included.
 bool canAnswerNow(Event event, Group group, Membership? me, DateTime now) =>
     me != null &&
+    !me.isReadOnly &&
     !group.isArchived &&
     event.takesRsvps &&
     (!event.deadlinePassedAt(now) || me.isAdmin);
@@ -213,7 +226,8 @@ Participant coachParticipant(Membership m) => Participant(
 /// coaches (marked Coach by its admins; the owner coaches until someone
 /// says otherwise, TEAM-3), and they aren't one of its active players
 /// themselves. A coach who plays answers once, on their player's row, and
-/// counts as a player. Being an admin isn't being a coach.
+/// counts as a player. Being an admin isn't being a coach, and a read-only
+/// member (TEAM-18) answers for nobody.
 bool answersAsCoach(
   Membership m, {
   required bool coachesRsvp,
@@ -222,6 +236,7 @@ bool answersAsCoach(
 }) =>
     coachesRsvp &&
     m.isCoach &&
+    !m.isReadOnly &&
     !links.any(
       (l) =>
           l.uid == m.uid &&
@@ -234,8 +249,11 @@ bool answersAsCoach(
 /// Coaches RSVP too on ([coachesRsvp], #199), its coaches who answer for
 /// themselves in `coaches` ([answersAsCoach]), who are counted apart;
 /// other members' own answers, as from before RSVPs were players only, are
-/// hidden. In a group, everyone in `staff`, each answering for themselves.
-/// "No reply" lists those without an answer.
+/// hidden. In a group, everyone in `staff`, each answering for themselves,
+/// but for its read-only members (TEAM-18), who can't: one is there only
+/// with an answer in [rsvps], from before or set by an admin, or when the
+/// admins pick whose to set ([withReadOnly]). "No reply" lists those
+/// without an answer.
 ({List<Participant> main, List<Participant> staff, List<Participant> coaches})
 eventParticipants(
   List<Membership> roster,
@@ -243,17 +261,22 @@ eventParticipants(
   required bool isTeam,
   List<GuardianLink> links = const [],
   bool coachesRsvp = false,
+  Iterable<Rsvp> rsvps = const [],
+  bool withReadOnly = false,
 }) {
   if (!isTeam) {
     return (
       main: const [],
       staff: [
         for (final m in roster)
-          Participant(
-            type: ParticipantType.member,
-            id: m.uid.value,
-            name: m.displayName,
-          ),
+          if (!m.isReadOnly ||
+              withReadOnly ||
+              answerOf(rsvps, m.uid.value) != null)
+            Participant(
+              type: ParticipantType.member,
+              id: m.uid.value,
+              name: m.displayName,
+            ),
       ],
       coaches: const [],
     );
@@ -344,8 +367,9 @@ Rsvp? answerOf(Iterable<Rsvp> rsvps, String participantId) =>
 
 /// Who can answer an event (`total`): on a team ([isTeam]), its active
 /// players, and its coaches when they RSVP too ([coachesRsvp], #199); in a
-/// group, its members. And how many haven't yet, going by its [rsvps]
-/// (SCHED-8): the players or members in `open`, the coaches in `coaches`.
+/// group, its members, less the read-only ones with no answer (TEAM-18).
+/// And how many haven't yet, going by its [rsvps] (SCHED-8): the players or
+/// members in `open`, the coaches in `coaches`.
 ({int open, int coaches, int total}) unansweredOf(
   Iterable<Rsvp> rsvps,
   List<Membership> roster,
@@ -360,6 +384,7 @@ Rsvp? answerOf(Iterable<Rsvp> rsvps, String participantId) =>
     isTeam: isTeam,
     links: links,
     coachesRsvp: coachesRsvp,
+    rsvps: rsvps,
   );
   final counted = isTeam ? everyone.main : everyone.staff;
   bool open(Participant p) => answerOf(rsvps, p.id) == null;

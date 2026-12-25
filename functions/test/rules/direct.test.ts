@@ -147,6 +147,41 @@ describe('writing in a conversation (CHAT-19)', () => {
     );
   });
 
+  it('takes them from someone who has written there before, with everything the app sends', async () => {
+    // The batch as firestore_message_repository.dart writes it: a reply with
+    // a caption's 100 search words, the sender's snapshot, and the read
+    // marker. It's the costliest create there is, and went over the 1,000
+    // expressions until each photo's numbers were checked as one.
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc(`groupMembers/${DM}_bob`).update({
+        lastPostedAt: ts('2026-01-01T00:00:00Z'), lastReadAt: ts('2026-01-01T00:00:00Z'), avatarColor: '#0F8A5F',
+      }),
+    );
+    const db = as('bob');
+    const batch = db.batch();
+    batch.set(db.doc('messages/n12'), {
+      groupId: DM, authorId: 'bob', authorName: 'Bob', authorPhotoPath: null, authorAvatarColor: '#0F8A5F',
+      authorPlayerSummary: null, type: 'image', text: 'From the game', replyToId: 'd1', createdAt: now(),
+      words: Array.from({ length: 100 }, (_, i) => `word${i}`),
+      attachments: Array.from({ length: 10 }, (_, i) => ({
+        path: `groups/${DM}/messages/n12/${i}.jpg`, contentType: 'image/jpeg', width: 2048, height: 1536, size: 345678,
+      })),
+    });
+    batch.update(db.doc(`groupMembers/${DM}_bob`), { lastPostedAt: now(), lastPostedMessageId: 'n12', lastReadAt: now() });
+    await assertSucceeds(batch.commit());
+  });
+
+  it("refuses a photo whose width, height, or size isn't a number", async () => {
+    const photo = { path: `groups/${DM}/messages/n13/0.jpg`, contentType: 'image/jpeg', width: 10, height: 10, size: 10 };
+    for (const bad of [
+      { width: '10' }, { height: '10' }, { size: '10' }, { width: null }, { height: [10] }, { size: { a: 1 } },
+      { width: '1', height: '2', size: '3' }, { width: [1], height: [2], size: [3] }, { width: true, height: true, size: true },
+    ]) {
+      await assertFails(send('bob', 'Bob', 'n13', { type: 'image', attachments: [{ ...photo, ...bad }] }));
+    }
+    await assertSucceeds(send('bob', 'Bob', 'n13', { type: 'image', attachments: [photo] }));
+  });
+
   it('refuses everyone else, a teammate included', async () => {
     await assertFails(send('carol', 'Carol', 'n3'));
   });

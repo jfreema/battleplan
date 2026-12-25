@@ -64,6 +64,7 @@ class EventFormRoute extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ReadOnlyPage.showsOn(ref, groupId)) return const ReadOnlyPage();
     final l10n = AppLocalizations.of(context);
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final sourceId = eventId ?? fromEventId;

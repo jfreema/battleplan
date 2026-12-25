@@ -70,7 +70,8 @@ class PollVotersSheet extends ConsumerWidget {
     final voted = {for (final v in list) v.uid};
     final notVoted = [
       for (final m in roster)
-        if (!voted.contains(m.uid.value)) m.uid.value,
+        // A read-only member can't (TEAM-18), so nobody's waiting on them.
+        if (!voted.contains(m.uid.value) && !m.isReadOnly) m.uid.value,
     ];
     return ListView(
       shrinkWrap: true,

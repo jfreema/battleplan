@@ -12,6 +12,7 @@ abstract final class Collections {
   static const String groups = 'groups';
   static const String groupMembers = 'groupMembers';
   static const String memberContacts = 'memberContacts';
+  static const String leftReadOnly = 'leftReadOnly';
   static const String players = 'players';
   static const String playerGuardians = 'playerGuardians';
   static const String playerDetails = 'playerDetails';

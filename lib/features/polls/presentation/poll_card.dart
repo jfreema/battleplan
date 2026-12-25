@@ -272,9 +272,15 @@ class _PollCardState extends ConsumerState<PollCard> {
         false;
     // A super admin viewing the team sees results but can't vote (ADMIN-3).
     final viewing = ref.watch(viewingAsSuperAdminProvider(groupId));
+    // So does a read-only member (TEAM-18), for their players too, and one
+    // who made the poll before can't close it.
+    final readOnly = ref.watch(readOnlyHereProvider(groupId));
     if (value.closedAt == null) _rebuildAt(value.closesAt);
     final closed = value.isClosedAt(DateTime.now()) || _reachedClose;
-    final canClose = !closed && !archived && (value.createdBy == me || isAdmin);
+    final canClose =
+        !closed &&
+        !archived &&
+        ((value.createdBy == me && !readOnly) || isAdmin);
     final leaders = closed ? value.leaders : const <String>{};
 
     final tags = [
@@ -285,7 +291,7 @@ class _PollCardState extends ConsumerState<PollCard> {
       if (value.allowMultiple) l10n.pollChooseAny,
     ];
     // Who votes on a one-vote-per-player poll (#96): my players, or, for
-    // someone with none, who does.
+    // someone with none, or who's read-only, who does.
     String answerOf(Set<String> ids) => ids.isEmpty
         ? l10n.pollPlayerNoVote
         : joinAnd(l10n, [
@@ -297,7 +303,7 @@ class _PollCardState extends ConsumerState<PollCard> {
         ids.isEmpty ? l10n.pollPlayerNoVote : rankingText(value, ids);
     final voting = !perPlayer
         ? null
-        : myPlayers.isEmpty
+        : myPlayers.isEmpty || readOnly
         ? l10n.pollPerPlayerWhoVotes
         : l10n.pollVotingFor(
             joinAnd(l10n, [for (final p in myPlayers) p.firstName]),
@@ -321,7 +327,11 @@ class _PollCardState extends ConsumerState<PollCard> {
     // Someone with no players can't vote on a one-vote-per-player poll
     // (#96).
     final cantVote =
-        closed || archived || viewing || (perPlayer && myPlayers.isEmpty);
+        closed ||
+        archived ||
+        viewing ||
+        readOnly ||
+        (perPlayer && myPlayers.isEmpty);
     // Whether I (or one of my players) have a ranking to change or take
     // back (#178).
     final rankedVote = perPlayer

@@ -811,6 +811,26 @@ void main() {
       expect(mine.map((m) => m.groupId.value), unorderedEquals(['g1', 'g2']));
     });
 
+    test('reads who is read-only, and how many are (TEAM-18, #218)', () async {
+      await db.doc('groupMembers/g1_sam').update({'readOnly': true});
+      final roster = await FirestoreMemberRepository(
+        db,
+        functions,
+      ).watchRoster(_g).first;
+      expect(
+        {for (final m in roster) m.uid.value: m.isReadOnly},
+        // A mark missing is no mark.
+        {'alex': false, 'sam': true},
+      );
+      final groups = FirestoreGroupRepository(db, functions, storage);
+      await db.doc('groups/g1').set({'memberCount': 12});
+      var group = (await groups.watchGroup(_g).first)!;
+      expect((group.readOnlyCount, group.answeringCount), (0, 12));
+      await db.doc('groups/g1').update({'readOnlyCount': 2});
+      group = (await groups.watchGroup(_g).first)!;
+      expect((group.readOnlyCount, group.answeringCount), (2, 10));
+    });
+
     test('edits my own notification settings and read marker', () async {
       final repo = FirestoreMemberRepository(db, functions);
       await repo.setNotificationLevel(_g, _me, NotificationLevel.none);
@@ -1072,6 +1092,14 @@ void main() {
           'groupId': 'g1',
           'uid': 'alex',
           'title': null,
+        });
+        // Read-only (TEAM-18): only that is sent; the server turns Coach
+        // and Play maker off with it.
+        await repo.updateMember(_g, const UserId('sam'), readOnly: true);
+        expect(functions.lastData('updateGroupMember'), {
+          'groupId': 'g1',
+          'uid': 'sam',
+          'readOnly': true,
         });
         await repo.removeMember(_g, const UserId('sam'));
         await repo.resendSetupEmail(_g, const UserId('sam'));

@@ -7,7 +7,7 @@ import { onCall } from '../shared/callable.js';
 import { Collections } from '../shared/constants.js';
 import { groupMemberId } from '../shared/ids.js';
 import { requireAuth } from '../shared/guards.js';
-import { requireOpenTeam } from '../shared/roles.js';
+import { isReadOnly, readOnlyRefusal, requireOpenTeam } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { closePollNow, setPlayerVotes, tellVotesReplaced } from './service.js';
 
@@ -30,6 +30,8 @@ export const closePoll = onCall(async (request) => {
   if (!isCreator && !isAdmin && !superAdmin) {
     throw new HttpsError('permission-denied', 'Only the poll creator or a team admin can close it.');
   }
+  // Made read-only since they made it (#218): an admin closes it now.
+  if (isReadOnly(member.data()) && !superAdmin) throw readOnlyRefusal();
   // A suspended team is closed to everyone on it but super admins, and an
   // archived one is read-only (§3, TEAM-9), as in every team callable.
   await requireOpenTeam(groupId, superAdmin);

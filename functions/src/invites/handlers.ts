@@ -11,13 +11,13 @@ import { db } from '../shared/admin.js';
 import { onCall } from '../shared/callable.js';
 import { runOp } from '../shared/ops.js';
 import { Collections, Limits } from '../shared/constants.js';
-import { groupMemberId } from '../shared/ids.js';
 import { consumeRateLimit, consumeRateLimits } from '../shared/rate_limit.js';
 import { joinedLine, postSystemMessage } from '../chat/service.js';
+import { leaveKeepingReadOnly } from '../teams/read_only.js';
 import { refreshMemberCount } from '../teams/service.js';
 import { normalizeCode } from './codes.js';
 import { requireAuth } from '../shared/guards.js';
-import { requireOpenTeam, requireTeamAdmin, roleOf, teamCountOf } from '../shared/roles.js';
+import { refuseReadOnly, requireOpenTeam, requireTeamAdmin, roleOf, teamCountOf } from '../shared/roles.js';
 import { parse } from '../shared/validate.js';
 import { emailBlocked, isEmailBlocked, readEmailBlocks } from '../email/blocklist.js';
 import { emailRoom } from '../email/budget.js';
@@ -204,8 +204,9 @@ async function redeemInviteOp(request: CallableRequest) {
   if (typeof result === 'string') throw new HttpsError('not-found', result);
   if (!result.alreadyMember) {
     if (teams >= Limits.groupsPerUserMax) {
-      // Undo: over the 100-team limit (TEAM-2).
-      await db().collection(Collections.groupMembers).doc(groupMemberId(result.groupId, uid)).delete();
+      // Undo: over the 100-team limit (TEAM-2). Someone who left this team
+      // while read-only (#218) is still down as having left that way.
+      await leaveKeepingReadOnly(result.groupId, uid);
       await refreshMemberCount(result.groupId);
       throw new HttpsError('failed-precondition', 'too-many-teams');
     }
@@ -222,13 +223,15 @@ async function redeemInviteOp(request: CallableRequest) {
 
 /**
  * Throws unless the caller may invite: admins, or members when the team
- * allows it. Callers that send invites also check requireOpenTeam.
+ * allows it, but for its read-only ones (#218). Callers that send invites
+ * also check requireOpenTeam.
  */
 async function requireInviter(groupId: string, uid: string, superAdmin: boolean): Promise<void> {
   if (superAdmin) return;
   const role = await roleOf(groupId, uid);
   if (!role) throw new HttpsError('permission-denied', 'Not a member.');
   if (role === 'member') {
+    await refuseReadOnly(groupId, uid, superAdmin);
     const group = await db().collection(Collections.groups).doc(groupId).get();
     if (group.get('settings.membersCanInvite') !== true) {
       throw new HttpsError('permission-denied', 'invites-admins-only');
@@ -316,6 +319,8 @@ async function revokeInviteOp(request: CallableRequest) {
     await requireTeamAdmin(groupId, uid, request.auth?.token.superAdmin === true, { allowArchived: true });
   } else {
     await requireOpenTeam(groupId, request.auth?.token.superAdmin === true, { allowArchived: true });
+    // Read-only since they sent it (#218): an admin turns it off.
+    await refuseReadOnly(groupId, uid, request.auth?.token.superAdmin === true);
   }
   if (invite.get('revokedAt') != null) return { ok: true };
   if (isLink) {

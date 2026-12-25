@@ -126,7 +126,7 @@ async function seedTeam() {
   await person(PARENT, 'Pam');
   await col(Collections.groups).doc(G).set({
     name: 'Thunder', nameLower: 'thunder', kind: 'team', sport: 'soccer', ownerId: OWNER, createdBy: OWNER,
-    memberCount: 3, playerCount: 1, photoPath: LOGO, storageBytes: 9, storageQuotaBytes: 1000, status: 'active',
+    memberCount: 3, readOnlyCount: 0, playerCount: 1, photoPath: LOGO, storageBytes: 9, storageQuotaBytes: 1000, status: 'active',
     archivedAt: null, suspendedAt: null, pinnedMessageIds: [MSG1], lastMessageAt: ts('2026-12-02T00:00:00Z'),
     place: { lat: 30.45, lng: -91.18 }, createdAt: ts('2026-11-01T00:00:00Z'),
   });
@@ -340,11 +340,14 @@ describe('restoring in place', () => {
     expect(await data(Collections.players, newPlayer)).toBeUndefined();
     expect((await data(Collections.groups, G))?.memberCount).toBe(3);
     // The admin who left stays out, unless asked back; undoing is a restore of the safety backup.
+    // Back, they're as the backup has them: having left read-only since (TEAM-18) is over.
+    await col(Collections.leftReadOnly).doc(`${G}_${ADMIN}`).set({ groupId: G, uid: ADMIN });
     const again = await restoreTeam(backups, {
       env: ENV(), groupId: G, backupId: id, target: 'same', confirmName: 'Thunder', bringBackPeople: true,
     });
     expect(again.peopleLeftOut).toBe(0);
     expect(await data(Collections.groupMembers, `${G}_${ADMIN}`)).toMatchObject({ role: 'admin' });
+    expect(await data(Collections.leftReadOnly, `${G}_${ADMIN}`)).toBeUndefined();
     await restoreTeam(backups, { env: ENV(), groupId: G, backupId: result.safetyBackupId!, target: 'same', confirmName: 'Thunder FC' });
     expect((await data(Collections.groups, G))?.name).toBe('Thunder FC');
     expect(await data(Collections.messages, 'late1')).toMatchObject({ text: 'new' });
@@ -365,12 +368,18 @@ describe('restoring in place', () => {
   });
 
   it('gives the team to someone still there when its owner is gone', async () => {
+    // Read-only when it was backed up (TEAM-18), which an owner never is;
+    // a member who was still is.
+    await col(Collections.groupMembers).doc(`${G}_${ADMIN}`).update({ readOnly: true });
+    await col(Collections.groupMembers).doc(`${G}_${PARENT}`).update({ readOnly: true });
     const { id } = await backUpTeam(backups, G, 'nightly');
     await deleteAccount(OWNER, { [G]: ADMIN });
     await deleteGroupData(G);
     await restoreTeam(backups, { env: ENV(), groupId: G, backupId: id, target: 'same', confirmName: 'Thunder' });
     expect((await data(Collections.groups, G))?.ownerId).toBe(ADMIN);
     expect((await data(Collections.groupMembers, `${G}_${ADMIN}`))?.role).toBe('owner');
+    expect((await data(Collections.groupMembers, `${G}_${ADMIN}`))?.readOnly).toBeUndefined();
+    expect((await data(Collections.groupMembers, `${G}_${PARENT}`))?.readOnly).toBe(true);
   });
 
   it('refuses a team being deleted, and a second restore at once', async () => {

@@ -39,6 +39,7 @@ import { removeUpcomingRsvps } from '../schedule/service.js';
 import { auth, db, storage } from '../shared/admin.js';
 import { Collections } from '../shared/constants.js';
 import { projectId } from '../shared/project.js';
+import { leftReadOnlyRef } from '../teams/read_only.js';
 import { recomputeStorageBytes } from '../teams/storage.js';
 import { refreshMemberCount, syncHiddenMarks } from '../teams/service.js';
 import {
@@ -390,8 +391,11 @@ export async function restoreTeam(backups: Backups, input: RestoreInput): Promis
     const memberships = plan.get(Collections.groupMembers)!;
     const roleFixes: [DocumentReference, string][] = [];
     for (const m of memberships.values()) {
-      if (m.uid === owner) m.role = 'owner';
-      else if (m.role === 'owner') m.role = 'admin';
+      if (m.uid === owner) {
+        m.role = 'owner';
+        // An owner isn't read-only (#218).
+        delete m.readOnly;
+      } else if (m.role === 'owner') m.role = 'admin';
     }
     for (const id of keep.get(Collections.groupMembers)!) {
       const m = liveMembers.get(id)!;
@@ -427,7 +431,12 @@ export async function restoreTeam(backups: Backups, input: RestoreInput): Promis
       // One collection at a time: answers' triggers count against their events.
       await writer.flush();
     }
-    for (const [ref, role] of roleFixes) counted(writer.update(ref, { role }));
+    // Someone brought back is as the backup has them, read-only or not
+    // (#218): that they'd left read-only is over, or it would come back
+    // with them some later time.
+    for (const m of memberships.values()) counted(writer.delete(leftReadOnlyRef(targetId, String(m.uid))));
+    // Neither an owner nor an admin is read-only (#218).
+    for (const [ref, role] of roleFixes) counted(writer.update(ref, { role, readOnly: false }));
     await writer.flush();
 
     // Files: each one the backup lists that isn't here as it was.

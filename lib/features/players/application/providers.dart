@@ -97,9 +97,10 @@ Stream<List<GuardianRequest>> myGuardianRequests(Ref ref, GroupId groupId) {
 
 /// Whether the signed-in person is someone the "Who are you here for?"
 /// prompts could be for on [groupId] (PLAYER-3): a member of a team with
-/// players who doesn't manage it. Null until the team is known. Team
-/// admins link at once and answer for anyone, as super admins do on any
-/// team (SCHED-4), and a group has no players (TEAM-14).
+/// players who doesn't manage it, and isn't read-only there (TEAM-18), who
+/// claims nobody. Null until the team is known. Team admins link at once
+/// and answer for anyone, as super admins do on any team (SCHED-4), and a
+/// group has no players (TEAM-14).
 bool? _mayPickAPlayer(Ref ref, GroupId groupId) {
   // Only what this needs of the team, whose document changes with every
   // message.
@@ -111,7 +112,11 @@ bool? _mayPickAPlayer(Ref ref, GroupId groupId) {
   final superAdmin = ref.watch(
     authUserProvider.select((a) => a.value?.isSuperAdmin ?? false),
   );
-  return hasPlayers && me != null && !me.isAdmin && !superAdmin;
+  return hasPlayers &&
+      me != null &&
+      !me.isAdmin &&
+      !me.isReadOnly &&
+      !superAdmin;
 }
 
 /// Where the signed-in person stands on "Who are you here for?" on

@@ -336,9 +336,11 @@ describe('mentions, announcements, and pins (CHAT-14, CHAT-15)', () => {
     // The send batch updates the member's doc, so its rule runs in the same
     // 1,000 expressions: with a color scheme (SET-2), a "Who are you here
     // for?" answer (PLAYER-3) and a closed setup card (TEAM-1) saved, each
-    // is checked too.
+    // is checked too. So is the switch that made them read-only once, off
+    // again (TEAM-18).
     await env.withSecurityRulesDisabled((ctx) =>
-      ctx.firestore().doc('groupMembers/teamA_bob').update({ colorScheme: 'skyblue', hereFor: 'nobody', setupClosed: true }),
+      ctx.firestore().doc('groupMembers/teamA_bob')
+        .update({ colorScheme: 'skyblue', hereFor: 'nobody', setupClosed: true, readOnly: false }),
     );
     const ten = Array.from({ length: 10 }, (_, i) => ({
       path: `groups/teamA/messages/p12/${i}.jpg`, contentType: 'image/jpeg', width: 2048, height: 1536, size: 345678,
@@ -350,6 +352,30 @@ describe('mentions, announcements, and pins (CHAT-14, CHAT-15)', () => {
         authorAvatarColor: null,
       }),
     );
+  });
+
+  it("takes an admin's ten with @everyone, and everything else a message can carry", async () => {
+    // An admin's 9 or 10 photos with @everyone went over the 1,000
+    // expressions until 1.5.20, though nobody's without it did.
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('groupMembers/teamA_bob').update({
+        role: 'admin', colorScheme: 'skyblue', colorSchemeOver: 1766000000000, hereFor: 'nobody', setupClosed: true, readOnly: false,
+      }),
+    );
+    const people = Array.from({ length: 20 }, (_, i) => `person${i}`);
+    const photos = (id: string) => Array.from({ length: 10 }, (_, i) => ({
+      path: `groups/teamA/messages/${id}/${i}.jpg`, contentType: 'image/jpeg', width: 2048, height: 1536, size: 345678,
+    }));
+    const extra = (id: string) => ({
+      type: 'image', text: '@everyone game day photos', attachments: photos(id), replyToId: 'm1', authorAvatarColor: null,
+      words: Array.from({ length: 100 }, (_, i) => `word${i}`), mentions: people,
+      mentionNames: Object.fromEntries(people.map((p) => [p, 'Someone Else'])), mentionsEveryone: true,
+    });
+    await assertSucceeds(send('bob', 'Bob', 'p13', extra('p13')));
+    // Still only from an admin.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('groupMembers/teamA_bob').update({ role: 'member' }));
+    await assertFails(send('bob', 'Bob', 'p14', { type: 'image', text: '@everyone', attachments: photos('p14').slice(0, 1), mentionsEveryone: true }));
+    await assertSucceeds(send('bob', 'Bob', 'p14', { type: 'image', text: 'All of us', attachments: photos('p14').slice(0, 1) }));
   });
 
   it('takes up to 100 search words, as a list (CHAT-20)', async () => {

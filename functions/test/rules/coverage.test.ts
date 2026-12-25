@@ -73,6 +73,8 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   // A super admin's tags (#203): the server's alone.
   ['teamTags', 'teamA', 'updatedBy', 'root'],
   ['userTags', 'alice', 'updatedBy', 'root'],
+  // Who left a team while read-only (#218): the server's alone.
+  ['leftReadOnly', 'teamA_bob', 'groupId', 'teamA'],
 ];
 
 /** The team-owned collections a member reads. */

@@ -305,6 +305,32 @@ Stream<EventSeries?> eventSeries(Ref ref, String seriesId) =>
 Stream<List<Rsvp>> eventRsvps(Ref ref, GroupId groupId, EventId eventId) =>
     ref.watch(rsvpRepositoryProvider).watchForEvent(groupId, eventId);
 
+/// In a basic group with read-only members (TEAM-18): how many can answer
+/// an event (`total`), and how many of them haven't (`open`), as the
+/// event's page has it. A read-only member counts only with an answer, from
+/// before or set by an admin, which the event's own counts can't tell apart,
+/// so this reads the answers and the members. Null everywhere else, where
+/// those counts and the group's member count say it with nothing more to
+/// read, and until both are here.
+@riverpod
+({int open, int total})? groupAnswering(
+  Ref ref,
+  GroupId groupId,
+  EventId eventId,
+) {
+  final needed = ref.watch(
+    groupProvider(
+      groupId,
+    ).select((g) => (g.value?.isGroup ?? false) && g.value!.readOnlyCount > 0),
+  );
+  if (!needed) return null;
+  final rsvps = ref.watch(eventRsvpsProvider(groupId, eventId)).value;
+  final roster = ref.watch(rosterProvider(groupId)).value;
+  if (rsvps == null || roster == null) return null;
+  final all = unansweredOf(rsvps, roster, const [], isTeam: false);
+  return (open: all.open, total: all.total);
+}
+
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
 /// players they're linked to, as the player or a guardian, and themselves
 /// when they coach it and its coaches RSVP too (#199); in a basic group

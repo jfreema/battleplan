@@ -23,7 +23,8 @@ import {
   type Relation,
   type Title,
 } from './roster.js';
-import { memberSnapshotOf, newMemberLevelOf } from '../teams/service.js';
+import { leftReadOnlyRef, readOnlyMarkOf } from '../teams/read_only.js';
+import { memberSnapshotOf, newMemberLevelOf, refreshMemberCount } from '../teams/service.js';
 import { removePlayerPollVotes } from '../polls/service.js';
 import { hiddenMarkOf } from '../teams/status.js';
 
@@ -335,7 +336,7 @@ export async function linkGuardian(
   const memberRef = db().collection(Collections.groupMembers).doc(groupMemberId(groupId, user.uid));
   const linkRef = links.doc(compositeId(playerId, user.uid));
   const outcome = await db().runTransaction(async (tx) => {
-    const [player, member, existing, playerLinks, selfLinks, claim] = await Promise.all([
+    const [player, member, existing, playerLinks, selfLinks, claim, left] = await Promise.all([
       tx.get(playerRef),
       tx.get(memberRef),
       tx.get(linkRef),
@@ -344,6 +345,7 @@ export async function linkGuardian(
         ? tx.get(links.where('groupId', '==', groupId).where('uid', '==', user.uid).where('relation', '==', 'self').limit(5))
         : null,
       options.claim ? tx.get(options.claim) : null,
+      tx.get(leftReadOnlyRef(groupId, user.uid)),
     ]);
     // Decided since the caller read it (PLAYER-4): an earlier tap or
     // another admin got there first, so neither the link nor the claim
@@ -392,10 +394,13 @@ export async function linkGuardian(
       // transaction's, so the team (written with every chat message) isn't
       // held while this runs.
       const team = await db().collection(Collections.groups).doc(groupId).get();
+      if (left.exists) tx.delete(left.ref);
       tx.set(memberRef, {
         groupId,
         uid: user.uid,
         role: 'member',
+        // Left while read-only (#218): still read-only until an admin says.
+        ...readOnlyMarkOf(left),
         title: null,
         ...memberSnapshotOf(user),
         playerSummary: null,
@@ -419,10 +424,7 @@ export async function linkGuardian(
     };
   });
   if (!outcome.linked) return false;
-  if (outcome.created) {
-    const count = await db().collection(Collections.groupMembers).where('groupId', '==', groupId).count().get();
-    await db().collection(Collections.groups).doc(groupId).update({ memberCount: count.data().count });
-  }
+  if (outcome.created) await refreshMemberCount(groupId);
   // "Maria joined" (CHAT-10). An added account joins when it first signs
   // in (clearPendingMemberships).
   if (outcome.created && user.provisioned !== true) {

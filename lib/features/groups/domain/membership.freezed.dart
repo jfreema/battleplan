@@ -40,7 +40,10 @@ mixin _$Membership {
  bool? get coach;/// A play maker (BOARD-4, #63), set by its admins: draws, saves,
 /// changes, and deletes the team's plays as its admins do, without
 /// being an admin. Admins don't need it.
- bool get playMaker;/// What they said to "Who are you here for?" without picking a player
+ bool get playMaker;/// Read-only (TEAM-18, #218), set by the team's admins: they see what
+/// any member sees and change nothing on the team. As stored; what the
+/// app goes by is [isReadOnly].
+ bool get readOnly;/// What they said to "Who are you here for?" without picking a player
 /// (PLAYER-3), so the team stops asking: `later` for Not now on the
 /// chat's card, `nobody` for "I'm a coach or another adult". Null until
 /// they say. Theirs to write, and it follows them to every device.
@@ -66,20 +69,20 @@ $MembershipCopyWith<Membership> get copyWith => _$MembershipCopyWithImpl<Members
 @override
 bool operator ==(Object other) {
   final _this = this as Membership;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Membership&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.notificationLevel, _this.notificationLevel) || other.notificationLevel == _this.notificationLevel)&&(identical(other.mutedUntil, _this.mutedUntil) || other.mutedUntil == _this.mutedUntil)&&(identical(other.lastReadAt, _this.lastReadAt) || other.lastReadAt == _this.lastReadAt)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.photoPath, _this.photoPath) || other.photoPath == _this.photoPath)&&(identical(other.avatarColor, _this.avatarColor) || other.avatarColor == _this.avatarColor)&&(identical(other.colorScheme, _this.colorScheme) || other.colorScheme == _this.colorScheme)&&(identical(other.colorSchemeOver, _this.colorSchemeOver) || other.colorSchemeOver == _this.colorSchemeOver)&&(identical(other.playerSummary, _this.playerSummary) || other.playerSummary == _this.playerSummary)&&(identical(other.pending, _this.pending) || other.pending == _this.pending)&&(identical(other.contactPhone, _this.contactPhone) || other.contactPhone == _this.contactPhone)&&(identical(other.contactEmail, _this.contactEmail) || other.contactEmail == _this.contactEmail)&&(identical(other.coach, _this.coach) || other.coach == _this.coach)&&(identical(other.playMaker, _this.playMaker) || other.playMaker == _this.playMaker)&&(identical(other.hereFor, _this.hereFor) || other.hereFor == _this.hereFor)&&(identical(other.setupClosed, _this.setupClosed) || other.setupClosed == _this.setupClosed)&&(identical(other.otherUid, _this.otherUid) || other.otherUid == _this.otherUid)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.teamHidden, _this.teamHidden) || other.teamHidden == _this.teamHidden));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Membership&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.notificationLevel, _this.notificationLevel) || other.notificationLevel == _this.notificationLevel)&&(identical(other.mutedUntil, _this.mutedUntil) || other.mutedUntil == _this.mutedUntil)&&(identical(other.lastReadAt, _this.lastReadAt) || other.lastReadAt == _this.lastReadAt)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.photoPath, _this.photoPath) || other.photoPath == _this.photoPath)&&(identical(other.avatarColor, _this.avatarColor) || other.avatarColor == _this.avatarColor)&&(identical(other.colorScheme, _this.colorScheme) || other.colorScheme == _this.colorScheme)&&(identical(other.colorSchemeOver, _this.colorSchemeOver) || other.colorSchemeOver == _this.colorSchemeOver)&&(identical(other.playerSummary, _this.playerSummary) || other.playerSummary == _this.playerSummary)&&(identical(other.pending, _this.pending) || other.pending == _this.pending)&&(identical(other.contactPhone, _this.contactPhone) || other.contactPhone == _this.contactPhone)&&(identical(other.contactEmail, _this.contactEmail) || other.contactEmail == _this.contactEmail)&&(identical(other.coach, _this.coach) || other.coach == _this.coach)&&(identical(other.playMaker, _this.playMaker) || other.playMaker == _this.playMaker)&&(identical(other.readOnly, _this.readOnly) || other.readOnly == _this.readOnly)&&(identical(other.hereFor, _this.hereFor) || other.hereFor == _this.hereFor)&&(identical(other.setupClosed, _this.setupClosed) || other.setupClosed == _this.setupClosed)&&(identical(other.otherUid, _this.otherUid) || other.otherUid == _this.otherUid)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.teamHidden, _this.teamHidden) || other.teamHidden == _this.teamHidden));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Membership;
-  return Object.hashAll([runtimeType,_this.groupId,_this.uid,_this.role,_this.displayName,_this.notificationLevel,_this.mutedUntil,_this.lastReadAt,_this.title,_this.photoPath,_this.avatarColor,_this.colorScheme,_this.colorSchemeOver,_this.playerSummary,_this.pending,_this.contactPhone,_this.contactEmail,_this.coach,_this.playMaker,_this.hereFor,_this.setupClosed,_this.otherUid,_this.lastMessageAt,_this.teamHidden]);
+  return Object.hashAll([runtimeType,_this.groupId,_this.uid,_this.role,_this.displayName,_this.notificationLevel,_this.mutedUntil,_this.lastReadAt,_this.title,_this.photoPath,_this.avatarColor,_this.colorScheme,_this.colorSchemeOver,_this.playerSummary,_this.pending,_this.contactPhone,_this.contactEmail,_this.coach,_this.playMaker,_this.readOnly,_this.hereFor,_this.setupClosed,_this.otherUid,_this.lastMessageAt,_this.teamHidden]);
 }
 
 @override
 String toString() {
   final _this = this as Membership;
-  return 'Membership(groupId: ${_this.groupId}, uid: ${_this.uid}, role: ${_this.role}, displayName: ${_this.displayName}, notificationLevel: ${_this.notificationLevel}, mutedUntil: ${_this.mutedUntil}, lastReadAt: ${_this.lastReadAt}, title: ${_this.title}, photoPath: ${_this.photoPath}, avatarColor: ${_this.avatarColor}, colorScheme: ${_this.colorScheme}, colorSchemeOver: ${_this.colorSchemeOver}, playerSummary: ${_this.playerSummary}, pending: ${_this.pending}, contactPhone: ${_this.contactPhone}, contactEmail: ${_this.contactEmail}, coach: ${_this.coach}, playMaker: ${_this.playMaker}, hereFor: ${_this.hereFor}, setupClosed: ${_this.setupClosed}, otherUid: ${_this.otherUid}, lastMessageAt: ${_this.lastMessageAt}, teamHidden: ${_this.teamHidden})';
+  return 'Membership(groupId: ${_this.groupId}, uid: ${_this.uid}, role: ${_this.role}, displayName: ${_this.displayName}, notificationLevel: ${_this.notificationLevel}, mutedUntil: ${_this.mutedUntil}, lastReadAt: ${_this.lastReadAt}, title: ${_this.title}, photoPath: ${_this.photoPath}, avatarColor: ${_this.avatarColor}, colorScheme: ${_this.colorScheme}, colorSchemeOver: ${_this.colorSchemeOver}, playerSummary: ${_this.playerSummary}, pending: ${_this.pending}, contactPhone: ${_this.contactPhone}, contactEmail: ${_this.contactEmail}, coach: ${_this.coach}, playMaker: ${_this.playMaker}, readOnly: ${_this.readOnly}, hereFor: ${_this.hereFor}, setupClosed: ${_this.setupClosed}, otherUid: ${_this.otherUid}, lastMessageAt: ${_this.lastMessageAt}, teamHidden: ${_this.teamHidden})';
 }
 
 
@@ -90,7 +93,7 @@ abstract mixin class $MembershipCopyWith<$Res>  {
   factory $MembershipCopyWith(Membership value, $Res Function(Membership) _then) = _$MembershipCopyWithImpl;
 @useResult
 $Res call({
- GroupId groupId, UserId uid, MemberRole role, String displayName, NotificationLevel notificationLevel, DateTime? mutedUntil, DateTime? lastReadAt, String? title, String? photoPath, AvatarColor? avatarColor, TeamScheme? colorScheme, int? colorSchemeOver, String? playerSummary, bool pending, String? contactPhone, String? contactEmail, bool? coach, bool playMaker, HereFor? hereFor, bool setupClosed, String? otherUid, DateTime? lastMessageAt, bool teamHidden
+ GroupId groupId, UserId uid, MemberRole role, String displayName, NotificationLevel notificationLevel, DateTime? mutedUntil, DateTime? lastReadAt, String? title, String? photoPath, AvatarColor? avatarColor, TeamScheme? colorScheme, int? colorSchemeOver, String? playerSummary, bool pending, String? contactPhone, String? contactEmail, bool? coach, bool playMaker, bool readOnly, HereFor? hereFor, bool setupClosed, String? otherUid, DateTime? lastMessageAt, bool teamHidden
 });
 
 
@@ -107,7 +110,7 @@ class _$MembershipCopyWithImpl<$Res>
 
 /// Create a copy of Membership
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? groupId = null,Object? uid = null,Object? role = null,Object? displayName = null,Object? notificationLevel = null,Object? mutedUntil = freezed,Object? lastReadAt = freezed,Object? title = freezed,Object? photoPath = freezed,Object? avatarColor = freezed,Object? colorScheme = freezed,Object? colorSchemeOver = freezed,Object? playerSummary = freezed,Object? pending = null,Object? contactPhone = freezed,Object? contactEmail = freezed,Object? coach = freezed,Object? playMaker = null,Object? hereFor = freezed,Object? setupClosed = null,Object? otherUid = freezed,Object? lastMessageAt = freezed,Object? teamHidden = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? groupId = null,Object? uid = null,Object? role = null,Object? displayName = null,Object? notificationLevel = null,Object? mutedUntil = freezed,Object? lastReadAt = freezed,Object? title = freezed,Object? photoPath = freezed,Object? avatarColor = freezed,Object? colorScheme = freezed,Object? colorSchemeOver = freezed,Object? playerSummary = freezed,Object? pending = null,Object? contactPhone = freezed,Object? contactEmail = freezed,Object? coach = freezed,Object? playMaker = null,Object? readOnly = null,Object? hereFor = freezed,Object? setupClosed = null,Object? otherUid = freezed,Object? lastMessageAt = freezed,Object? teamHidden = null,}) {
   return _then(Membership(
 groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
 as GroupId,uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
@@ -127,6 +130,7 @@ as bool,contactPhone: freezed == contactPhone ? _self.contactPhone : contactPhon
 as String?,contactEmail: freezed == contactEmail ? _self.contactEmail : contactEmail // ignore: cast_nullable_to_non_nullable
 as String?,coach: freezed == coach ? _self.coach : coach // ignore: cast_nullable_to_non_nullable
 as bool?,playMaker: null == playMaker ? _self.playMaker : playMaker // ignore: cast_nullable_to_non_nullable
+as bool,readOnly: null == readOnly ? _self.readOnly : readOnly // ignore: cast_nullable_to_non_nullable
 as bool,hereFor: freezed == hereFor ? _self.hereFor : hereFor // ignore: cast_nullable_to_non_nullable
 as HereFor?,setupClosed: null == setupClosed ? _self.setupClosed : setupClosed // ignore: cast_nullable_to_non_nullable
 as bool,otherUid: freezed == otherUid ? _self.otherUid : otherUid // ignore: cast_nullable_to_non_nullable
@@ -217,10 +221,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId groupId,  UserId uid,  MemberRole role,  String displayName,  NotificationLevel notificationLevel,  DateTime? mutedUntil,  DateTime? lastReadAt,  String? title,  String? photoPath,  AvatarColor? avatarColor,  TeamScheme? colorScheme,  int? colorSchemeOver,  String? playerSummary,  bool pending,  String? contactPhone,  String? contactEmail,  bool? coach,  bool playMaker,  HereFor? hereFor,  bool setupClosed,  String? otherUid,  DateTime? lastMessageAt,  bool teamHidden)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupId groupId,  UserId uid,  MemberRole role,  String displayName,  NotificationLevel notificationLevel,  DateTime? mutedUntil,  DateTime? lastReadAt,  String? title,  String? photoPath,  AvatarColor? avatarColor,  TeamScheme? colorScheme,  int? colorSchemeOver,  String? playerSummary,  bool pending,  String? contactPhone,  String? contactEmail,  bool? coach,  bool playMaker,  bool readOnly,  HereFor? hereFor,  bool setupClosed,  String? otherUid,  DateTime? lastMessageAt,  bool teamHidden)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Membership() when $default != null:
-return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notificationLevel,_that.mutedUntil,_that.lastReadAt,_that.title,_that.photoPath,_that.avatarColor,_that.colorScheme,_that.colorSchemeOver,_that.playerSummary,_that.pending,_that.contactPhone,_that.contactEmail,_that.coach,_that.playMaker,_that.hereFor,_that.setupClosed,_that.otherUid,_that.lastMessageAt,_that.teamHidden);case _:
+return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notificationLevel,_that.mutedUntil,_that.lastReadAt,_that.title,_that.photoPath,_that.avatarColor,_that.colorScheme,_that.colorSchemeOver,_that.playerSummary,_that.pending,_that.contactPhone,_that.contactEmail,_that.coach,_that.playMaker,_that.readOnly,_that.hereFor,_that.setupClosed,_that.otherUid,_that.lastMessageAt,_that.teamHidden);case _:
   return orElse();
 
 }
@@ -238,10 +242,10 @@ return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notif
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId groupId,  UserId uid,  MemberRole role,  String displayName,  NotificationLevel notificationLevel,  DateTime? mutedUntil,  DateTime? lastReadAt,  String? title,  String? photoPath,  AvatarColor? avatarColor,  TeamScheme? colorScheme,  int? colorSchemeOver,  String? playerSummary,  bool pending,  String? contactPhone,  String? contactEmail,  bool? coach,  bool playMaker,  HereFor? hereFor,  bool setupClosed,  String? otherUid,  DateTime? lastMessageAt,  bool teamHidden)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupId groupId,  UserId uid,  MemberRole role,  String displayName,  NotificationLevel notificationLevel,  DateTime? mutedUntil,  DateTime? lastReadAt,  String? title,  String? photoPath,  AvatarColor? avatarColor,  TeamScheme? colorScheme,  int? colorSchemeOver,  String? playerSummary,  bool pending,  String? contactPhone,  String? contactEmail,  bool? coach,  bool playMaker,  bool readOnly,  HereFor? hereFor,  bool setupClosed,  String? otherUid,  DateTime? lastMessageAt,  bool teamHidden)  $default,) {final _that = this;
 switch (_that) {
 case _Membership():
-return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notificationLevel,_that.mutedUntil,_that.lastReadAt,_that.title,_that.photoPath,_that.avatarColor,_that.colorScheme,_that.colorSchemeOver,_that.playerSummary,_that.pending,_that.contactPhone,_that.contactEmail,_that.coach,_that.playMaker,_that.hereFor,_that.setupClosed,_that.otherUid,_that.lastMessageAt,_that.teamHidden);case _:
+return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notificationLevel,_that.mutedUntil,_that.lastReadAt,_that.title,_that.photoPath,_that.avatarColor,_that.colorScheme,_that.colorSchemeOver,_that.playerSummary,_that.pending,_that.contactPhone,_that.contactEmail,_that.coach,_that.playMaker,_that.readOnly,_that.hereFor,_that.setupClosed,_that.otherUid,_that.lastMessageAt,_that.teamHidden);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -258,10 +262,10 @@ return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notif
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId groupId,  UserId uid,  MemberRole role,  String displayName,  NotificationLevel notificationLevel,  DateTime? mutedUntil,  DateTime? lastReadAt,  String? title,  String? photoPath,  AvatarColor? avatarColor,  TeamScheme? colorScheme,  int? colorSchemeOver,  String? playerSummary,  bool pending,  String? contactPhone,  String? contactEmail,  bool? coach,  bool playMaker,  HereFor? hereFor,  bool setupClosed,  String? otherUid,  DateTime? lastMessageAt,  bool teamHidden)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupId groupId,  UserId uid,  MemberRole role,  String displayName,  NotificationLevel notificationLevel,  DateTime? mutedUntil,  DateTime? lastReadAt,  String? title,  String? photoPath,  AvatarColor? avatarColor,  TeamScheme? colorScheme,  int? colorSchemeOver,  String? playerSummary,  bool pending,  String? contactPhone,  String? contactEmail,  bool? coach,  bool playMaker,  bool readOnly,  HereFor? hereFor,  bool setupClosed,  String? otherUid,  DateTime? lastMessageAt,  bool teamHidden)?  $default,) {final _that = this;
 switch (_that) {
 case _Membership() when $default != null:
-return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notificationLevel,_that.mutedUntil,_that.lastReadAt,_that.title,_that.photoPath,_that.avatarColor,_that.colorScheme,_that.colorSchemeOver,_that.playerSummary,_that.pending,_that.contactPhone,_that.contactEmail,_that.coach,_that.playMaker,_that.hereFor,_that.setupClosed,_that.otherUid,_that.lastMessageAt,_that.teamHidden);case _:
+return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notificationLevel,_that.mutedUntil,_that.lastReadAt,_that.title,_that.photoPath,_that.avatarColor,_that.colorScheme,_that.colorSchemeOver,_that.playerSummary,_that.pending,_that.contactPhone,_that.contactEmail,_that.coach,_that.playMaker,_that.readOnly,_that.hereFor,_that.setupClosed,_that.otherUid,_that.lastMessageAt,_that.teamHidden);case _:
   return null;
 
 }
@@ -273,7 +277,7 @@ return $default(_that.groupId,_that.uid,_that.role,_that.displayName,_that.notif
 
 
 class _Membership extends Membership {
-  const _Membership({required this.groupId, required this.uid, required this.role, required this.displayName, this.notificationLevel = NotificationLevel.all, this.mutedUntil, this.lastReadAt, this.title, this.photoPath, this.avatarColor, this.colorScheme, this.colorSchemeOver, this.playerSummary, this.pending = false, this.contactPhone, this.contactEmail, this.coach, this.playMaker = false, this.hereFor, this.setupClosed = false, this.otherUid, this.lastMessageAt, this.teamHidden = false}): super._();
+  const _Membership({required this.groupId, required this.uid, required this.role, required this.displayName, this.notificationLevel = NotificationLevel.all, this.mutedUntil, this.lastReadAt, this.title, this.photoPath, this.avatarColor, this.colorScheme, this.colorSchemeOver, this.playerSummary, this.pending = false, this.contactPhone, this.contactEmail, this.coach, this.playMaker = false, this.readOnly = false, this.hereFor, this.setupClosed = false, this.otherUid, this.lastMessageAt, this.teamHidden = false}): super._();
   
 
 @override final  GroupId groupId;
@@ -319,6 +323,10 @@ class _Membership extends Membership {
 /// changes, and deletes the team's plays as its admins do, without
 /// being an admin. Admins don't need it.
 @override@JsonKey() final  bool playMaker;
+/// Read-only (TEAM-18, #218), set by the team's admins: they see what
+/// any member sees and change nothing on the team. As stored; what the
+/// app goes by is [isReadOnly].
+@override@JsonKey() final  bool readOnly;
 /// What they said to "Who are you here for?" without picking a player
 /// (PLAYER-3), so the team stops asking: `later` for Not now on the
 /// chat's card, `nobody` for "I'm a coach or another adult". Null until
@@ -349,18 +357,18 @@ _$MembershipCopyWith<_Membership> get copyWith => __$MembershipCopyWithImpl<_Mem
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Membership&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.role, role) || other.role == role)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.notificationLevel, notificationLevel) || other.notificationLevel == notificationLevel)&&(identical(other.mutedUntil, mutedUntil) || other.mutedUntil == mutedUntil)&&(identical(other.lastReadAt, lastReadAt) || other.lastReadAt == lastReadAt)&&(identical(other.title, title) || other.title == title)&&(identical(other.photoPath, photoPath) || other.photoPath == photoPath)&&(identical(other.avatarColor, avatarColor) || other.avatarColor == avatarColor)&&(identical(other.colorScheme, colorScheme) || other.colorScheme == colorScheme)&&(identical(other.colorSchemeOver, colorSchemeOver) || other.colorSchemeOver == colorSchemeOver)&&(identical(other.playerSummary, playerSummary) || other.playerSummary == playerSummary)&&(identical(other.pending, pending) || other.pending == pending)&&(identical(other.contactPhone, contactPhone) || other.contactPhone == contactPhone)&&(identical(other.contactEmail, contactEmail) || other.contactEmail == contactEmail)&&(identical(other.coach, coach) || other.coach == coach)&&(identical(other.playMaker, playMaker) || other.playMaker == playMaker)&&(identical(other.hereFor, hereFor) || other.hereFor == hereFor)&&(identical(other.setupClosed, setupClosed) || other.setupClosed == setupClosed)&&(identical(other.otherUid, otherUid) || other.otherUid == otherUid)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt)&&(identical(other.teamHidden, teamHidden) || other.teamHidden == teamHidden));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Membership&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.role, role) || other.role == role)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.notificationLevel, notificationLevel) || other.notificationLevel == notificationLevel)&&(identical(other.mutedUntil, mutedUntil) || other.mutedUntil == mutedUntil)&&(identical(other.lastReadAt, lastReadAt) || other.lastReadAt == lastReadAt)&&(identical(other.title, title) || other.title == title)&&(identical(other.photoPath, photoPath) || other.photoPath == photoPath)&&(identical(other.avatarColor, avatarColor) || other.avatarColor == avatarColor)&&(identical(other.colorScheme, colorScheme) || other.colorScheme == colorScheme)&&(identical(other.colorSchemeOver, colorSchemeOver) || other.colorSchemeOver == colorSchemeOver)&&(identical(other.playerSummary, playerSummary) || other.playerSummary == playerSummary)&&(identical(other.pending, pending) || other.pending == pending)&&(identical(other.contactPhone, contactPhone) || other.contactPhone == contactPhone)&&(identical(other.contactEmail, contactEmail) || other.contactEmail == contactEmail)&&(identical(other.coach, coach) || other.coach == coach)&&(identical(other.playMaker, playMaker) || other.playMaker == playMaker)&&(identical(other.readOnly, readOnly) || other.readOnly == readOnly)&&(identical(other.hereFor, hereFor) || other.hereFor == hereFor)&&(identical(other.setupClosed, setupClosed) || other.setupClosed == setupClosed)&&(identical(other.otherUid, otherUid) || other.otherUid == otherUid)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt)&&(identical(other.teamHidden, teamHidden) || other.teamHidden == teamHidden));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,groupId,uid,role,displayName,notificationLevel,mutedUntil,lastReadAt,title,photoPath,avatarColor,colorScheme,colorSchemeOver,playerSummary,pending,contactPhone,contactEmail,coach,playMaker,hereFor,setupClosed,otherUid,lastMessageAt,teamHidden]);
+    return Object.hashAll([runtimeType,groupId,uid,role,displayName,notificationLevel,mutedUntil,lastReadAt,title,photoPath,avatarColor,colorScheme,colorSchemeOver,playerSummary,pending,contactPhone,contactEmail,coach,playMaker,readOnly,hereFor,setupClosed,otherUid,lastMessageAt,teamHidden]);
 }
 
 @override
 String toString() {
-    return 'Membership(groupId: $groupId, uid: $uid, role: $role, displayName: $displayName, notificationLevel: $notificationLevel, mutedUntil: $mutedUntil, lastReadAt: $lastReadAt, title: $title, photoPath: $photoPath, avatarColor: $avatarColor, colorScheme: $colorScheme, colorSchemeOver: $colorSchemeOver, playerSummary: $playerSummary, pending: $pending, contactPhone: $contactPhone, contactEmail: $contactEmail, coach: $coach, playMaker: $playMaker, hereFor: $hereFor, setupClosed: $setupClosed, otherUid: $otherUid, lastMessageAt: $lastMessageAt, teamHidden: $teamHidden)';
+    return 'Membership(groupId: $groupId, uid: $uid, role: $role, displayName: $displayName, notificationLevel: $notificationLevel, mutedUntil: $mutedUntil, lastReadAt: $lastReadAt, title: $title, photoPath: $photoPath, avatarColor: $avatarColor, colorScheme: $colorScheme, colorSchemeOver: $colorSchemeOver, playerSummary: $playerSummary, pending: $pending, contactPhone: $contactPhone, contactEmail: $contactEmail, coach: $coach, playMaker: $playMaker, readOnly: $readOnly, hereFor: $hereFor, setupClosed: $setupClosed, otherUid: $otherUid, lastMessageAt: $lastMessageAt, teamHidden: $teamHidden)';
 }
 
 
@@ -371,7 +379,7 @@ abstract mixin class _$MembershipCopyWith<$Res> implements $MembershipCopyWith<$
   factory _$MembershipCopyWith(_Membership value, $Res Function(_Membership) _then) = __$MembershipCopyWithImpl;
 @override @useResult
 $Res call({
- GroupId groupId, UserId uid, MemberRole role, String displayName, NotificationLevel notificationLevel, DateTime? mutedUntil, DateTime? lastReadAt, String? title, String? photoPath, AvatarColor? avatarColor, TeamScheme? colorScheme, int? colorSchemeOver, String? playerSummary, bool pending, String? contactPhone, String? contactEmail, bool? coach, bool playMaker, HereFor? hereFor, bool setupClosed, String? otherUid, DateTime? lastMessageAt, bool teamHidden
+ GroupId groupId, UserId uid, MemberRole role, String displayName, NotificationLevel notificationLevel, DateTime? mutedUntil, DateTime? lastReadAt, String? title, String? photoPath, AvatarColor? avatarColor, TeamScheme? colorScheme, int? colorSchemeOver, String? playerSummary, bool pending, String? contactPhone, String? contactEmail, bool? coach, bool playMaker, bool readOnly, HereFor? hereFor, bool setupClosed, String? otherUid, DateTime? lastMessageAt, bool teamHidden
 });
 
 
@@ -388,7 +396,7 @@ class __$MembershipCopyWithImpl<$Res>
 
 /// Create a copy of Membership
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? groupId = null,Object? uid = null,Object? role = null,Object? displayName = null,Object? notificationLevel = null,Object? mutedUntil = freezed,Object? lastReadAt = freezed,Object? title = freezed,Object? photoPath = freezed,Object? avatarColor = freezed,Object? colorScheme = freezed,Object? colorSchemeOver = freezed,Object? playerSummary = freezed,Object? pending = null,Object? contactPhone = freezed,Object? contactEmail = freezed,Object? coach = freezed,Object? playMaker = null,Object? hereFor = freezed,Object? setupClosed = null,Object? otherUid = freezed,Object? lastMessageAt = freezed,Object? teamHidden = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? groupId = null,Object? uid = null,Object? role = null,Object? displayName = null,Object? notificationLevel = null,Object? mutedUntil = freezed,Object? lastReadAt = freezed,Object? title = freezed,Object? photoPath = freezed,Object? avatarColor = freezed,Object? colorScheme = freezed,Object? colorSchemeOver = freezed,Object? playerSummary = freezed,Object? pending = null,Object? contactPhone = freezed,Object? contactEmail = freezed,Object? coach = freezed,Object? playMaker = null,Object? readOnly = null,Object? hereFor = freezed,Object? setupClosed = null,Object? otherUid = freezed,Object? lastMessageAt = freezed,Object? teamHidden = null,}) {
   return _then(_Membership(
 groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
 as GroupId,uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
@@ -408,6 +416,7 @@ as bool,contactPhone: freezed == contactPhone ? _self.contactPhone : contactPhon
 as String?,contactEmail: freezed == contactEmail ? _self.contactEmail : contactEmail // ignore: cast_nullable_to_non_nullable
 as String?,coach: freezed == coach ? _self.coach : coach // ignore: cast_nullable_to_non_nullable
 as bool?,playMaker: null == playMaker ? _self.playMaker : playMaker // ignore: cast_nullable_to_non_nullable
+as bool,readOnly: null == readOnly ? _self.readOnly : readOnly // ignore: cast_nullable_to_non_nullable
 as bool,hereFor: freezed == hereFor ? _self.hereFor : hereFor // ignore: cast_nullable_to_non_nullable
 as HereFor?,setupClosed: null == setupClosed ? _self.setupClosed : setupClosed // ignore: cast_nullable_to_non_nullable
 as bool,otherUid: freezed == otherUid ? _self.otherUid : otherUid // ignore: cast_nullable_to_non_nullable

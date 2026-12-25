@@ -95,6 +95,9 @@ export const NOT_BACKED_UP: Record<string, string> = {
   // The ledger's balance (#182), recomputed from its lines as they're
   // restored, and the unpaid dues beside it, from the shares.
   [Collections.ledgerSummaries]: 'recomputed',
+  // Who left while read-only (#218): about people who aren't on the team.
+  // A restore leaves it as it is, but for the people it brings back.
+  [Collections.leftReadOnly]: 'former members',
 };
 
 export type BackupReason = 'nightly' | 'manual' | 'before-restore';

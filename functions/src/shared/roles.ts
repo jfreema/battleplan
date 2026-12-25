@@ -28,6 +28,42 @@ export async function roleOf(groupId: string, uid: string): Promise<Role | null>
   return snap.exists ? (snap.get('role') as Role) : null;
 }
 
+/**
+ * Whether a membership is read-only (#218, TEAM-18): its team's admins
+ * turned Read-only on (updateGroupMember), so they see what any member sees
+ * and change nothing on the team. Only a plain member has it: on an admin,
+ * the owner, or someone in a direct conversation (CHAT-19) the flag means
+ * nothing, as the rules' isReadOnly and the app's Membership.isReadOnly
+ * have it.
+ */
+export function isReadOnly(member: FirebaseFirestore.DocumentData | undefined): boolean {
+  return member?.readOnly === true && member.role === 'member';
+}
+
+/** What a read-only member (#218) is told when a call is for members who take part. */
+export function readOnlyRefusal(): HttpsError {
+  return new HttpsError('permission-denied', 'read-only');
+}
+
+/**
+ * Throws `read-only` (`permission-denied`) when the caller is a read-only
+ * member of the team (#218), the rules' takesPart for the calls a member
+ * makes that write with the Admin SDK, past the rules. Someone who isn't on
+ * the team passes, since each call checks membership its own way, but not
+ * one who left it while read-only (leftReadOnly, teams/read_only.ts): what
+ * needs no membership, such as deleting a message of their own, isn't
+ * theirs to do by leaving first. Super admins act on any team (§3), so it
+ * never stops one.
+ */
+export async function refuseReadOnly(groupId: string, uid: string, superAdmin: boolean): Promise<void> {
+  if (superAdmin) return;
+  const member = await db().collection(Collections.groupMembers).doc(groupMemberId(groupId, uid)).get();
+  if (isReadOnly(member.data())) throw readOnlyRefusal();
+  if (member.exists) return;
+  const left = await db().collection(Collections.leftReadOnly).doc(groupMemberId(groupId, uid)).get();
+  if (left.exists) throw readOnlyRefusal();
+}
+
 export interface OpenTeamOptions {
   /**
    * Lets the call through on an archived team: reads, leaving, restoring

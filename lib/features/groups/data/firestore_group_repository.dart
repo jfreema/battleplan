@@ -574,6 +574,7 @@ class FirestoreMemberRepository implements MemberRepository {
     bool clearTitle = false,
     bool? coach,
     bool? playMaker,
+    bool? readOnly,
   }) => _call('updateGroupMember', {
     'groupId': groupId.value,
     'uid': uid.value,
@@ -581,6 +582,7 @@ class FirestoreMemberRepository implements MemberRepository {
     if (clearTitle) 'title': null else 'title': ?title,
     'coach': ?coach,
     'playMaker': ?playMaker,
+    'readOnly': ?readOnly,
   });
 
   @override
@@ -884,6 +886,7 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
     sport: Sport.tryParse(d['sport'] as String?) ?? Sport.other,
     kind: GroupKind.tryParse(d['kind'] as String?) ?? GroupKind.team,
     memberCount: (d['memberCount'] as num?)?.toInt() ?? 0,
+    readOnlyCount: (d['readOnlyCount'] as num?)?.toInt() ?? 0,
     playerCount: (d['playerCount'] as num?)?.toInt() ?? 0,
     createdAt: _date(d['createdAt']),
     description: d['description'] as String?,
@@ -1032,6 +1035,7 @@ Membership membershipFromFirestore(Map<String, dynamic> d) => Membership(
   contactEmail: _shared(d['contactEmail']),
   coach: d['coach'] as bool?,
   playMaker: d['playMaker'] == true,
+  readOnly: d['readOnly'] == true,
   hereFor: HereFor.tryParse(d['hereFor'] as String?),
   setupClosed: d['setupClosed'] == true,
   teamHidden: d['teamHidden'] == true,

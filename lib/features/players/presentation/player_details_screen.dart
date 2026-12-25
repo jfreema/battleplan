@@ -12,6 +12,7 @@ import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/domain/player_details.dart';
@@ -46,6 +47,10 @@ class PlayerDetailsRoute extends ConsumerWidget {
         !memberships.hasValue) {
       return const Scaffold(appBar: CampAppBar(), body: SkeletonList());
     }
+    // The player's people see the details on the player's page; read-only,
+    // they don't change them (TEAM-18). Nor does a super admin who is
+    // read-only here: super admins only read details (PLAYER-12).
+    if (ref.watch(readOnlyHereProvider(groupId))) return const ReadOnlyPage();
     final player = players.value!.where((p) => p.id == playerId).firstOrNull;
     if (player == null) {
       return Scaffold(

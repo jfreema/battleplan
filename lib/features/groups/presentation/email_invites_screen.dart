@@ -7,6 +7,7 @@ import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/invite.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
+import 'package:battleplan/features/groups/presentation/read_only_page.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,6 +108,7 @@ class _EmailInvitesScreenState extends ConsumerState<EmailInvitesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ReadOnlyPage.showsOn(ref, widget.groupId)) return const ReadOnlyPage();
     final l10n = AppLocalizations.of(context);
     final emails = emailsFrom(_emails.text);
     final invites = ref.watch(emailInvitesProvider(widget.groupId));

@@ -27,6 +27,14 @@ service firebase.storage {
         /databases/(default)/documents/groupMembers/$(g + '_' + request.auth.uid)).data.role
         in ['owner', 'admin'];
     }
+    // A member who may add to the team: not one its admins made read-only
+    // (#218, TEAM-18), as firestore.rules' takesPart has it. The membership
+    // is the one isMember looks for, so this reads no third document.
+    function takesPart(g) {
+      return isMember(g) && !readOnlyMember(firestore.get(
+        /databases/(default)/documents/groupMembers/$(g + '_' + request.auth.uid)).data);
+    }
+    function readOnlyMember(m) { return m.get('readOnly', false) == true && m.role == 'member'; }
     function superAdmin() { return signedIn() && request.auth.token.get('superAdmin', false) == true; }
     // Super admins read every team's files without joining ("View team",
     // ADMIN-3, and Media). The only files they upload into a team they
@@ -107,7 +115,7 @@ service firebase.storage {
     }
     match /groups/{g}/messages/{messageId}/{allPaths=**} {
       allow read: if canRead(g);
-      allow create: if isMember(g) && isImage(10) && underQuota(g) && uploadsOpen(g);
+      allow create: if takesPart(g) && isImage(10) && underQuota(g) && uploadsOpen(g);
     }
     // A document's file (DOC-2), uploaded before its groupDocuments record,
     // which must name this path. A team that never set membersCanUploadDocs
@@ -118,7 +126,7 @@ service firebase.storage {
     // was never created.
     match /groups/{g}/documents/{docId}/{file} {
       allow read: if canRead(g);
-      allow create: if isMember(g) && underQuota(g) && isDocument(10) && uploadsOpen(g)
+      allow create: if takesPart(g) && underQuota(g) && isDocument(10) && uploadsOpen(g)
         && (superAdmin() || isAdmin(g)
             || team(g).settings.get('membersCanUploadDocs', true) == true);
     }

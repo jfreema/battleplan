@@ -256,6 +256,16 @@ Membership? myMembership(Ref ref, GroupId groupId) {
   return ref.watch(memberProvider(groupId, UserId(me))).value;
 }
 
+/// Whether the signed-in person is a read-only member of [groupId]
+/// (TEAM-18): they see it all and can't post, vote, answer, or change
+/// anything there. Only that, as the membership changes with every message
+/// read. A super admin who's one is held to it where only someone on the
+/// team acts, such as the chat; their powers on any team stay.
+@riverpod
+bool readOnlyHere(Ref ref, GroupId groupId) => ref.watch(
+  myMembershipProvider(groupId).select((m) => m?.isReadOnly ?? false),
+);
+
 /// Where I last was in each team this run, by its tab's route (SPEC §5.2),
 /// so Teams opens a team where I left it. The router keeps it.
 @Riverpod(keepAlive: true)

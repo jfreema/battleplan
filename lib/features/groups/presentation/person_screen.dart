@@ -48,8 +48,9 @@ List<SharedTeam> sharedTeamsOf(
         (team: t, theirs: theirs),
 ];
 
-/// What someone is on one team (TEAM-15): Coach, Owner or Admin, their
-/// title, and who's who from their players (PLAYER-8), or Member.
+/// What someone is on one team (TEAM-15): Coach, Owner, Admin, or
+/// Read-only (TEAM-18), their title, and who's who from their players
+/// (PLAYER-8), or Member.
 String roleLineOf(
   AppLocalizations l10n,
   Membership m, {
@@ -58,7 +59,7 @@ String roleLineOf(
   final parts = [
     // Nobody coaches a basic group (TEAM-14).
     if (hasPlayers && m.isCoach) l10n.memberCoach,
-    ?roleBadge(l10n, m.role),
+    ?memberTag(l10n, m),
     if (m.title?.trim().isNotEmpty ?? false) m.title!.trim(),
     ?whoFromSummary(l10n, m.playerSummary),
     if (m.pending) l10n.notJoinedYet,

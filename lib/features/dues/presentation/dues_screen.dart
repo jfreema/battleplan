@@ -457,7 +457,10 @@ class _MyDues extends ConsumerWidget {
               spacing: 8,
               children: [
                 Text(l10n.duesPlayersOnly, style: muted),
-                if (!(group?.isArchived ?? false))
+                // Not on an archived team, nor for a read-only member,
+                // who claims nobody (TEAM-18).
+                if (!(group?.isArchived ?? false) &&
+                    !ref.watch(readOnlyHereProvider(groupId)))
                   TextButton(
                     onPressed: () => openPlayerPick(context, groupId),
                     child: Text(l10n.whoAreYouHereFor),

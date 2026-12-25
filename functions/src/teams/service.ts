@@ -36,6 +36,7 @@ import { groupMemberId } from '../shared/ids.js';
 import { teamCountOf, teamMembershipsOf, type Role } from '../shared/roles.js';
 import { leaveDirectChats, updateDirectPeople } from './direct.js';
 import { planHas, planOf, planQuotaMb, readPlans, type Plans } from './plans.js';
+import { endReadOnly, forgetReadOnly, leftReadOnlyRef, readOnlyMarkOf } from './read_only.js';
 import { hiddenMarkOf, isHidden, teamStatus } from './status.js';
 import { defaultQuotaMbOf, followsDefaultQuota, MB, quotaBytesOf } from './storage.js';
 
@@ -94,7 +95,11 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
       if (heir) {
         await db().batch()
           .update(groupRef, { ownerId: heir, updatedAt: FieldValue.serverTimestamp() })
-          .update(db().collection(Collections.groupMembers).doc(groupMemberId(groupId, heir)), { role: 'owner' })
+          .update(db().collection(Collections.groupMembers).doc(groupMemberId(groupId, heir)), {
+            role: 'owner',
+            // An owner isn't read-only (#218).
+            ...endReadOnly(members.docs.find((d) => d.get('uid') === heir)?.data()),
+          })
           .commit();
         // The heir sees the ledger as its owner (#182); the old owner is gone.
         // As owner they run the dues too, so a Dues Admin record goes.
@@ -114,10 +119,9 @@ export async function removeAccountFromTeams(uid: string, newOwners: Record<stri
     await deleteSharedContact(groupId, uid);
     await deleteLedgerAccess(groupId, uid);
     await deleteDuesAdmin(groupId, uid);
-    // Counts are recomputed, never incremented (D12).
-    const count = await db().collection(Collections.groupMembers).where('groupId', '==', groupId).count().get();
-    await groupRef.update({ memberCount: count.data().count }).catch(() => undefined);
+    await refreshMemberCount(groupId).catch(() => undefined);
   }
+  await forgetReadOnly(uid);
   // A conversation left empty is deleted, marked first so a Storage error
   // leaves it for finishTeamDeletions rather than half gone (TEAM-9).
   await leaveDirectChats(uid, async (groupId) => {
@@ -504,10 +508,21 @@ export async function setSpecialScheme(
   });
 }
 
-/** Recomputes a team's member count (D12: recompute, never increment). */
+/**
+ * Recomputes a team's member count (D12: recompute, never increment), and
+ * how many of them are read-only (#218), whom a basic group's "7/12 going"
+ * and "3 haven't answered" leave out, since nobody there answers for them.
+ */
 export async function refreshMemberCount(groupId: string): Promise<void> {
-  const count = await db().collection(Collections.groupMembers).where('groupId', '==', groupId).count().get();
-  await db().collection(Collections.groups).doc(groupId).update({ memberCount: count.data().count });
+  const members = db().collection(Collections.groupMembers).where('groupId', '==', groupId);
+  const [all, readOnly] = await Promise.all([
+    members.count().get(),
+    members.where('readOnly', '==', true).count().get(),
+  ]);
+  await db()
+    .collection(Collections.groups)
+    .doc(groupId)
+    .update({ memberCount: all.data().count, readOnlyCount: readOnly.data().count });
 }
 
 /** Clears a former member's notification-center items for the team; a failure only logs. */
@@ -545,7 +560,8 @@ export async function removeFromTeam(groupId: string, uid: string, actorUid: str
 
 /**
  * Changes a member's role (TEAM-4) for a caller that already checked it may
- * (an admin panel add, ADMIN-4). Ownership moves only by transfer.
+ * (an admin panel add, ADMIN-4). Ownership moves only by transfer. An
+ * admin isn't read-only (#218).
  */
 export async function setMemberRole(groupId: string, uid: string, role: 'admin' | 'member'): Promise<void> {
   const ref = db().collection(Collections.groupMembers).doc(groupMemberId(groupId, uid));
@@ -553,9 +569,12 @@ export async function setMemberRole(groupId: string, uid: string, role: 'admin' 
     const member = await tx.get(ref);
     if (!member.exists) throw new HttpsError('not-found', 'Not a member.');
     if (member.get('role') === 'owner') throw new HttpsError('failed-precondition', 'owner');
-    tx.update(ref, { role });
+    tx.update(ref, { role, ...(role === 'admin' ? endReadOnly(member.data()) : {}) });
   });
-  if (role === 'admin') await hideReportsAbout(groupId, uid);
+  if (role === 'admin') {
+    await hideReportsAbout(groupId, uid);
+    await refreshMemberCount(groupId);
+  }
 }
 
 /**
@@ -883,6 +902,8 @@ export const TEAM_COLLECTIONS = [
   Collections.teamCalendars,
   // What members shared with the team (TEAM-10, #45).
   Collections.memberContacts,
+  // Who left it while read-only (#218).
+  Collections.leftReadOnly,
 ];
 
 /**
@@ -1052,10 +1073,13 @@ export async function addMembersByEmail(
         continue;
       }
       const now = FieldValue.serverTimestamp();
+      // Left while read-only (#218): still read-only until an admin says.
+      const left = await leftReadOnlyRef(groupId, user.uid).get();
       await ref.set({
         groupId,
         uid: user.uid,
         role: 'member',
+        ...readOnlyMarkOf(left),
         title: null,
         ...memberSnapshotOf(user),
         playerSummary: null,
@@ -1068,6 +1092,7 @@ export async function addMembersByEmail(
         pending: user.provisioned,
         ...hiddenMarkOf(group.data()),
       });
+      if (left.exists) await left.ref.delete();
       addedUids.push(user.uid);
       const person = { name: user.displayName, email: entry.email.trim().toLowerCase() };
       if (user.provisioned) {

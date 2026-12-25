@@ -7,14 +7,18 @@ import 'package:battleplan/features/groups/domain/membership.dart';
 
 /// Adding files or links (+): admins, or members when the team lets them
 /// (`membersCanUploadDocs`, on by default). Super admins add them on teams
-/// they've joined, whatever the setting (§3).
+/// they've joined, whatever the setting (§3). Read-only members never do
+/// (TEAM-18), a super admin who is one included: it's as someone on the
+/// team that they'd add it, as with a message in the chat.
 bool canAddDocuments(Group group, Membership? me, {bool superAdmin = false}) =>
     me != null &&
+    !me.isReadOnly &&
     !group.isArchived &&
     (superAdmin || me.isAdmin || group.settings.membersCanUploadDocs);
 
-/// Renaming, editing the description, and deleting: the uploader, an
-/// admin, or a super admin on any team (§3).
+/// Renaming, editing the description, and deleting: the uploader, unless
+/// they're read-only now (TEAM-18), an admin, or a super admin on any team
+/// (§3).
 bool canManageDocument(
   Document doc,
   Group group,
@@ -23,7 +27,9 @@ bool canManageDocument(
 }) =>
     !group.isArchived &&
     (superAdmin ||
-        (me != null && (me.isAdmin || doc.uploadedBy == me.uid.value)));
+        (me != null &&
+            (me.isAdmin ||
+                (doc.uploadedBy == me.uid.value && !me.isReadOnly))));
 
 /// Deleting: anyone who can manage it, or a super admin (ARCH §6.3).
 bool canDeleteDocument(

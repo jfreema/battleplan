@@ -70,15 +70,17 @@ class PlayerPickCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // The chat is the first screen a team shows, so for most people this
     // card reads nothing more than their membership, which the chat has
-    // already: someone who manages the team, has answered, or whose
-    // membership names their players (its `playerSummary`, kept by the
-    // server) can't get the card. Only those fields are watched, because
-    // the membership changes with every message read.
+    // already: someone who manages the team, is read-only there (TEAM-18),
+    // has answered, or whose membership names their players (its
+    // `playerSummary`, kept by the server) can't get the card. Only those
+    // fields are watched, because the membership changes with every
+    // message read.
     final never = ref.watch(
       myMembershipProvider(groupId).select(
         (m) =>
             m == null ||
             m.isAdmin ||
+            m.isReadOnly ||
             m.hereFor != null ||
             (m.playerSummary?.trim().isNotEmpty ?? false),
       ),

@@ -30,6 +30,7 @@ export 'presentation/gumdrop_rows.dart'
         upFrom;
 export 'presentation/invite_banner.dart'
     show InviteBanner, InviteBannerOn, inviteCodeFromReturn;
+export 'presentation/read_only_page.dart' show ReadOnlyPage;
 export 'presentation/results_screen.dart'
     show AddResultsScreen, ResultSection, describeAddProblem;
 export 'presentation/roster_screen.dart' show MemberCard, roleBadge, whoLabel;

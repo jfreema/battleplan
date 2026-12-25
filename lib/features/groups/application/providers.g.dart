@@ -1112,6 +1112,111 @@ final class MyMembershipFamily extends $Family
   String toString() => r'myMembershipProvider';
 }
 
+/// Whether the signed-in person is a read-only member of [groupId]
+/// (TEAM-18): they see it all and can't post, vote, answer, or change
+/// anything there. Only that, as the membership changes with every message
+/// read. A super admin who's one is held to it where only someone on the
+/// team acts, such as the chat; their powers on any team stay.
+
+@ProviderFor(readOnlyHere)
+final readOnlyHereProvider = ReadOnlyHereFamily._();
+
+/// Whether the signed-in person is a read-only member of [groupId]
+/// (TEAM-18): they see it all and can't post, vote, answer, or change
+/// anything there. Only that, as the membership changes with every message
+/// read. A super admin who's one is held to it where only someone on the
+/// team acts, such as the chat; their powers on any team stay.
+
+final class ReadOnlyHereProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether the signed-in person is a read-only member of [groupId]
+  /// (TEAM-18): they see it all and can't post, vote, answer, or change
+  /// anything there. Only that, as the membership changes with every message
+  /// read. A super admin who's one is held to it where only someone on the
+  /// team acts, such as the chat; their powers on any team stay.
+  ReadOnlyHereProvider._({
+    required ReadOnlyHereFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'readOnlyHereProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$readOnlyHereHash();
+
+  @override
+  String toString() {
+    return r'readOnlyHereProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return readOnlyHere(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ReadOnlyHereProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$readOnlyHereHash() => r'36af91b063d1d4abf5a89c5e9c9536dcdb137a6b';
+
+/// Whether the signed-in person is a read-only member of [groupId]
+/// (TEAM-18): they see it all and can't post, vote, answer, or change
+/// anything there. Only that, as the membership changes with every message
+/// read. A super admin who's one is held to it where only someone on the
+/// team acts, such as the chat; their powers on any team stay.
+
+final class ReadOnlyHereFamily extends $Family
+    with $FunctionalFamilyOverride<bool, GroupId> {
+  ReadOnlyHereFamily._()
+    : super(
+        retry: null,
+        name: r'readOnlyHereProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether the signed-in person is a read-only member of [groupId]
+  /// (TEAM-18): they see it all and can't post, vote, answer, or change
+  /// anything there. Only that, as the membership changes with every message
+  /// read. A super admin who's one is held to it where only someone on the
+  /// team acts, such as the chat; their powers on any team stay.
+
+  ReadOnlyHereProvider call(GroupId groupId) =>
+      ReadOnlyHereProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'readOnlyHereProvider';
+}
+
 /// Where I last was in each team this run, by its tab's route (SPEC §5.2),
 /// so Teams opens a team where I left it. The router keeps it.
 

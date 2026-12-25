@@ -112,11 +112,10 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
     // Where I stand on "Who are you here for?" (PLAYER-3), as the chat's
     // card and the schedule's cards test it.
     final pick = ref.watch(myPlayerPickProvider(widget.groupId));
+    // A read-only member (TEAM-18) adds and invites nobody.
+    final takesPart = superAdmin || (me != null && !me.isReadOnly);
     // Not on an archived team, which is read-only for everyone (TEAM-9).
-    final canAdd =
-        hasPlayers &&
-        (superAdmin || me != null) &&
-        !(group?.isArchived ?? false);
+    final canAdd = hasPlayers && takesPart && !(group?.isArchived ?? false);
     // Ages for the team's admins and super admins, from one list of the
     // team's player details (PLAYER-12); nobody else's app asks for it.
     final details = isAdmin && hasPlayers
@@ -241,11 +240,13 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                     child: TeamCard(
                       group: group,
                       actions: [
-                        (
-                          icon: AppIcons.invite,
-                          label: l10n.inviteMenu,
-                          onTap: () => unawaited(context.push('/g/$id/invite')),
-                        ),
+                        if (takesPart)
+                          (
+                            icon: AppIcons.invite,
+                            label: l10n.inviteMenu,
+                            onTap: () =>
+                                unawaited(context.push('/g/$id/invite')),
+                          ),
                         // Dues, unless the admins turned them off (TEAM-17).
                         if (group.has(TeamFeature.dues))
                           (
@@ -453,7 +454,7 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                         // admins shows that Players didn't already.
                         tag: switch (selfOf[p.id]) {
                           final m? when seePeople || coach(m) =>
-                            roleBadge(l10n, m.role) ??
+                            memberTag(l10n, m) ??
                                 (coach(m) ? l10n.memberCoach : null),
                           _ => null,
                         },
@@ -650,6 +651,14 @@ String? roleBadge(AppLocalizations l10n, MemberRole role) => switch (role) {
   MemberRole.member || MemberRole.participant => null,
 };
 
+/// The one tag on a person's row of the roster: Owner, Admin, or
+/// Read-only (TEAM-18), which everyone on the team sees (the owner,
+/// 2026-12-24: "users that are read-only should be labeled as such in the
+/// member list. its okay if everyone else can see that they're in
+/// read-only mode").
+String? memberTag(AppLocalizations l10n, Membership m) =>
+    roleBadge(l10n, m.role) ?? (m.isReadOnly ? l10n.memberReadOnly : null);
+
 class _MemberRow extends StatelessWidget {
   const new({required this.member, required this.me, this.who});
 
@@ -663,7 +672,7 @@ class _MemberRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final badge = roleBadge(l10n, member.role);
+    final badge = memberTag(l10n, member);
     final details = [
       if (member.title?.isNotEmpty ?? false) member.title!,
       // PLAYER-8: "Player #12", "Parent of Emma #7".
@@ -769,6 +778,20 @@ class MemberCard extends ConsumerWidget {
       }
     }
 
+    // A switch on the card: it stays open, and the switch moves when the
+    // roster says so.
+    Future<void> change(Future<void> Function() action) async {
+      try {
+        await action();
+      } on AppFailure catch (e) {
+        if (!context.mounted) return;
+        showAppSnackBar(
+          context,
+          e is PermissionDenied ? l10n.notAllowed : l10n.errorMemberAction,
+        );
+      }
+    }
+
     final badge = roleBadge(l10n, member.role);
     // Nobody coaches a basic group (TEAM-14).
     final hasPlayers =
@@ -788,6 +811,8 @@ class MemberCard extends ConsumerWidget {
     // A play maker (#63): admins make plays anyway, so only for others.
     final canMakePlays = hasPlayers && !member.isAdmin;
     final playMaker = canMakePlays && member.playMaker;
+    // Read-only (TEAM-18): a plain member's, in a basic group too.
+    final canBeReadOnly = member.role == MemberRole.member;
     // It scrolls when it's taller than its sheet or dialog (an admin's
     // card, with the phone and email someone shares, on a small phone or
     // with large text), so its last rows, Leave team, Remove from team,
@@ -805,7 +830,7 @@ class MemberCard extends ConsumerWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             if (member.title?.isNotEmpty ?? false) Text(member.title!),
-            if (badge != null || coach || playMaker) ...[
+            if (badge != null || coach || playMaker || member.isReadOnly) ...[
               const SizedBox(height: Space.sm),
               Wrap(
                 spacing: Space.sm,
@@ -814,6 +839,7 @@ class MemberCard extends ConsumerWidget {
                 children: [
                   if (coach) InfoTag(text: l10n.memberCoach),
                   if (playMaker) InfoTag(text: l10n.memberPlayMaker),
+                  if (member.isReadOnly) InfoTag(text: l10n.memberReadOnly),
                   if (badge != null) InfoTag(text: badge),
                 ],
               ),
@@ -917,28 +943,21 @@ class MemberCard extends ConsumerWidget {
               ),
             // A parent who also coaches (TEAM-3): with the coaches on the
             // roster, and answering for themselves on events (PLAYER-6).
+            // Read-only turned it off and keeps it off, so it's gray then.
             if (canEditTitle && hasPlayers)
               SwitchListTile(
                 title: Text(l10n.memberCoach),
                 subtitle: Text(l10n.memberCoachHelp),
                 value: member.isCoach,
-                onChanged: (coach) async {
-                  try {
-                    await repo.updateMember(
-                      member.groupId,
-                      member.uid,
-                      coach: coach,
-                    );
-                  } on AppFailure catch (e) {
-                    if (!context.mounted) return;
-                    showAppSnackBar(
-                      context,
-                      e is PermissionDenied
-                          ? l10n.notAllowed
-                          : l10n.errorMemberAction,
-                    );
-                  }
-                },
+                onChanged: member.isReadOnly
+                    ? null
+                    : (coach) => change(
+                        () => repo.updateMember(
+                          member.groupId,
+                          member.uid,
+                          coach: coach,
+                        ),
+                      ),
               ),
             // Someone who draws and changes the team's plays without being
             // an admin (BOARD-4, #63): an assistant coach, a captain.
@@ -947,23 +966,30 @@ class MemberCard extends ConsumerWidget {
                 title: Text(l10n.memberPlayMaker),
                 subtitle: Text(l10n.memberPlayMakerHelp),
                 value: member.playMaker,
-                onChanged: (on) async {
-                  try {
-                    await repo.updateMember(
-                      member.groupId,
-                      member.uid,
-                      playMaker: on,
-                    );
-                  } on AppFailure catch (e) {
-                    if (!context.mounted) return;
-                    showAppSnackBar(
-                      context,
-                      e is PermissionDenied
-                          ? l10n.notAllowed
-                          : l10n.errorMemberAction,
-                    );
-                  }
-                },
+                onChanged: member.isReadOnly
+                    ? null
+                    : (on) => change(
+                        () => repo.updateMember(
+                          member.groupId,
+                          member.uid,
+                          playMaker: on,
+                        ),
+                      ),
+              ),
+            // Someone who only looks on (TEAM-18, #218): a grandparent, or
+            // someone who got out of hand in the chat.
+            if (canEditTitle && canBeReadOnly)
+              SwitchListTile(
+                title: Text(l10n.memberReadOnly),
+                subtitle: Text(l10n.memberReadOnlyHelp),
+                value: member.isReadOnly,
+                onChanged: (on) => change(
+                  () => repo.updateMember(
+                    member.groupId,
+                    member.uid,
+                    readOnly: on,
+                  ),
+                ),
               ),
             if (viewerIsAdmin && member.pending)
               ListTile(

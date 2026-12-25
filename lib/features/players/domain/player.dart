@@ -246,7 +246,8 @@ PlayerPick playerPickOf({
   required Iterable<Player> players,
 }) {
   // Admins answer for anyone (SCHED-4) and link at once: nothing to ask.
-  if (me.isAdmin || links.any((l) => l.uid == me.uid)) {
+  // Nor of a read-only member, who can't claim anyone (TEAM-18).
+  if (me.isAdmin || me.isReadOnly || links.any((l) => l.uid == me.uid)) {
     return const PlayerPick();
   }
   final claimed = {

@@ -10,6 +10,7 @@ export const Collections = {
   groups: 'groups',
   groupMembers: 'groupMembers',
   memberContacts: 'memberContacts',
+  leftReadOnly: 'leftReadOnly',
   players: 'players',
   playerGuardians: 'playerGuardians',
   playerDetails: 'playerDetails',

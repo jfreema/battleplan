@@ -1479,6 +1479,132 @@ final class EventRsvpsFamily extends $Family
   String toString() => r'eventRsvpsProvider';
 }
 
+/// In a basic group with read-only members (TEAM-18): how many can answer
+/// an event (`total`), and how many of them haven't (`open`), as the
+/// event's page has it. A read-only member counts only with an answer, from
+/// before or set by an admin, which the event's own counts can't tell apart,
+/// so this reads the answers and the members. Null everywhere else, where
+/// those counts and the group's member count say it with nothing more to
+/// read, and until both are here.
+
+@ProviderFor(groupAnswering)
+final groupAnsweringProvider = GroupAnsweringFamily._();
+
+/// In a basic group with read-only members (TEAM-18): how many can answer
+/// an event (`total`), and how many of them haven't (`open`), as the
+/// event's page has it. A read-only member counts only with an answer, from
+/// before or set by an admin, which the event's own counts can't tell apart,
+/// so this reads the answers and the members. Null everywhere else, where
+/// those counts and the group's member count say it with nothing more to
+/// read, and until both are here.
+
+final class GroupAnsweringProvider
+    extends
+        $FunctionalProvider<
+          ({int open, int total})?,
+          ({int open, int total})?,
+          ({int open, int total})?
+        >
+    with $Provider<({int open, int total})?> {
+  /// In a basic group with read-only members (TEAM-18): how many can answer
+  /// an event (`total`), and how many of them haven't (`open`), as the
+  /// event's page has it. A read-only member counts only with an answer, from
+  /// before or set by an admin, which the event's own counts can't tell apart,
+  /// so this reads the answers and the members. Null everywhere else, where
+  /// those counts and the group's member count say it with nothing more to
+  /// read, and until both are here.
+  GroupAnsweringProvider._({
+    required GroupAnsweringFamily super.from,
+    required (GroupId, EventId) super.argument,
+  }) : super(
+         retry: null,
+         name: r'groupAnsweringProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$groupAnsweringHash();
+
+  @override
+  String toString() {
+    return r'groupAnsweringProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<({int open, int total})?> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ({int open, int total})? create(Ref ref) {
+    final argument = this.argument as (GroupId, EventId);
+    return groupAnswering(ref, argument.$1, argument.$2);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(({int open, int total})? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<({int open, int total})?>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is GroupAnsweringProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$groupAnsweringHash() => r'c237c2599333bb15c35f7b6ceeb3db6ed4b15fba';
+
+/// In a basic group with read-only members (TEAM-18): how many can answer
+/// an event (`total`), and how many of them haven't (`open`), as the
+/// event's page has it. A read-only member counts only with an answer, from
+/// before or set by an admin, which the event's own counts can't tell apart,
+/// so this reads the answers and the members. Null everywhere else, where
+/// those counts and the group's member count say it with nothing more to
+/// read, and until both are here.
+
+final class GroupAnsweringFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          ({int open, int total})?,
+          (GroupId, EventId)
+        > {
+  GroupAnsweringFamily._()
+    : super(
+        retry: null,
+        name: r'groupAnsweringProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// In a basic group with read-only members (TEAM-18): how many can answer
+  /// an event (`total`), and how many of them haven't (`open`), as the
+  /// event's page has it. A read-only member counts only with an answer, from
+  /// before or set by an admin, which the event's own counts can't tell apart,
+  /// so this reads the answers and the members. Null everywhere else, where
+  /// those counts and the group's member count say it with nothing more to
+  /// read, and until both are here.
+
+  GroupAnsweringProvider call(GroupId groupId, EventId eventId) =>
+      GroupAnsweringProvider._(argument: (groupId, eventId), from: this);
+
+  @override
+  String toString() => r'groupAnsweringProvider';
+}
+
 /// The people the signed-in person answers for (PLAYER-6): on a team, the
 /// players they're linked to, as the player or a guardian, and themselves
 /// when they coach it and its coaches RSVP too (#199); in a basic group

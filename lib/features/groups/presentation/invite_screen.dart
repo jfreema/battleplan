@@ -20,6 +20,7 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/invite.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
+import 'package:battleplan/features/groups/presentation/read_only_page.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -54,6 +55,9 @@ class InviteScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Before the invite is asked for, which the server would refuse them
+    // (TEAM-18).
+    if (ReadOnlyPage.showsOn(ref, groupId)) return const ReadOnlyPage();
     final l10n = AppLocalizations.of(context);
     final invite = ref.watch(teamInviteProvider(groupId));
     final isAdmin =

@@ -72,6 +72,11 @@ abstract class Membership with _$Membership {
     /// being an admin. Admins don't need it.
     @Default(false) bool playMaker,
 
+    /// Read-only (TEAM-18, #218), set by the team's admins: they see what
+    /// any member sees and change nothing on the team. As stored; what the
+    /// app goes by is [isReadOnly].
+    @Default(false) bool readOnly,
+
     /// What they said to "Who are you here for?" without picking a player
     /// (PLAYER-3), so the team stops asking: `later` for Not now on the
     /// chat's card, `nobody` for "I'm a coach or another adult". Null until
@@ -110,6 +115,14 @@ abstract class Membership with _$Membership {
 
   /// Owners and admins manage the team (SPEC §3).
   bool get isAdmin => role == MemberRole.owner || role == MemberRole.admin;
+
+  /// A read-only member (TEAM-18, #218): nothing on the team is theirs to
+  /// post, vote on, answer, upload, claim, or change, whatever the team
+  /// lets its members do or else they're marked. Only a plain member is
+  /// one, so a mark left on an admin, or on a direct conversation's
+  /// membership, means nothing, as the rules and Functions have it. Their
+  /// own settings, private messages, and leaving stay theirs.
+  bool get isReadOnly => readOnly && role == MemberRole.member;
 
   /// One of the two people in a direct conversation (CHAT-19), not a team
   /// member.

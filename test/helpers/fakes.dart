@@ -906,6 +906,7 @@ class FakeMemberRepository implements MemberRepository {
     bool clearTitle = false,
     bool? coach,
     bool? playMaker,
+    bool? readOnly,
   }) async {
     if (coach != null) {
       calls.add('coach ${uid.value} $coach');
@@ -915,6 +916,20 @@ class FakeMemberRepository implements MemberRepository {
     if (playMaker != null) {
       calls.add('playMaker ${uid.value} $playMaker');
       _updateMine(groupId, uid, (m) => m.copyWith(playMaker: playMaker));
+      return;
+    }
+    if (readOnly != null) {
+      calls.add('readOnly ${uid.value} $readOnly');
+      // As the server does: Coach and Play maker go off with it on.
+      _updateMine(
+        groupId,
+        uid,
+        (m) => m.copyWith(
+          readOnly: readOnly,
+          coach: readOnly && m.coach == true ? false : m.coach,
+          playMaker: !readOnly && m.playMaker,
+        ),
+      );
       return;
     }
     calls.add('update ${uid.value} ${role?.value ?? ''}'.trim());

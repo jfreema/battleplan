@@ -34,8 +34,22 @@ service cloud.firestore {
     }
     function member(g) { return get(memberPath(g)).data; }
     function isAdmin(g) { return isMember(g) && member(g).role in ['owner', 'admin']; }
+    // A member its admins made read-only (#218, TEAM-18): they see what any
+    // member sees and change nothing on the team. groupMembers.readOnly is
+    // set by updateGroupMember alone, and only a plain member has it: on an
+    // admin, the owner, or someone in a direct conversation (CHAT-19) it
+    // means nothing. The flag is looked at first, so everyone else pays for
+    // one read of a document already fetched: a message with ten photos is
+    // close to the 1,000 expressions a write may take.
+    function isReadOnly(g) {
+      return member(g).get('readOnly', false) == true && member(g).role == 'member';
+    }
+    // A member who may add to the team, not only see it. What members write
+    // goes by this; what they read, and their own settings, by isMember.
+    function takesPart(g) { return isMember(g) && !isReadOnly(g); }
     // Any player link: a parent or guardian, or the member who is the
-    // player ('self'). Both answer for the player and edit their details.
+    // player ('self'). Both answer for the player and edit their details,
+    // unless they're read-only.
     function isGuardian(playerId) {
       return exists(/databases/$(database)/documents/playerGuardians/$(playerId + '_' + uid()));
     }
@@ -528,7 +542,7 @@ service cloud.firestore {
       allow get: if canRead(resource.data.groupId) && playerVisible(resource.data);
       allow list: if boundedQuery() && canRead(resource.data.groupId) && playerListable(resource.data);
       // Archived teams are read-only (TEAM-9), players included.
-      allow update: if (isGuardian(playerId) && isMember(resource.data.groupId)
+      allow update: if (isGuardian(playerId) && takesPart(resource.data.groupId)
                         || isAdmin(resource.data.groupId))
         && active(resource.data.groupId)
         && !isGroupKind(resource.data.groupId)
@@ -583,11 +597,12 @@ service cloud.firestore {
       return isAdmin(g) || (isGuardian(playerId) && isMember(g));
     }
     // The same people, while the player is active on team g and the team
-    // isn't archived (TEAM-9). A pending player has no details.
+    // isn't archived (TEAM-9), but not a read-only member (#218), who only
+    // reads them. A pending player has no details.
     function detailsWriter(g, playerId) {
       let p = playerOf(playerId);
       return p.groupId == g && p.get('status', 'active') == 'active'
-        && active(g) && detailsPerson(g, playerId);
+        && active(g) && (isAdmin(g) || (isGuardian(playerId) && takesPart(g)));
     }
 
     // The details' own fields: a real past date of birth ('YYYY-MM-DD'; the
@@ -640,8 +655,8 @@ service cloud.firestore {
       allow create: if messageCreateOk(incoming(), messageId);
 
       // Reactions: a member may set or clear only their own, any of the 16,
-      // on every team (CHAT-6, D6).
-      allow update: if isMember(resource.data.groupId) && active(resource.data.groupId)
+      // on every team (CHAT-6, D6). Not a read-only member (#218).
+      allow update: if takesPart(resource.data.groupId) && active(resource.data.groupId)
         && resource.data.get('deletedAt', null) == null
         && onlyChanges(['reactions'])
         && request.resource.data.reactions.diff(resource.data.get('reactions', {}))
@@ -653,8 +668,9 @@ service cloud.firestore {
       // Editing (CHAT-15), on every team: the author may change only the
       // text, and its search words, of a text or photo message that isn't
       // deleted. The text may be emptied only while photos remain; an admin
-      // may have removed them all in Media (STORE-5).
-      allow update: if isMember(resource.data.groupId) && active(resource.data.groupId)
+      // may have removed them all in Media (STORE-5). Someone made read-only
+      // since (#218) leaves what they wrote as it is.
+      allow update: if takesPart(resource.data.groupId) && active(resource.data.groupId)
         && resource.data.authorId == uid()
         && resource.data.get('deletedAt', null) == null
         && resource.data.type in ['text', 'image']
@@ -666,7 +682,10 @@ service cloud.firestore {
       // Deletion goes through the deleteMessage callable.
     }
 
-    // The message create rule (ARCH §6.3); see the create rule above.
+    // The message create rule (ARCH §6.3); see the create rule above. A
+    // read-only member posts nothing on the team (#218): rateLimitOk checks
+    // that, not takesPart, since it already holds the membership and this
+    // rule has no expressions to spare.
     function messageCreateOk(m, messageId) {
       return isMember(m.groupId) && active(m.groupId)
         && m.authorId == uid()
@@ -699,13 +718,14 @@ service cloud.firestore {
     // One photo: stored under this message's own folder, with each field
     // the app reads of the type it reads, so one bad message can't stop the
     // chat for everyone. Kept lean: a write gets 1,000 expressions, and ten
-    // photos run this ten times. A photo that isn't a map, or a path that
-    // isn't text, fails x.path.matches, which refuses the write.
+    // photos run this ten times. So the width, height, and size are checked
+    // as one sum, which is a number only if all three are. A photo that
+    // isn't a map, or a path that isn't text, fails x.path.matches, which
+    // refuses the write.
     function attachmentOk(x, folder) {
       return x.path.matches(folder)
         && x.get('contentType', '') is string
-        && x.get('width', 0) is number && x.get('height', 0) is number
-        && x.get('size', 0) is number;
+        && x.get('width', 0) + x.get('height', 0) + x.get('size', 0) is number;
     }
 
     // Photos (CHAT-3): at most 10, each stored under this message's own
@@ -732,8 +752,10 @@ service cloud.firestore {
     // @mentions (CHAT-14): up to 20 people, named by ID on a text or photo
     // message (the trigger notifies only those on the team), and @everyone
     // only from the team's admins (and super admins who are on the team:
-    // the create rule needs membership). The member doc is already fetched,
-    // so the admin check costs nothing extra.
+    // the create rule needs membership). The role is read off the member
+    // doc, since the create rule has asked isMember already: isAdmin would
+    // ask again, and an admin's ten photos with @everyone went over the
+    // 1,000 expressions.
     function mentionsOk(m) {
       return (!('mentions' in m)
               || (m.mentions is list && m.mentions.size() <= 20 && m.type in ['text', 'image']))
@@ -744,7 +766,7 @@ service cloud.firestore {
                 && m.mentionNames.keys().hasOnly(m.mentions)))
         && (m.get('mentionsEveryone', false) == false
             || (m.mentionsEveryone == true && m.type in ['text', 'image']
-                && (isAdmin(m.groupId) || superAdmin())));
+                && (member(m.groupId).role in ['owner', 'admin'] || superAdmin())));
     }
 
     // Announcements (CHAT-15): text messages from the team's admins, which
@@ -807,7 +829,9 @@ service cloud.firestore {
       return after.lastPostedAt == request.time
         && after.lastPostedMessageId == messageId
         && (before.get('lastPostedAt', null) == null
-            || before.lastPostedAt + duration.value(1, 's') <= request.time);
+            || before.lastPostedAt + duration.value(1, 's') <= request.time)
+        // Not a read-only member (isReadOnly, #218), written out here.
+        && (before.get('readOnly', false) != true || before.role != 'member');
     }
 
     // ---- Polls -------------------------------------------------------------
@@ -818,7 +842,7 @@ service cloud.firestore {
       // POLL-1: made from the chat's + menu by anyone allowed to, in the same
       // batch as its poll message, which has the same ID. Counts start at
       // zero. Tallies, closing, and deleting go through Functions.
-      allow create: if isMember(incoming().groupId) && active(incoming().groupId)
+      allow create: if takesPart(incoming().groupId) && active(incoming().groupId)
         && (settings(incoming().groupId).membersCanCreatePolls || isAdmin(incoming().groupId)
             || superAdmin())
         && incoming().createdBy == uid()
@@ -895,8 +919,9 @@ service cloud.firestore {
         && voteRemovable(get(pollPath(resource.data.pollId)).data);
     }
 
+    // Not by a read-only member (#218): a vote from before stays counted.
     function voteRemovable(p) {
-      return isMember(p.groupId) && active(p.groupId) && pollOpen(p);
+      return takesPart(p.groupId) && active(p.groupId) && pollOpen(p);
     }
 
     // Who may see who chose what on a poll: a teammate (or a super admin
@@ -914,7 +939,8 @@ service cloud.firestore {
     // Your choices on an open poll of your team: one, or several on a
     // multiple-answer poll, each an option of that poll; on a ranked poll
     // (#178), every option once in your order, with their places. Not on
-    // a one-vote-per-player poll (#96), whose votes are the players'.
+    // a one-vote-per-player poll (#96), whose votes are the players', and
+    // not from a read-only member (#218).
     function voteOk(voteId) {
       let v = incoming();
       let p = get(pollPath(v.pollId)).data;
@@ -922,7 +948,7 @@ service cloud.firestore {
         && v.uid == uid()
         && v.groupId == p.groupId
         && p.get('perPlayer', false) == false
-        && isMember(p.groupId) && active(p.groupId)
+        && takesPart(p.groupId) && active(p.groupId)
         && pollOpen(p)
         && v.keys().hasOnly(['pollId', 'groupId', 'uid', 'optionIds', 'places', 'updatedAt'])
         && v.optionIds is list && v.optionIds.size() >= 1
@@ -1023,11 +1049,12 @@ service cloud.firestore {
       allow delete: if eventEditorOk(resource.data);
     }
 
-    // Super admins on any team (§3), as saveEventSeries lets them.
+    // Super admins on any team (§3), as saveEventSeries lets them. Read-only
+    // members (#218) neither make events nor change ones they made before.
     function eventCreatorOk(g) {
       return active(g)
         && (superAdmin()
-            || (isMember(g) && (isAdmin(g) || settings(g).membersCanCreateEvents == true)));
+            || (takesPart(g) && (isAdmin(g) || settings(g).membersCanCreateEvents == true)));
     }
     // Super admins too, as saveEventSeries lets them change series events.
     function eventEditorOk(e) {
@@ -1035,7 +1062,7 @@ service cloud.firestore {
         && active(e.groupId)
         && (superAdmin()
             || isAdmin(e.groupId)
-            || (isMember(e.groupId) && e.createdBy == uid()));
+            || (takesPart(e.groupId) && e.createdBy == uid()));
     }
 
     // An event's own fields (SCHED-3, ARCH §6.2). Game fields only on games
@@ -1265,15 +1292,17 @@ service cloud.firestore {
     // answers (PLAYER-6), and its coaches once it turns Coaches RSVP too
     // on (#199, rsvpCoachOk): the coach, or an admin for that coach. No
     // other adult has one there, so a build from before RSVPs were players
-    // only is refused (task 349). Notes and clearing go by this too.
+    // only is refused (task 349). A read-only member (#218) answers for
+    // nobody, themselves and their players included: an admin does. Notes
+    // and clearing go by this too.
     function rsvpWriterOk(g, r) {
       return (r.participantType == 'member'
-              && ((r.participantId == uid() && isMember(g))
+              && ((r.participantId == uid() && takesPart(g))
                   || (rsvpAdmin(g) && exists(/databases/$(database)/documents/groupMembers/$(g + '_' + r.participantId))))
               && (isGroupKind(g) || rsvpCoachOk(g, r.participantId)))
         || (r.participantType == 'player'
               && rsvpPlayerOk(get(/databases/$(database)/documents/players/$(r.participantId)).data, g)
-              && ((isGuardian(r.participantId) && isMember(g)) || rsvpAdmin(g)));
+              && ((isGuardian(r.participantId) && takesPart(g)) || rsvpAdmin(g)));
     }
     function rsvpPlayerOk(p, g) {
       return p.groupId == g && p.get('status', 'active') == 'active';
@@ -1361,11 +1390,12 @@ service cloud.firestore {
 
     // Any member takes an open task for themselves, or gives up their own,
     // which opens it again. Nobody takes a task someone has, or puts
-    // anyone else on one.
+    // anyone else on one. A read-only member (#218) does neither; an admin
+    // may still put them on one, or take them off.
     function assignmentMemberEdit() {
       let before = resource.data;
       let after = incoming();
-      return isMember(before.groupId) && active(before.groupId)
+      return takesPart(before.groupId) && active(before.groupId)
         && onlyChanges(['assigneeUid', 'assignedBy', 'updatedAt'])
         && ((before.assigneeUid == null && after.assigneeUid == uid() && after.assignedBy == uid())
             || (before.assigneeUid == uid() && after.assigneeUid == null && after.assignedBy == null));
@@ -1402,7 +1432,13 @@ service cloud.firestore {
         || isAdmin(g)
         || (isMember(g) && member(g).get('coach', false) == true);
     }
-    function planEditor(g) { return active(g) && !isGroupKind(g) && planReader(g); }
+    // A read-only member isn't a coach (updateGroupMember turns Coach off),
+    // and one marked both ways only reads the plan (#218).
+    function planEditor(g) {
+      return active(g) && !isGroupKind(g)
+        && (superAdmin() || isAdmin(g)
+            || (takesPart(g) && member(g).get('coach', false) == true));
+    }
 
     // Written as themselves, now, on the event it's named for, which never
     // changes, nor does its team. The lists are held to a length
@@ -1453,7 +1489,7 @@ service cloud.firestore {
     // admins'.
     function duesPayEditor(g) {
       return duesAdmin(g)
-        || (active(g) && !isGroupKind(g) && isMember(g) && member(g).get('coach', false) == true);
+        || (active(g) && !isGroupKind(g) && takesPart(g) && member(g).get('coach', false) == true);
     }
 
     // Who runs the dues without being an admin (DUES-6): one record per
@@ -1835,11 +1871,11 @@ service cloud.firestore {
     // Everyone on the team reads its plays; admins draw, change, and delete
     // them (BOARD-4), as do the play makers they pick (#63, set only by the
     // updateGroupMember callable), and super admins (§3), on an open team
-    // (TEAM-9).
+    // (TEAM-9). Never a read-only member (#218), whatever else is set.
     function playEditorOk(g) {
       return active(g) && !isGroupKind(g)
         && (superAdmin() || isAdmin(g)
-            || (isMember(g) && member(g).get('playMaker', false) == true));
+            || (takesPart(g) && member(g).get('playMaker', false) == true));
     }
     // A play's own fields: a known board, a title, a note, and 1 to 10 steps
     // (Limits.playStepsMax) of at most 150 elements each (playElementsMax).
@@ -1954,15 +1990,15 @@ service cloud.firestore {
     }
 
     // Members of the team: admins, super admins (§3), or anyone while the
-    // team lets members add documents.
+    // team lets members add documents, but for its read-only members (#218).
     function docCreatorOk(g) {
-      return isMember(g) && active(g)
+      return takesPart(g) && active(g)
         && (superAdmin() || isAdmin(g) || settings(g).get('membersCanUploadDocs', true) == true);
     }
     // Archived teams are read-only (TEAM-9), for super admins too.
     function docEditorOk(d) {
       return active(d.groupId)
-        && (superAdmin() || isAdmin(d.groupId) || (isMember(d.groupId) && d.uploadedBy == uid()));
+        && (superAdmin() || isAdmin(d.groupId) || (takesPart(d.groupId) && d.uploadedBy == uid()));
     }
 
     // The photo types the app uploads (#131), shared/constants.json's

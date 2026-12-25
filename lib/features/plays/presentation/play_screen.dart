@@ -414,7 +414,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final canEdit =
         group != null && canEditPlays(group, me, superAdmin: superAdmin);
-    final canPost = group != null && me != null && !group.isArchived;
+    final canPost = canPostPlays(group, me);
     if (play == null) {
       return Scaffold(
         appBar: const CampAppBar(),

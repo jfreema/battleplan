@@ -847,7 +847,8 @@ class ScheduleEventRow extends ConsumerWidget {
         !event.isCanceled &&
         event.endAt.isAfter(now);
     // Closed (past the deadline, say): the rows stay, to show my answers,
-    // but can't change.
+    // but can't change. A read-only member (TEAM-18) is never asked: the
+    // answer shows as a stamp, as on an event that's over.
     final canAnswer =
         upcoming &&
         !event.startedBefore(now) &&
@@ -879,13 +880,16 @@ class ScheduleEventRow extends ConsumerWidget {
       answers: answers,
       showTeam: showTeam,
       playerCount: players,
+      groupTotal: event.takesRsvps
+          ? ref.watch(groupAnsweringProvider(g, event.id))?.total
+          : null,
       noteCount: notes,
       padding: padding,
       twinkle: first,
       hint: hint,
       onTap: () =>
           openEvent(context, event, from: openedFrom ?? l10n.tabSchedule),
-      answerButtons: upcoming && rows.isNotEmpty
+      answerButtons: upcoming && rows.isNotEmpty && !(me?.isReadOnly ?? false)
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

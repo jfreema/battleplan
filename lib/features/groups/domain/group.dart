@@ -127,6 +127,10 @@ abstract class Group with _$Group {
     required Sport sport,
     required int memberCount,
 
+    /// How many of its members are read-only (TEAM-18, #218), kept by the
+    /// server with [memberCount]. See [answeringCount].
+    @Default(0) int readOnlyCount,
+
     /// A team, with players (TEAM-1), or a basic group without players,
     /// guardians, or Plays (TEAM-14); a missing kind reads as a team.
     @Default(GroupKind.team) GroupKind kind,
@@ -285,6 +289,12 @@ abstract class Group with _$Group {
   /// A basic group (TEAM-14): everyone is here for themselves, with no
   /// players, guardians, or Plays.
   bool get isGroup => kind == GroupKind.group;
+
+  /// How many people in a basic group RSVP for themselves (TEAM-14): its
+  /// members, less the read-only ones (TEAM-18), so "7/12 going" and "3
+  /// haven't answered" don't wait on someone who can't.
+  int get answeringCount =>
+      memberCount > readOnlyCount ? memberCount - readOnlyCount : 0;
 
   /// My bubbles' stored color (CHAT-18): what the admins picked, or, with
   /// nothing picked, light blue (Blue raspberry) in a group (owner's

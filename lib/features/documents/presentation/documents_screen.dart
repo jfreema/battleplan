@@ -104,7 +104,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     } else if (state.documents.isEmpty && state.reachedEnd) {
       body = EmptyState(
         icon: AppIcons.documents,
-        message: l10n.documentsPlaceholder,
+        // Asked to share only when they can (TEAM-18).
+        message: (me?.isReadOnly ?? false)
+            ? l10n.documentsEmptyReadOnly
+            : l10n.documentsPlaceholder,
       );
     } else {
       final shown = arrangeDocuments(

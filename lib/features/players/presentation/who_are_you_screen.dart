@@ -150,6 +150,7 @@ class _WhoAreYouScreenState extends ConsumerState<WhoAreYouScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ReadOnlyPage.showsOn(ref, widget.groupId)) return const ReadOnlyPage();
     final l10n = AppLocalizations.of(context);
     final me = ref.watch(authUserProvider).value?.uid;
     final players = ref.watch(playersProvider(widget.groupId));
