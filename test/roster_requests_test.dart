@@ -3,6 +3,8 @@
 // card's line for admins, each request as one plain sentence, the sheet to
 // review it and fix a new player's name and number, and what a decision
 // did. The one-decision and failure tests are in app_flow_test.dart.
+import 'dart:async';
+
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
@@ -76,6 +78,7 @@ void main() {
     List<GuardianRequest>? requests,
     List<GuardianLink> links = const [],
     List<Membership>? memberships,
+    Stream<List<Player>>? playersStream,
     Size size = const Size(400, 1600),
   }) async {
     final repo =
@@ -83,7 +86,8 @@ void main() {
             ...(players ?? [emma, noah()]),
           ])
           ..requests.addAll(requests ?? [patClaim])
-          ..links.addAll(links);
+          ..links.addAll(links)
+          ..playersStream = playersStream;
     await pumpApp(
       tester,
       auth: FakeAuthRepository(user: user),
@@ -297,6 +301,100 @@ void main() {
         find.text('Claire Dunphy wants to join the roster as a player.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('a new player with the name of one on the roster (#236)', () {
+    const said =
+        "Emma Rodriguez #7 is already on the roster. If that's the same "
+        'player, decline this, and Pat can ask to link to them instead.';
+
+    /// Pat's child, whom the coach has pasted in since.
+    Player asked(String name) => noah().copyWith(displayName: name);
+
+    testWidgets('says so on the row and in its sheet, and lets the coach '
+        'decide', (tester) async {
+      final repo = await open(
+        tester,
+        players: [emma, asked('emma  rodriguez')],
+        requests: const [],
+      );
+      await openTeamTab(tester);
+      expect(find.text(said), findsOneWidget);
+      await tester.tap(find.textContaining('wants to add'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(RequestSheet);
+      Finder inSheet(Finder f) => find.descendant(of: sheet, matching: f);
+      expect(inSheet(find.text(said)), findsOneWidget);
+      // It goes by the name as the coach corrects it, both ways.
+      final name = inSheet(find.byType(TextField)).first;
+      await tester.enterText(name, 'Emma Rodrigues');
+      await tester.pump();
+      expect(inSheet(find.text(said)), findsNothing);
+      await tester.enterText(name, 'Emma Rodriguez');
+      await tester.pump();
+      expect(inSheet(find.text(said)), findsOneWidget);
+      // Two players can share a name: Approve is there, and asks nothing.
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Approve')));
+      await tester.pumpAndSettle();
+      expect(repo.calls.last, 'approvePlayer noah');
+    });
+
+    testWidgets("approved, they aren't taken for someone else while the "
+        'sheet is open', (tester) async {
+      final roster = StreamController<List<Player>>();
+      addTearDown(roster.close);
+      await open(tester, requests: const [], playersStream: roster.stream);
+      roster.add([emma]);
+      await openTeamTab(tester);
+      await tester.tap(find.textContaining('wants to add'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestSheet), findsOneWidget);
+      // Approved here or by another admin: on the roster, as themselves.
+      roster.add([emma, noah().copyWith(status: PlayerStatus.active)]);
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestSheet), findsOneWidget);
+      expect(find.textContaining('already on the roster'), findsNothing);
+    });
+
+    testWidgets('a new name says nothing, and neither does a claim', (
+      tester,
+    ) async {
+      await open(tester);
+      await openTeamTab(tester);
+      expect(find.text(noahSentence), findsOneWidget);
+      expect(find.text(claimSentence), findsOneWidget);
+      expect(find.textContaining('already on the roster'), findsNothing);
+    });
+
+    testWidgets('reads well: contrast, and 200% text', (tester) async {
+      await open(
+        tester,
+        players: [emma, asked('Emma Rodriguez')],
+        requests: const [],
+        size: const Size(390, 844),
+      );
+      await openTeamTab(tester);
+      await expectLater(tester, meetsGuideline(textContrast));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.textContaining('wants to add'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.textContaining('wants to add'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(textContrast));
     });
   });
 

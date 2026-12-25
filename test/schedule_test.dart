@@ -2386,6 +2386,137 @@ void main() {
       expect(rsvps.events.calls, ['create', 'update old']);
     });
 
+    /// Opens [title]'s form, and picks the day [days] from today for it.
+    Future<void> moveTo(WidgetTester tester, String title, int days) async {
+      await openDetails(tester, title);
+      await menu(tester, 'Edit');
+      await tester.tap(
+        find.ancestor(of: find.text('Date'), matching: find.byType(ListTile)),
+      );
+      await tester.pumpAndSettle();
+      final day = addDays(today(), days);
+      tester
+          .widget<CalendarDatePicker>(find.byType(CalendarDatePicker))
+          .onDateChanged(DateTime(day.year, day.month, day.day));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a game moved a week takes its RSVP deadline along (#236)', (
+      tester,
+    ) async {
+      // Answers are due two days before, at 8:00 PM.
+      DateTime due(int days) =>
+          ZonedTime.instantOf(zone, addDays(today(), days - 2), 20 * 60);
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          event(
+            'e1',
+            title: 'vs. Eagles',
+            type: EventType.game,
+            days: 10,
+            hour: 19,
+            rsvpDeadline: due(10),
+          ),
+        ],
+      );
+      await moveTo(tester, 'vs. Eagles', 17);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, ['update e1']);
+      final saved = rsvps.events.events['e1']!;
+      expect(
+        saved.startAt,
+        ZonedTime.instantOf(zone, addDays(today(), 17), 19 * 60),
+      );
+      expect(saved.rsvpDeadline, due(17));
+    });
+
+    testWidgets('moved so near that its deadline has gone by, a game says so '
+        'before it saves (#236)', (tester) async {
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          event(
+            'e1',
+            title: 'vs. Eagles',
+            type: EventType.game,
+            days: 10,
+            hour: 19,
+            rsvpDeadline: ZonedTime.instantOf(
+              zone,
+              addDays(today(), 8),
+              20 * 60,
+            ),
+          ),
+        ],
+      );
+      // To tomorrow: answers would have been due yesterday.
+      await moveTo(tester, 'vs. Eagles', 1);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, isEmpty);
+      expect(
+        find.text(
+          'The RSVP deadline moved with the date and has already passed. '
+          'Pick a new one, or clear it.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Remove deadline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, ['update e1']);
+      expect(rsvps.events.events['e1']!.rsvpDeadline, isNull);
+    });
+
+    testWidgets("an evening game's deadline opens on the day before it, and "
+        'saves (#236)', (tester) async {
+      // 7:00 PM in Chicago is the next day in UTC.
+      final rsvps = await openSchedule(
+        tester,
+        role: MemberRole.admin,
+        events: [
+          event(
+            'e1',
+            title: 'vs. Eagles',
+            type: EventType.game,
+            days: 10,
+            hour: 19,
+          ),
+        ],
+      );
+      await openDetails(tester, 'vs. Eagles');
+      await menu(tester, 'Edit');
+      final none = find.text('No deadline');
+      await tester.ensureVisible(none);
+      await tester.tap(none);
+      await tester.pumpAndSettle();
+      final before = addDays(today(), 9);
+      expect(
+        tester
+            .widget<CalendarDatePicker>(find.byType(CalendarDatePicker))
+            .initialDate,
+        DateTime(before.year, before.month, before.day),
+      );
+      // Its day, then the game's own time.
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(rsvps.events.calls, ['update e1']);
+      expect(
+        rsvps.events.events['e1']!.rsvpDeadline,
+        ZonedTime.instantOf(zone, before, 19 * 60),
+      );
+    });
+
     testWidgets('Duplicate copies all but the date, which must be picked', (
       tester,
     ) async {

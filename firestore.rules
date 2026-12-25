@@ -998,12 +998,19 @@ service cloud.firestore {
 
     // Written only by saveEventSeries; members read (ARCH §6.3).
     match /eventSeries/{seriesId} {
-      allow get: if canRead(resource.data.groupId);
+      // A deleted one reads as not found, as an event does (below): a chat
+      // card asks for its series once its own event is gone (#236).
+      allow get: if resource == null ? signedIn() : canRead(resource.data.groupId);
       allow list: if boundedQuery() && canRead(resource.data.groupId);
     }
 
     match /events/{eventId} {
-      allow get: if canRead(resource.data.groupId);
+      // An ID with no event reads as not found (#236), so the page of one
+      // that was deleted says so at once: refused, the app kept trying and
+      // then blamed the connection. Nothing says whose it was, so that's
+      // for anyone signed in, and all they learn is that it isn't there.
+      // An event that is there is its team's alone, as ever.
+      allow get: if resource == null ? signedIn() : canRead(resource.data.groupId);
       allow list: if boundedQuery() && canRead(resource.data.groupId);
       // SCHED-3: one-off events, by admins or, when the team allows it, any
       // member (Q12), on an active team with storage left (STORE-4). Counts
@@ -1029,6 +1036,7 @@ service cloud.firestore {
         && incoming().get('quietChangeAt', null) == null
         && incoming().get('editedBy', null) == null
         && incoming().get('editedAt', null) == null
+        && !('schemaVersion' in incoming())
         && validEvent(incoming());
       // SCHED-6, SCHED-7: admins and super admins, or the member who made
       // it ("own only", §3, even after members may no longer create
@@ -1043,10 +1051,11 @@ service cloud.firestore {
       // so the trigger can leave them out of the news of their own change;
       // an app from before that writes neither. An event added with others
       // (#224) stays with them, and only ever goes from more coming to done.
+      // The schemaVersion on sample events (validEvent) stays as it is.
       allow update: if eventEditorOk(resource.data)
         && !changed().hasAny(['groupId', 'rsvpFor', 'createdBy', 'createdAt', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'seriesId', 'seriesDate',
-            'seriesOverrides', 'notifyTeam', 'postToChat', 'addedWith'])
+            'seriesOverrides', 'notifyTeam', 'postToChat', 'addedWith', 'schemaVersion'])
         && (!changed().hasAny(['moreComing']) || incoming().moreComing == false)
         && (!changed().hasAny(['canceledAt', 'canceledBy', 'cancelNotify', 'cancelPost', 'cancelNote'])
             || (resource.data.get('canceledAt', null) == null
@@ -1079,6 +1088,9 @@ service cloud.firestore {
     // A website (#185) is a web address or isn't there (validWebsite).
     // Events added one after another (#224) carry the first one's ID, and
     // whether more are coming, so the team hears of them all at once.
+    // schemaVersion is on sample events seeded before #236, the App Review
+    // team's among them: it's allowed here so they can be edited and
+    // canceled like any other, and no app may add, change or remove it.
     function validEvent(e) {
       return e.keys().hasOnly(['groupId', 'type', 'title', 'description', 'location', 'website', 'allDay',
             'startAt', 'endAt', 'startDate', 'endDate', 'timeZone', 'arriveMinutesBefore',
@@ -1086,7 +1098,7 @@ service cloud.firestore {
             'notifyTeam', 'postToChat', 'seriesId', 'seriesDate', 'seriesOverrides', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'canceledAt', 'canceledBy', 'cancelNotify',
             'cancelPost', 'cancelNote', 'quietChangeAt', 'editedBy', 'editedAt', 'addedWith',
-            'moreComing', 'createdBy', 'createdAt', 'updatedAt'])
+            'moreComing', 'createdBy', 'createdAt', 'updatedAt', 'schemaVersion'])
         && e.type in ['game', 'scrimmage', 'practice', 'meeting', 'social', 'other']
         && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 100
         && e.description is string && e.description.size() <= 2000

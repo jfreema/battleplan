@@ -807,15 +807,10 @@ void main() {
         startMinutes: 10 * 60,
         endMinutes: 12 * 60,
         arriveMinutesBefore: 45,
-        rsvpDeadline: ZonedTime.instantOf(
-          zone,
-          DateTime.utc(2026, 10, 29),
-          20 * 60,
-        ),
         reminderOffsets: const [1440],
         notifyTeam: false,
         postToChat: true,
-      );
+      ).withDeadline(DateTime.utc(2026, 10, 29), 20 * 60);
       final next = first.next();
       expect(
         next,
@@ -823,12 +818,10 @@ void main() {
           title: '',
           opponent: '',
           date: DateTime.utc(2026, 11, 7),
-          rsvpDeadline: null,
-          deadlineDaysBefore: 2,
-          deadlineMinutes: 20 * 60,
           postToChat: false,
         ),
       );
+      expect(next.deadlineDaysBefore, 2);
       // 10 AM and 8 PM on the wall, either side of the change.
       expect(
         next.startAt,
@@ -1107,11 +1100,11 @@ void main() {
       expect(dated.problemAt(DateTime.utc(2026, 11)), isNull);
       // Picking or clearing a deadline replaces it.
       expect(
-        dated
-            .copyWith(deadlineDaysBefore: null, deadlineMinutes: null)
-            .deadline,
-        isNull,
+        dated.withDeadline(DateTime.utc(2026, 11, 8), 12 * 60).deadline,
+        DateTime.utc(2026, 11, 8, 18),
       );
+      expect(copy.withoutDeadline().hasDeadline, isFalse);
+      expect(dated.withoutDeadline().deadline, isNull);
       final edit = EventDraft.fromEvent(e);
       expect(edit.date, DateTime.utc(2026, 10, 13));
       // An edit keeps what the event was made with.
@@ -1124,6 +1117,135 @@ void main() {
         duplicate: true,
       );
       expect(named.copyWith(opponent: 'Hawks').effectiveTitle, 'Homecoming');
+    });
+  });
+
+  group("an event's RSVP deadline goes with its date (#236)", () {
+    const zone = 'America/Chicago';
+    // Saturday at 7:00 PM, which is Sunday in UTC, with answers due on
+    // Thursday at 8:00 PM.
+    final game = Event(
+      id: const EventId('e'),
+      groupId: const GroupId('a'),
+      type: EventType.game,
+      title: 'vs. Eagles',
+      opponent: 'Eagles',
+      startAt: ZonedTime.instantOf(zone, DateTime.utc(2026, 10, 24), 19 * 60),
+      endAt: ZonedTime.instantOf(zone, DateTime.utc(2026, 10, 24), 21 * 60),
+      timeZone: zone,
+      createdBy: 'coach',
+      rsvpDeadline: ZonedTime.instantOf(
+        zone,
+        DateTime.utc(2026, 10, 22),
+        20 * 60,
+      ),
+    );
+    final now = ZonedTime.instantOf(zone, DateTime.utc(2026, 10, 14), 9 * 60);
+    DateTime at8(int month, int day) =>
+        ZonedTime.instantOf(zone, DateTime.utc(2026, month, day), 20 * 60);
+
+    test('as far before the new day as before the old, on the same clock', () {
+      final edit = EventDraft.fromEvent(game);
+      // Opened and left alone, it's as it was.
+      expect(edit.deadline, game.rsvpDeadline);
+      expect(edit.deadlineMoved, isFalse);
+      // Two weeks on, past the clocks going back: Thursday at 8:00 PM.
+      final later = edit.onDay(DateTime.utc(2026, 11, 7));
+      expect(later.deadline, at8(11, 5));
+      expect(later.problemAt(now), isNull);
+      // A week sooner, when the old one would be after the game starts.
+      final sooner = edit.onDay(DateTime.utc(2026, 10, 17));
+      expect(sooner.deadline, at8(10, 15));
+      expect(sooner.problemAt(now), isNull);
+      // There and back is where it was.
+      expect(later.onDay(DateTime.utc(2026, 10, 24)), edit);
+      // Only a new time of day leaves the deadline alone.
+      expect(edit.copyWith(startMinutes: 9 * 60).deadline, game.rsvpDeadline);
+      // One without a deadline gets none.
+      final none = EventDraft.fromEvent(game.copyWith(rsvpDeadline: null));
+      expect(none.hasDeadline, isFalse);
+      expect(none.onDay(DateTime.utc(2026, 11, 7)).deadline, isNull);
+    });
+
+    test('moved so near that its deadline has gone by, it asks for a new '
+        'one', () {
+      final edit = EventDraft.fromEvent(game);
+      // To Thursday the 15th: answers would have been due yesterday.
+      final near = edit.onDay(DateTime.utc(2026, 10, 15));
+      final thatMorning = now.add(const Duration(days: 1));
+      expect(near.deadline, at8(10, 13));
+      expect(near.problemAt(thatMorning), DraftProblem.deadlinePassed);
+      // A new one or none will do.
+      expect(near.withoutDeadline().problemAt(thatMorning), isNull);
+      expect(
+        near
+            .withDeadline(DateTime.utc(2026, 10, 15), 12 * 60)
+            .problemAt(thatMorning),
+        isNull,
+      );
+      // So will no RSVPs, which leave it out.
+      expect(near.copyWith(rsvpEnabled: false).problemAt(thatMorning), isNull);
+      // Picked for the day in the past, it closes RSVPs on purpose, and an
+      // edit after the deadline that leaves the day alone saves as before.
+      expect(
+        near
+            .withDeadline(DateTime.utc(2026, 10, 14), 12 * 60)
+            .problemAt(thatMorning),
+        isNull,
+      );
+      expect(edit.problemAt(at8(10, 23)), isNull);
+      // Moved into the past, to put a record right, it asks nothing.
+      expect(edit.onDay(DateTime.utc(2026, 10, 3)).problemAt(now), isNull);
+    });
+
+    test(
+      'picked before there is a date, it goes with the date from then on',
+      () {
+        final copy = EventDraft.fromEvent(
+          game,
+          duplicate: true,
+        ).withDeadline(DateTime.utc(2026, 11, 5), 20 * 60);
+        expect(copy.deadline, at8(11, 5));
+        final dated = copy.onDay(DateTime.utc(2026, 11, 7));
+        expect(dated.deadline, at8(11, 5));
+        expect(dated.deadlineMoved, isFalse);
+        expect(dated.onDay(DateTime.utc(2026, 11, 14)).deadline, at8(11, 12));
+      },
+    );
+
+    test('picked for the new day before the event is moved to it, it stays '
+        'where it was picked', () {
+      // Answers by the 5th, for a game still on October 24th, which then
+      // moves to November 7th: not two weeks after the 5th.
+      final edit = EventDraft.fromEvent(game)
+          .withDeadline(DateTime.utc(2026, 11, 5), 20 * 60);
+      expect(edit.problemAt(now), DraftProblem.deadline);
+      final moved = edit.onDay(DateTime.utc(2026, 11, 7));
+      expect(moved.deadline, at8(11, 5));
+      expect(moved.deadlineMoved, isFalse);
+      expect(moved.problemAt(now), isNull);
+      // From then on it goes with the date.
+      expect(moved.onDay(DateTime.utc(2026, 11, 14)).deadline, at8(11, 12));
+      // A new event too, whose date starts out as today.
+      final fresh = EventDraft(
+        timeZone: zone,
+        title: 'Practice',
+        date: DateTime.utc(2026, 10, 14),
+      ).withDeadline(DateTime.utc(2026, 10, 20), 20 * 60);
+      expect(fresh.onDay(DateTime.utc(2026, 10, 22)).deadline, at8(10, 20));
+    });
+
+    test("an all-day event's too", () {
+      final cup = EventDraft(
+        timeZone: zone,
+        type: EventType.other,
+        title: 'Tournament',
+        allDay: true,
+        date: DateTime.utc(2026, 10, 24),
+        endDate: DateTime.utc(2026, 10, 25),
+      ).withDeadline(DateTime.utc(2026, 10, 22), 20 * 60);
+      expect(cup.deadline, at8(10, 22));
+      expect(cup.onDay(DateTime.utc(2026, 10, 31)).deadline, at8(10, 29));
     });
   });
 

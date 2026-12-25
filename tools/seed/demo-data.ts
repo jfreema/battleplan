@@ -299,7 +299,8 @@ export function demoDocs(demo: { uid: string; email: string }, now: Date): DemoD
       createdBy: e.groupId === DEMO_TEAM ? demo.uid : 'demo-priya',
       createdAt: ago(60 * 24),
       updatedAt: ago(60 * 24),
-      schemaVersion: 1,
+      // Only fields the app writes: the rules refuse an edit of an event
+      // with any other (#236; demo.test.ts checks).
     });
   }
   for (const [eventId, participantType, participantId, status, respondedBy] of rsvps) {

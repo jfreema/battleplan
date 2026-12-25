@@ -4,6 +4,7 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -19,15 +20,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// PLAYER-1 and PLAYER-4 at `/g/:groupId/players/add`. Admins add one
-/// player (name, number, and date of birth) or paste a list with one
-/// player per line. Parents, guardians, and adult players link themselves
-/// later by claiming the player (PLAYER-3). Members add a player with how
-/// they're linked ("I am this player" or their parent or guardian),
-/// pending until an admin approves it.
 /// The page's margins: 20 px, the title's (SPEC §7.3), and 14 under it.
 const _padding = EdgeInsets.fromLTRB(Space.page, 14, Space.page, Space.xl);
 
+/// PLAYER-1 and PLAYER-4 at `/g/:groupId/players/add`. Admins add one
+/// player (name, number, and date of birth) or paste a list with one
+/// player per line, and are told of anyone the team has already (#236).
+/// Parents, guardians, and adult players link themselves later by claiming
+/// the player (PLAYER-3). Members add a player with how they're linked ("I
+/// am this player" or their parent or guardian), pending until an admin
+/// approves it.
 class AddPlayersScreen extends ConsumerStatefulWidget {
   const new({required this.groupId, super.key});
 
@@ -43,6 +45,14 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
   final _paste = TextEditingController();
   bool _pasting = false;
   bool _saving = false;
+
+  /// The pasted players against the team's (#236), as last shown.
+  late ({
+    List<NewPlayer> fresh,
+    List<NewPlayer> onTeam,
+    List<NewPlayer> waiting,
+  })
+  _check;
 
   /// The single player's date of birth (PLAYER-12), or null.
   DateTime? _dob;
@@ -75,11 +85,38 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
     }
   }
 
+  /// Adds the one player, asking first when the team has one by that name
+  /// (#236): on the roster, or a member's, waiting to be approved. Two
+  /// players can share a name, so it's a question.
+  Future<void> _addOne(List<Player> players, List<Player> pending) async {
+    final l10n = AppLocalizations.of(context);
+    final one = _single();
+    final there = checkRoster(one, players: players, pending: pending);
+    final name = one.single.name;
+    if (there.fresh.isEmpty) {
+      final onTeam = there.onTeam.isNotEmpty;
+      final ok = await showConfirmDialog(
+        context,
+        title: onTeam
+            ? l10n.playerOnTeamTitle(name)
+            : l10n.playerWaitingTitle(name),
+        message: onTeam ? l10n.playerOnTeamBody : l10n.playerWaitingBody,
+        confirmLabel: l10n.addAnyway,
+        cancelLabel: l10n.cancel,
+      );
+      if (!ok || !mounted) return;
+    }
+    await _add(one);
+  }
+
   /// Adds [players]; [skipped] are pasted lines that couldn't be read,
-  /// listed with how many were added (PLAYER-1).
+  /// listed with how many were added (PLAYER-1), and with the names left
+  /// out as the team has them ([onTeam], [waiting]; #236).
   Future<void> _add(
     List<NewPlayer> players, {
     List<String> skipped = const [],
+    List<String> onTeam = const [],
+    List<String> waiting = const [],
   }) async {
     final l10n = AppLocalizations.of(context);
     if (players.isEmpty || players.any((p) => p.name.isEmpty)) {
@@ -103,6 +140,8 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
             ResultSection(l10n.resultsSummary, [
               l10n.playersAddedCount(added),
             ], counted: false),
+            ResultSection(l10n.resultsOnTeam, onTeam),
+            ResultSection(l10n.resultsWaiting, waiting),
             ResultSection(l10n.linesSkipped, skipped, problem: true),
           ],
         );
@@ -218,7 +257,25 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
         ),
       );
     }
+    // Who the team has already (#236). Admins read the players waiting to
+    // be approved too (PLAYER-4). Nothing is added until both are known, or
+    // can't be.
+    final roster = ref.watch(playersProvider(widget.groupId));
+    final asked = ref.watch(pendingPlayersProvider(widget.groupId));
+    bool unknown(AsyncValue<List<Player>> v) =>
+        v.isLoading && !v.hasValue && !v.hasError;
+    final busy = _saving || unknown(roster) || unknown(asked);
+    final onRoster = roster.value ?? const <Player>[];
+    final pending = asked.value ?? const <Player>[];
     final parsed = parsePastedRoster(_paste.text);
+    // Each player joins the roster as they're added, so until all of them
+    // are, the page keeps what it said when the button was tapped.
+    if (!_saving) {
+      _check = checkRoster(parsed.players, players: onRoster, pending: pending);
+    }
+    final check = _check;
+    String names(List<NewPlayer> players) =>
+        players.map((p) => p.name).join(', ');
     // Up to 200 lines (PLAYER-1).
     final tooManyLines = parsed.lines > Limits.pastedRosterLinesMax;
     return GumdropScaffold(
@@ -284,7 +341,9 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
                 ),
                 const SizedBox(height: Space.xl),
                 FilledButton(
-                  onPressed: _saving ? null : () => unawaited(_add(_single())),
+                  onPressed: busy
+                      ? null
+                      : () => unawaited(_addOne(onRoster, pending)),
                   child: Text(l10n.addPlayer),
                 ),
               ] else ...[
@@ -300,7 +359,30 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text(l10n.pastePreview(parsed.players.length)),
+                // Each player as they'll be saved (#236): a line read the
+                // wrong way shows here, before it's on the roster.
+                Text(
+                  parsed.lines == 0
+                      ? l10n.pastePreview(0)
+                      : l10n.importPlayersToAdd(check.fresh.length),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (!tooManyLines)
+                  for (final p in check.fresh)
+                    Text(
+                      [
+                        p.name,
+                        if (p.jerseyNumber case final n?) '#$n',
+                      ].join(' '),
+                    ),
+                if (check.onTeam.isNotEmpty) ...[
+                  const SizedBox(height: Space.sm),
+                  Text(l10n.pasteOnTeam(names(check.onTeam))),
+                ],
+                if (check.waiting.isNotEmpty) ...[
+                  const SizedBox(height: Space.sm),
+                  Text(l10n.pasteWaiting(names(check.waiting))),
+                ],
                 if (tooManyLines)
                   Text(
                     l10n.tooManyRosterLines(Limits.pastedRosterLinesMax),
@@ -308,13 +390,15 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                if (parsed.problems.isNotEmpty)
+                if (parsed.problems.isNotEmpty) ...[
+                  const SizedBox(height: Space.sm),
                   Text(
                     l10n.addProblems(parsed.problems.join('\n')),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
+                ],
                 const SizedBox(height: Space.md),
                 Text(
                   l10n.addPlayerLinksLater,
@@ -322,12 +406,17 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
                 ),
                 const SizedBox(height: Space.lg),
                 FilledButton(
-                  onPressed: _saving || parsed.players.isEmpty || tooManyLines
+                  onPressed: busy || check.fresh.isEmpty || tooManyLines
                       ? null
                       : () => unawaited(
-                          _add(parsed.players, skipped: parsed.problems),
+                          _add(
+                            check.fresh,
+                            skipped: parsed.problems,
+                            onTeam: [for (final p in check.onTeam) p.name],
+                            waiting: [for (final p in check.waiting) p.name],
+                          ),
                         ),
-                  child: Text(l10n.addPlayersCount(parsed.players.length)),
+                  child: Text(l10n.addPlayersCount(check.fresh.length)),
                 ),
               ],
             ],

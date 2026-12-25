@@ -60,6 +60,20 @@ void main() {
       expect(g.sport, Sport.softball);
       expect(g.color, 0xFF2F5BEA);
       expect(g.lastMessagePreview, 'Sam: See you there');
+      // A system line is by nobody, whichever way it says so: the words
+      // alone, with no colon before them (#236).
+      for (final author in <Object?>['', null]) {
+        await db.doc('groups/g1').update({
+          'lastMessagePreview': {
+            'authorName': author,
+            'text': 'Sam Porter joined',
+          },
+        });
+        expect(
+          (await repo.watchGroup(_g).first)!.lastMessagePreview,
+          'Sam Porter joined',
+        );
+      }
       expect(g.timeZone, 'America/Denver');
       expect(g.settings.membersCanCreateEvents, isTrue);
       expect(g.settings.membersCanCreatePolls, isTrue);

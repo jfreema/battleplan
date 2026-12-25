@@ -524,7 +524,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final day = await _pickDate(
       _draft.date ?? (source == null ? null : weekAfter(source, now)),
     );
-    if (day != null) _set((d) => d.copyWith(date: day));
+    // The RSVP deadline goes along (#236).
+    if (day != null) _set((d) => d.onDay(day));
   }
 
   /// The place Google found that the event was just pinned to (#145):
@@ -605,22 +606,18 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     return t == null ? null : t.hour * 60 + t.minute;
   }
 
+  /// Picks the RSVP deadline, opening on the day before the event's own
+  /// date. Not the day before its start in UTC, as until #236: an evening
+  /// game starts the next day there, so it opened on game day, and Save
+  /// then refused the deadline.
   Future<void> _pickDeadline() async {
     final d = _current;
-    final start = d.startAt;
-    final day = await _pickDate(
-      start == null ? null : addDays(_utcDay(start), -1),
-    );
+    final date = d.date;
+    final day = await _pickDate(date == null ? null : addDays(date, -1));
     if (day == null || !mounted) return;
     final minutes = await _pickTime(d.allDay ? 12 * 60 : d.startMinutes);
     if (minutes == null) return;
-    _set(
-      (d) => d.copyWith(
-        rsvpDeadline: ZonedTime.instantOf(d.timeZone, day, minutes),
-        deadlineDaysBefore: null,
-        deadlineMinutes: null,
-      ),
-    );
+    _set((d) => d.withDeadline(day, minutes));
   }
 
   Future<void> _pickTimeZone() async {
@@ -652,7 +649,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
           : _locationNoteFocus,
     DraftProblem.opponent => _opponentFocus,
     DraftProblem.date => _dateFocus,
-    DraftProblem.deadline => _deadlineFocus,
+    DraftProblem.deadline || DraftProblem.deadlinePassed => _deadlineFocus,
     DraftProblem.reminders => _remindersFocus,
     DraftProblem.repeat => _repeatFocus,
   };
@@ -869,6 +866,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     DraftProblem.title => l10n.eventProblemTitle,
     DraftProblem.date => l10n.eventProblemDate,
     DraftProblem.deadline => l10n.eventProblemDeadline,
+    DraftProblem.deadlinePassed => l10n.eventProblemDeadlinePassed,
     DraftProblem.repeat => l10n.eventProblemRepeat,
     DraftProblem.website => l10n.eventProblemWebsite,
     DraftProblem.notes ||
@@ -1539,31 +1537,26 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
           leading: const Icon(AppIcons.rsvp),
           title: Text(
             deadline == null
-                ? (d.deadlineDaysBefore != null
+                ? (d.hasDeadline
                       ? l10n.eventDeadlineAfterDate
                       : l10n.eventNoDeadline)
                 : '${dayLabel(l10n, ZonedTime.wallClock(d.timeZone, deadline))} '
                       '${timeIn(l10n, deadline, d.timeZone)}',
-            style:
-                _tried &&
-                    d.problemAt(ref.read(clockProvider)()) ==
-                        DraftProblem.deadline
-                ? TextStyle(color: scheme.error)
-                : null,
+            style: switch (_tried
+                ? d.problemAt(ref.read(clockProvider)())
+                : null) {
+              DraftProblem.deadline ||
+              DraftProblem.deadlinePassed => TextStyle(color: scheme.error),
+              _ => null,
+            },
           ),
           subtitle: Text(l10n.eventRsvpDeadline),
-          trailing: d.rsvpDeadline == null && d.deadlineDaysBefore == null
+          trailing: !d.hasDeadline
               ? const Icon(AppIcons.edit)
               : IconButton(
                   tooltip: l10n.eventClearDeadline,
                   icon: const Icon(AppIcons.close),
-                  onPressed: () => _set(
-                    (d) => d.copyWith(
-                      rsvpDeadline: null,
-                      deadlineDaysBefore: null,
-                      deadlineMinutes: null,
-                    ),
-                  ),
+                  onPressed: () => _set((d) => d.withoutDeadline()),
                 ),
           onTap: () => unawaited(_pickDeadline()),
         ),
@@ -1629,9 +1622,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       if (d.description.trim().isNotEmpty) l10n.eventMoreNotes,
       if (d.savedWebsite != null) l10n.eventMoreWebsite,
       if (!d.rsvpEnabled) l10n.eventMoreNoRsvps,
-      if (d.rsvpEnabled &&
-          d.repeat == null &&
-          (d.rsvpDeadline != null || d.deadlineDaysBefore != null))
+      if (d.rsvpEnabled && d.repeat == null && d.hasDeadline)
         l10n.eventMoreDeadline,
       if (!setEquals(d.reminderOffsets.toSet(), usual)) l10n.eventMoreReminders,
       if (_isNew && d.postToChat) l10n.eventMorePosts,

@@ -1962,8 +1962,13 @@ class FakePlayerRepository implements PlayerRepository {
   @override
   Future<int> addPlayers(GroupId groupId, List<NewPlayer> players) async {
     added.add(players);
+    await adding?.future;
     return players.length;
   }
+
+  /// Set to hold [addPlayers] until it completes, as the server takes a
+  /// while over a long list.
+  Completer<void>? adding;
 
   @override
   Future<void> updatePlayer(

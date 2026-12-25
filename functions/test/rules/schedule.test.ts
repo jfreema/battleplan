@@ -10,7 +10,7 @@ import {
 import firebase from 'firebase/compat/app';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 type Db = firebase.firestore.Firestore;
 
@@ -527,6 +527,52 @@ describe('editing, canceling, and deleting events (SCHED-6, SCHED-7)', () => {
     await assertFails(sam.doc('events/eGone').delete());
   });
 
+  it('takes edits and a cancel on a sample event, whose schemaVersion stays as it is (#236)', async () => {
+    // As the App Review team's were seeded before #236 (tools/seed/demo-data.ts).
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('events/eDemo').set({
+        groupId: 'teamA',
+        type: 'game',
+        title: 'vs. Hawks',
+        description: '',
+        location: { name: 'Lincoln Park, Field 1', address: '2200 Park Ave' },
+        allDay: false,
+        startAt: ts(START),
+        endAt: ts('2030-06-02T00:30:00Z'),
+        timeZone: 'America/Chicago',
+        opponent: 'Hawks',
+        homeAway: 'home',
+        rsvpEnabled: true,
+        reminderOffsets: [1440],
+        rsvpCounts: zeros,
+        staffCounts: zeros,
+        notifyTeam: false,
+        postToChat: false,
+        seriesId: null,
+        canceledAt: null,
+        canceledBy: null,
+        createdBy: 'alice',
+        createdAt: ts('2026-10-01T00:00:00Z'),
+        updatedAt: ts('2026-10-01T00:00:00Z'),
+        schemaVersion: 1,
+      }),
+    );
+    // Still only by whoever may edit any other of the team's.
+    for (const uid of ['bob', 'gina']) await assertFails(edit(uid, 'eDemo', { title: 'Mine' }));
+    await assertFails(as('gina').doc('events/eDemo').get());
+    await assertSucceeds(edit('alice', 'eDemo', { title: '@ Hawks', homeAway: 'away', startAt: ts('2030-06-01T22:00:00Z') }));
+    await assertFails(edit('alice', 'eDemo', { schemaVersion: 2 }));
+    await assertFails(edit('alice', 'eDemo', { schemaVersion: firebase.firestore.FieldValue.delete() }));
+    await assertSucceeds(edit('alice', 'eDemo', { canceledAt: now(), canceledBy: 'alice' }));
+    await assertSucceeds(as('alice').doc('events/eDemo').delete());
+    // No app puts one on an event, new or old.
+    await assertFails(edit('alice', 'eA', { schemaVersion: 1 }));
+    const one: Record<string, unknown> = stored('teamA', null, { createdBy: 'alice', createdAt: now(), updatedAt: now() });
+    delete one.seriesOverrides;
+    await assertFails(as('alice').doc('events/eNew').set({ ...one, schemaVersion: 1 }));
+    await assertSucceeds(as('alice').doc('events/eNew').set(one));
+  });
+
   it('makes archived teams read-only (TEAM-9)', async () => {
     await archive('teamA');
     await assertFails(edit('alice', 'eA', { title: 'Scrimmage' }));
@@ -543,6 +589,39 @@ describe('reading the schedule', () => {
     await assertFails(as('gina').doc('events/eA').get());
     await assertSucceeds(as('bob').doc('eventSeries/s1').get());
     await assertFails(as('gina').doc('eventSeries/s1').get());
+  });
+
+  it("answers that a deleted event isn't there, and nothing about one that is (#236)", async () => {
+    const guest = env.unauthenticatedContext().firestore();
+    // Anyone signed in: nothing says whose it was.
+    for (const uid of ['bob', 'gina', 'nobody']) {
+      const gone = await assertSucceeds(as(uid).doc('events/deleted1').get());
+      expect(gone.exists).toBe(false);
+    }
+    await assertFails(guest.doc('events/deleted1').get());
+    // Nor is its series, which its chat card asks for next.
+    expect((await assertSucceeds(as('bob').doc('eventSeries/deleted1').get())).exists).toBe(false);
+    await assertFails(guest.doc('eventSeries/deleted1').get());
+    // One that's there stays its team's, whoever asks.
+    for (const db of [as('gina'), as('nobody'), guest]) {
+      for (const path of ['events/eA', 'eventSeries/s1']) await assertFails(db.doc(path).get());
+    }
+
+    // Open on someone's screen as it's deleted: told it's gone, not refused.
+    const seen: boolean[] = [];
+    await new Promise<void>((done, fail) => {
+      const stop = as('bob').doc('events/eA').onSnapshot((d) => {
+        seen.push(d.exists);
+        if (d.exists) void as('alice').doc('events/eA').delete().catch(fail);
+        else {
+          stop();
+          done();
+        }
+      }, fail);
+    });
+    expect(seen).toEqual([true, false]);
+    // And then it's as gone for everyone.
+    expect((await as('gina').doc('events/eA').get()).exists).toBe(false);
   });
 
   it('never lets clients write series', async () => {

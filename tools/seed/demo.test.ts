@@ -1,6 +1,7 @@
 // The App Review demo seed (SPEC §10): where it may write, and what it writes.
 //   npm --prefix tools/seed test
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { DEMO_PEOPLE, DEMO_TEAM, DEMO_YOUTH_TEAM, demoDocs } from './demo-data.js';
 import { CONFIRM_FLAG, DEFAULT_DEMO_EMAIL, DEV_PROJECT, PROD_CONFIRM_FLAG, PROD_PROJECT, demoTarget } from './demo-target.js';
@@ -156,6 +157,22 @@ describe('demo data: one team type (TEAM-1, PLAYER-3, PLAYER-4)', () => {
       assert.ok(!('teamType' in g.data), g.path);
     }
     for (const e of inCollection('events')) assert.ok(!('rsvpFor' in e.data), e.path);
+  });
+
+  it('writes events with only the fields the rules let an edit keep (#236)', () => {
+    // The names in validEvent's list. One of the seed's own that wasn't in
+    // it, schemaVersion, kept every sample event from being edited or
+    // canceled. The rules take that one now, for the events seeded before,
+    // but a new one has no use for it.
+    const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
+    const list = /function validEvent\(e\) \{\s*return e\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/.exec(rules);
+    assert.ok(list, "validEvent's list");
+    const known = new Set([...list[1].matchAll(/'(\w+)'/g)].map((m) => m[1]));
+    assert.ok(known.has('title') && known.has('updatedAt'));
+    known.delete('schemaVersion');
+    const events = inCollection('events');
+    assert.ok(events.length > 0);
+    for (const e of events) for (const k of Object.keys(e.data)) assert.ok(known.has(k), `${e.path}: ${k}`);
   });
 
   it('gives every player a status and every link a relation, with a player on the adult team', () => {

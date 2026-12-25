@@ -186,7 +186,7 @@ async function main() {
       startAt, endAt: Timestamp.fromMillis(startAt.toMillis() + 90 * 60_000), timeZone: 'America/Chicago',
       opponent: e.opponent ?? null, homeAway: e.homeAway ?? null, rsvpEnabled: true, reminderOffsets: [1440],
       rsvpCounts: { going: 0, maybe: 0, notGoing: 0 }, staffCounts: { going: 0, maybe: 0, notGoing: 0 },
-      notifyTeam: false, postToChat: false, createdBy: 'coach', createdAt: daysAgo(1), updatedAt: daysAgo(1), schemaVersion: 1,
+      notifyTeam: false, postToChat: false, createdBy: 'coach', createdAt: daysAgo(1), updatedAt: daysAgo(1),
     });
   }
 

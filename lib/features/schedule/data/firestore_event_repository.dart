@@ -130,7 +130,10 @@ class FirestoreEventRepository implements EventRepository {
   @override
   Stream<Event?> watchEvent(EventId id) => _events
       .doc(id.value)
-      .snapshots()
+      // With metadata: once the phone has seen that an event is gone, the
+      // server saying so again changes nothing but isFromCache, and without
+      // it the page of one opened a second time loaded for good (#236).
+      .snapshots(includeMetadataChanges: true)
       // Offline, an event that was never cached reads as missing; wait for
       // the server rather than call it deleted.
       .where((d) => d.exists || !d.metadata.isFromCache)
@@ -143,7 +146,9 @@ class FirestoreEventRepository implements EventRepository {
                 () => eventFromFirestore(d.id, d.data()!),
               )
             : null,
-      );
+      )
+      // Not the same event again when only its metadata changed.
+      .distinct();
 
   @override
   Stream<Event?> watchNextInSeries(

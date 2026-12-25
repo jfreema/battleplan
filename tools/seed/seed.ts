@@ -380,7 +380,8 @@ async function main() {
       createdBy: 'coach',
       createdAt: minutesAgo(60 * 24),
       updatedAt: minutesAgo(60 * 24),
-      schemaVersion: 1,
+      // Only fields the app writes: the rules refuse an edit of an event
+      // with any other (#236).
     });
   }
   const rsvps: [string, 'member' | 'player', string, string, string][] = [

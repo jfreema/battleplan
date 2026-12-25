@@ -395,18 +395,193 @@ void main() {
   });
 
   group('adding players (PLAYER-1)', () {
-    Future<FakePlayerRepository> openAdd(WidgetTester tester) async {
-      final playerRepo = FakePlayerRepository();
+    Future<FakePlayerRepository> openAdd(
+      WidgetTester tester, {
+      List<Player> there = const [],
+      Stream<List<Player>>? playersStream,
+      Size? size,
+    }) async {
+      final playerRepo = FakePlayerRepository([...there])
+        ..playersStream = playersStream;
       await pumpApp(
         tester,
         auth: FakeAuthRepository(user: coach),
         groups: youth,
         memberships: [testMembership('y', 'coach', role: MemberRole.owner)],
         playerRepo: playerRepo,
+        size: size ?? const Size(400, 1600),
       );
       await push(tester, '/g/y/players/add');
       return playerRepo;
     }
+
+    /// Maria's child, waiting for the coach to approve (PLAYER-4).
+    const mia = Player(
+      id: PlayerId('mia'),
+      groupId: GroupId('y'),
+      displayName: 'Mia Chen',
+      status: PlayerStatus.pending,
+      proposedBy: 'maria',
+      proposedRelation: PlayerRelation.guardian,
+    );
+
+    /// Opens Paste a list and pastes [text].
+    Future<void> paste(WidgetTester tester, String text) async {
+      await tester.tap(find.text('Paste a list'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+    }
+
+    testWidgets("a pasted list shows each player as they'll be saved (#236)", (
+      tester,
+    ) async {
+      final playerRepo = await openAdd(tester);
+      await paste(tester, '');
+      expect(find.text('No players yet'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField),
+        '12 Emma Smith\nPark, Leo\t4\nAva Shah\nNoah Kim, GK',
+      );
+      await tester.pump();
+      expect(find.text('3 players to add'), findsOneWidget);
+      for (final p in ['Emma Smith #12', 'Leo Park #4', 'Ava Shah']) {
+        expect(find.text(p), findsOneWidget);
+      }
+      // GK was saved as a number.
+      expect(find.text("Couldn't add:\nNoah Kim, GK"), findsOneWidget);
+      await tester.tap(find.text('Add 3 players'));
+      await tester.pumpAndSettle();
+      expect(playerRepo.added.single, const [
+        NewPlayer(name: 'Emma Smith', jerseyNumber: '12'),
+        NewPlayer(name: 'Leo Park', jerseyNumber: '4'),
+        NewPlayer(name: 'Ava Shah'),
+      ]);
+    });
+
+    testWidgets("a pasted list leaves out who's on the team or waiting, and "
+        'says so (#236)', (tester) async {
+      final playerRepo = await openAdd(tester, there: [emma, mia]);
+      await paste(tester, 'Rodriguez, emma, 9\nMia  Chen, 3\nLeo Park, 4\n@');
+      expect(find.text('1 player to add'), findsOneWidget);
+      expect(find.text('Leo Park #4'), findsOneWidget);
+      expect(find.text('Already on the team: emma Rodriguez'), findsOneWidget);
+      expect(
+        find.text('Waiting for your approval on the Team tab: Mia Chen'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Add 1 player'));
+      await tester.pumpAndSettle();
+      expect(playerRepo.added.single, const [
+        NewPlayer(name: 'Leo Park', jerseyNumber: '4'),
+      ]);
+      // With a line that couldn't be read, the results list them all.
+      expect(find.text('Already on the team (1)'), findsOneWidget);
+      expect(
+        find.text('Waiting for your approval on the Team tab (1)'),
+        findsOneWidget,
+      );
+      expect(find.text("Lines that couldn't be read (1)"), findsOneWidget);
+    });
+
+    testWidgets('a list the team has already has nobody to add (#236)', (
+      tester,
+    ) async {
+      final playerRepo = await openAdd(tester, there: [emma]);
+      await paste(tester, 'Emma Rodriguez, 7');
+      expect(find.text('No new players'), findsOneWidget);
+      expect(find.text('Already on the team: Emma Rodriguez'), findsOneWidget);
+      final add = find.widgetWithText(FilledButton, 'Add 0 players');
+      expect(tester.widget<FilledButton>(add).onPressed, isNull);
+      expect(playerRepo.added, isEmpty);
+    });
+
+    testWidgets('the page stays as it was while the players join the roster '
+        'one by one (#236)', (tester) async {
+      final roster = StreamController<List<Player>>();
+      addTearDown(roster.close);
+      final playerRepo = await openAdd(tester, playersStream: roster.stream);
+      final adding = playerRepo.adding = Completer<void>();
+      roster.add([]);
+      await paste(tester, 'Emma Rodriguez, 7\nLeo Park');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 2 players'));
+      await tester.pump();
+      roster.add([emma]);
+      await tester.pumpAndSettle();
+      expect(find.text('2 players to add'), findsOneWidget);
+      expect(find.text('Emma Rodriguez #7'), findsOneWidget);
+      expect(find.textContaining('Already on the team'), findsNothing);
+      adding.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('2 players added'), findsOneWidget);
+    });
+
+    testWidgets('one player with the name of one on the team is asked about '
+        'first (#236)', (tester) async {
+      final playerRepo = await openAdd(tester, there: [emma, mia]);
+      final add = find.widgetWithText(FilledButton, 'Add player');
+      await tester.enterText(find.byType(TextField).first, 'emma rodriguez');
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('emma rodriguez is already on the team'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      // Nothing added, and the form as it was.
+      expect(playerRepo.added, isEmpty);
+      expect(find.text('emma rodriguez'), findsOneWidget);
+
+      // One a parent asked for is better approved.
+      await tester.enterText(find.byType(TextField).first, 'Mia Chen');
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Mia Chen is waiting for your approval'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining("Approve it on the Team tab, and they're linked"),
+        findsOneWidget,
+      );
+      // Two players can share a name.
+      await tester.tap(find.text('Add anyway'));
+      await tester.pumpAndSettle();
+      expect(playerRepo.added.single, const [NewPlayer(name: 'Mia Chen')]);
+      expect(find.text('1 player added'), findsOneWidget);
+    });
+
+    testWidgets("nobody is added before it's known who's there, unless that "
+        "can't be (#236)", (tester) async {
+      final loading = StreamController<List<Player>>();
+      addTearDown(loading.close);
+      await openAdd(tester, playersStream: loading.stream);
+      FilledButton add(String label) =>
+          tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
+      expect(add('Add player').onPressed, isNull);
+      await paste(tester, 'Emma Rodriguez, 7\nLeo Park');
+      expect(add('Add 2 players').onPressed, isNull);
+      loading.add([emma]);
+      await tester.pumpAndSettle();
+      expect(add('Add 1 player').onPressed, isNotNull);
+
+      await openAdd(tester, playersStream: Stream.error(const Offline()));
+      expect(add('Add player').onPressed, isNotNull);
+    });
+
+    testWidgets('a pasted list reads well at 200% text on a small phone '
+        '(#236)', (tester) async {
+      await openAdd(tester, there: [emma, mia], size: const Size(390, 844));
+      await paste(tester, 'Emma Rodriguez\nMia Chen\n12 Leo Park\nAva, x, y');
+      await expectLater(tester, meetsGuideline(textContrast));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a name and a number; parents link themselves later', (
       tester,

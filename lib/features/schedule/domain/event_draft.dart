@@ -49,14 +49,22 @@ abstract class EventDraft with _$EventDraft {
     int? arriveMinutesBefore,
     @Default(true) bool rsvpEnabled,
 
-    /// A deadline picked as a day and time. See [deadline].
+    /// A deadline picked while there's no [date] yet, as on a duplicate:
+    /// the very day and time. [onDay] ties it to the date once one is
+    /// picked. See [deadline].
     DateTime? rsvpDeadline,
 
-    /// On a duplicate, the original's deadline as days before the start
-    /// at a time of day in [timeZone]: it lands as far before the copy's
-    /// date once one is picked (SCHED-3 copies the RSVP settings).
+    /// The deadline as days before [date] at a time of day in [timeZone],
+    /// so an event that moves to another day takes its deadline along
+    /// (#236): one left on the old day closed the RSVPs before the new day
+    /// had come, or kept the event from saving.
     int? deadlineDaysBefore,
     int? deadlineMinutes,
+
+    /// The [date] the deadline was set for: the event's as the form opened
+    /// on it, or the one there when it was picked. Null on a duplicate,
+    /// whose deadline comes from another event. See [deadlineMoved].
+    DateTime? deadlineFor,
     @Default(<int>[]) List<int> reminderOffsets,
     @Default(true) bool notifyTeam,
 
@@ -129,14 +137,15 @@ abstract class EventDraft with _$EventDraft {
       homeAway: event.homeAway,
       arriveMinutesBefore: event.arriveMinutesBefore,
       rsvpEnabled: event.rsvpEnabled,
-      // A copy's deadline follows its own date, as far before it.
-      rsvpDeadline: duplicate ? null : event.rsvpDeadline,
-      deadlineDaysBefore: duplicate && deadlineDay != null
-          ? firstDay.difference(deadlineDay).inDays
-          : null,
-      deadlineMinutes: duplicate && deadline != null
-          ? deadline.hour * 60 + deadline.minute
-          : null,
+      // As far before the date as it is now, whichever date that becomes:
+      // a copy's own, or a new one for an event that moves (#236).
+      deadlineDaysBefore: deadlineDay == null
+          ? null
+          : firstDay.difference(deadlineDay).inDays,
+      deadlineMinutes: deadline == null
+          ? null
+          : deadline.hour * 60 + deadline.minute,
+      deadlineFor: duplicate || deadline == null ? null : firstDay,
       reminderOffsets: event.allDay
           ? allDayReminders(event.reminderOffsets)
           : event.reminderOffsets,
@@ -152,36 +161,70 @@ abstract class EventDraft with _$EventDraft {
   /// next. A game's opponent is empty, and so is a title typed for one,
   /// which was about that game. The RSVP deadline stays as far before the
   /// start, and Post to chat goes back off, as on any new event.
-  EventDraft next() {
-    final picked = rsvpDeadline;
-    final wall = picked == null ? null : ZonedTime.wallClock(timeZone, picked);
-    return copyWith(
-      title: hasGameFields ? '' : title,
-      opponent: '',
-      date: date == null ? null : addDays(date!, 7),
-      endDate: endDate == null ? null : addDays(endDate!, 7),
-      rsvpDeadline: null,
-      deadlineDaysBefore: wall == null || date == null
-          ? deadlineDaysBefore
-          : date!
-                .difference(DateTime.utc(wall.year, wall.month, wall.day))
-                .inDays,
-      deadlineMinutes: wall == null
-          ? deadlineMinutes
-          : wall.hour * 60 + wall.minute,
-      postToChat: false,
-      repeat: null,
+  EventDraft next() => copyWith(
+    title: hasGameFields ? '' : title,
+    opponent: '',
+    date: date == null ? null : addDays(date!, 7),
+    endDate: endDate == null ? null : addDays(endDate!, 7),
+    postToChat: false,
+    repeat: null,
+  );
+
+  /// This event on [day], with its RSVP deadline as far before it as it
+  /// was before the old date (#236). One picked for the day to come, while
+  /// there was no date yet or the old one was already before it, stays
+  /// where it was picked, and goes with the date from then on.
+  EventDraft onDay(DateTime day) {
+    final dated = copyWith(date: day);
+    final start = startAt;
+    final picked = deadline;
+    if (picked == null || (start != null && picked.isBefore(start))) {
+      return dated;
+    }
+    final wall = ZonedTime.wallClock(timeZone, picked);
+    return dated.withDeadline(
+      DateTime.utc(wall.year, wall.month, wall.day),
+      wall.hour * 60 + wall.minute,
     );
   }
+
+  /// This event with its RSVP deadline picked: [minutes] after midnight on
+  /// [day], in [timeZone].
+  EventDraft withDeadline(DateTime day, int minutes) {
+    final on = date;
+    return copyWith(
+      rsvpDeadline: on == null
+          ? ZonedTime.instantOf(timeZone, day, minutes)
+          : null,
+      deadlineDaysBefore: on?.difference(day).inDays,
+      deadlineMinutes: on == null ? null : minutes,
+      deadlineFor: on,
+    );
+  }
+
+  /// This event with no RSVP deadline.
+  EventDraft withoutDeadline() => copyWith(
+    rsvpDeadline: null,
+    deadlineDaysBefore: null,
+    deadlineMinutes: null,
+    deadlineFor: null,
+  );
+
+  /// Whether it has an RSVP deadline, though on a duplicate it's not known
+  /// when until a date is picked ([deadline]).
+  bool get hasDeadline => rsvpDeadline != null || deadlineDaysBefore != null;
+
+  /// Whether the deadline is where it is only because it went along with
+  /// the event to another day: nobody picked it for this one.
+  bool get deadlineMoved => deadlineFor != null && deadlineFor != date;
 
   /// This event as a home game like [game], the team's last one (#224):
   /// its times, arrival time, time zone and place, on [date]. Not its
   /// notes or website, which were about that game.
   EventDraft likeHomeGame(Event game, {required DateTime? date}) {
     final was = EventDraft.fromEvent(game, duplicate: true);
-    return copyWith(
+    return (date == null ? copyWith(date: null) : onDay(date)).copyWith(
       homeAway: HomeAway.home,
-      date: date,
       endDate: null,
       timeZone: was.timeZone,
       allDay: was.allDay,
@@ -212,8 +255,9 @@ abstract class EventDraft with _$EventDraft {
   /// one typed.
   String get autoTitle => autoEventTitle(type, opponent, homeAway);
 
-  /// The RSVP deadline as saved: the one picked, or on a duplicate the
-  /// original's, as far before this date. Null without either.
+  /// The RSVP deadline as saved: as many days before the date as it was
+  /// picked, or as the original's on a duplicate. Null without one, or
+  /// while a duplicate has no date.
   DateTime? get deadline {
     if (rsvpDeadline != null) return rsvpDeadline;
     final days = deadlineDaysBefore;
@@ -346,7 +390,8 @@ abstract class EventDraft with _$EventDraft {
   );
 
   /// What keeps it from saving at [now], or null when it's ready. Each
-  /// check matches a rule the server enforces too.
+  /// check matches a rule the server enforces too, except
+  /// [DraftProblem.deadlinePassed], which is only the form's.
   DraftProblem? problemAt(DateTime now) {
     final t = effectiveTitle;
     if (t.isEmpty) return DraftProblem.title;
@@ -375,6 +420,12 @@ abstract class EventDraft with _$EventDraft {
     }
     if (rsvpEnabled && repeat == null && deadline != null) {
       if (!deadline!.isBefore(startAt!)) return DraftProblem.deadline;
+      // An event moved to a day so near that its deadline has gone by
+      // would take no answers, and nobody chose that (#236). One picked
+      // for this day in the past is a way to close RSVPs now.
+      if (deadlineMoved && !now.isBefore(deadline!) && startAt!.isAfter(now)) {
+        return DraftProblem.deadlinePassed;
+      }
     }
     if (repeat != null) {
       final rule = savedRecurrence!;
@@ -512,7 +563,13 @@ enum DraftProblem {
   location,
   opponent,
   date,
+
+  /// The RSVP deadline isn't before the start.
   deadline,
+
+  /// The RSVP deadline went along with the date to a time that's gone by
+  /// ([EventDraft.deadlineMoved]).
+  deadlinePassed,
   reminders,
   repeat,
 }

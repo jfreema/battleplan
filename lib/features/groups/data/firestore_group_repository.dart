@@ -878,6 +878,15 @@ bool _isPermissionDenied(dynamic e) =>
 
 DateTime? _date(Object? v) => v is Timestamp ? v.toDate() : null;
 
+/// A team's latest message in one line: who wrote it, then what it says.
+/// A system line ("Sam Porter joined") is by nobody, so it's the words
+/// alone, not ": Sam Porter joined" (#236).
+String _previewLine(Map<String, dynamic> preview) {
+  final author = preview['authorName'] as String? ?? '';
+  final text = preview['text'] as String? ?? '';
+  return author.isEmpty ? text : '$author: $text';
+}
+
 Group groupFromFirestore(String id, Map<String, dynamic> d) {
   final preview = d['lastMessagePreview'] as Map<String, dynamic>?;
   return Group(
@@ -892,9 +901,7 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
     description: d['description'] as String?,
     color: _parseColor(d['color'] as String?),
     lastMessageAt: _date(d['lastMessageAt']),
-    lastMessagePreview: preview == null
-        ? null
-        : '${preview['authorName']}: ${preview['text'] ?? ''}',
+    lastMessagePreview: preview == null ? null : _previewLine(preview),
     lastMessageAuthorId: preview?['authorId'] as String?,
     lastMessageText: preview?['text'] as String?,
     archivedAt: _date(d['archivedAt']),

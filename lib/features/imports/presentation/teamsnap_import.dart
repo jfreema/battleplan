@@ -22,6 +22,7 @@ import 'package:battleplan/features/imports/domain/roster_file.dart';
 import 'package:battleplan/features/imports/presentation/import_parts.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
+import 'package:battleplan/features/players/domain/roster_parser.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -222,12 +223,11 @@ class _TeamSnapImportState extends ConsumerState<TeamSnapImportForm> {
         final active = await players.watchPlayers(widget.groupId).first;
         final pending = await players.watchPendingPlayers(widget.groupId).first;
         final names = {
-          for (final p in [...active, ...pending])
-            p.displayName.trim().toLowerCase(),
+          for (final p in [...active, ...pending]) rosterNameKey(p.displayName),
         };
         fresh = [
           for (final p in _roster!.players)
-            if (!names.contains(p.name.toLowerCase())) p,
+            if (!names.contains(rosterNameKey(p.name))) p,
         ];
         onRoster = _roster!.players.length - fresh.length;
       }

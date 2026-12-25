@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
@@ -19,6 +20,7 @@ import 'package:battleplan/features/notifications/domain/bell_target.dart';
 import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
+import 'package:battleplan/features/players/domain/roster_parser.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -280,6 +282,68 @@ InlineSpan _boldNames(String text, List<String> bold, TextStyle? strong) {
   return TextSpan(children: spans);
 }
 
+/// Said about a member's new player whose name is on the roster already
+/// (#236): the coach often pastes the roster after a parent adds their
+/// child, and approving both puts the child on it twice. Only said, as two
+/// players can share a name. [name] is the one to look for: the request's,
+/// or as the coach is changing it. Nothing for a claim, or for a name
+/// that's new.
+class _SameName extends ConsumerWidget {
+  const new({
+    required this.request,
+    required this.name,
+    required this.color,
+    required this.padding,
+  });
+
+  final RosterRequest request;
+  final String name;
+
+  /// The words' and the icon's: what the page has, or the sheet.
+  final Color color;
+
+  /// Around it, when there's something to say.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asked = request.pending;
+    if (asked == null) return const SizedBox.shrink();
+    final key = rosterNameKey(name);
+    final same = ref
+        .watch(playersProvider(request.groupId))
+        .value
+        // Not the one asked for: approved, they're on the roster while the
+        // sheet is still open.
+        ?.where((p) => p.id != asked.id && rosterNameKey(p.displayName) == key)
+        .firstOrNull;
+    if (same == null) return const SizedBox.shrink();
+    final number = same.jerseyNumber ?? '';
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(AppIcons.info, size: 20, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context).requestSameName(
+                number.isEmpty
+                    ? same.displayName
+                    : '${same.displayName} #$number',
+                _first(request.requesterName),
+              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The requester's photo or initials; a former member's initials.
 class _RequesterAvatar extends StatelessWidget {
   const new({required this.request});
@@ -369,6 +433,13 @@ class RequestTile extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
+          // Level with the sentence, as the buttons are.
+          _SameName(
+            request: request,
+            name: request.pending?.displayName ?? '',
+            color: c.textOnPage,
+            padding: const EdgeInsets.only(left: 40 + 14, top: 8),
           ),
           const SizedBox(height: 8),
           Padding(
@@ -604,6 +675,16 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
                       counterText: '',
                     ),
                   ),
+                ),
+              ),
+              // By the name as it's typed, which Approve saves.
+              ListenableBuilder(
+                listenable: _name,
+                builder: (_, _) => _SameName(
+                  request: request,
+                  name: _name.text,
+                  color: c.textPrimary,
+                  padding: const EdgeInsets.only(top: Space.md),
                 ),
               ),
             ] else ...[
