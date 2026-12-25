@@ -20,6 +20,9 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/application/providers.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/players.dart';
@@ -56,13 +59,29 @@ class ScheduleScreen extends ConsumerWidget {
     // Upcoming stays loaded while the tab is open, with every page loaded
     // so far: coming back to it from Past or Calendar shows it at once.
     ref.listen(teamEventsProvider(groupId, past: false), (_, _) {});
+    // "You're now Eli's guardian" leads here, to the answers I can give now
+    // (#227), so having the Schedule on screen clears it from the bell,
+    // however I got here. The tab stays built behind the others, so it's
+    // each time it's the one showing, and only while this team's bell, which
+    // the header has counted already, has something on it.
+    final news =
+        group != null &&
+        me != null &&
+        TickerMode.valuesOf(context).enabled &&
+        ref.watch(
+          unreadNotificationCountProvider(groupId: groupId)
+              .select((n) => (n.value ?? 0) > 0),
+        );
     return Scaffold(
       body: PageGround(
-        child: ScheduleTabs(
-          groupId: groupId,
-          onAdd: canCreate
-              ? (day) => openNewEvent(context, group, day: day)
-              : null,
+        child: ClearsBell(
+          target: news ? BellTarget.approvals(groupId) : null,
+          child: ScheduleTabs(
+            groupId: groupId,
+            onAdd: canCreate
+                ? (day) => openNewEvent(context, group, day: day)
+                : null,
+          ),
         ),
       ),
     );

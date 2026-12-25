@@ -1300,7 +1300,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Emma Rodriguez'));
       await tester.pump();
-      await tester.tap(find.text('Ask to link 1 player'));
+      await tester.tap(find.text('Ask to link Emma'));
       await tester.pumpAndSettle();
       expect(playerRepo.calls, ['claim emma guardian']);
       expect(find.text('Request sent to the team admins'), findsOneWidget);
@@ -1929,11 +1929,8 @@ void main() {
           expect(tester.widget<OutlinedButton>(add).onPressed, isNull);
           await tester.tap(find.text('Jared Freeman').first);
           await tester.pump();
-          final ask = find.widgetWithText(
-            FilledButton,
-            'Ask to be linked as this player',
-          );
-          expect(tester.widget<FilledButton>(ask).onPressed, isNull);
+          // Nobody can be ticked, so there's no button that asks (#227).
+          expect(find.text('Ask to be linked as this player'), findsNothing);
         });
       }
     });

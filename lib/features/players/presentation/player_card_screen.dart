@@ -176,7 +176,8 @@ class PlayerCardScreen extends ConsumerWidget {
           ),
       ],
       body: ClearsBell(
-        // Their page is what "you're linked to them now" leads to (#222).
+        // Their page says I'm linked to them now (#222). The notification
+        // itself opens the Schedule, which clears it too (#227).
         target: BellTarget.player(playerId),
         child: ListView(
           // Level with the title.

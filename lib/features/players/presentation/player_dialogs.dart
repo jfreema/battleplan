@@ -111,6 +111,8 @@ class GuardianTitleField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return DropdownButtonFormField<GuardianTitle>(
       initialValue: value,
+      // The word keeps to the box at the largest text sizes.
+      isExpanded: true,
       decoration: InputDecoration(
         labelText: l10n.guardianTitleLabel,
         helperText: l10n.guardianTitleHelp,

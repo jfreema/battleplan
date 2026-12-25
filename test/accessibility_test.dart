@@ -689,6 +689,23 @@ void main() {
           await tester.pumpAndSettle();
           expect(button, findsOneWidget, reason: 'the button');
         },
+    // Their child ticked, with the button that asks at the foot of the
+    // screen (#227); and the question Back asks before dropping the tick.
+    'who are you here for, a player ticked':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await _pumpTicked(tester, scheme: scheme);
+          expect(
+            find.widgetWithText(FilledButton, 'Ask to link Leo').hitTestable(),
+            findsOneWidget,
+          );
+        },
+    'who are you here for, back without asking':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await _pumpTicked(tester, scheme: scheme);
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+          expect(find.text("You haven't asked yet"), findsOneWidget);
+        },
   };
 
   /// [pump]'s screen in [scheme] meets every guideline: all of them are
@@ -1492,6 +1509,22 @@ Future<void> clearOfAddButton(WidgetTester tester) async {
       const Offset(0, -40),
       warnIfMissed: false,
     );
+    await tester.pumpAndSettle();
+  }
+}
+
+/// "Who are you here for?" as a parent who just joined, with Leo ticked
+/// (#227).
+Future<void> _pumpTicked(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpNewParent(tester, scheme: scheme);
+  await pushTo(tester, '/g/a/who');
+  for (final next in ["I'm here for a player", 'Leo Rivera']) {
+    await tester.ensureVisible(find.text(next));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(next));
     await tester.pumpAndSettle();
   }
 }

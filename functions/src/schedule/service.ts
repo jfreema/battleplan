@@ -723,7 +723,10 @@ export function eventRoute(groupId: string, eventId: string): string {
   return `/g/${groupId}/schedule/e/${eventId}`;
 }
 
-/** Where a notification about several new events goes (#224): the team's Schedule, which has them all. */
+/**
+ * The team's Schedule, for a notification about several new events (#224),
+ * and for one that says someone can answer for a player now (#227).
+ */
 export function scheduleRoute(groupId: string): string {
   return `/g/${groupId}/schedule`;
 }

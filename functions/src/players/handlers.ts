@@ -24,6 +24,7 @@ import { resendApiKey, sendEmail } from '../email/service.js';
 import { addedToTeamEmail } from '../email/templates.js';
 import { teamUrl } from '../links/service.js';
 import { trySend } from '../notify/service.js';
+import { scheduleRoute } from '../schedule/service.js';
 import { playersMaxOf } from '../teams/plans.js';
 import { notifyAddedToTeam } from '../teams/service.js';
 import { groupMemberId } from '../shared/ids.js';
@@ -259,7 +260,13 @@ async function askAdmins(input: {
   });
 }
 
-/** Tells a member an admin approved their claim or player (NOTIF-2). A decline isn't announced. */
+/**
+ * Tells a member an admin approved their claim or player, or that someone
+ * made them a player's guardian (NOTIF-2). A decline isn't announced. It
+ * opens the team's Schedule, where the answers they can give now are waiting
+ * (#227); until then it opened the player's card, which has none to give.
+ * Its target is still the player, which is what the bell clears it by.
+ */
 async function tellApproved(input: {
   groupId: string;
   uid: string;
@@ -278,7 +285,7 @@ async function tellApproved(input: {
       recipients: { uids: [input.uid] },
       actor: { uid: input.actor, name: actorName },
       target: { type: 'player', id: input.playerId },
-      route: `/g/${input.groupId}/roster/players/${input.playerId}`,
+      route: scheduleRoute(input.groupId),
       params: { playerId: input.playerId, playerName: input.playerName, relation: input.relation },
       body: approvedBody(input.playerName, input.relation, input.proposal, input.title),
       dedupeKey: randomUUID(),

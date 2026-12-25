@@ -10,6 +10,7 @@ import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zone_names.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
+import 'package:battleplan/core/widgets/bottom_action_bar.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
@@ -911,10 +912,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final canAddAnother = _isNew && d.repeat == null;
     // Under the form, over the keyboard, where a thumb is (#224); at the
     // form's end where the keyboard leaves little room for both.
-    final media = MediaQuery.of(context);
-    final barFits =
-        media.size.height - media.viewInsets.bottom >=
-        media.textScaler.scale(300).clamp(300, 480);
+    final barFits = BottomActionBar.fits(context);
     final addAnother = OutlinedButton.icon(
       onPressed: _saving || _blankNext
           ? null
@@ -984,8 +982,13 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         // lifted over the keyboard, which it isn't by itself.
         bottomNavigationBar: canAddAnother && barFits
             ? Padding(
-                padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-                child: _AddAnotherBar(child: addAnother),
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: BottomActionBar(
+                  maxWidth: 640 - 2 * Space.lg,
+                  child: addAnother,
+                ),
               )
             : null,
         body: Center(
@@ -1924,35 +1927,6 @@ class _Added {
   /// server tells the team by itself a while later.
   void finish() =>
       unawaited(repo.finishAdding(last).onError<Object>((_, _) {}));
-}
-
-/// The bar under the form with Save and add another (#224), as wide as the
-/// form, under a line, clear of the home indicator.
-class _AddAnotherBar extends StatelessWidget {
-  const new({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.lg,
-            vertical: Space.sm,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640 - 2 * Space.lg),
-            child: SizedBox(width: double.infinity, child: child),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 /// The row that opens and closes More options (#224), saying what's in it.

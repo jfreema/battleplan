@@ -8,6 +8,7 @@
 // its word, and "Past" is narrower than 44 px. The schedule's own fix
 // widens those tabs and adds the schedule to this list.
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/widgets/bottom_action_bar.dart';
 import 'package:battleplan/features/groups/presentation/shell_parts.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +112,38 @@ void main() {
       });
     }
   }
+
+  // "Ask to link Leo" on the smallest phone at the largest text (#227): it
+  // wraps, whole, and leaves the list above it room to scroll.
+  testWidgets('the button that asks is whole on a 320 px phone with text at '
+      '200%', (tester) async {
+    await pumpNewParent(tester, scheme: TeamScheme.army);
+    await pushTo(tester, '/g/a/who');
+    // Once the chat is covered: its own layout isn't what's looked at.
+    tester.view.physicalSize = const Size(320, 693);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tap("I'm here for a player");
+    await tap('Leo Rivera');
+    await tap('Noah Lee');
+    final label = find.textContaining('Ask to link');
+    expect(label.hitTestable(), findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+      isFalse,
+    );
+    final bar = tester.getRect(find.byType(BottomActionBar));
+    expect(bar.height, lessThan(693 / 3));
+    expect(tester.takeException(), isNull);
+  });
 
   // Five tabs share a 360-point phone (SPEC §5.3), Documents as "Docs"
   // (#64); with larger text the labels shrink, together, to fit rather

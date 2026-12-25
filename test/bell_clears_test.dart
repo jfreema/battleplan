@@ -112,6 +112,18 @@ void main() {
             .covers(pats.copyWith(kind: NotifyKind.guardianApproved)),
         isTrue,
       );
+      // So does the team's Schedule (#227), for every player of that team.
+      final approved = pats.copyWith(kind: NotifyKind.guardianApproved);
+      expect(const BellTarget.approvals(_a).covers(approved), isTrue);
+      expect(
+        const BellTarget.approvals(_a).covers(approved.copyWith(targetId: 'x')),
+        isTrue,
+      );
+      expect(const BellTarget.approvals(_a).covers(pats), isFalse);
+      expect(
+        const BellTarget.approvals(GroupId('b')).covers(approved),
+        isFalse,
+      );
     });
 
     test("a team's reports, storage, and being added are that team's", () {
@@ -691,6 +703,79 @@ void main() {
           ]),
         );
         expect(unread(notifications), ['ask']);
+      });
+
+      group('on the Schedule, where that notice leads (#227)', () {
+        FakeNotificationRepository approved() => FakeNotificationRepository([
+          _item('emma', NotifyKind.guardianApproved, 'player', 'emma'),
+          _item('leo', NotifyKind.guardianApproved, 'player', 'leo'),
+          _item('ask', NotifyKind.guardianRequest, 'player', 'emma'),
+          _item('new', NotifyKind.eventCreated, 'event', 'e1'),
+          _item(
+            'other',
+            NotifyKind.guardianApproved,
+            'player',
+            'max',
+            team: 'b',
+          ),
+        ]);
+
+        testWidgets("every player of the team's I'm linked to now, and "
+            'nothing else', (tester) async {
+          final notifications = approved();
+          await open(tester, notifications, '/g/a/schedule');
+          expect(unread(notifications), ['ask', 'new', 'other']);
+          // The tab is the same page for the next team.
+          await goTo(tester, '/g/b/schedule');
+          expect(unread(notifications), ['ask', 'new']);
+        });
+
+        testWidgets('each time the tab is the one showing, not while it '
+            'waits behind another', (tester) async {
+          final notifications = FakeNotificationRepository([
+            _item('new', NotifyKind.eventCreated, 'event', 'e1'),
+          ]);
+          await open(tester, notifications, '/g/a/schedule');
+          await goTo(tester, '/g/a/documents');
+          notifications.items.add(
+            _item('emma', NotifyKind.guardianApproved, 'player', 'emma'),
+          );
+          await tester.pumpAndSettle();
+          expect(unread(notifications), ['new', 'emma']);
+          await goTo(tester, '/g/a/schedule');
+          expect(unread(notifications), ['new']);
+        });
+
+        testWidgets('reads nothing while the bell has nothing', (tester) async {
+          final notifications = FakeNotificationRepository();
+          await open(tester, notifications, '/g/a/chat');
+          notifications.unreadReads.clear();
+          await goTo(tester, '/g/a/schedule');
+          expect(notifications.unreadReads, isEmpty);
+        });
+
+        testWidgets('tapped in the bell, it opens there and is read', (
+          tester,
+        ) async {
+          final notifications = FakeNotificationRepository([
+            _item(
+              "You're now Emma's guardian",
+              NotifyKind.guardianApproved,
+              'player',
+              'emma',
+            ).copyWith(route: '/g/a/schedule'),
+          ]);
+          await open(tester, notifications, '/g/a/activity');
+          await tester.tap(find.text("You're now Emma's guardian"));
+          await tester.pumpAndSettle();
+          expect(
+            GoRouter.of(tester.element(find.byType(Scaffold).first)).state.uri
+                .toString(),
+            '/g/a/schedule',
+          );
+          expect(unread(notifications), isEmpty);
+          expect(notifications.markedRead, hasLength(1));
+        });
       });
 
       testWidgets('Email problems, for a super admin', (tester) async {

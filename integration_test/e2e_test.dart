@@ -264,11 +264,11 @@ void main() {
     await until(tester, players);
     final player =
         (tester.widget<CheckboxListTile>(players.first).title! as Text).data!;
-    final waiting = find.text(
-      'Waiting for the coach to approve ${player.split(' ').first}',
-    );
+    final firstName = player.split(' ').first;
+    final waiting = find.text('Waiting for the coach to approve $firstName');
     await tap(tester, players);
-    await tap(tester, find.text('Ask to link 1 player'));
+    // The button comes up at the foot of the screen, with their name (#227).
+    await tap(tester, find.text('Ask to link $firstName'));
     final sent = find.text('Request sent to the team admins');
     await until(tester, sent);
     await until(tester, waiting);

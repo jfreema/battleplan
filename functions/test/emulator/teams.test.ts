@@ -522,6 +522,9 @@ describe('claims and pending players (PLAYER-3, PLAYER-4)', () => {
     expect(await link('open-p1', 'sam')).toMatchObject({ relation: 'guardian', via: 'request', addedBy: 'ada' });
     expect(await summary('sam')).toBe('Emma');
     expect(await items('guardianApproved')).toEqual(["sam: You're now Emma's guardian"]);
+    // It opens the Schedule, where Sam can answer for Emma now (#227), and is still about Emma (#222).
+    const [approved] = (await db().collection(Collections.notifications).where('type', '==', 'guardianApproved').get()).docs;
+    expect(approved?.data()).toMatchObject({ route: '/g/open/schedule', targetType: 'player', targetId: 'open-p1' });
     expect((await db().collection(Collections.guardianRequests).doc('open-p1_sam').get()).get('status')).toBe('approved');
   });
 

@@ -1213,6 +1213,7 @@ GoRouter router(Ref ref) {
           ),
           GoRoute(
             path: 'who',
+            onExit: (_, _) => WhoAreYouScreen.mayLeave(),
             builder: (_, state) => WhoAreYouScreen(
               groupId: GroupId(state.pathParameters['groupId']!),
             ),

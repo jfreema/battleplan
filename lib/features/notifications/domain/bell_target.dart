@@ -44,6 +44,12 @@ class BellTarget {
   new player(PlayerId id)
     : this._('player', id: id.value, only: NotifyKind.guardianApproved);
 
+  /// Opening a team's Schedule: that my requests there were approved, for
+  /// every player. It's what the notification opens (#227), and where the
+  /// answers I can give now are.
+  const new approvals(GroupId team)
+    : this._('player', groupId: team, only: NotifyKind.guardianApproved);
+
   /// Opening a team's Reports, which lists every open one (SAFE-4).
   const new reports(GroupId team) : this._('report', groupId: team);
 

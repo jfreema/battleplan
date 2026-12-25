@@ -1,11 +1,17 @@
 // "Who are you here for?" prompts for a team's new members (SPEC PLAYER-3;
 // owner's go 2026-11-16, "Do #11"): the card at the top of the chat, the
 // line on schedule cards, the Team tab's row, and coming back to where
-// they started after asking. The event page's part is in
+// they started after asking; and the button that asks, in reach as soon as
+// a child is ticked (#227, UX9 on the UX and feature ideas page; the owner,
+// 2026-12-25: "then do UX9"). The event page's part is in
 // schedule_test.dart, and Dues' in dues_test.dart.
+import 'dart:async';
+
 import 'package:battleplan/core/constants.g.dart';
+import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/time_zones.dart';
+import 'package:battleplan/core/widgets/bottom_action_bar.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
@@ -127,7 +133,7 @@ void main() {
           .toString();
 
   /// From the card (or anywhere) through "Who are you here for?": I'm here
-  /// for a player, [names] ticked, Ask to link.
+  /// for a player, [names] (one or two) ticked, Ask to link.
   Future<void> askToLink(WidgetTester tester, List<String> names) async {
     await tester.tap(find.text("I'm here for a player"));
     await tester.pumpAndSettle();
@@ -135,13 +141,8 @@ void main() {
       await tester.tap(find.text(name));
       await tester.pump();
     }
-    await tester.tap(
-      find.text(
-        names.length == 1
-            ? 'Ask to link 1 player'
-            : 'Ask to link ${names.length} players',
-      ),
-    );
+    final first = [for (final n in names) n.split(' ').first];
+    await tester.tap(find.text('Ask to link ${first.join(' and ')}'));
     await tester.pumpAndSettle();
   }
 
@@ -260,7 +261,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Max Lee'));
       await tester.pump();
-      await tester.tap(find.text('Ask to link 1 player'));
+      await tester.tap(find.text('Ask to link Max'));
       await tester.pumpAndSettle();
       expect(app.players.calls, ['claim max guardian as parent']);
     });
@@ -468,6 +469,408 @@ void main() {
       await tester.tap(find.text('Waiting for the coach to approve Max'));
       await tester.pumpAndSettle();
       expect(location(tester), '/g/a/who');
+    });
+  });
+
+  group('the button that asks (#227)', () {
+    /// Sixteen on the roster, Eli #3 near the top and Zoe the last, so the
+    /// end of the list is well below a phone's screen.
+    FakePlayerRepository longRoster() => FakePlayerRepository([
+      for (final (i, name) in [
+        'Nick Russo',
+        'Eli Foster',
+        'Sam Whitfield',
+        'Caleb Price',
+        'Mateo Ortiz',
+        'Cole Ramsey',
+        'Owen Kowalski',
+        'Max Turner',
+        'Ben Ito',
+        'Luke Hart',
+        'Noah Diaz',
+        'Theo Lang',
+        'Ravi Shah',
+        'Ty Brooks',
+        'Jude Allen',
+        'Zoe Park',
+      ].indexed)
+        Player(
+          id: PlayerId(name.split(' ').first.toLowerCase()),
+          groupId: const GroupId('a'),
+          displayName: name,
+          jerseyNumber: '${i + 2}',
+        ),
+    ])..claimsAs = 'pat';
+
+    /// On the list of players, opened over [from], on a phone of [size]
+    /// with text at [text] times its usual size.
+    Future<FakePlayerRepository> openList(
+      WidgetTester tester, {
+      FakePlayerRepository? players,
+      Size size = const Size(390, 844),
+      String as = "I'm here for a player",
+      String from = '/g/a/chat',
+      double text = 1,
+    }) async {
+      final app = await open(
+        tester,
+        players: players ?? longRoster(),
+        route: from,
+      );
+      unawaited(
+        GoRouter.of(tester.element(find.byType(Scaffold).first))
+            .push('/g/a/who'),
+      );
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(as));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(as));
+      await tester.pumpAndSettle();
+      return app.players;
+    }
+
+    Future<void> tick(WidgetTester tester, String name) async {
+      await tester.ensureVisible(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    bool ticked(WidgetTester tester, String name) =>
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, name),
+            )
+            .value ??
+        false;
+
+    final asks = find.textContaining('Ask to link');
+    const notAsked = "You haven't asked yet";
+
+    testWidgets('comes up on screen with the first tick, and says who', (
+      tester,
+    ) async {
+      final players = await openList(tester);
+      // Nothing to send yet, so no button that does nothing.
+      expect(asks, findsNothing);
+      await tester.tap(find.text('Eli Foster'));
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(FilledButton, 'Ask to link Eli');
+      expect(button.hitTestable(), findsOneWidget);
+      final box = tester.getRect(button);
+      // At the foot of the screen, a full target.
+      expect(box.bottom, inInclusiveRange(844 - 48, 844));
+      expect(box.height, greaterThanOrEqualTo(48));
+
+      await tick(tester, 'Sam Whitfield');
+      expect(find.text('Ask to link Eli and Sam'), findsOneWidget);
+      await tick(tester, 'Mateo Ortiz');
+      expect(find.text('Ask to link 3 players'), findsOneWidget);
+      for (final name in ['Eli Foster', 'Sam Whitfield', 'Mateo Ortiz']) {
+        await tick(tester, name);
+      }
+      expect(asks, findsNothing);
+      expect(players.calls, isEmpty);
+    });
+
+    testWidgets('never covers the player just ticked', (tester) async {
+      await openList(tester);
+      // The lowest row wholly on screen: the bar comes up over it.
+      final row = find.byType(CheckboxListTile);
+      final lowest = [
+        for (var i = 0; i < row.evaluate().length; i++)
+          if (tester.getRect(row.at(i)).bottom <= 844) i,
+      ].last;
+      final before = tester.getRect(row.at(lowest)).bottom;
+      await tester.tap(row.at(lowest));
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(find.byType(BottomActionBar));
+      expect(before, greaterThan(bar.top));
+      expect(tester.getRect(row.at(lowest)).bottom, lessThanOrEqualTo(bar.top));
+      expect(row.at(lowest).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a screen reader hears it come up', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openList(tester);
+      await tick(tester, 'Eli Foster');
+      expect(
+        tester.getSemantics(find.text('Ask to link Eli')),
+        isSemantics(
+          label: 'Ask to link Eli',
+          isButton: true,
+          isLiveRegion: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('someone picking themselves has it too', (tester) async {
+      final players = await openList(tester, as: "I'm a player");
+      const label = 'Ask to be linked as this player';
+      expect(find.text(label), findsNothing);
+      await tick(tester, 'Eli Foster');
+      expect(find.text(label).hitTestable(), findsOneWidget);
+      // One player at most: another tick moves it.
+      await tick(tester, 'Sam Whitfield');
+      expect(ticked(tester, 'Eli Foster'), isFalse);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(players.calls, ['claim sam self']);
+      expect(location(tester), '/g/a/chat');
+    });
+
+    testWidgets('on a short screen with large text it ends the list instead', (
+      tester,
+    ) async {
+      final players = await openList(
+        tester,
+        size: const Size(700, 375),
+        from: '/teams',
+        text: 2,
+      );
+      await tick(tester, 'Eli Foster');
+      expect(find.byType(BottomActionBar), findsNothing);
+      final button = find.text('Ask to link Eli');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(players.calls, ['claim eli guardian']);
+      expect(tester.takeException(), isNull);
+    });
+
+    group('going Back with someone ticked', () {
+      testWidgets('says nobody has been asked, and asks from there', (
+        tester,
+      ) async {
+        final players = await openList(tester);
+        await tick(tester, 'Eli Foster');
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.text(notAsked), findsOneWidget);
+        expect(players.calls, isEmpty);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Ask to link Eli'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(players.calls, ['claim eli guardian']);
+        expect(location(tester), '/g/a/chat');
+        expect(
+          find.text('Waiting for the coach to approve Eli'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('Not now goes back without them; closing it stays, ticks '
+          'and all', (tester) async {
+        final players = await openList(tester);
+        await tick(tester, 'Eli Foster');
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        // Beside the question.
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(find.text(notAsked), findsNothing);
+        expect(ticked(tester, 'Eli Foster'), isTrue);
+
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+        // The three choices, and nobody ticked on the list again.
+        expect(find.text("I'm here for a player"), findsOneWidget);
+        expect(asks, findsNothing);
+        await tester.tap(find.text("I'm here for a player"));
+        await tester.pumpAndSettle();
+        expect(ticked(tester, 'Eli Foster'), isFalse);
+        expect(players.calls, isEmpty);
+      });
+
+      testWidgets("the phone's own Back asks too, and leaves the screen", (
+        tester,
+      ) async {
+        await openList(tester);
+        await tick(tester, 'Eli Foster');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(notAsked), findsOneWidget);
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+        expect(location(tester), '/g/a/chat');
+        expect(find.text('Pick my player'), findsOneWidget);
+      });
+
+      // A browser's Back and a tapped notification go somewhere by the
+      // router, past the screen's own Back.
+      testWidgets('going elsewhere by the router asks too: closed, it stays; '
+          'Not now, it goes', (tester) async {
+        final players = await openList(tester);
+        await tick(tester, 'Eli Foster');
+        final router = GoRouter.of(tester.element(asks))..go('/g/a/schedule');
+        await tester.pumpAndSettle();
+        expect(find.text(notAsked), findsOneWidget);
+        // Again, with the question still up: one question, still there.
+        router.go('/g/a/schedule');
+        await tester.pumpAndSettle();
+        expect(find.text(notAsked), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(location(tester), '/g/a/who');
+        expect(ticked(tester, 'Eli Foster'), isTrue);
+
+        router.go('/g/a/schedule');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+        expect(location(tester), '/g/a/schedule');
+        expect(find.byType(CheckboxListTile), findsNothing);
+        expect(players.calls, isEmpty);
+      });
+
+      testWidgets('its button asks first and then goes there, or stays when '
+          "it's refused", (tester) async {
+        final players = longRoster()
+          ..claimRefused = (
+            player: 'eli',
+            failure: const InvalidInput('too-many-guardians'),
+          );
+        await openList(tester, players: players);
+        await tick(tester, 'Eli Foster');
+        final router = GoRouter.of(tester.element(asks));
+        Future<void> goAndAsk() async {
+          router.go('/g/a/schedule');
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.text('Ask to link Eli'),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await goAndAsk();
+        expect(location(tester), '/g/a/who');
+        expect(
+          find.text('A player can have up to 4 guardians.'),
+          findsOneWidget,
+        );
+        expect(ticked(tester, 'Eli Foster'), isTrue);
+
+        players.claimRefused = null;
+        await goAndAsk();
+        expect(location(tester), '/g/a/schedule');
+        expect(find.text('Request sent to the team admins'), findsOneWidget);
+        expect(players.calls, ['claim eli guardian', 'claim eli guardian']);
+      });
+
+      testWidgets('asks nothing with nobody ticked', (tester) async {
+        await openList(tester);
+        await tick(tester, 'Eli Foster');
+        await tick(tester, 'Eli Foster');
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.text(notAsked), findsNothing);
+        expect(find.text("I'm here for a player"), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(location(tester), '/g/a/chat');
+      });
+    });
+
+    testWidgets('adding a player who is not listed comes back to the one '
+        'still ticked', (tester) async {
+      final players = await openList(tester);
+      await tick(tester, 'Eli Foster');
+      final add = find.text("Add a player who isn't listed");
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      // The form has its own button.
+      expect(asks, findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'Liam Foster');
+      final send = find.widgetWithText(FilledButton, 'Add player');
+      await tester.ensureVisible(send);
+      await tester.pumpAndSettle();
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(players.calls, ['propose Liam Foster # guardian']);
+      expect(find.text('Sent to the team admins to approve'), findsOneWidget);
+      expect(location(tester), '/g/a/who');
+      expect(ticked(tester, 'Eli Foster'), isTrue);
+      await tester.tap(find.text('Ask to link Eli'));
+      await tester.pumpAndSettle();
+      expect(players.calls.last, 'claim eli guardian');
+      expect(location(tester), '/g/a/chat');
+    });
+
+    testWidgets("one refused stays ticked, and the other isn't asked for "
+        'twice', (tester) async {
+      final players = longRoster()
+        ..claimRefused = (
+          player: 'sam',
+          failure: const InvalidInput('too-many-guardians'),
+        );
+      await openList(tester, players: players);
+      await tick(tester, 'Eli Foster');
+      await tick(tester, 'Sam Whitfield');
+      await tester.tap(find.text('Ask to link Eli and Sam'));
+      await tester.pumpAndSettle();
+      expect(players.calls, ['claim eli guardian', 'claim sam guardian']);
+      expect(find.text('A player can have up to 4 guardians.'), findsOneWidget);
+      expect(location(tester), '/g/a/who');
+      expect(find.text('Waiting for an admin'), findsOneWidget);
+      players.claimRefused = null;
+      await tester.tap(find.text('Ask to link Sam'));
+      await tester.pumpAndSettle();
+      expect(players.calls.skip(2), ['claim sam guardian']);
+      expect(location(tester), '/g/a/chat');
+    });
+
+    testWidgets('while it asks, the button waits; leaving then asks for the '
+        'rest and closes only this screen', (tester) async {
+      final gate = Completer<void>();
+      final players = longRoster()..claimGate = gate;
+      await open(tester, players: players);
+      await openTeamTab(tester);
+      await tester.tap(find.text('Who are you here for?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("I'm here for a player"));
+      await tester.pumpAndSettle();
+      await tick(tester, 'Eli Foster');
+      await tick(tester, 'Sam Whitfield');
+      await tester.tap(find.text('Ask to link Eli and Sam'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Ask to link Eli and Sam'),
+            )
+            .onPressed,
+        isNull,
+      );
+      // No question: they did ask. The answer comes while it slides away.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(notAsked), findsNothing);
+      expect(players.calls, ['claim eli guardian', 'claim sam guardian']);
+      expect(location(tester), '/g/a/team');
+      expect(
+        find.text('Waiting for the coach to approve Eli and Sam'),
+        findsOneWidget,
+      );
     });
   });
 

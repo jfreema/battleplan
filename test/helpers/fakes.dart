@@ -2027,6 +2027,12 @@ class FakePlayerRepository implements PlayerRepository {
   String? claimsAs;
   final _claimed = StreamController<void>.broadcast();
 
+  /// Claims wait for this before the server answers, while it's set.
+  Completer<void>? claimGate;
+
+  /// Refuses a claim of this player, as the server would (#227).
+  ({String player, AppFailure failure})? claimRefused;
+
   @override
   Future<ClaimOutcome> claimPlayer(
     GroupId groupId,
@@ -2039,6 +2045,11 @@ class FakePlayerRepository implements PlayerRepository {
       'claim ${playerId.value} ${relation.value}'
       '${title == GuardianTitle.parent ? ' as parent' : ''}',
     );
+    await claimGate?.future;
+    if (claimRefused case (:final player, :final failure)
+        when player == playerId.value) {
+      throw failure;
+    }
     if (claimsAs case final uid? when claimOutcome == ClaimOutcome.requested) {
       requests.add(
         GuardianRequest(
