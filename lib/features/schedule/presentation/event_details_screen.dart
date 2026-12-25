@@ -35,6 +35,9 @@ import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/application/bell_clearer.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/players.dart';
@@ -236,10 +239,14 @@ class EventDetailsScreen extends ConsumerWidget {
       ),
       body: PageGround(
         plain: true,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: _Details(event: event, group: group, me: me, zone: zone),
+        // Seen now, so nothing about it is news in the bell (#222).
+        child: ClearsBell(
+          target: BellTarget.event(eventId),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: _Details(event: event, group: group, me: me, zone: zone),
+            ),
           ),
         ),
       ),
@@ -1751,7 +1758,10 @@ Future<void> setNoteWithFeedback(
   }
 }
 
-/// Writes an answer and says so if it's refused or fails.
+/// Writes an answer, and says so if it's refused or fails. Once it's saved
+/// the bell has nothing more to say about the event (#222): every way to
+/// answer comes through here, on its page, its card in the chat, and Next
+/// up.
 Future<void> setRsvpWithFeedback(
   BuildContext context,
   WidgetRef ref,
@@ -1761,10 +1771,13 @@ Future<void> setRsvpWithFeedback(
   final l10n = AppLocalizations.of(context);
   final uid = ref.read(authUserProvider).value?.uid;
   if (uid == null) return;
+  // Before the wait: the card may have scrolled away by the time it's saved.
+  final bell = ref.read(bellClearerProvider);
   try {
     await ref
         .read(rsvpRepositoryProvider)
         .setRsvp(event, answer, by: UserId(uid));
+    unawaited(bell.clear(BellTarget.answered(event.id)));
   } on AppFailure catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(

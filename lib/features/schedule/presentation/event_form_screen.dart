@@ -663,7 +663,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       }
       final notify = _notifies(draft);
       if (!editing.inSeries) {
-        await repo.updateEvent(editing, draft, notify: notify);
+        await repo.updateEvent(editing, draft, by: UserId(uid), notify: notify);
       } else if (!_following) {
         await repo.updateSeries(
           editing.id,

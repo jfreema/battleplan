@@ -14,6 +14,9 @@ import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/roster_screen.dart';
+import 'package:battleplan/features/notifications/application/bell_clearer.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -197,6 +200,16 @@ class RosterRequest {
     );
   }
 
+  /// What the bell has about it (#222): this person's request for this
+  /// player, not someone else's for the same one.
+  BellTarget get bellTarget => switch (pending) {
+    final p? => BellTarget.request(
+      p.id,
+      from: p.proposedBy == null ? null : UserId(p.proposedBy!),
+    ),
+    null => BellTarget.request(claim!.playerId, from: claim!.uid),
+  };
+
   /// The team it's on.
   GroupId get groupId => pending?.groupId ?? claim!.groupId;
 
@@ -208,7 +221,8 @@ class RosterRequest {
 }
 
 /// Runs [request]'s decision (PLAYER-4), then says what it did, or why it
-/// failed, through [messenger]: the row or sheet is gone by then.
+/// failed, through [messenger]: the row or sheet is gone by then. Once
+/// it's decided, either way, the bell's line about it is cleared (#222).
 Future<void> _run(
   WidgetRef ref,
   AppLocalizations l10n,
@@ -220,6 +234,7 @@ Future<void> _run(
   void say(String message, [SnackBarAction? action]) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message), action: action));
+  final bell = ref.read(bellClearerProvider);
   try {
     final (message, action) = await request.decide(
       ref,
@@ -227,6 +242,7 @@ Future<void> _run(
       approve: approve,
       openPlayer: () => unawaited(router.push(request._playerPath)),
     );
+    unawaited(bell.clear(request.bellTarget));
     say(message, action);
   } on AppFailure catch (e) {
     say(
@@ -322,10 +338,13 @@ class RequestTile extends ConsumerWidget {
                   context,
                   // Over the whole app, as a member's card is.
                   useRootNavigator: true,
-                  builder: (_) => RequestSheet(
-                    request: request,
-                    messenger: messenger,
-                    router: router,
+                  builder: (_) => ClearsBell(
+                    target: request.bellTarget,
+                    child: RequestSheet(
+                      request: request,
+                      messenger: messenger,
+                      router: router,
+                    ),
                   ),
                 ),
               ),

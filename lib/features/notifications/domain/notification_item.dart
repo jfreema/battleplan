@@ -27,6 +27,11 @@ abstract class NotificationItem with _$NotificationItem {
     /// Who caused it, so items from people I blocked can be hidden. Null
     /// when the actor is kept private (reports).
     String? actorId,
+
+    /// What it's about, such as `event` and the event's ID, so dealing with
+    /// that clears the item from the bell (#222).
+    @Default('') String targetType,
+    @Default('') String targetId,
     @Default(false) bool read,
     DateTime? createdAt,
 

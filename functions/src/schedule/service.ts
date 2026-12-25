@@ -722,6 +722,8 @@ export async function notifyEventAudience(input: {
   mode: AudienceInput['mode'];
   line: (names: string[]) => string;
   actor: { uid: string; name: string } | null;
+  /** Left out, though part of the audience: whoever made the change (#222). */
+  exclude?: string[];
   dedupeKey: string;
 }): Promise<string[]> {
   return trySend(async () => {
@@ -732,6 +734,7 @@ export async function notifyEventAudience(input: {
       groupId: input.groupId,
       recipients: { uids: [...audience.keys()] },
       actor: input.actor,
+      ...(input.exclude ? { exclude: input.exclude } : {}),
       target: { type: 'event', id: input.eventId },
       route: eventRoute(input.groupId, input.eventId),
       params: { title: input.event.title },
@@ -1220,6 +1223,24 @@ export function quietChange(d: DocumentData): boolean {
   return d.quietChangeAt instanceof Timestamp && d.updatedAt instanceof Timestamp && d.quietChangeAt.isEqual(d.updatedAt);
 }
 
+/**
+ * Who made the write that left a one-off event as [d], or null when it
+ * doesn't say (#222). The edit form writes editedBy with editedAt, and the
+ * rules hold them to whoever is signed in and the write's own time, so
+ * they name this write's editor only while editedAt is its updatedAt: a
+ * later edit from an app from before this moves updatedAt on and leaves
+ * the last editor's name behind.
+ */
+export function editorOf(d: DocumentData): string | null {
+  return typeof d.editedBy === 'string' &&
+    d.editedBy &&
+    d.editedAt instanceof Timestamp &&
+    d.updatedAt instanceof Timestamp &&
+    d.editedAt.isEqual(d.updatedAt)
+    ? d.editedBy
+    : null;
+}
+
 /** Who a reminder posted by hand notifies (SCHED-8). */
 export type RepostAudience = 'everyone' | 'unanswered';
 
@@ -1485,7 +1506,8 @@ export function startedBefore(e: EventView, nowMs: number): boolean {
  * nobody is told, and with cancelPost true the chat gets the event's card
  * again, from the person who canceled it; that card sends no push of its
  * own. An edit saved with Notify team unchecked ([quietChange], #179)
- * tells nobody of its new date, time or place either.
+ * tells nobody of its new date, time or place either, and any other tells
+ * everyone but whoever made it ([editorOf], #222).
  */
 export async function followUpEventWrite(
   eventId: string,
@@ -1556,6 +1578,10 @@ export async function followUpEventWrite(
     // a change of date, time or place when the person editing it
     // unchecked Notify team (#179).
     const quiet = canceling ? !how.notify : quietChange(after);
+    // Whoever made the change knows of it (#222). Left out rather than
+    // named as the actor, which would also keep a new time or place from
+    // anyone who blocked them.
+    const editor = canceling ? null : editorOf(after);
     if (line && !quiet) {
       await notifyEventAudience({
         kind: 'eventChanged',
@@ -1565,6 +1591,7 @@ export async function followUpEventWrite(
         mode: 'change',
         line: (names) => withPlayers(names, line),
         actor: canceledBy ? { uid: canceledBy, name: '' } : null,
+        ...(editor ? { exclude: [editor] } : {}),
         dedupeKey: `${eventId}_changed_${msOf(after.updatedAt) || nowMs}`,
       });
     }

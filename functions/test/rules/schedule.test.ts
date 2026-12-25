@@ -312,6 +312,8 @@ describe('creating events (SCHED-3, Q12)', () => {
       { cancelNote: 'Rained out' },
       // Only an edit can be quiet about its change (#179).
       { quietChangeAt: now() },
+      // And only an edit says who made it (#222); createdBy says it here.
+      { editedBy: 'alice', editedAt: now() },
       { createdBy: 'bob' },
       { updatedAt: ts('2026-01-01T00:00:00Z') },
     ];
@@ -454,6 +456,22 @@ describe('editing, canceling, and deleting events (SCHED-6, SCHED-7)', () => {
     await assertFails(edit('frank', 'eY', { ...moved, quietChangeAt: now() }));
     // Series events change through saveEventSeries, which takes notify instead.
     await assertFails(edit('alice', 'eS', { quietChangeAt: now() }));
+  });
+
+  it("takes an edit's editor only as whoever is signed in, at the edit's own time (#222)", async () => {
+    const moved = { startAt: ts('2030-06-01T22:00:00Z'), endAt: ts('2030-06-01T23:30:00Z') };
+    await assertSucceeds(edit('alice', 'eA', { ...moved, editedBy: 'alice', editedAt: now() }));
+    // Never someone else, who would then miss the change, nor another time,
+    // which would make a later edit look like theirs.
+    await assertFails(edit('alice', 'eA', { ...moved, editedBy: 'bob', editedAt: now() }));
+    for (const editedAt of [ts('2026-10-01T00:00:00Z'), ts('2030-01-01T00:00:00Z'), true]) {
+      await assertFails(edit('alice', 'eA', { ...moved, editedBy: 'alice', editedAt }));
+    }
+    await assertFails(edit('bob', 'eA', { ...moved, editedAt: now() }));
+    // An older app's edit says nothing of it and leaves the last one's be.
+    await assertSucceeds(edit('bob', 'eA', { startAt: ts('2030-06-01T21:00:00Z') }));
+    // The next editor takes its place, with Notify team unchecked or not.
+    await assertSucceeds(edit('bob', 'eA', { ...moved, editedBy: 'bob', editedAt: now(), quietChangeAt: now() }));
   });
 
   it('leaves series events to saveEventSeries', async () => {

@@ -355,6 +355,29 @@ describe('message hook (NOTIF-2, NOTIF-5, CHAT-13)', () => {
     expect(await centerFor('m1_reply')).toEqual(['sam']); // the center item stays
   });
 
+  it('an item about a message already read is written read, so the bell never counts it (#222)', async () => {
+    const at = Timestamp.now();
+    const readTo = (uid: string, ms: number) =>
+      db().collection(Collections.groupMembers).doc(groupMemberId(G, uid)).update({ lastReadAt: Timestamp.fromMillis(ms) });
+    const isRead = async (key: string, uid: string) =>
+      (await db().collection(Collections.notifications).doc(`${key}_${uid}`).get()).get('read');
+    // Sam has the chat open and Pat hasn't looked since before it; Lee never has.
+    for (const uid of ['sam', 'pat', 'lee']) await person(uid);
+    await readTo('sam', at.toMillis() + 300);
+    await readTo('pat', at.toMillis() - 1);
+    await notifyNewMessage('m1', { ...reply, createdAt: at }, 'Thunder', 'sam');
+    await notifyNewMessage('m2', { ...reply, createdAt: at }, 'Thunder', 'pat');
+    await notifyNewMessage('m3', { ...reply, createdAt: at, mentionsEveryone: true }, 'Thunder', null);
+    expect(await isRead('m1_reply', 'sam')).toBe(true);
+    expect(await isRead('m2_reply', 'pat')).toBe(false);
+    expect(await Promise.all(['sam', 'pat', 'lee'].map((uid) => isRead('m3_mention', uid)))).toEqual([true, false, false]);
+    // The push still goes: it's the phone's to show or not (NOTIF-7).
+    expect(pushes()).toContain('tok-sam:Alex replied to you: Sounds good');
+    // Anything that isn't a chat message is new to someone who's read the chat.
+    await send(input({ kind: 'eventCreated', target: { type: 'event', id: 'e1' }, dedupeKey: 'e1_created' }));
+    expect(await isRead('e1_created', 'sam')).toBe(false);
+  });
+
   it('system lines and event cards notify nothing here', async () => {
     await person('sam');
     await notifyNewMessage('m2', { ...reply, type: 'system', authorId: 'system' }, 'Thunder', null);

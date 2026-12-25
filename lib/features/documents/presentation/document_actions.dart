@@ -15,6 +15,8 @@ import 'package:battleplan/features/documents/domain/document.dart';
 import 'package:battleplan/features/documents/domain/document_rules.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
+import 'package:battleplan/features/notifications/application/bell_clearer.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
 import 'package:battleplan/features/safety/safety.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -50,17 +52,22 @@ IconData documentIcon(DocumentType type) => switch (type) {
 
 /// Opens a document (DOC-4): PDFs and images in the app's viewer, links in
 /// the browser, and other files in the phone's default app, or as a
-/// download in the browser.
+/// download in the browser. Opening it clears it from the bell (#222), as
+/// its page does for the ones the app shows itself.
 Future<void> openDocument(
   BuildContext context,
   WidgetRef ref,
   Document doc,
 ) async {
   final l10n = AppLocalizations.of(context);
+  final bell = ref.read(bellClearerProvider);
+  void seen() => unawaited(bell.clear(BellTarget.document(doc.id)));
   if (doc.isLink) {
     final uri = Uri.tryParse(doc.url ?? '');
     final opened = uri != null && await ref.read(linkOpenerProvider).open(uri);
-    if (!opened && context.mounted) {
+    if (opened) {
+      seen();
+    } else if (context.mounted) {
       showAppSnackBar(context, l10n.documentOpenFailed);
     }
     return;
@@ -73,6 +80,7 @@ Future<void> openDocument(
     return;
   }
   if (web) {
+    seen();
     await downloadDocument(context, ref, doc);
     return;
   }
@@ -96,7 +104,9 @@ Future<void> openDocument(
     opened =
         url != null && await ref.read(linkOpenerProvider).open(Uri.parse(url));
   }
-  if (!opened && context.mounted) {
+  if (opened) {
+    seen();
+  } else if (context.mounted) {
     showAppSnackBar(context, l10n.documentOpenFailed);
   }
 }

@@ -257,8 +257,9 @@ String _$pushPermissionHash() => r'6734d58a922b053724d8b3b03266066bba1a79ec';
 /// Unread notification-center items for the bell, up to 100 (NOTIF-11):
 /// every team's on Teams, or only [groupId]'s on that team's bell. A
 /// one-time count, not a listener (ARCH §10.2): refreshed on resume, on
-/// every foreground push, and after marking read, which invalidate the
-/// whole family.
+/// every foreground push, and after marking read, in the center or by
+/// dealing with what an item is about (bell_clearer.dart), which
+/// invalidate the whole family.
 
 @ProviderFor(unreadNotificationCount)
 final unreadNotificationCountProvider = UnreadNotificationCountFamily._();
@@ -266,8 +267,9 @@ final unreadNotificationCountProvider = UnreadNotificationCountFamily._();
 /// Unread notification-center items for the bell, up to 100 (NOTIF-11):
 /// every team's on Teams, or only [groupId]'s on that team's bell. A
 /// one-time count, not a listener (ARCH §10.2): refreshed on resume, on
-/// every foreground push, and after marking read, which invalidate the
-/// whole family.
+/// every foreground push, and after marking read, in the center or by
+/// dealing with what an item is about (bell_clearer.dart), which
+/// invalidate the whole family.
 
 final class UnreadNotificationCountProvider
     extends $FunctionalProvider<AsyncValue<int>, int, FutureOr<int>>
@@ -275,8 +277,9 @@ final class UnreadNotificationCountProvider
   /// Unread notification-center items for the bell, up to 100 (NOTIF-11):
   /// every team's on Teams, or only [groupId]'s on that team's bell. A
   /// one-time count, not a listener (ARCH §10.2): refreshed on resume, on
-  /// every foreground push, and after marking read, which invalidate the
-  /// whole family.
+  /// every foreground push, and after marking read, in the center or by
+  /// dealing with what an item is about (bell_clearer.dart), which
+  /// invalidate the whole family.
   UnreadNotificationCountProvider._({
     required UnreadNotificationCountFamily super.from,
     required GroupId? super.argument,
@@ -327,8 +330,9 @@ String _$unreadNotificationCountHash() =>
 /// Unread notification-center items for the bell, up to 100 (NOTIF-11):
 /// every team's on Teams, or only [groupId]'s on that team's bell. A
 /// one-time count, not a listener (ARCH §10.2): refreshed on resume, on
-/// every foreground push, and after marking read, which invalidate the
-/// whole family.
+/// every foreground push, and after marking read, in the center or by
+/// dealing with what an item is about (bell_clearer.dart), which
+/// invalidate the whole family.
 
 final class UnreadNotificationCountFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<int>, GroupId?> {
@@ -344,8 +348,9 @@ final class UnreadNotificationCountFamily extends $Family
   /// Unread notification-center items for the bell, up to 100 (NOTIF-11):
   /// every team's on Teams, or only [groupId]'s on that team's bell. A
   /// one-time count, not a listener (ARCH §10.2): refreshed on resume, on
-  /// every foreground push, and after marking read, which invalidate the
-  /// whole family.
+  /// every foreground push, and after marking read, in the center or by
+  /// dealing with what an item is about (bell_clearer.dart), which
+  /// invalidate the whole family.
 
   UnreadNotificationCountProvider call({GroupId? groupId}) =>
       UnreadNotificationCountProvider._(argument: groupId, from: this);

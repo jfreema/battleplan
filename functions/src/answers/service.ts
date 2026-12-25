@@ -12,6 +12,7 @@ import { bulkLimitOf, dailyEmailBudget, emailBudgetDocId } from '../email/budget
 import { sendEmail } from '../email/service.js';
 import { rsvpReminderEmail } from '../email/templates.js';
 import { appUrl, linkHost } from '../links/service.js';
+import { clearAnsweredEvent } from '../notify/service.js';
 import { eventRoute, eventView, locationLabel, noteTextOf, whenLabel } from '../schedule/service.js';
 import { db } from '../shared/admin.js';
 import { Collections, Limits } from '../shared/constants.js';
@@ -542,6 +543,8 @@ export async function answerPage(
     }
   }
   await batch.commit();
+  // Answered, so "Emma hasn't RSVP'd yet" isn't news in their bell (#222).
+  await clearAnsweredEvent(uid, eventId);
   return {
     status: 200,
     html: answeredPage({

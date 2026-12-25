@@ -30,6 +30,7 @@ import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/shell_parts.dart';
 import 'package:battleplan/features/groups/presentation/team_switcher.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
 import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/plays/domain/play_rules.dart';
@@ -518,7 +519,13 @@ class _TeamShellState extends ConsumerState<TeamShell> {
             : fullScreen && whiteboard
             ? '/g/${groupId.value}/${teamTabs[_beforePlays]}'
             : '/teams',
-        child: viewing ? shell : NotificationPrePrompt(child: shell),
+        // On the team now, so "you were added" is done (#222).
+        child: viewing
+            ? shell
+            : ClearsBell(
+                target: loading ? null : BellTarget.team(groupId),
+                child: NotificationPrePrompt(child: shell),
+              ),
       ),
     );
   }

@@ -14,6 +14,8 @@ import 'package:battleplan/features/documents/presentation/document_actions.dart
 import 'package:battleplan/features/documents/presentation/document_row.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +118,11 @@ class DocumentScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: viewer ? _Viewer(doc: d) : _Details(doc: d),
+      // Opened, so the bell's line about it is done (#222).
+      body: ClearsBell(
+        target: BellTarget.document(docId),
+        child: viewer ? _Viewer(doc: d) : _Details(doc: d),
+      ),
     );
   }
 }

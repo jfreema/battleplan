@@ -48,6 +48,7 @@ import {
   notGoingChange,
   startedBefore,
   nextReminderAtMs,
+  editorOf,
   quietChange,
   reminderTimes,
   reminderBody,
@@ -341,6 +342,17 @@ describe('notification wording (NOTIF-5)', () => {
     expect(quietChange({ updatedAt: at })).toBe(false);
     expect(quietChange({ quietChangeAt: true, updatedAt: at })).toBe(false);
     expect(quietChange({ quietChangeAt: at })).toBe(false);
+  });
+
+  it('names the editor of this write only, not of an earlier one (#222)', () => {
+    const at = Timestamp.fromMillis(1_900_000_000_000);
+    const later = Timestamp.fromMillis(1_900_000_060_000);
+    expect(editorOf({ editedBy: 'alex', editedAt: at, updatedAt: at })).toBe('alex');
+    // A later edit from an app that doesn't say who: nobody is left out.
+    expect(editorOf({ editedBy: 'alex', editedAt: at, updatedAt: later })).toBeNull();
+    expect(editorOf({ updatedAt: at })).toBeNull();
+    expect(editorOf({ editedBy: 'alex', updatedAt: at })).toBeNull();
+    expect(editorOf({ editedBy: '', editedAt: at, updatedAt: at })).toBeNull();
   });
 
   it('previews an event card in the switcher', () => {

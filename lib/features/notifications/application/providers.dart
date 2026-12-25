@@ -41,8 +41,9 @@ Future<PushPermission> pushPermission(Ref ref) =>
 /// Unread notification-center items for the bell, up to 100 (NOTIF-11):
 /// every team's on Teams, or only [groupId]'s on that team's bell. A
 /// one-time count, not a listener (ARCH §10.2): refreshed on resume, on
-/// every foreground push, and after marking read, which invalidate the
-/// whole family.
+/// every foreground push, and after marking read, in the center or by
+/// dealing with what an item is about (bell_clearer.dart), which
+/// invalidate the whole family.
 @riverpod
 Future<int> unreadNotificationCount(Ref ref, {GroupId? groupId}) async {
   final uid = ref.watch(authUserProvider.select((a) => a.value?.uid));

@@ -8,14 +8,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// The flat `notifications` collection, queried by uid and createdAt (the
 /// (uid, createdAt desc) and (uid, read) indexes), and for one team by uid,
 /// groupId, and createdAt (the (uid, groupId, createdAt desc) and (uid,
-/// groupId, read) indexes).
+/// groupId, read) indexes). What's about one thing is read by equality
+/// alone, which needs no index of its own.
 class FirestoreNotificationRepository implements NotificationRepository {
   new(this._db);
 
   final FirebaseFirestore _db;
 
-  /// Each "Mark all as read" round marks this many, the most a query may
-  /// read (rules' bounded queries).
+  /// Each "Mark all as read" round marks this many, and what's about one
+  /// thing is read this many at a time: the most a query may read (rules'
+  /// bounded queries).
   static const _markAllBatch = 100;
 
   /// 1,000 items at most, so a bad cache can't loop forever.
@@ -81,6 +83,31 @@ class FirestoreNotificationRepository implements NotificationRepository {
       _guard(() => _all.doc(id).update({'read': true}));
 
   @override
+  Future<List<NotificationItem>> loadUnread(
+    UserId uid, {
+    required String targetType,
+    String? targetId,
+    GroupId? groupId,
+  }) async {
+    var about = _unread(
+      uid,
+      groupId,
+    ).where('targetType', isEqualTo: targetType);
+    if (targetId != null) about = about.where('targetId', isEqualTo: targetId);
+    final q = await _guard(() => about.limit(_markAllBatch).get());
+    return [for (final d in q.docs) notificationFromFirestore(d.id, d.data())];
+  }
+
+  @override
+  Future<void> markManyRead(Iterable<String> ids) {
+    final batch = _db.batch();
+    for (final id in ids) {
+      batch.update(_all.doc(id), {'read': true});
+    }
+    return _guard(batch.commit);
+  }
+
+  @override
   Future<void> markAllRead(UserId uid, {GroupId? groupId}) async {
     for (var round = 0; round < _markAllRounds; round++) {
       final q = await _guard(
@@ -129,6 +156,8 @@ NotificationItem notificationFromFirestore(String id, Map<String, dynamic> d) =>
       body: d['body'] as String? ?? '',
       route: d['route'] as String? ?? '',
       actorId: d['actorId'] as String?,
+      targetType: d['targetType'] as String? ?? '',
+      targetId: d['targetId'] as String? ?? '',
       read: d['read'] == true,
       createdAt: _date(d['createdAt']),
       expiresAt: _date(d['expiresAt']),

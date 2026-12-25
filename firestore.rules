@@ -1027,6 +1027,8 @@ service cloud.firestore {
         && incoming().get('cancelPost', null) == null
         && incoming().get('cancelNote', null) == null
         && incoming().get('quietChangeAt', null) == null
+        && incoming().get('editedBy', null) == null
+        && incoming().get('editedAt', null) == null
         && validEvent(incoming());
       // SCHED-6, SCHED-7: admins and super admins, or the member who made
       // it ("own only", §3, even after members may no longer create
@@ -1036,7 +1038,10 @@ service cloud.firestore {
       // tells nobody), cancelPost (true puts the card in the chat), and
       // cancelNote, which the events trigger reads. An edit saved with
       // Notify team unchecked (#179) sets quietChangeAt to its own time,
-      // as updatedAt, so the trigger keeps quiet about that write only.
+      // as updatedAt, so the trigger keeps quiet about that write only. An
+      // edit says who made it (#222) the same way, editedBy with editedAt,
+      // so the trigger can leave them out of the news of their own change;
+      // an app from before that writes neither.
       allow update: if eventEditorOk(resource.data)
         && !changed().hasAny(['groupId', 'rsvpFor', 'createdBy', 'createdAt', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'seriesId', 'seriesDate',
@@ -1045,6 +1050,8 @@ service cloud.firestore {
             || (resource.data.get('canceledAt', null) == null
                 && incoming().canceledAt == request.time && incoming().canceledBy == uid()))
         && (!changed().hasAny(['quietChangeAt']) || incoming().quietChangeAt == request.time)
+        && (!changed().hasAny(['editedBy', 'editedAt'])
+            || (incoming().editedBy == uid() && incoming().editedAt == request.time))
         && validEvent(incoming());
       allow delete: if eventEditorOk(resource.data);
     }
@@ -1074,7 +1081,8 @@ service cloud.firestore {
             'opponent', 'homeAway', 'rsvpEnabled', 'rsvpFor', 'rsvpDeadline', 'reminderOffsets',
             'notifyTeam', 'postToChat', 'seriesId', 'seriesDate', 'seriesOverrides', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'canceledAt', 'canceledBy', 'cancelNotify',
-            'cancelPost', 'cancelNote', 'quietChangeAt', 'createdBy', 'createdAt', 'updatedAt'])
+            'cancelPost', 'cancelNote', 'quietChangeAt', 'editedBy', 'editedAt', 'createdBy',
+            'createdAt', 'updatedAt'])
         && e.type in ['game', 'scrimmage', 'practice', 'meeting', 'social', 'other']
         && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 100
         && e.description is string && e.description.size() <= 2000

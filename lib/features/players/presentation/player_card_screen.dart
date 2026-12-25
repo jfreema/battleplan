@@ -23,6 +23,8 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/domain/player_details.dart';
@@ -173,168 +175,174 @@ class PlayerCardScreen extends ConsumerWidget {
             ),
           ),
       ],
-      body: ListView(
-        // Level with the title.
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.page,
-          vertical: Space.xl,
-        ),
-        children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.jerseyNumberLabel),
-            subtitle: Text(player.jerseyNumber ?? '—'),
+      body: ClearsBell(
+        // Their page is what "you're linked to them now" leads to (#222).
+        target: BellTarget.player(playerId),
+        child: ListView(
+          // Level with the title.
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.page,
+            vertical: Space.xl,
           ),
-          // The whole team sees the walk-up song (PLAYER-2); the people who
-          // edit the player see the row before there's one.
-          if ((player.walkUpSong?.isNotEmpty ?? false) || canEdit)
+          children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(l10n.walkUpSongLabel),
-              subtitle: Text(player.walkUpSong ?? '—'),
+              title: Text(l10n.jerseyNumberLabel),
+              subtitle: Text(player.jerseyNumber ?? '—'),
             ),
-          if (seesDetails) DateOfBirthTile(playerId: playerId),
-          if (seesDetails) ...[
-            const SizedBox(height: Space.lg),
-            PlayerDetailsSection(
-              groupId: groupId,
-              playerId: playerId,
-              canEdit: writesDetails && detailsEditable,
-            ),
-          ],
-          const SizedBox(height: Space.lg),
-          Text(
-            l10n.playerLinksLabel,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          if (playerLinks.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.sm),
-              child: Text(l10n.noPlayerLinks),
-            ),
-          for (final l in playerLinks)
-            if (roster.where((m) => m.uid == l.uid).firstOrNull case final m?)
-              _LinkRow(
-                member: m,
-                isSelf: l.isSelf,
-                title: l.title,
-                onOpen: seePeople || m.isCoach || m.uid.value == me
-                    ? () => openCard(m)
-                    : null,
-                // A guardian changes how they're listed themselves (#95),
-                // unless the team is read-only.
-                onTitle: !l.isSelf && m.uid.value == me && detailsEditable
-                    ? (t) => unawaited(_setTitle(context, ref, t))
-                    : null,
-                // Admins unlink anyone; a member can unlink themselves,
-                // unless they're read-only and couldn't ask to be linked
-                // again.
-                onUnlink: isAdmin || (m.uid.value == me && !readOnly)
-                    ? () => unawaited(
-                        _unlink(
-                          context,
-                          ref,
-                          player,
-                          m,
-                          isPlayer: l.isSelf,
-                          mine: m.uid.value == me,
-                        ),
-                      )
-                    : null,
+            // The whole team sees the walk-up song (PLAYER-2); the people who
+            // edit the player see the row before there's one.
+            if ((player.walkUpSong?.isNotEmpty ?? false) || canEdit)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.walkUpSongLabel),
+                subtitle: Text(player.walkUpSong ?? '—'),
               ),
-          // A linked member vouches for a guardian; admins can add anyone
-          // (PLAYER-5, PLAYER-2). The player's own link doesn't count
-          // toward the 4.
-          if (canAddGuardian &&
-              guardianCountOf(playerId, links) < Limits.guardiansPerPlayerMax)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => unawaited(
-                  _addGuardian(
-                    context,
-                    ref,
-                    guardianCandidates(
-                      roster,
-                      linked: {for (final l in playerLinks) l.uid.value},
-                      me: me,
-                      isAdmin: isAdmin,
-                      membersCanSeePeople:
-                          group?.settings.membersCanSeePeople ?? true,
+            if (seesDetails) DateOfBirthTile(playerId: playerId),
+            if (seesDetails) ...[
+              const SizedBox(height: Space.lg),
+              PlayerDetailsSection(
+                groupId: groupId,
+                playerId: playerId,
+                canEdit: writesDetails && detailsEditable,
+              ),
+            ],
+            const SizedBox(height: Space.lg),
+            Text(
+              l10n.playerLinksLabel,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            if (playerLinks.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: Text(l10n.noPlayerLinks),
+              ),
+            for (final l in playerLinks)
+              if (roster.where((m) => m.uid == l.uid).firstOrNull case final m?)
+                _LinkRow(
+                  member: m,
+                  isSelf: l.isSelf,
+                  title: l.title,
+                  onOpen: seePeople || m.isCoach || m.uid.value == me
+                      ? () => openCard(m)
+                      : null,
+                  // A guardian changes how they're listed themselves (#95),
+                  // unless the team is read-only.
+                  onTitle: !l.isSelf && m.uid.value == me && detailsEditable
+                      ? (t) => unawaited(_setTitle(context, ref, t))
+                      : null,
+                  // Admins unlink anyone; a member can unlink themselves,
+                  // unless they're read-only and couldn't ask to be linked
+                  // again.
+                  onUnlink: isAdmin || (m.uid.value == me && !readOnly)
+                      ? () => unawaited(
+                          _unlink(
+                            context,
+                            ref,
+                            player,
+                            m,
+                            isPlayer: l.isSelf,
+                            mine: m.uid.value == me,
+                          ),
+                        )
+                      : null,
+                ),
+            // A linked member vouches for a guardian; admins can add anyone
+            // (PLAYER-5, PLAYER-2). The player's own link doesn't count
+            // toward the 4.
+            if (canAddGuardian &&
+                guardianCountOf(playerId, links) < Limits.guardiansPerPlayerMax)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => unawaited(
+                    _addGuardian(
+                      context,
+                      ref,
+                      guardianCandidates(
+                        roster,
+                        linked: {for (final l in playerLinks) l.uid.value},
+                        me: me,
+                        isAdmin: isAdmin,
+                        membersCanSeePeople:
+                            group?.settings.membersCanSeePeople ?? true,
+                      ),
                     ),
                   ),
+                  icon: const Icon(AppIcons.invite),
+                  label: Text(l10n.addGuardian),
                 ),
-                icon: const Icon(AppIcons.invite),
-                label: Text(l10n.addGuardian),
               ),
-            ),
-          // PLAYER-3: a member who isn't linked can claim the player, but
-          // for a read-only one (TEAM-18).
-          if (membership != null && !membership.isReadOnly && myLink == null)
-            _Claim(
-              player: player,
-              // Nobody is this player yet, and I'm not a player here and
-              // haven't asked to be one (PLAYER-3).
-              canBeSelf:
-                  selfLinkOf(playerId, links) == null &&
-                  me != null &&
-                  canStillBeAPlayer(
-                    UserId(me),
-                    links: links,
-                    requests:
-                        ref.watch(myGuardianRequestsProvider(groupId)).value ??
-                        const [],
-                    pendingPlayers:
-                        ref.watch(myPendingPlayersProvider(groupId)).value ??
-                        const [],
-                  ),
-            ),
-          const SizedBox(height: Space.lg),
-          _UpcomingRsvps(groupId: groupId, playerId: playerId),
-          // Past answers, for the player's people and admins (PLAYER-11).
-          if (seesDetails || superAdmin)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(AppIcons.history),
-              title: Text(l10n.rsvpHistoryEntry),
-              subtitle: Text(l10n.rsvpHistoryEntryHelp),
-              trailing: const Icon(AppIcons.chevronRight),
-              onTap: () => context.push(
-                '/g/${groupId.value}/team/players/${playerId.value}/history',
+            // PLAYER-3: a member who isn't linked can claim the player, but
+            // for a read-only one (TEAM-18).
+            if (membership != null && !membership.isReadOnly && myLink == null)
+              _Claim(
+                player: player,
+                // Nobody is this player yet, and I'm not a player here and
+                // haven't asked to be one (PLAYER-3).
+                canBeSelf:
+                    selfLinkOf(playerId, links) == null &&
+                    me != null &&
+                    canStillBeAPlayer(
+                      UserId(me),
+                      links: links,
+                      requests:
+                          ref
+                              .watch(myGuardianRequestsProvider(groupId))
+                              .value ??
+                          const [],
+                      pendingPlayers:
+                          ref.watch(myPendingPlayersProvider(groupId)).value ??
+                          const [],
+                    ),
               ),
-            ),
-          if (isAdmin) ...[
-            const SizedBox(height: Space.xl),
-            OutlinedButton(
-              // The warning red as it reads on the push button's panel
-              // color (Candy Pop's white, #86).
-              style: OutlinedButton.styleFrom(
-                foregroundColor: GumdropColors.of(context).card.cherry.text,
+            const SizedBox(height: Space.lg),
+            _UpcomingRsvps(groupId: groupId, playerId: playerId),
+            // Past answers, for the player's people and admins (PLAYER-11).
+            if (seesDetails || superAdmin)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.history),
+                title: Text(l10n.rsvpHistoryEntry),
+                subtitle: Text(l10n.rsvpHistoryEntryHelp),
+                trailing: const Icon(AppIcons.chevronRight),
+                onTap: () => context.push(
+                  '/g/${groupId.value}/team/players/${playerId.value}/history',
+                ),
               ),
-              onPressed: () async {
-                final ok = await showConfirmDialog(
-                  context,
-                  title: l10n.removePlayerTitle(player.displayName),
-                  confirmLabel: l10n.removePlayer,
-                  cancelLabel: l10n.cancel,
-                  destructive: true,
-                );
-                if (!ok || !context.mounted) return;
-                try {
-                  await ref
-                      .read(playerRepositoryProvider)
-                      .removePlayer(groupId, playerId);
-                  if (context.mounted) context.pop();
-                } on AppFailure {
-                  if (context.mounted) {
-                    showAppSnackBar(context, l10n.errorRemovePlayer);
+            if (isAdmin) ...[
+              const SizedBox(height: Space.xl),
+              OutlinedButton(
+                // The warning red as it reads on the push button's panel
+                // color (Candy Pop's white, #86).
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GumdropColors.of(context).card.cherry.text,
+                ),
+                onPressed: () async {
+                  final ok = await showConfirmDialog(
+                    context,
+                    title: l10n.removePlayerTitle(player.displayName),
+                    confirmLabel: l10n.removePlayer,
+                    cancelLabel: l10n.cancel,
+                    destructive: true,
+                  );
+                  if (!ok || !context.mounted) return;
+                  try {
+                    await ref
+                        .read(playerRepositoryProvider)
+                        .removePlayer(groupId, playerId);
+                    if (context.mounted) context.pop();
+                  } on AppFailure {
+                    if (context.mounted) {
+                      showAppSnackBar(context, l10n.errorRemovePlayer);
+                    }
                   }
-                }
-              },
-              child: Text(l10n.removePlayer),
-            ),
+                },
+                child: Text(l10n.removePlayer),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

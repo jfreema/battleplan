@@ -301,6 +301,26 @@ describe('the answer page', () => {
     expect((await rsvp('game', 'emma')).get('status')).toBe('not_going');
   });
 
+  it('clears what the bell says about the event for whoever answered (#222)', async () => {
+    const item = (id: string, uid: string, type: string, targetId = 'game') =>
+      db().collection(Collections.notifications).doc(id).set({ uid, groupId: G, type, targetType: 'event', targetId, read: false });
+    await item('nudge', 'maria', 'eventReminder');
+    await item('new', 'maria', 'eventCreated');
+    await item('other', 'maria', 'eventReminder', 'practice');
+    await item('alert', 'maria', 'playerNotGoing');
+    await item('dans', 'dan', 'eventReminder');
+    const read = async () =>
+      (await db().collection(Collections.notifications).where('read', '==', true).get()).docs.map((d) => d.id).sort();
+    await send('coach');
+    const token = tokenFor('maria@example.com');
+    // Opening the page isn't answering.
+    await answerPage(`/a/${token}`, 'GET', { s: 'going' }, {});
+    expect(await read()).toEqual([]);
+    await answerPage(`/a/${token}`, 'POST', {}, { 'status-0': 'going' });
+    // Only hers, only this event's, and never that another player can't go.
+    expect(await read()).toEqual(['new', 'nudge']);
+  });
+
   it("asks about each of a guardian's players on their own, and answers each alone (PLAYER-11)", async () => {
     await db().collection(Collections.rsvps).doc('game_liam').delete();
     await send('coach');

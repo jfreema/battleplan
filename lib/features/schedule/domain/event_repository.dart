@@ -67,8 +67,13 @@ abstract interface class EventRepository {
 
   /// Saves the form over a one-off event (SCHED-6). With [notify] false
   /// (Notify team unchecked, #179), a new date, time, or place tells
-  /// nobody.
-  Future<void> updateEvent(Event event, EventDraft draft, {bool notify});
+  /// nobody; otherwise it tells everyone but [by], who made it (#222).
+  Future<void> updateEvent(
+    Event event,
+    EventDraft draft, {
+    required UserId by,
+    bool notify,
+  });
 
   /// Cancels a one-off event (SCHED-7): it stays, struck through.
   /// [options] say whether the team is told, whether the chat gets its

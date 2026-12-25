@@ -94,6 +94,19 @@ describe('notification center (NOTIF-11)', () => {
     );
   });
 
+  it('finds what is unread about one thing, still only their own (#222)', async () => {
+    const about = (who: string, whose: string) =>
+      as(who)
+        .collection('notifications')
+        .where('uid', '==', whose)
+        .where('read', '==', false)
+        .where('targetType', '==', 'event')
+        .where('targetId', '==', 'e1');
+    await assertSucceeds(about('bob', 'bob').limit(100).get());
+    await assertFails(about('bob', 'bob').get()); // no limit
+    await assertFails(about('bob', 'carol').limit(100).get());
+  });
+
   it('lets people only mark their items read', async () => {
     await assertSucceeds(as('alice').doc('notifications/n1_alice').update({ read: true }));
     await assertFails(as('alice').doc('notifications/n1_alice').update({ read: false }));

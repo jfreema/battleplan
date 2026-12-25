@@ -67,13 +67,21 @@ export interface NotifyInput {
    * with one line an hour. Everything else about the send is the same.
    */
   pushOnly?: boolean;
+  /**
+   * When the chat message it's about was sent, for a kind that reading the
+   * chat clears from the bell (#222): someone whose read marker is already
+   * at or past it had it on screen before this ran, so their item is
+   * written read, and the bell never counts what they've just read.
+   */
+  messageAtMs?: number;
 }
 
-/** A recipient's settings for this team (NOTIF-3), from their membership. */
+/** A recipient's settings for this team (NOTIF-3), from their membership, and how far they've read its chat (CHAT-9). */
 export interface MemberSettings {
   uid: string;
   level: string;
   mutedUntilMs: number | null;
+  lastReadMs: number | null;
 }
 
 /** The parts of a profile the pipeline reads: account status and the global switches (NOTIF-4). */
@@ -87,14 +95,25 @@ export function centerItemId(dedupeKey: string, uid: string): string {
   return `${dedupeKey}${ID_SEPARATOR}${uid}`;
 }
 
-/** A membership's level and mute; a missing level is All activity. */
+/** A membership's level, mute, and read marker; a missing level is All activity. */
 export function memberSettingsOf(uid: string, data: Record<string, unknown> | undefined): MemberSettings {
   const muted = data?.mutedUntil;
+  const read = data?.lastReadAt;
   return {
     uid,
     level: typeof data?.notificationLevel === 'string' ? data.notificationLevel : 'all',
     mutedUntilMs: muted instanceof Timestamp ? muted.toMillis() : null,
+    lastReadMs: read instanceof Timestamp ? read.toMillis() : null,
   };
+}
+
+/**
+ * Whether [member] had the message a notification is about on screen
+ * before it was written (#222): their read marker is at or past it, as
+ * Seen by counts it (#50).
+ */
+export function alreadyRead(input: Pick<NotifyInput, 'messageAtMs'>, member: Pick<MemberSettings, 'lastReadMs'>): boolean {
+  return input.messageAtMs !== undefined && member.lastReadMs !== null && member.lastReadMs >= input.messageAtMs;
 }
 
 /**
@@ -102,7 +121,11 @@ export function memberSettingsOf(uid: string, data: Record<string, unknown> | un
  * drops everything (including "until unmuted", Limits.mutedForeverMs), Off
  * drops everything, Important only keeps the important kinds (NOTIF-2).
  */
-export function levelAllowsPush(kind: NotifyKind, member: Omit<MemberSettings, 'uid'>, nowMs: number): boolean {
+export function levelAllowsPush(
+  kind: NotifyKind,
+  member: Pick<MemberSettings, 'level' | 'mutedUntilMs'>,
+  nowMs: number,
+): boolean {
   if (member.mutedUntilMs !== null && member.mutedUntilMs > nowMs) return false;
   if (member.level === 'none') return false;
   if (member.level === 'important') return NOTIFY_KINDS[kind].important;
@@ -463,7 +486,7 @@ async function run(
   // NOTIF-11). Finishing a send, only the ones not written yet, so nobody's
   // read item turns unread.
   if (info.center && !claim.centerDone) {
-    await writeCenterItems(input, members.map((m) => m.uid), teamName, now, claim.resumed);
+    await writeCenterItems(input, members, teamName, now, claim.resumed);
     if (uids.length) await noteProgress(marker, { centerDone: true });
   }
 
@@ -571,6 +594,7 @@ async function queueRetry(input: NotifyInput, progress: Progress, now: number): 
     bodies: typeof body === 'function' ? Object.fromEntries((uids ?? []).map((uid) => [uid, truncate(body(uid))])) : null,
     teamName: progress.teamName ?? input.teamName ?? null,
     ...(input.pushOnly === true ? { pushOnly: true } : {}),
+    ...(input.messageAtMs !== undefined ? { messageAtMs: input.messageAtMs } : {}),
     tries: 0,
     nextAt: Timestamp.fromMillis(now),
     createdAt: Timestamp.fromMillis(now),
@@ -599,6 +623,7 @@ export function inputFromRetry(dedupeKey: string, d: Record<string, unknown>): N
     dedupeKey,
     ...(typeof d.teamName === 'string' ? { teamName: d.teamName } : {}),
     ...(d.pushOnly === true ? { pushOnly: true } : {}),
+    ...(typeof d.messageAtMs === 'number' ? { messageAtMs: d.messageAtMs } : {}),
   };
 }
 
@@ -701,11 +726,11 @@ async function recipientsOf(input: NotifyInput): Promise<MemberSettings[]> {
   return (await resolveRecipients(input.groupId, input.recipients)).filter((m) => !dropped.has(m.uid));
 }
 
-const MEMBER_FIELDS = ['uid', 'notificationLevel', 'mutedUntil'];
+const MEMBER_FIELDS = ['uid', 'notificationLevel', 'mutedUntil', 'lastReadAt'];
 
 /**
- * The recipients' memberships, which carry each person's level and mute
- * for this team. Listed people who aren't on the team are left out.
+ * The recipients' memberships, which carry each person's level, mute and
+ * read marker for this team. Listed people who aren't on the team are left out.
  */
 async function resolveRecipients(groupId: string | null, recipients: Recipients): Promise<MemberSettings[]> {
   // No team (#39): the listed people as they are, at All activity and not
@@ -773,20 +798,22 @@ function bodyFor(input: NotifyInput, uid: string): string {
 }
 
 /**
- * One notification-center item per person, in batches. Finishing a send
- * ([onlyMissing]), the ones already there are left as they are, read or
- * not.
+ * One notification-center item per person, in batches: unread, unless it's
+ * about a chat message they've read already (#222, [alreadyRead]).
+ * Finishing a send ([onlyMissing]), the ones already there are left as
+ * they are, read or not.
  */
 async function writeCenterItems(
   input: NotifyInput,
-  uids: string[],
+  members: MemberSettings[],
   teamName: string,
   now: number,
   onlyMissing: boolean,
 ): Promise<void> {
   const expiresAt = Timestamp.fromMillis(now + Limits.notificationTtlDays * DAY_MS);
   const ref = (uid: string) => db().collection(Collections.notifications).doc(centerItemId(input.dedupeKey, uid));
-  for (const part of chunk(uids, 400)) {
+  const read = new Set(members.filter((m) => alreadyRead(input, m)).map((m) => m.uid));
+  for (const part of chunk(members.map((m) => m.uid), 400)) {
     let todo = part;
     if (onlyMissing) {
       const there = await getAllMasked(todo.map(ref), ['uid']);
@@ -806,7 +833,7 @@ async function writeCenterItems(
         actorId: input.actor?.uid ?? null,
         targetType: input.target.type,
         targetId: input.target.id,
-        read: false,
+        read: read.has(uid),
         createdAt: FieldValue.serverTimestamp(),
         expiresAt,
       };
@@ -948,6 +975,36 @@ export async function removeTargetNotifications(targetType: 'message' | 'documen
     db().collection(Collections.notifications).where('targetType', '==', targetType).where('targetId', '==', targetId),
     (b, d) => b.delete(d.ref),
   );
+}
+
+/**
+ * Someone who answered an event from an email has dealt with it, so their
+ * bell stops counting it (#222), as it does when they answer in the app
+ * (which marks its own: BellTarget.answered). What stays is an alert that a
+ * player can't go (#197): a coach answering for their own child hasn't
+ * seen whose it is until they open the event. Best effort: the answer is
+ * saved either way. Returns how many it marked read.
+ */
+export async function clearAnsweredEvent(uid: string, eventId: string): Promise<number> {
+  try {
+    const unread = await db()
+      .collection(Collections.notifications)
+      .where('uid', '==', uid)
+      .where('read', '==', false)
+      .where('targetType', '==', 'event')
+      .where('targetId', '==', eventId)
+      .limit(100)
+      .get();
+    const done = unread.docs.filter((d) => d.get('type') !== 'playerNotGoing');
+    if (!done.length) return 0;
+    const batch = db().batch();
+    for (const d of done) batch.update(d.ref, { read: true });
+    await batch.commit();
+    return done.length;
+  } catch (e) {
+    logger.warn('answered_event_not_cleared', { eventId, error: String(e) });
+    return 0;
+  }
 }
 
 /**

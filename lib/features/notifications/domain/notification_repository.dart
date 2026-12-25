@@ -32,8 +32,20 @@ abstract interface class NotificationRepository {
     int cap = Limits.unreadCountCap,
   });
 
+  /// My unread items about one thing, up to 100 (#222): those whose target
+  /// is a [targetType], only [targetId] when it's given.
+  Future<List<NotificationItem>> loadUnread(
+    UserId uid, {
+    required String targetType,
+    String? targetId,
+    GroupId? groupId,
+  });
+
   /// Marks one item read. Read state syncs across devices.
   Future<void> markRead(String id);
+
+  /// Marks the items with these [ids] read together, up to 100.
+  Future<void> markManyRead(Iterable<String> ids);
 
   /// Marks every unread item read ("Mark all as read"), or only
   /// [groupId]'s.

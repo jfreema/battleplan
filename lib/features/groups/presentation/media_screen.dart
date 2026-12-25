@@ -16,6 +16,8 @@ import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/media.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/storage_widgets.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -136,13 +138,17 @@ class MediaScreen extends ConsumerWidget {
                 ),
                 // The team's live numbers, which drop within seconds of a
                 // delete; the list's own until the team has loaded.
-                child: StorageMeter(
-                  usedBytes:
-                      group?.storageBytes ?? media.value?.storageBytes ?? 0,
-                  quotaBytes:
-                      group?.storageQuotaBytes ??
-                      media.value?.storageQuotaBytes ??
-                      0,
+                // Seen here, a storage warning is done with (#222).
+                child: ClearsBell(
+                  target: group == null ? null : BellTarget.storage(groupId),
+                  child: StorageMeter(
+                    usedBytes:
+                        group?.storageBytes ?? media.value?.storageBytes ?? 0,
+                    quotaBytes:
+                        group?.storageQuotaBytes ??
+                        media.value?.storageQuotaBytes ??
+                        0,
+                  ),
                 ),
               ),
               if (media.value?.truncated ?? false)

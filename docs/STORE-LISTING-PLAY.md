@@ -167,11 +167,12 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.21** (ROADMAP task 639; 254 characters so far: nothing over the answer buttons on Schedule, and Add on the day picked on Calendar (640, #221). It follows `758 (1.5.20)` (`020a21ab`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.21** (ROADMAP task 639; 401 characters so far: nothing over the answer buttons on Schedule, and Add on the day picked on Calendar (640, #221), and a bell that clears itself (641, #222). It follows `758 (1.5.20)` (`020a21ab`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • Nothing covers the Maybe and Can't go buttons on Schedule anymore: for team admins, Import a schedule is now at the end of the list and at the top of New event
 • On Calendar, the day you pick has its own Add button, which starts a new event on that day
+• The bell clears itself: answering, opening or approving something takes it off the count, and you aren't told about your own changes to an event
 ```
 
 **1.5.20** (ROADMAP task 635; 460 characters, sent as `758 (1.5.20)` on 2026-12-25: practice plans (636, #216), game plans and lineups (637, #216), and read-only members (638, #218). It follows `755 (1.5.19)` (`0ad082a9`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):

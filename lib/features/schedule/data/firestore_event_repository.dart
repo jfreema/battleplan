@@ -236,6 +236,7 @@ class FirestoreEventRepository implements EventRepository {
   Future<void> updateEvent(
     Event event,
     EventDraft draft, {
+    required UserId by,
     bool notify = true,
   }) => _write(() {
     // notifyTeam and postToChat are read once, on create; the rules keep
@@ -252,6 +253,12 @@ class FirestoreEventRepository implements EventRepository {
       // write's own time, as updatedAt is. A later edit moves updatedAt
       // on, so it tells the team again unless it says so too.
       if (!notify) 'quietChangeAt': FieldValue.serverTimestamp(),
+      // Whose edit it is, so the events trigger doesn't tell them of their
+      // own change (#222). Read the same way: only while editedAt is the
+      // write's own time, so an older app's later edit, which moves
+      // updatedAt alone, isn't taken for this person's.
+      'editedBy': by.value,
+      'editedAt': FieldValue.serverTimestamp(),
     });
   });
 

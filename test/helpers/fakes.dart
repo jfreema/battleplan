@@ -1630,6 +1630,16 @@ class FakeNotificationRepository implements NotificationRepository {
   /// Loading older pages fails while this is set.
   bool failLoadOlder = false;
 
+  /// What dealing with things cleared from the bell (#222), in order; a tap
+  /// in the center is in [markedRead].
+  final List<String> cleared = [];
+
+  /// What was read to clear the bell, by the kind of thing.
+  final List<String> unreadReads = [];
+
+  /// Reading what's unread about one thing fails while this is set.
+  bool failLoadUnread = false;
+
   /// A stale cached answer the live page sends before the server's, as
   /// Firestore does with persistence on.
   List<NotificationItem>? cachedFirst;
@@ -1695,6 +1705,34 @@ class FakeNotificationRepository implements NotificationRepository {
     final i = items.indexWhere((n) => n.id == id);
     if (i < 0) return;
     items[i] = items[i].copyWith(read: true);
+    _changes.add(null);
+  }
+
+  @override
+  Future<List<NotificationItem>> loadUnread(
+    UserId uid, {
+    required String targetType,
+    String? targetId,
+    GroupId? groupId,
+  }) async {
+    unreadReads.add(targetType);
+    if (failLoadUnread) throw const Offline('test');
+    return [
+      for (final n in _of(groupId))
+        if (!n.read &&
+            n.targetType == targetType &&
+            (targetId == null || n.targetId == targetId))
+          n,
+    ];
+  }
+
+  @override
+  Future<void> markManyRead(Iterable<String> ids) async {
+    for (final id in ids) {
+      cleared.add(id);
+      final i = items.indexWhere((n) => n.id == id);
+      if (i >= 0) items[i] = items[i].copyWith(read: true);
+    }
     _changes.add(null);
   }
 
@@ -3179,16 +3217,20 @@ class FakeEventRepository implements EventRepository {
     return EventId(id);
   }
 
-  /// Whether the last edit asked to tell the team (#179).
+  /// Whether the last edit asked to tell the team (#179), and whose it was
+  /// (#222).
   bool? lastNotify;
+  UserId? lastEditBy;
 
   @override
   Future<void> updateEvent(
     Event event,
     EventDraft draft, {
+    required UserId by,
     bool notify = true,
   }) async {
     lastNotify = notify;
+    lastEditBy = by;
     calls.add('update ${event.id.value}');
     put(
       _fromDraft(

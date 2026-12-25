@@ -819,6 +819,40 @@ describe('the events trigger (ARCH §6.4)', () => {
     expect(await body(changes[0], 'sam')).toMatch(/^Practice moved to /);
   });
 
+  it("doesn't tell whoever moved it about their own change, and tells everyone else (#222)", async () => {
+    const data = oneOff(3 * DAY, { messageId: 'e1' });
+    await writeEvent('e1', data);
+    // Alex's app says who made the edit, with its time, as updatedAt.
+    const at = Timestamp.now();
+    const later = Timestamp.fromMillis(ms(data.startAt) + 1_800_000);
+    const to = (t: Timestamp) => ({ startAt: t, endAt: Timestamp.fromMillis(ms(t) + 3_600_000) });
+    await writeEvent('e1', { ...(await eventData('e1')), ...to(later), editedBy: 'alex', editedAt: at, updatedAt: at });
+    const first = await sends('eventChanged');
+    expect(first).toHaveLength(1);
+    expect(await centerFor(first[0])).toEqual(['lee', 'pat', 'sam']);
+    // Someone who blocked Alex still hears the new time.
+    await db().collection(Collections.userBlocks).doc('sam_alex').set({ uid: 'sam', blockedUid: 'alex' });
+    const again = Timestamp.fromMillis(ms(at) + 1000);
+    await writeEvent('e1', {
+      ...(await eventData('e1')),
+      ...to(Timestamp.fromMillis(ms(later) + 1_800_000)),
+      editedBy: 'alex',
+      editedAt: again,
+      updatedAt: again,
+    });
+    const second = (await sends('eventChanged')).filter((k) => !first.includes(k));
+    expect(await centerFor(second[0])).toEqual(['lee', 'pat', 'sam']);
+    // The next edit, from an app that doesn't say whose it is, tells Alex
+    // too: it may not be theirs.
+    await writeEvent('e1', {
+      ...(await eventData('e1')),
+      ...to(later),
+      updatedAt: Timestamp.fromMillis(ms(again) + 1000),
+    });
+    const third = (await sends('eventChanged')).filter((k) => !first.includes(k) && !second.includes(k));
+    expect(await centerFor(third[0])).toEqual(['alex', 'lee', 'pat', 'sam']);
+  });
+
   it('cancels with a notification and no more reminders', async () => {
     const data = oneOff(3 * DAY, { messageId: 'e1' });
     await writeEvent('e1', data);

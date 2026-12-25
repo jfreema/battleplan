@@ -159,6 +159,7 @@ void main() {
       int minute = 0,
       String uid = 'u1',
       String groupId = 'g1',
+      String target = 'message m1',
     }) => db.doc('notifications/$id').set({
       'uid': uid,
       'groupId': groupId,
@@ -167,6 +168,8 @@ void main() {
       'body': 'Alex: hi',
       'route': '/g/g1/chat',
       'actorId': 'alex',
+      'targetType': target.split(' ').first,
+      'targetId': target.split(' ').last,
       'read': read,
       'createdAt': Timestamp.fromDate(DateTime.utc(2026, 10, 1, 12, minute)),
     });
@@ -227,6 +230,41 @@ void main() {
       // The other team's, and someone else's, stay unread.
       expect(await repo.countUnread(_me), 4);
       expect(await repo.countUnread(const UserId('u2'), groupId: g2), 1);
+    });
+
+    test('reads what is unread about one thing, and marks it read '
+        '(#222)', () async {
+      final repo = FirestoreNotificationRepository(db);
+      await add('remind', target: 'event e1');
+      await add('moved', target: 'event e1');
+      await add('seen', target: 'event e1', read: true);
+      await add('other', target: 'event e2');
+      await add('b', target: 'event e2', groupId: 'g2');
+      await add('reply', target: 'message e1');
+      await add('theirs', target: 'event e1', uid: 'u2');
+
+      final about = await repo.loadUnread(
+        _me,
+        targetType: 'event',
+        targetId: 'e1',
+      );
+      expect(about.map((n) => n.id), unorderedEquals(['remind', 'moved']));
+      expect(about.first.targetType, 'event');
+      expect(about.first.targetId, 'e1');
+      // Every event of one team.
+      final team = await repo.loadUnread(
+        _me,
+        targetType: 'event',
+        groupId: const GroupId('g1'),
+      );
+      expect(
+        team.map((n) => n.id),
+        unorderedEquals(['remind', 'moved', 'other']),
+      );
+
+      await repo.markManyRead([for (final n in about) n.id]);
+      expect(await repo.countUnread(_me), 3);
+      expect(await repo.countUnread(const UserId('u2')), 1);
     });
 
     test('marks more than one batch as read', () async {

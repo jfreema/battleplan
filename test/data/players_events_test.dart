@@ -698,15 +698,24 @@ void main() {
       expect(e.reminderOffsets, [60]);
       expect(e.canceledAt, isNull);
 
-      await repo.updateEvent(e, draft(allDay: true));
+      await repo.updateEvent(e, draft(allDay: true), by: const UserId('coach'));
       final updated = (await db.doc('events/${id.value}').get()).data()!;
       expect(updated['allDay'], isTrue);
       expect(updated['startDate'], '2026-10-20');
       // An edit tells the team of its change unless asked not to (#179).
       expect(updated.containsKey('quietChangeAt'), isFalse);
-      await repo.updateEvent(e, draft(), notify: false);
+      // Whose edit it was, so they aren't told of it themselves (#222).
+      expect(updated['editedBy'], 'coach');
+      expect(updated['editedAt'], isA<Timestamp>());
+      await repo.updateEvent(
+        e,
+        draft(),
+        by: const UserId('sam'),
+        notify: false,
+      );
       final quiet = (await db.doc('events/${id.value}').get()).data()!;
       expect(quiet['quietChangeAt'], isA<Timestamp>());
+      expect(quiet['editedBy'], 'sam');
       expect(quiet['allDay'], isFalse);
 
       await repo.cancelEvent(e, const UserId('coach'));
@@ -751,9 +760,10 @@ void main() {
         await repo.updateEvent(
           e,
           draft().copyWith(website: 'http://example.com/new'),
+          by: const UserId('coach'),
         );
         expect((await saved(id))['website'], 'http://example.com/new');
-        await repo.updateEvent(e, draft());
+        await repo.updateEvent(e, draft(), by: const UserId('coach'));
         expect((await saved(id)).containsKey('website'), isFalse);
         expect((await repo.watchEvent(id).first)!.website, isNull);
         // Something that isn't a web address, however it got there, is never

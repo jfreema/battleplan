@@ -15,6 +15,7 @@ import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
 import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -100,53 +101,57 @@ class _AdminEmailProblemsScreenState
     return AdminScaffold(
       section: AdminSection.emailProblems,
       title: l10n.adminEmailProblems,
-      body: AdminBody(
-        maxWidth: 840,
-        children: [
-          const _BlockedEmailsLink(),
-          switch (problems) {
-            AsyncValue(:final AdminList<EmailFailure> value)
-                when value.items.isEmpty && opened == null =>
-              EmptyState(
-                icon: AppIcons.email,
-                message: l10n.adminEmailProblemsEmpty,
-              ),
-            AsyncValue(:final AdminList<EmailFailure> value) => () {
-              final rows = [
-                ?opened,
-                ...value.items.where((f) => f.id != opened?.id),
-              ];
-              if (focusId != null && rows.any((f) => f.id == focusId)) {
-                _showFocus();
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, f) in rows.indexed) ...[
-                    if (i > 0) const Divider(height: 1),
-                    _ProblemRow(
-                      key: f.id == focusId ? _focusKey : ValueKey(f.id),
-                      failure: f,
-                      opened: f.id == focusId,
-                      tinted: f.id == focusId && _tinted,
-                    ),
+      // They're all here, so the bell's lines about them are done (#222).
+      body: ClearsBell(
+        target: problems.hasValue ? const BellTarget.emailFailures() : null,
+        child: AdminBody(
+          maxWidth: 840,
+          children: [
+            const _BlockedEmailsLink(),
+            switch (problems) {
+              AsyncValue(:final AdminList<EmailFailure> value)
+                  when value.items.isEmpty && opened == null =>
+                EmptyState(
+                  icon: AppIcons.email,
+                  message: l10n.adminEmailProblemsEmpty,
+                ),
+              AsyncValue(:final AdminList<EmailFailure> value) => () {
+                final rows = [
+                  ?opened,
+                  ...value.items.where((f) => f.id != opened?.id),
+                ];
+                if (focusId != null && rows.any((f) => f.id == focusId)) {
+                  _showFocus();
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, f) in rows.indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      _ProblemRow(
+                        key: f.id == focusId ? _focusKey : ValueKey(f.id),
+                        failure: f,
+                        opened: f.id == focusId,
+                        tinted: f.id == focusId && _tinted,
+                      ),
+                    ],
+                    if (!value.reachedEnd)
+                      LoadMoreButton(
+                        loading: value.loadingMore,
+                        onPressed: () => ref
+                            .read(adminEmailProblemsProvider.notifier)
+                            .loadMore(),
+                      ),
                   ],
-                  if (!value.reachedEnd)
-                    LoadMoreButton(
-                      loading: value.loadingMore,
-                      onPressed: () => ref
-                          .read(adminEmailProblemsProvider.notifier)
-                          .loadMore(),
-                    ),
-                ],
-              );
-            }(),
-            AsyncError() => LoadError(
-              onRetry: () => ref.invalidate(adminEmailProblemsProvider),
-            ),
-            _ => const SkeletonList(),
-          },
-        ],
+                );
+              }(),
+              AsyncError() => LoadError(
+                onRetry: () => ref.invalidate(adminEmailProblemsProvider),
+              ),
+              _ => const SkeletonList(),
+            },
+          ],
+        ),
       ),
     );
   }

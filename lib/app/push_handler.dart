@@ -58,8 +58,9 @@ class PushHandler extends _$PushHandler {
   }
 
   /// A banner instead of a system notification, except in that team's
-  /// chat, where the message is already on screen (NOTIF-7). The bell
-  /// count goes up either way.
+  /// chat, where the message is already on screen (NOTIF-7). The bell is
+  /// counted again either way; a message read there clears itself from it
+  /// (#222), so it doesn't stay counted.
   void _onForeground(PushMessage message) {
     ref.invalidate(unreadNotificationCountProvider);
     final path = ref

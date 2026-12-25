@@ -2,6 +2,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import type { TokenMessage } from 'firebase-admin/messaging';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  alreadyRead,
   buildPayload,
   canReceive,
   centerItemId,
@@ -132,14 +133,28 @@ describe('canReceive', () => {
 });
 
 describe('memberSettingsOf', () => {
-  it('reads the level and mute, defaulting to All activity and unmuted', () => {
-    expect(memberSettingsOf('u1', { notificationLevel: 'important', mutedUntil: Timestamp.fromMillis(now) })).toEqual({
-      uid: 'u1',
-      level: 'important',
-      mutedUntilMs: now,
-    });
-    expect(memberSettingsOf('u2', { mutedUntil: null })).toEqual({ uid: 'u2', level: 'all', mutedUntilMs: null });
-    expect(memberSettingsOf('u3', undefined)).toEqual({ uid: 'u3', level: 'all', mutedUntilMs: null });
+  it('reads the level, mute and read marker, defaulting to All activity, unmuted and nothing read', () => {
+    expect(
+      memberSettingsOf('u1', {
+        notificationLevel: 'important',
+        mutedUntil: Timestamp.fromMillis(now),
+        lastReadAt: Timestamp.fromMillis(now - 5),
+      }),
+    ).toEqual({ uid: 'u1', level: 'important', mutedUntilMs: now, lastReadMs: now - 5 });
+    const plain = { level: 'all', mutedUntilMs: null, lastReadMs: null };
+    expect(memberSettingsOf('u2', { mutedUntil: null, lastReadAt: null })).toEqual({ uid: 'u2', ...plain });
+    expect(memberSettingsOf('u3', undefined)).toEqual({ uid: 'u3', ...plain });
+  });
+});
+
+describe('alreadyRead (#222)', () => {
+  it('is for a chat message at or before the read marker, and nothing else', () => {
+    expect(alreadyRead({ messageAtMs: now }, { lastReadMs: now + 1 })).toBe(true);
+    expect(alreadyRead({ messageAtMs: now }, { lastReadMs: now })).toBe(true);
+    expect(alreadyRead({ messageAtMs: now }, { lastReadMs: now - 1 })).toBe(false);
+    expect(alreadyRead({ messageAtMs: now }, { lastReadMs: null })).toBe(false);
+    // Not about a message: an event, a document, a request.
+    expect(alreadyRead({}, { lastReadMs: now })).toBe(false);
   });
 });
 

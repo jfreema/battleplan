@@ -11,6 +11,7 @@ import 'package:battleplan/features/chat/domain/message.dart';
 import 'package:battleplan/features/chat/domain/message_repository.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
+import 'package:battleplan/features/notifications/application/bell_clearer.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/safety/application/providers.dart';
 import 'package:battleplan/features/safety/domain/strong_language.dart';
@@ -401,6 +402,7 @@ class ChatMessages extends _$ChatMessages {
     // was read in the last few seconds doesn't stay unread.
     final members = ref.read(memberRepositoryProvider);
     final uid = ref.read(authUserProvider).value?.uid;
+    final bell = ref.read(bellClearerProvider);
     ref.onDispose(() {
       unawaited(sub.cancel());
       if (_markAgain != null && uid != null) {
@@ -409,6 +411,7 @@ class ChatMessages extends _$ChatMessages {
               .markRead(groupId, UserId(uid), upTo: _markUpTo)
               .catchError((Object _) {}),
         );
+        _clearBell(bell, _markUpTo ?? _newestKnownAt);
       }
       _markAgain?.cancel();
       _photoRetry?.cancel();
@@ -957,10 +960,43 @@ class ChatMessages extends _$ChatMessages {
   Timer? _markAgain;
   DateTime? _markUpTo;
 
+  /// Whether the bell has been cleared of what was read here before this
+  /// chat opened ([_clearBell]).
+  bool _bellCleared = false;
+
+  /// A direct conversation (CHAT-19), whose messages the bell never lists.
+  bool _direct = false;
+
+  /// When the newest message loaded was sent.
+  DateTime? get _newestKnownAt {
+    DateTime? newest;
+    for (final m in _known.values) {
+      final at = m.createdAt;
+      if (at == null || m.pending) continue;
+      if (newest == null || at.isAfter(newest)) newest = at;
+    }
+    return newest;
+  }
+
+  /// Reading the chat reads what the bell has about its messages (#222):
+  /// replies to me, mentions, announcements, and new polls, up to [upTo].
+  /// It goes with the read marker, so it reads no more often than that.
+  void _clearBell(BellClearer bell, DateTime? upTo) {
+    if (upTo == null || _direct) return;
+    _bellCleared = true;
+    unawaited(
+      bell.clearRead(
+        groupId,
+        upTo: upTo,
+        sentAt: (id) => _known[id]?.createdAt,
+      ),
+    );
+  }
+
   /// Marks messages read as they come on screen (CHAT-9): all of them when
   /// the newest is on screen, or up to [upTo], the newest one on screen,
   /// while reading partway up. At most every [readMarkerSpacing], and only when it
-  /// moves the marker forward.
+  /// moves the marker forward. The bell's lines about them go with it.
   Future<void> markRead({DateTime? upTo}) async {
     final uid = ref.read(authUserProvider).value?.uid;
     final newest = state.messages.where((m) => !m.pending).firstOrNull;
@@ -972,9 +1008,18 @@ class ChatMessages extends _$ChatMessages {
     final read = ref.read(myMembershipProvider(groupId))?.lastReadAt;
     // All of it reaches the team's last message, which may be one hidden
     // from me (#190), so the switcher's dot goes when I've read the rest.
-    final last = ref.read(groupProvider(groupId)).value?.lastMessageAt;
+    final group = ref.read(groupProvider(groupId)).value;
+    final last = group?.lastMessageAt;
+    _direct = group?.isDirect ?? false;
     final all = last != null && last.isAfter(newestAt) ? last : newestAt;
-    if (read != null && !(partial ?? all).isAfter(read)) return;
+    final bell = ref.read(bellClearerProvider);
+    if (read != null && !(partial ?? all).isAfter(read)) {
+      // Nothing new to read. The first time, the bell may still have what
+      // was read in an app from before it cleared itself, or on another
+      // device (#222).
+      if (!_bellCleared) _clearBell(bell, read);
+      return;
+    }
     final since = DateTime.now().difference(_lastMarked);
     if (since < readMarkerSpacing) {
       // Try again once the time is up, so the last message counts.
@@ -986,6 +1031,7 @@ class ChatMessages extends _$ChatMessages {
       return;
     }
     _lastMarked = DateTime.now();
+    _clearBell(bell, partial ?? all);
     await ref
         .read(memberRepositoryProvider)
         .markRead(groupId, UserId(uid), upTo: partial);

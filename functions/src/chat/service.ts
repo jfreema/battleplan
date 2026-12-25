@@ -1018,6 +1018,8 @@ export async function notifyNewMessage(
     route: `/g/${groupId}/chat/m/${messageId}`,
     params: { authorName: actor.name },
     ...(teamName !== null ? { teamName } : {}),
+    // Whoever has the chat open has read it already (#222).
+    ...(message.createdAt instanceof Timestamp ? { messageAtMs: message.createdAt.toMillis() } : {}),
   };
   if (isPoll) {
     // A new poll (POLL-1, NOTIF-2): the poll's message text is its question.

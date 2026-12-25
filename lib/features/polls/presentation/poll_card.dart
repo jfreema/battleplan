@@ -18,6 +18,9 @@ import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/notifications/application/bell_clearer.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/polls/application/providers.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
@@ -42,6 +45,9 @@ import 'package:material_ui/material_ui.dart';
 /// and my place for it in the ring. Tapping an option, or Rank options
 /// (Change ranking once I've voted), opens the sheet to drag every option
 /// into my order.
+///
+/// Voting, or opening the votes, clears what the bell has about the poll
+/// (#222).
 ///
 /// Drawn as Gumdrop Pop's poll card (§3.10): a POLL tag, who asked and
 /// when, the question, each option a gumdrop with its bar, and the footer.
@@ -622,9 +628,11 @@ class _PollCardState extends ConsumerState<PollCard> {
     final uid = ref.read(authUserProvider).value?.uid;
     if (uid == null) return;
     final l10n = AppLocalizations.of(context);
+    final bell = ref.read(bellClearerProvider);
     final next = toggledVote(mine, optionId, allowMultiple: poll.allowMultiple);
     try {
       await ref.read(pollRepositoryProvider).setVote(poll, UserId(uid), next);
+      unawaited(bell.clear(BellTarget.poll(poll.id)));
     } on AppFailure catch (e) {
       if (!context.mounted) return;
       // Refused by the rules: it closed while this screen showed it open.
@@ -657,6 +665,7 @@ class _PollCardState extends ConsumerState<PollCard> {
       optionId,
       allowMultiple: poll.allowMultiple,
     );
+    final bell = ref.read(bellClearerProvider);
     final changes = {
       for (final MapEntry(:key, :value) in next.entries)
         if (!_same(value, current[key] ?? const {})) key: value,
@@ -672,6 +681,7 @@ class _PollCardState extends ConsumerState<PollCard> {
     setState(() => _pending = {...current, ...changes});
     try {
       await ref.read(pollRepositoryProvider).setPlayerVotes(poll, changes);
+      unawaited(bell.clear(BellTarget.poll(poll.id)));
       // Should the server's votes come back otherwise (someone voted at
       // the same moment), they show anyway, a moment later.
       _pendingTimer = Timer(const Duration(seconds: 3), () {
@@ -708,6 +718,7 @@ class _PollCardState extends ConsumerState<PollCard> {
     final uid = ref.read(authUserProvider).value?.uid;
     if (uid == null) return;
     final l10n = AppLocalizations.of(context);
+    final bell = ref.read(bellClearerProvider);
     final ranking = await showRankPoll(
       context,
       poll: poll,
@@ -733,6 +744,7 @@ class _PollCardState extends ConsumerState<PollCard> {
         await ref
             .read(pollRepositoryProvider)
             .setVote(poll, UserId(uid), ranking);
+        unawaited(bell.clear(BellTarget.poll(poll.id)));
       } on AppFailure catch (e) {
         if (context.mounted) failed(e);
       }
@@ -753,6 +765,7 @@ class _PollCardState extends ConsumerState<PollCard> {
     setState(() => _pendingRanking = {...rankings, ...changes});
     try {
       await ref.read(pollRepositoryProvider).setPlayerVotes(poll, changes);
+      unawaited(bell.clear(BellTarget.poll(poll.id)));
       // Should the server's come back otherwise, they show anyway.
       _pendingTimer = Timer(const Duration(seconds: 3), () {
         if (mounted) setState(() => _pendingRanking = null);
@@ -827,7 +840,12 @@ class _PollCardState extends ConsumerState<PollCard> {
     String? optionId,
   }) => showAdaptiveSheet<void>(
     context,
-    builder: (_) => PollVotersSheet(poll: poll, optionId: optionId),
+    // Seeing the votes is what "the poll closed" and "your vote was
+    // replaced" lead to, so it clears them from the bell (#222).
+    builder: (_) => ClearsBell(
+      target: BellTarget.poll(poll.id),
+      child: PollVotersSheet(poll: poll, optionId: optionId),
+    ),
   );
 
   Future<void> _close(BuildContext context, WidgetRef ref, Poll poll) async {

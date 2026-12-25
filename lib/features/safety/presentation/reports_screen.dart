@@ -14,6 +14,8 @@ import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/documents/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/safety/application/providers.dart';
 import 'package:battleplan/features/safety/domain/safety.dart';
 import 'package:battleplan/features/safety/presentation/safety_actions.dart';
@@ -44,27 +46,32 @@ class ReportsScreen extends ConsumerWidget {
         context,
         isGroup ? l10n.groupSettings : l10n.teamSettings,
       ),
-      body: switch (reports) {
-        AsyncData(:final value) when value.isEmpty => EmptyState(
-          icon: AppIcons.check,
-          message: l10n.noReports,
-        ),
-        AsyncData(:final value) => ListView.separated(
-          padding: const EdgeInsets.fromLTRB(
-            Space.page,
-            14,
-            Space.page,
-            Space.xl,
+      // Every open report is here, so the bell's lines about them are done,
+      // and with none left (another admin was first) those are too (#222).
+      body: ClearsBell(
+        target: reports.hasValue ? BellTarget.reports(groupId) : null,
+        child: switch (reports) {
+          AsyncData(:final value) when value.isEmpty => EmptyState(
+            icon: AppIcons.check,
+            message: l10n.noReports,
           ),
-          itemCount: value.length,
-          separatorBuilder: (_, _) => const Divider(height: Space.xl),
-          itemBuilder: (_, i) => _ReportCard(report: value[i]),
-        ),
-        AsyncError() => LoadError(
-          onRetry: () => ref.invalidate(openReportsProvider(groupId)),
-        ),
-        _ => const SkeletonList(),
-      },
+          AsyncData(:final value) => ListView.separated(
+            padding: const EdgeInsets.fromLTRB(
+              Space.page,
+              14,
+              Space.page,
+              Space.xl,
+            ),
+            itemCount: value.length,
+            separatorBuilder: (_, _) => const Divider(height: Space.xl),
+            itemBuilder: (_, i) => _ReportCard(report: value[i]),
+          ),
+          AsyncError() => LoadError(
+            onRetry: () => ref.invalidate(openReportsProvider(groupId)),
+          ),
+          _ => const SkeletonList(),
+        },
+      ),
     );
   }
 }
