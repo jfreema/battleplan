@@ -1298,7 +1298,10 @@ GoRouter router(Ref ref) {
                             path: 'new',
                             parentNavigatorKey: rootKey,
                             pageBuilder: (_, state) {
-                              final from = state.uri.queryParameters['from'];
+                              // ?from= duplicates an event, and ?date= is
+                              // the day picked on Calendar (#221).
+                              final query = state.uri.queryParameters;
+                              final from = query['from'];
                               return PanelPage(
                                 key: state.pageKey,
                                 child: EventFormRoute(
@@ -1308,6 +1311,7 @@ GoRouter router(Ref ref) {
                                   fromEventId: from == null
                                       ? null
                                       : EventId(from),
+                                  day: tryParseDateKey(query['date']),
                                 ),
                               );
                             },

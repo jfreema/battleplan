@@ -27,12 +27,14 @@ import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
+import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/find_place.dart';
 import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
+import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
@@ -47,6 +49,7 @@ class EventFormRoute extends ConsumerWidget {
     required this.groupId,
     this.eventId,
     this.fromEventId,
+    this.day,
     this.scope,
     super.key,
   });
@@ -58,6 +61,10 @@ class EventFormRoute extends ConsumerWidget {
 
   /// Duplicating this event (SCHED-3).
   final EventId? fromEventId;
+
+  /// The day a new event is for, when it was added from that day on
+  /// Calendar (#221).
+  final DateTime? day;
 
   /// For a series event: this one, or this and the following (SCHED-6).
   final SeriesScope? scope;
@@ -95,6 +102,7 @@ class EventFormRoute extends ConsumerWidget {
       group: group,
       editing: eventId == null ? null : source!.value,
       duplicateOf: fromEventId == null ? null : source!.value,
+      day: day,
       series: series?.value,
       scope: scope,
     );
@@ -112,6 +120,7 @@ class EventFormScreen extends ConsumerStatefulWidget {
     required this.group,
     this.editing,
     this.duplicateOf,
+    this.day,
     this.series,
     this.scope,
     super.key,
@@ -120,6 +129,9 @@ class EventFormScreen extends ConsumerStatefulWidget {
   final Group group;
   final Event? editing;
   final Event? duplicateOf;
+
+  /// The day a blank new event starts on; its usual one when null.
+  final DateTime? day;
   final EventSeries? series;
   final SeriesScope? scope;
 
@@ -196,14 +208,18 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       }
     } else {
       // Today at 6 PM in the team's zone, or tomorrow once it's 6 PM
-      // there, so it isn't over before it's saved (#17).
+      // there, so it isn't over before it's saved (#17); or the day picked
+      // on Calendar, whenever that is (#221), since Save asks about one
+      // that's in the past.
       _draft = EventDraft(
         timeZone: group.timeZone,
-        date: upcomingDay(
-          group.timeZone,
-          ref.read(clockProvider)(),
-          startMinutes: defaultStartMinutes,
-        ),
+        date:
+            widget.day ??
+            upcomingDay(
+              group.timeZone,
+              ref.read(clockProvider)(),
+              startMinutes: defaultStartMinutes,
+            ),
         reminderOffsets: group.settings.defaultReminderOffsets,
       );
     }
@@ -332,15 +348,35 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       Navigator.of(context).pop();
       return;
     }
+    if (await _discard() && mounted) Navigator.of(context).pop();
+  }
+
+  /// "Discard this event?", when something has been filled in.
+  Future<bool> _discard() {
     final l10n = AppLocalizations.of(context);
-    final discard = await showConfirmDialog(
+    return showConfirmDialog(
       context,
       title: l10n.eventDiscardTitle,
       confirmLabel: l10n.eventDiscard,
       cancelLabel: l10n.cancel,
       destructive: true,
     );
-    if (discard && mounted) Navigator.of(context).pop();
+  }
+
+  /// Import a schedule instead (#221). An untouched form waits under it for
+  /// Back. Import ends on the schedule, not here, so one with something
+  /// filled in asks first, as closing it does, and gives way to Import.
+  Future<void> _openImport() async {
+    final path = '/g/${widget.group.id.value}/import';
+    if (!_touched) {
+      final from = AppLocalizations.of(context).eventNew;
+      unawaited(context.push(path, extra: BackLabel(from)));
+      return;
+    }
+    if (!await _discard() || !mounted) return;
+    // The form may have been opened from the chat's setup card, so Back
+    // doesn't say where it goes.
+    context.pushReplacement(path, extra: const BackLabel(null));
   }
 
   DateTime _localDay(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -348,12 +384,17 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 
   Future<DateTime?> _pickDate(DateTime? initial) async {
     final now = DateTime.now();
+    final day = _localDay(initial ?? now);
+    // Past events can be added too, such as last season's.
+    final first = DateTime(now.year - 1, now.month, now.day);
+    final last = DateTime(now.year + 2, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _localDay(initial ?? now),
-      // Past events can be added too, such as last season's.
-      firstDate: DateTime(now.year - 1, now.month, now.day),
-      lastDate: DateTime(now.year + 2, now.month, now.day),
+      initialDate: day,
+      // The picker can't open on a day outside its range, and Calendar
+      // goes further than this one's (#221), as an old event may have.
+      firstDate: day.isBefore(first) ? day : first,
+      lastDate: day.isAfter(last) ? day : last,
     );
     return picked == null ? null : _utcDay(picked);
   }
@@ -707,6 +748,15 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         ? ref.watch(placeAddressProvider(d.locationPlaceId!))
         : null;
     final fromGoogle = askGoogle?.value;
+    // Import a schedule, on a blank form (#221): someone editing an event or
+    // copying one isn't about to type in a season.
+    final canImport =
+        _isNew &&
+        widget.duplicateOf == null &&
+        canImportSchedule(
+          widget.group,
+          ref.watch(myMembershipProvider(widget.group.id)),
+        );
 
     Widget section(String text) => Padding(
       padding: const EdgeInsets.only(top: Space.lg, bottom: Space.xs),
@@ -748,6 +798,17 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_saving) const LinearProgressIndicator(),
+                  // Before the first box, where someone with a season to
+                  // type in sees it in time (#221).
+                  if (canImport) ...[
+                    QuietRow(
+                      icon: AppIcons.download,
+                      label: l10n.scheduleImport,
+                      onTap: _saving ? null : () => unawaited(_openImport()),
+                      inset: 0,
+                    ),
+                    const SizedBox(height: Space.sm),
+                  ],
                   Wrap(
                     spacing: Space.sm,
                     runSpacing: Space.xs,

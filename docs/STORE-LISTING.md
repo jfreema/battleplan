@@ -47,10 +47,11 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.21** (ROADMAP task 639; made 2026-12-25, after 1.5.20 (758, `020a21ab`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.20: nothing yet. Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji.)
+**What's New in 1.5.21** (ROADMAP task 639; made 2026-12-25, after 1.5.20 (758, `020a21ab`) was sent for review at both stores, so main carries the version being worked on. What people see since 1.5.20: nothing over the answer buttons on Schedule, and Add on the day picked on Calendar (640, #221). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji.)
 
 ```
-(no lines yet)
+• Nothing covers the Maybe and Can't go buttons on Schedule anymore: for team admins, Import a schedule is now at the end of the list and at the top of New event
+• On Calendar, the day you pick has its own Add button, which starts a new event on that day
 ```
 
 **What's New in 1.5.20** (ROADMAP task 635; sent for review as build 758 on 2026-12-25; made 2026-12-24, with 1.5.19 (755, `0ad082a9`) live at both stores, so main carried the version being worked on. What people see since 1.5.19: practice plans (636, #216), game plans and lineups (637, #216), and read-only members (638, #218). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji.)

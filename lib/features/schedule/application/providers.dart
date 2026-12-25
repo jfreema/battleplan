@@ -975,6 +975,20 @@ class ScheduleView extends _$ScheduleView {
   );
 }
 
+/// The day picked on a team's Calendar, or on Your schedule's with no
+/// [groupId] (SCHED-1): what its Add button and the + beside it open New
+/// event on (#221). Null while Calendar is on today, when the + goes by
+/// the clock as it does everywhere else (#17), and once Calendar isn't
+/// showing, since the pick goes away with the view.
+@riverpod
+class CalendarDay extends _$CalendarDay {
+  @override
+  DateTime? build(GroupId? groupId) => null;
+
+  // ignore: use_setters_to_change_properties, Riverpod notifiers expose methods.
+  void pick(DateTime? day) => state = day;
+}
+
 /// A link to an event in the web app, for Share (SCHED-4).
 @riverpod
 Uri eventLink(Ref ref, GroupId groupId, EventId eventId) => ref

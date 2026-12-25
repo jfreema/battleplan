@@ -1,4 +1,5 @@
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/gumdrop_buttons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
@@ -20,19 +21,23 @@ import 'package:material_ui/material_ui.dart';
 /// (in its type's color), and the chosen day's events below it. One
 /// team's, or with no [groupId] Your schedule's (SCHED-2).
 class CalendarView extends ConsumerStatefulWidget {
-  const new({this.groupId, super.key});
+  const new({this.groupId, this.onAdd, super.key});
 
   /// Null is Your schedule: every active team's, each card naming its team.
   final GroupId? groupId;
+
+  /// Adds an event on the day picked (#221); null where I may not add one,
+  /// and on Your schedule, which is no one team's to add to.
+  final ValueChanged<DateTime>? onAdd;
 
   @override
   ConsumerState<CalendarView> createState() => _CalendarViewState();
 }
 
 class _CalendarViewState extends ConsumerState<CalendarView> {
-  /// The first of the month shown, and the day picked (date-only, UTC).
+  /// The first of the month shown (date-only, UTC). The day picked is
+  /// [calendarDayProvider]'s, where the + beside the tabs finds it (#221).
   DateTime? _month;
-  DateTime? _selected;
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +49,13 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     final now = ZonedTime.wallClock(zone, DateTime.now());
     final today = DateTime.utc(now.year, now.month, now.day);
     final month = _month ?? DateTime.utc(today.year, today.month);
-    final selected = _selected ?? today;
-    final options = ref.watch(scheduleViewProvider);
     final team = widget.groupId;
+    final selected = ref.watch(calendarDayProvider(team)) ?? today;
+    // Today is where it starts, so picking it is picking nothing.
+    void pick(DateTime day) => ref
+        .read(calendarDayProvider(team).notifier)
+        .pick(day == today ? null : day);
+    final options = ref.watch(scheduleViewProvider);
     final async = team == null
         ? ref.watch(yourScheduleMonthEventsProvider(month))
         : ref.watch(monthEventsProvider(team, month));
@@ -89,10 +98,19 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       until: window.until,
     );
 
-    void go(int months) => setState(() {
-      _month = DateTime.utc(month.year, month.month + months);
-      _selected = _month;
-    });
+    void go(int months) {
+      final first = DateTime.utc(month.year, month.month + months);
+      setState(() => _month = first);
+      pick(first);
+    }
+
+    // Beside the day it's for, or under it when large text or a narrow
+    // phone leaves no room on the line.
+    final heading = Text(
+      dayLabel(l10n, selected),
+      style: theme.textTheme.titleSmall,
+    );
+    final add = widget.onAdd;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.xxxl * 2),
@@ -158,9 +176,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                           isSelected: addDays(gridStart, w * 7 + i) == selected,
                           events:
                               byDay[addDays(gridStart, w * 7 + i)] ?? const [],
-                          onTap: () => setState(
-                            () => _selected = addDays(gridStart, w * 7 + i),
-                          ),
+                          onTap: () => pick(addDays(gridStart, w * 7 + i)),
                         ),
                       ),
                   ],
@@ -173,10 +189,32 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
           padding: EdgeInsets.symmetric(
             horizontal: Space.gutter(MediaQuery.sizeOf(context).width),
           ),
-          child: Text(
-            dayLabel(l10n, selected),
-            style: theme.textTheme.titleSmall,
-          ),
+          child: add == null
+              ? heading
+              : Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Space.md,
+                  runSpacing: Space.xs,
+                  children: [
+                    heading,
+                    OutlinedButton.icon(
+                      style: GumdropButtons.of(context).secondary(
+                        height: 44,
+                        // Room over and under the words when they're large.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: Space.xs,
+                        ),
+                      ),
+                      onPressed: () => add(selected),
+                      icon: const Icon(AppIcons.add, size: 20),
+                      label: Text(
+                        l10n.calendarAddOn(shortDate(l10n, selected)),
+                      ),
+                    ),
+                  ],
+                ),
         ),
         if (async.isLoading && !async.hasValue)
           const LinearProgressIndicator()

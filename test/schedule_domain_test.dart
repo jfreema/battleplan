@@ -111,6 +111,25 @@ void main() {
     });
   });
 
+  test('a day in an address is read only when it is one (#221)', () {
+    expect(tryParseDateKey('2026-12-29'), DateTime.utc(2026, 12, 29));
+    expect(tryParseDateKey('2028-02-29'), DateTime.utc(2028, 2, 29));
+    for (final bad in [
+      null,
+      '',
+      'tomorrow',
+      '2026-2-9',
+      '2026-02-30',
+      '2027-02-29',
+      '2026-13-01',
+      '2026-12-29T18:00',
+      ' 2026-12-29',
+      '2026-12-29\n',
+    ]) {
+      expect(tryParseDateKey(bad), isNull, reason: '$bad');
+    }
+  });
+
   group('time zones (SCHED-9)', () {
     test('wall-clock time in a zone becomes the right instant', () {
       // 6 PM in Chicago: CDT (UTC-5) in October, CST (UTC-6) in November.
@@ -1308,6 +1327,26 @@ void main() {
         ),
         isFalse,
       );
+    });
+
+    test('Import a schedule is offered to the admins, on a team that '
+        "isn't archived (#22, #221)", () {
+      final open = group.copyWith(
+        settings: const GroupSettings(membersCanCreateEvents: true),
+      );
+      // Someone who may add events adds them one by one.
+      expect(canImportSchedule(open, member('sam')), isFalse);
+      for (final role in [MemberRole.admin, MemberRole.owner]) {
+        expect(canImportSchedule(group, member('lee', role: role)), isTrue);
+        expect(
+          canImportSchedule(
+            group.copyWith(archivedAt: DateTime(2026)),
+            member('lee', role: role),
+          ),
+          isFalse,
+        );
+      }
+      expect(canImportSchedule(group, null), isFalse);
     });
 
     test('a super admin makes events on a team they are not on (§3)', () {

@@ -18,12 +18,14 @@ import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/players.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/presentation/calendar_view.dart';
 import 'package:battleplan/features/schedule/presentation/event_details_screen.dart';
@@ -37,8 +39,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A team's Schedule tab (SCHED-1, SCHED-2): its own events as
-/// [ScheduleTabs], and + for people allowed to make events (Q12), which
-/// says why when storage is full (STORE-4).
+/// [ScheduleTabs], with + for people allowed to make events (Q12). Nothing
+/// floats over the list, so nothing covers a card's answer buttons (#221).
 class ScheduleScreen extends ConsumerWidget {
   const new({required this.groupId, super.key});
 
@@ -46,80 +48,22 @@ class ScheduleScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final canCreate =
         group != null && canCreateEvents(group, me, superAdmin: superAdmin);
-    final full = group?.storageFull ?? false;
-    // Import a schedule beside the +, for the team's admins (#22): coaches
-    // coming from TeamSnap found it only in Team settings. Not while the
-    // empty Upcoming offers it already (#3), so it's never there twice.
-    final upcoming = ref.watch(teamEventsProvider(groupId, past: false));
-    final filtered = ref.watch(
-      scheduleViewProvider.select((o) => o.filters.isNotEmpty),
-    );
-    final emptyOffersImport =
-        !filtered && upcoming.reachedEnd && upcoming.events.isEmpty;
-    // Nor before the first page, so it doesn't come and go.
-    final unknown = upcoming.loading && upcoming.events.isEmpty;
-    // canCreate rules out an archived team.
-    final canImport =
-        canCreate && (me?.isAdmin ?? false) && !emptyOffersImport && !unknown;
-
-    // The red round + beside the filter (Boot Camp Mix, #85). Full storage
-    // stops new events (STORE-4); the button stays and says why.
-    final plus = canCreate
-        ? GumdropIconButton(
-            icon: AppIcons.add,
-            tooltip: l10n.eventNew,
-            red: true,
-            onPressed: () => full
-                ? showStorageFull(context)
-                : unawaited(context.push('/g/${groupId.value}/schedule/new')),
-          )
-        : null;
-
-    void openImport() => unawaited(
-      context.push(
-        '/g/${groupId.value}/import',
-        extra: BackLabel(l10n.tabSchedule),
-      ),
-    );
-    // With large text, or on a narrow phone, the words would crowd the +:
-    // the icon alone then, with its name as the tooltip.
-    final roomy =
-        MediaQuery.sizeOf(context).width >= 340 &&
-        MediaQuery.textScalerOf(context).scale(15) <= 15 * 1.3;
-    final buttons = GumdropButtons.of(context);
-    // A push button in the panel color (#85), opaque over the list
-    // scrolling under it, lettered as panels are (#86).
-    final import = roomy
-        ? OutlinedButton.icon(
-            style: buttons.secondary(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-            ),
-            onPressed: openImport,
-            icon: const Icon(AppIcons.download, size: 20),
-            label: Text(
-              l10n.scheduleImport,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          )
-        : IconButton(
-            style: buttons.icon(size: 44),
-            tooltip: l10n.scheduleImport,
-            onPressed: openImport,
-            icon: const Icon(AppIcons.download, size: 22),
-          );
-
+    // Upcoming stays loaded while the tab is open, with every page loaded
+    // so far: coming back to it from Past or Calendar shows it at once.
+    ref.listen(teamEventsProvider(groupId, past: false), (_, _) {});
     return Scaffold(
-      floatingActionButton: canImport ? import : null,
       body: PageGround(
-        child: ScheduleTabs(groupId: groupId, add: plus),
+        child: ScheduleTabs(
+          groupId: groupId,
+          onAdd: canCreate
+              ? (day) => openNewEvent(context, group, day: day)
+              : null,
+        ),
       ),
     );
   }
@@ -129,13 +73,15 @@ class ScheduleScreen extends ConsumerWidget {
 /// (SCHED-1, SCHED-2): one team's events, or with no [groupId] those of
 /// every team and group in Your schedule, each naming its team.
 class ScheduleTabs extends ConsumerWidget {
-  const new({this.groupId, this.add, super.key});
+  const new({this.groupId, this.onAdd, super.key});
 
   /// Null is Your schedule (SCHED-2).
   final GroupId? groupId;
 
-  /// The + for a new event, beside the filter, where I may add one.
-  final Widget? add;
+  /// Adds an event, on the day given or with none on the form's usual one:
+  /// the + beside the filter, and Calendar's Add on the day picked (#221).
+  /// Null where I may not add one.
+  final ValueChanged<DateTime?>? onAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,7 +120,16 @@ class ScheduleTabs extends ConsumerWidget {
                     ),
                   ),
                 ),
-                ?add,
+                // The red round + (#85). On Calendar with a day picked, the
+                // event is for that day (#221).
+                if (onAdd case final add?)
+                  GumdropIconButton(
+                    icon: AppIcons.add,
+                    tooltip: l10n.eventNew,
+                    red: true,
+                    onPressed: () =>
+                        add(ref.read(calendarDayProvider(groupId))),
+                  ),
               ],
             ),
           ),
@@ -183,7 +138,7 @@ class ScheduleTabs extends ConsumerWidget {
               children: [
                 EventList(groupId: groupId, past: false),
                 EventList(groupId: groupId, past: true),
-                CalendarView(groupId: groupId),
+                CalendarView(groupId: groupId, onAdd: onAdd),
               ],
             ),
           ),
@@ -476,7 +431,6 @@ class _SyncRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final c = GumdropColors.of(context);
     final team = groupId;
     final shown = team == null
         ? ref.watch(yourScheduleTeamsProvider).isNotEmpty
@@ -492,47 +446,41 @@ class _SyncRow extends ConsumerWidget {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-      child: FocusRingInk(
-        onTap: open,
-        radius: BorderRadius.circular(12),
-        child: Semantics(
-          button: true,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: KnitWords(
-                child: Row(
-                  children: [
-                    Icon(
-                      AppIcons.calendarLink,
-                      size: 20,
-                      color: c.textMutedOnPage,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        l10n.scheduleSyncCalendar,
-                        style: GumdropStyle.of(context).label(
-                          TextStyle(
-                            fontSize: 17,
-                            fontWeight: AppFonts.bold,
-                            color: c.textMutedOnPage,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      AppIcons.chevronRight,
-                      size: 18,
-                      weight: 700,
-                      color: c.textMutedOnPage,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      child: KnitWords(
+        child: QuietRow(
+          icon: AppIcons.calendarLink,
+          label: l10n.scheduleSyncCalendar,
+          onTap: open,
+        ),
+      ),
+    );
+  }
+}
+
+/// "Import a schedule" at the end of a team's Upcoming, for its admins
+/// (#22): coaches coming from TeamSnap found it only in Team settings. A
+/// quiet row, as Sync to my calendar is at the top. It floated at the
+/// bottom right until #221, over Maybe and Can't go on whichever card was
+/// under it.
+class _ImportRow extends ConsumerWidget {
+  const new({required this.groupId});
+
+  final GroupId groupId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final group = ref.watch(settledGroupProvider(groupId)).value;
+    final me = ref.watch(myMembershipProvider(groupId));
+    if (group == null || !canImportSchedule(group, me)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: KnitWords(
+        child: QuietRow(
+          icon: AppIcons.download,
+          label: AppLocalizations.of(context).scheduleImport,
+          onTap: () => _openImport(context, groupId),
         ),
       ),
     );
@@ -555,7 +503,6 @@ class _EmptyUpcoming extends ConsumerWidget {
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final me = ref.watch(myMembershipProvider(groupId));
     final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
-    final id = groupId.value;
     if (group == null || group.isArchived) {
       return EmptyState(
         icon: AppIcons.schedule,
@@ -571,20 +518,14 @@ class _EmptyUpcoming extends ConsumerWidget {
       );
     }
     // Import is the team admins' (Team settings, For admins).
-    final admin = me?.isAdmin ?? false;
+    final import = canImportSchedule(group, me);
     return EmptyState(
       icon: AppIcons.schedule,
       message: l10n.scheduleEmptyUpcoming,
       actionLabel: l10n.scheduleAddEvent,
-      onAction: () => group.storageFull
-          ? showStorageFull(context)
-          : unawaited(context.push('/g/$id/schedule/new')),
-      linkLabel: admin ? l10n.scheduleImport : null,
-      onLink: admin
-          ? () => unawaited(
-              context.push('/g/$id/import', extra: BackLabel(l10n.tabSchedule)),
-            )
-          : null,
+      onAction: () => openNewEvent(context, group),
+      linkLabel: import ? l10n.scheduleImport : null,
+      onLink: import ? () => _openImport(context, groupId) : null,
     );
   }
 }
@@ -595,6 +536,22 @@ void openEvent(BuildContext context, Event e, {String? from}) => unawaited(
   context.push(
     '/g/${e.groupId.value}/schedule/e/${e.id.value}',
     extra: BackLabel(from),
+  ),
+);
+
+/// Opens New event (SCHED-3) for [group], on [day] when one was picked on
+/// Calendar (#221). Full storage stops new events and says why (STORE-4).
+void openNewEvent(BuildContext context, Group group, {DateTime? day}) {
+  if (group.storageFull) return showStorageFull(context);
+  final on = day == null ? '' : '?date=${dateKey(day)}';
+  unawaited(context.push('/g/${group.id.value}/schedule/new$on'));
+}
+
+/// Opens Import (SPEC §6.15) from the schedule.
+void _openImport(BuildContext context, GroupId groupId) => unawaited(
+  context.push(
+    '/g/${groupId.value}/import',
+    extra: BackLabel(AppLocalizations.of(context).tabSchedule),
   ),
 );
 
@@ -659,19 +616,24 @@ class EventList extends ConsumerWidget {
     // Built as they scroll into view, so a long list (or one with more
     // pages loaded) doesn't build every row and its RSVP lookups at once
     // (SPEC §8.1).
-    // Upcoming starts with Sync to my calendar (#22), which scrolls away
-    // with the list; a list that stopped after showing events keeps them,
-    // under "Couldn't refresh." (#40).
+    // Upcoming starts with Sync to my calendar (#22) and a team's ends with
+    // Import a schedule (#221), which scroll with the list; a list that
+    // stopped after showing events keeps them, under "Couldn't refresh."
+    // (#40).
     final notice = state.failed ? 1 : 0;
     final sync = past ? 0 : 1;
+    final shown = notice + sync + events.length + (more ? 1 : 0);
+    final import = past || team == null ? 0 : 1;
     return ListView.builder(
-      // Clear of the + button and the tab bar; Your schedule has neither.
+      // Clear of the home bar where no tab bar is under the list: on an
+      // iPad, and on Your schedule.
       padding: EdgeInsets.only(
         top: past ? 8 : 0,
-        bottom: team == null ? Space.xl : 96,
+        bottom: Space.xl + MediaQuery.paddingOf(context).bottom,
       ),
-      itemCount: notice + sync + events.length + (more ? 1 : 0),
+      itemCount: shown + import,
       itemBuilder: (context, index) {
+        if (index == shown) return _ImportRow(groupId: team!);
         if (index < notice) return RefreshFailedNotice(onRetry: retry);
         if (index < notice + sync) return _SyncRow(groupId: team);
         final i = index - notice - sync;

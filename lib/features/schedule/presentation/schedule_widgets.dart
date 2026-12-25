@@ -392,6 +392,72 @@ class AnswerStamp extends StatelessWidget {
   }
 }
 
+/// A quiet row that goes somewhere else (#22): an [icon], its [label] and a
+/// chevron, all muted, at least 48 px tall. "Sync to my calendar" at the top
+/// of Upcoming, and "Import a schedule" at its end and in New event (#221),
+/// where it scrolls with the rest instead of floating over it.
+class QuietRow extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.inset = Space.md,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+
+  /// Null while it can't be used.
+  final VoidCallback? onTap;
+
+  /// How far the icon and the chevron are from the row's ends: none in a
+  /// form, whose other rows start at its edge.
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = GumdropColors.of(context).textMutedOnPage;
+    return FocusRingInk(
+      onTap: onTap,
+      radius: BorderRadius.circular(12),
+      child: Semantics(
+        button: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: GumdropStyle.of(context).label(
+                      TextStyle(
+                        fontSize: 17,
+                        fontWeight: AppFonts.bold,
+                        color: muted,
+                      ),
+                    ),
+                  ),
+                ),
+                Icon(
+                  AppIcons.chevronRight,
+                  size: 18,
+                  weight: 700,
+                  color: muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A month's label in the schedule (#85): its name in mustard bubbly
 /// letters (Team Shirt, #104), as it's written, on an ink block with
 /// corners of 9 (#98), a mustard star before it.

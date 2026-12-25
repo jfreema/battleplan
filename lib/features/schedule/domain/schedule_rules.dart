@@ -22,6 +22,13 @@ bool canCreateEvents(Group group, Membership? me, {bool superAdmin = false}) =>
             (me.isAdmin ||
                 (group.settings.membersCanCreateEvents && !me.isReadOnly))));
 
+/// Being offered Import on Schedule and in New event (#22, #221): the
+/// team's admins, as Team settings has it under For admins (IMPORT-1),
+/// never on an archived team. A member who may add events adds them one by
+/// one.
+bool canImportSchedule(Group group, Membership? me) =>
+    !group.isArchived && (me?.isAdmin ?? false);
+
 /// Editing, canceling, and deleting [event]: admins and super admins, or
 /// its creator, even after the team stops letting members make events
 /// (§3 "own only", as the rules and saveEventSeries decide it), but not

@@ -150,6 +150,16 @@ DateTime parseDateKey(String key) {
   return DateTime.utc(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
 }
 
+/// [key] as [parseDateKey] reads it, or null when it isn't a real date
+/// written that way: one that comes in an address (New event's `?date=`,
+/// #221) can say anything.
+DateTime? tryParseDateKey(String? key) {
+  if (key == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(key)) return null;
+  final date = parseDateKey(key);
+  // February 30 would turn into March 2.
+  return dateKey(date) == key ? date : null;
+}
+
 /// [d] moved by [days] calendar days, as a UTC date.
 DateTime addDays(DateTime d, int days) =>
     DateTime.utc(d.year, d.month, d.day + days);

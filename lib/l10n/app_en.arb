@@ -1645,6 +1645,11 @@
   "scheduleSyncCalendar": "Sync to my calendar",
   "@scheduleSyncCalendar": {"description": "A quiet row at the top of Upcoming that opens the calendar link (SCHED-11), which keeps Google, Apple or Outlook Calendar up to date."},
   "scheduleEmptyDay": "Nothing on this day.",
+  "calendarAddOn": "Add on {day}",
+  "@calendarAddOn": {
+    "description": "The button beside the day picked on a team's Calendar, which opens New event on that day (#221): Add on Dec 29.",
+    "placeholders": {"day": {"type": "String"}}
+  },
   "scheduleLoadMore": "Load more",
   "calendarPreviousMonth": "Previous month",
   "calendarNextMonth": "Next month",

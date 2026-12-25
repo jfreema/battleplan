@@ -3299,6 +3299,137 @@ abstract class _$ScheduleView extends $Notifier<ScheduleOptions> {
   }
 }
 
+/// The day picked on a team's Calendar, or on Your schedule's with no
+/// [groupId] (SCHED-1): what its Add button and the + beside it open New
+/// event on (#221). Null while Calendar is on today, when the + goes by
+/// the clock as it does everywhere else (#17), and once Calendar isn't
+/// showing, since the pick goes away with the view.
+
+@ProviderFor(CalendarDay)
+final calendarDayProvider = CalendarDayFamily._();
+
+/// The day picked on a team's Calendar, or on Your schedule's with no
+/// [groupId] (SCHED-1): what its Add button and the + beside it open New
+/// event on (#221). Null while Calendar is on today, when the + goes by
+/// the clock as it does everywhere else (#17), and once Calendar isn't
+/// showing, since the pick goes away with the view.
+final class CalendarDayProvider
+    extends $NotifierProvider<CalendarDay, DateTime?> {
+  /// The day picked on a team's Calendar, or on Your schedule's with no
+  /// [groupId] (SCHED-1): what its Add button and the + beside it open New
+  /// event on (#221). Null while Calendar is on today, when the + goes by
+  /// the clock as it does everywhere else (#17), and once Calendar isn't
+  /// showing, since the pick goes away with the view.
+  CalendarDayProvider._({
+    required CalendarDayFamily super.from,
+    required GroupId? super.argument,
+  }) : super(
+         retry: null,
+         name: r'calendarDayProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$calendarDayHash();
+
+  @override
+  String toString() {
+    return r'calendarDayProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  CalendarDay create() => CalendarDay();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DateTime? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DateTime?>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CalendarDayProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$calendarDayHash() => r'87b822b831d72321121521c2ae9f16a38792e482';
+
+/// The day picked on a team's Calendar, or on Your schedule's with no
+/// [groupId] (SCHED-1): what its Add button and the + beside it open New
+/// event on (#221). Null while Calendar is on today, when the + goes by
+/// the clock as it does everywhere else (#17), and once Calendar isn't
+/// showing, since the pick goes away with the view.
+
+final class CalendarDayFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          CalendarDay,
+          DateTime?,
+          DateTime?,
+          DateTime?,
+          GroupId?
+        > {
+  CalendarDayFamily._()
+    : super(
+        retry: null,
+        name: r'calendarDayProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The day picked on a team's Calendar, or on Your schedule's with no
+  /// [groupId] (SCHED-1): what its Add button and the + beside it open New
+  /// event on (#221). Null while Calendar is on today, when the + goes by
+  /// the clock as it does everywhere else (#17), and once Calendar isn't
+  /// showing, since the pick goes away with the view.
+
+  CalendarDayProvider call(GroupId? groupId) =>
+      CalendarDayProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'calendarDayProvider';
+}
+
+/// The day picked on a team's Calendar, or on Your schedule's with no
+/// [groupId] (SCHED-1): what its Add button and the + beside it open New
+/// event on (#221). Null while Calendar is on today, when the + goes by
+/// the clock as it does everywhere else (#17), and once Calendar isn't
+/// showing, since the pick goes away with the view.
+
+abstract class _$CalendarDay extends $Notifier<DateTime?> {
+  late final _$args = ref.$arg as GroupId?;
+  GroupId? get groupId => _$args;
+
+  DateTime? build(GroupId? groupId);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<DateTime?, DateTime?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<DateTime?, DateTime?>,
+              DateTime?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}
+
 /// A link to an event in the web app, for Share (SCHED-4).
 
 @ProviderFor(eventLink)
