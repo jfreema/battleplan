@@ -9,6 +9,7 @@ import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/haptics.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/time_zones.dart';
+import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/features/schedule/application/next_up.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
@@ -68,16 +69,22 @@ String nextUpWhen(
 
 /// The Next up strip at the top of a team's chat (#43, SPEC CHAT-21): one
 /// slim row under the header, above the pinned row, naming the team's next
-/// event in the next two weeks (what, when, where). While it needs my
-/// answer and I answer for one person, Going and Not going right on it (a
-/// tap saves, as the schedule's buttons do); for several people, a coral
-/// dot and "Answer for Noah and Leo", which opens the event. Answered, the
-/// answer as a flat tag. A tap anywhere else opens the event. It's never a
-/// message: nothing is posted, and it's gone while the keyboard is up.
+/// event in the next two weeks (what, when, where), and for a coach how
+/// many haven't answered ("3 no reply", #223). While it needs my answer it
+/// asks about one person at a time, "Alex?" with Going and Can't go right
+/// on it (a tap saves, as the schedule's buttons do), then about the next.
+/// The one person I answer for answered, the answer as a flat tag. A tap
+/// anywhere else opens the event. It's never a message: nothing is posted,
+/// and it's gone while the keyboard is up.
 class NextUpStrip extends ConsumerStatefulWidget {
-  const new({required this.groupId, super.key});
+  const new({required this.groupId, this.search, super.key});
 
   final GroupId groupId;
+
+  /// The chat's search button (CHAT-20), 48 square, at the end of the
+  /// strip's first row when the chat has no other row for it (#223). It
+  /// comes and goes with the strip.
+  final Widget? search;
 
   @override
   ConsumerState<NextUpStrip> createState() => _NextUpStripState();
@@ -85,6 +92,17 @@ class NextUpStrip extends ConsumerStatefulWidget {
 
 class _NextUpStripState extends ConsumerState<NextUpStrip>
     with WidgetsBindingObserver {
+  /// How long after an answer the buttons take no other. They stay where
+  /// they are and ask about the next person, so the second tap of a double
+  /// tap would answer for someone nobody was asked about.
+  static const _pause = Duration(milliseconds: 500);
+
+  /// How far inside its button the search icon is, so that it's the icon
+  /// that ends at the gutter, as in the pinned row.
+  static const double _searchInset = 12;
+
+  Timer? _pausing;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +111,7 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
 
   @override
   void dispose() {
+    _pausing?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -100,6 +119,20 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
   /// The keyboard coming up or going changes the view's insets.
   @override
   void didChangeMetrics() => setState(() {});
+
+  void _answer(Event event, Participant person, RsvpStatus status) {
+    if (_pausing?.isActive ?? false) return;
+    _pausing = Timer(_pause, () {});
+    Haptics.selection();
+    unawaited(
+      setRsvpWithFeedback(
+        context,
+        ref,
+        event,
+        RsvpAnswer(participant: person, status: status),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +149,12 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
     final c = GumdropColors.of(context);
     final gutter = Space.gutter(MediaQuery.sizeOf(context).width);
     final scale = MediaQuery.textScalerOf(context).scale(1);
+    // On a knitted page (#200) what's on the page itself is outlined, as in
+    // the pinned row under it.
+    final search = switch (widget.search) {
+      final button? => KnitWords(child: button),
+      null => null,
+    };
     final event = next.event;
     final now = ref.watch(minuteClockProvider);
     final what = nextUpWhat(l10n, event);
@@ -123,31 +162,29 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
     final place = placeLabel(l10n, event.location);
     void open() => openEvent(context, event, from: l10n.tabChat);
 
-    // What goes at the end: the answer buttons, the answer, "Answer for…",
-    // or Canceled.
-    final single = next.people.length == 1;
-    final pills = single && next.needsAnswer;
-    final several = !single && next.needsAnswer;
+    // What goes at the end: who's asked about with the answer buttons, the
+    // answer, or Canceled.
+    final asking = event.isCanceled ? null : next.asking;
     final answer = next.myAnswer?.status;
     final Widget? end;
     if (event.isCanceled) {
       end = _QuietTag(label: l10n.eventCanceled);
-    } else if (pills) {
-      end = RsvpChoice(
-        statuses: const [RsvpStatus.going, RsvpStatus.notGoing],
-        current: null,
-        compact: true,
-        onChanged: (s) {
-          Haptics.selection();
-          unawaited(
-            setRsvpWithFeedback(
-              context,
-              ref,
-              event,
-              RsvpAnswer(participant: next.people.single, status: s),
-            ),
-          );
-        },
+    } else if (asking != null) {
+      end = KnitWords(
+        child: CardRsvpRow(
+          label: cardRsvpLabel(l10n, asking),
+          semanticName: asking.shownName,
+          // The buttons say it's still to answer: no coral dot beside them.
+          unanswered: false,
+          pills: 2,
+          onPage: true,
+          choice: RsvpChoice(
+            statuses: const [RsvpStatus.going, RsvpStatus.notGoing],
+            current: null,
+            compact: true,
+            onChanged: (s) => _answer(event, asking, s),
+          ),
+        ),
       );
     } else if (answer != null) {
       end = _AnswerTag(status: answer);
@@ -156,53 +193,22 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
     }
 
     // What a screen reader hears, before the buttons.
-    final state = several || pills
-        ? l10n.nextUpNeedsAnswer
-        : answer != null
-        ? l10n.nextUpYourAnswer(statusLabel(l10n, answer))
-        : event.isCanceled
-        ? l10n.eventCanceled
-        : null;
     final spoken = [
       l10n.nextUpSpoken(what, nextUpWhen(l10n, event, zone, now, spoken: true)),
       ?place,
     ].join(', ');
-    final label = state == null ? '$spoken.' : '$spoken. $state.';
+    final label = [
+      spoken,
+      if (event.isCanceled)
+        l10n.eventCanceled
+      else if (asking != null)
+        l10n.nextUpNeedsAnswer
+      else if (answer != null)
+        l10n.nextUpYourAnswer(statusLabel(l10n, answer)),
+      if (next.noReply > 0) l10n.rsvpNotAnswered(next.noReply),
+    ].map((part) => '$part.').join(' ');
 
     final muted = c.textMutedOnPage;
-    final line = Text.rich(
-      TextSpan(
-        children: [
-          // A small label in the plain face's capitals (Team Shirt, #104),
-          // at 12 (#132; 11 before).
-          TextSpan(
-            text: '${l10n.nextUpLabel.toUpperCase()}  ',
-            style: GumdropStyle.caps(
-              TextStyle(fontSize: TypeScale.label, color: muted),
-            ),
-          ),
-          TextSpan(
-            text: what,
-            style: TextStyle(
-              fontWeight: AppFonts.bold,
-              color: c.textOnPage,
-              decoration: event.isCanceled ? TextDecoration.lineThrough : null,
-            ),
-          ),
-          TextSpan(text: ' · $when'),
-          if (place != null) TextSpan(text: ' · $place'),
-        ],
-      ),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: AppFonts.body,
-        fontWeight: AppFonts.reading,
-        fontSize: 16,
-        height: 21 / 16,
-        color: c.textOnPage,
-      ),
-    );
     final tappable = Semantics(
       button: true,
       label: label,
@@ -219,118 +225,196 @@ class _NextUpStripState extends ConsumerState<NextUpStrip>
                 Icon(AppIcons.schedule, size: 20, color: muted),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      line,
-                      if (several)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: _AnswerFor(next: next),
-                        ),
-                    ],
+                  child: _StripLine(
+                    what: what,
+                    when: when,
+                    place: place,
+                    canceled: event.isCanceled,
+                    noReply: next.noReply,
+                    chevron: end == null,
                   ),
                 ),
-                if (!pills && end == null || several)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: Icon(
-                      AppIcons.chevronRight,
-                      size: 20,
-                      weight: 700,
-                      color: muted,
-                    ),
-                  ),
               ],
             ),
           ),
         ),
       ),
     );
-    final Widget body;
-    if (end == null) {
-      body = tappable;
-    } else {
-      // The buttons at the end of the line on a wide screen; under it on a
-      // phone or with large text, where they'd squeeze it.
-      body = LayoutBuilder(
-        builder: (context, box) {
-          final beside = box.maxWidth >= (pills ? 600 : 360) && scale <= 1.3;
-          if (beside) {
-            return Row(
-              children: [
-                Expanded(child: tappable),
-                const SizedBox(width: Space.sm),
-                if (pills) SizedBox(width: 220, child: end) else end!,
-              ],
-            );
-          }
-          // Under the line the buttons get room for large text.
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              tappable,
-              Padding(
-                padding: EdgeInsets.only(left: pills ? 0 : 30, bottom: 6),
-                child: pills
-                    ? SizedBox(width: box.maxWidth.clamp(0, 340), child: end)
-                    : end,
-              ),
+    // The name and the buttons, or the tag, at the end of the line on a wide
+    // screen; under it on a phone or with large text, where they'd squeeze
+    // it. The search stays at the end of the line either way.
+    final body = LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxWidth - (search == null ? 0 : 48);
+        final beside =
+            end != null && room >= (asking != null ? 640 : 360) && scale <= 1.3;
+        final line = Row(
+          children: [
+            Expanded(child: KnitWords(child: tappable)),
+            if (beside) ...[
+              const SizedBox(width: Space.sm),
+              if (asking != null) SizedBox(width: 300, child: end) else end,
             ],
-          );
-        },
-      );
-    }
+            ?search,
+          ],
+        );
+        if (end == null || beside) return line;
+        // Under the line the buttons get room for large text.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            line,
+            Padding(
+              padding: EdgeInsets.only(
+                left: asking != null ? 0 : 30,
+                right: search == null ? 0 : _searchInset,
+                bottom: 6,
+              ),
+              child: asking == null
+                  ? end
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 340),
+                      child: end,
+                    ),
+            ),
+          ],
+        );
+      },
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: c.divider)),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: gutter),
+        padding: EdgeInsets.only(
+          left: gutter,
+          right: search == null ? gutter : gutter - _searchInset,
+        ),
         child: body,
       ),
     );
   }
 }
 
-/// "Answer for Noah and Leo" with the coral dot (§7.2: coral is "do
-/// this"), when I answer for more than one person; "for 3 people" past two.
-class _AnswerFor extends StatelessWidget {
-  const new({required this.next});
+/// The strip's words: "NEXT UP Practice · Tomorrow 4:00 PM · Field 3", on
+/// one line or two, cut with "…". [noReply] ends them for a coach, "· 3 no
+/// reply" in bold (#223); where that wouldn't fit on the two lines it gets
+/// its own under them, so a long place never cuts it off. The [chevron]
+/// after them is there only where they fit beside it: the words need the
+/// room more, on a phone with large text.
+class _StripLine extends StatelessWidget {
+  const new({
+    required this.what,
+    required this.when,
+    required this.place,
+    required this.canceled,
+    required this.noReply,
+    required this.chevron,
+  });
 
-  final NextUp next;
+  final String what;
+  final String when;
+  final String? place;
+  final bool canceled;
+  final int noReply;
+  final bool chevron;
+
+  static const _lines = 2;
+
+  /// The chevron and the space before it.
+  static const double _chevronRoom = 26;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final waiting = next.waiting;
-    final text = waiting.length <= 2
-        ? l10n.nextUpAnswerFor(
-            joinAnd(l10n, [for (final p in waiting) _firstName(l10n, p)]),
-          )
-        : l10n.nextUpAnswerForCount(waiting.length);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _dot(context, 14, 18 / 14),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: AppFonts.body,
-              fontWeight: AppFonts.bold,
-              fontSize: 16,
-              height: 21 / 16,
-              color: c.textOnPage,
-            ),
-          ),
+    const bold = TextStyle(fontWeight: AppFonts.bold);
+    final style = TextStyle(
+      fontFamily: AppFonts.body,
+      fontWeight: AppFonts.reading,
+      fontSize: 16,
+      height: 21 / 16,
+      color: c.textOnPage,
+    );
+    final words = [
+      // A small label in the plain face's capitals (Team Shirt, #104),
+      // at 12 (#132; 11 before).
+      TextSpan(
+        text: '${l10n.nextUpLabel.toUpperCase()}  ',
+        style: GumdropStyle.caps(
+          TextStyle(fontSize: TypeScale.label, color: c.textMutedOnPage),
         ),
-      ],
+      ),
+      TextSpan(
+        text: what,
+        style: bold.copyWith(
+          decoration: canceled ? TextDecoration.lineThrough : null,
+        ),
+      ),
+      TextSpan(text: ' · $when'),
+      if (place != null) TextSpan(text: ' · $place'),
+    ];
+    final count = noReply == 0 ? null : l10n.nextUpNoReply(noReply);
+    final whole = [
+      ...words,
+      if (count != null) TextSpan(text: ' · $count', style: bold),
+    ];
+    Widget text(List<InlineSpan> spans) => Text.rich(
+      TextSpan(children: spans),
+      maxLines: _lines,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+
+    /// Whether all of it fits on the two lines, [width] wide.
+    bool fits(double width) {
+      final painter = TextPainter(
+        text: TextSpan(
+          style: DefaultTextStyle.of(context).style
+              .merge(style)
+              // As Text draws it with the phone's Bold Text on.
+              .merge(
+                MediaQuery.boldTextOf(context)
+                    ? const TextStyle(fontWeight: FontWeight.bold)
+                    : null,
+              ),
+          children: whole,
+        ),
+        maxLines: _lines,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: width);
+      final all = !painter.didExceedMaxLines;
+      painter.dispose();
+      return all;
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (chevron && fits(box.maxWidth - _chevronRoom)) {
+          return Row(
+            children: [
+              Expanded(child: text(whole)),
+              const SizedBox(width: _chevronRoom - 20),
+              Icon(
+                AppIcons.chevronRight,
+                size: 20,
+                weight: 700,
+                color: c.textMutedOnPage,
+              ),
+            ],
+          );
+        }
+        if (count == null || fits(box.maxWidth)) return text(whole);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            text(words),
+            text([TextSpan(text: count, style: bold)]),
+          ],
+        );
+      },
     );
   }
 }
@@ -351,10 +435,6 @@ Widget _dot(BuildContext context, double fontSize, double height) {
     ),
   );
 }
-
-/// A person's first name, or "you" for myself.
-String _firstName(AppLocalizations l10n, Participant p) =>
-    p.isPlayer && !p.isMe ? p.firstName : l10n.eventYou.toLowerCase();
 
 /// An answer given, as one flat tag in its color with its icon (#53).
 class _AnswerTag extends StatelessWidget {

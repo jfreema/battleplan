@@ -527,10 +527,9 @@ class _CardRsvps extends ConsumerWidget {
     final unanswered = !reminder
         ? 0
         : group.hasPlayers
-        ? math.max(
-            0,
-            (ref.watch(playersProvider(groupId)).value?.length ?? 0) -
-                event.rsvpCounts.answered,
+        ? playersNotAnswered(
+            event,
+            ref.watch(playersProvider(groupId)).value?.length ?? 0,
           )
         : ref.watch(groupAnsweringProvider(group.id, event.id))?.open ??
               math.max(

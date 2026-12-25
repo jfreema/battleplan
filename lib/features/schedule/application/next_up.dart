@@ -1,5 +1,6 @@
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
@@ -14,7 +15,7 @@ const nextUpDays = 14;
 
 /// A team's next event, as the top of its chat and its card on Teams show
 /// it (#43, SPEC CHAT-21): the event, the people I answer for with their
-/// answers, and whether I can answer it now.
+/// answers, whether I can answer it now, and for a coach how many haven't.
 class NextUp {
   const new({
     required this.event,
@@ -22,6 +23,7 @@ class NextUp {
     required this.answers,
     required this.canAnswer,
     required this.answersKnown,
+    this.noReply = 0,
   });
 
   final Event event;
@@ -42,11 +44,21 @@ class NextUp {
   /// trusted and the dot never flashes on and off.
   final bool answersKnown;
 
+  /// How many of the team's players haven't answered, for its coaches and
+  /// admins until it starts ([seesNoReplies], #223); 0 for everyone else,
+  /// and on Teams, where the card doesn't say.
+  final int noReply;
+
   /// The people who haven't answered yet.
   List<Participant> get waiting => [
     for (final p in people)
       if (answers[p.id] == null) p,
   ];
+
+  /// Who the chat's strip asks about (#223): the first of the people I
+  /// answer for who hasn't answered, while I can answer for them. The next
+  /// one's turn comes with this one's answer. Null with nobody to ask.
+  Participant? get asking => needsAnswer ? waiting.first : null;
 
   /// Someone I answer for hasn't, and I can still answer: the coral dot.
   bool get needsAnswer => canAnswer && answersKnown && waiting.isNotEmpty;
@@ -128,6 +140,13 @@ AsyncValue<NextUp?> nextUp(Ref ref, GroupId groupId, {bool onTeams = false}) {
                   )
                 : ref.watch(myRsvpsProvider(groupId, from: today)))
             .value;
+  // From the players my own row already listens to and the event's counts:
+  // nothing more to read.
+  final counts =
+      !onTeams &&
+      event.takesRsvps &&
+      !event.startedBefore(now) &&
+      seesNoReplies(group, me);
   return AsyncData(
     NextUp(
       event: event,
@@ -135,6 +154,12 @@ AsyncValue<NextUp?> nextUp(Ref ref, GroupId groupId, {bool onTeams = false}) {
       answers: mine?[event.id.value] ?? const {},
       canAnswer: open && people.isNotEmpty,
       answersKnown: ready && (people.isEmpty || mine != null),
+      noReply: counts
+          ? playersNotAnswered(
+              event,
+              ref.watch(playersProvider(groupId)).value?.length ?? 0,
+            )
+          : 0,
     ),
   );
 }

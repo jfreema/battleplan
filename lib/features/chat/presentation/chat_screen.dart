@@ -41,6 +41,7 @@ import 'package:battleplan/features/players/players.dart';
 import 'package:battleplan/features/polls/polls.dart';
 import 'package:battleplan/features/safety/application/providers.dart';
 import 'package:battleplan/features/safety/safety.dart';
+import 'package:battleplan/features/schedule/application/next_up.dart';
 import 'package:battleplan/features/schedule/schedule.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -933,18 +934,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return PageGround(
       child: Column(
         children: [
-          // A team's next event, with Going and Not going while it waits on
-          // me (#43): never in a conversation, never a post in the chat.
-          if (!direct) NextUpStrip(groupId: widget.groupId),
-          // The pinned row, which is the search entry when nothing is pinned
-          // (CHAT-15, CHAT-20): a team's chat only; a conversation has its
-          // search in its header.
-          if (pinnedIds.isNotEmpty || (!direct && !viewing))
-            _PinnedRow(
+          // A team's next event and what's pinned, with the search in one of
+          // them (CHAT-21, CHAT-15, CHAT-20). A conversation has none of the
+          // three: its search is in its header.
+          if (!direct)
+            _TopRows(
               groupId: widget.groupId,
-              ids: pinnedIds,
-              search: !direct && !viewing,
-              onOpen: (id) => unawaited(_jumpTo(id)),
+              pinnedIds: pinnedIds,
+              search: !viewing,
+              onOpenPin: (id) => unawaited(_jumpTo(id)),
             ),
           // A team's new member who isn't linked to a player yet: how to
           // answer RSVPs (PLAYER-3). Its own widget, so the chat isn't
@@ -1325,50 +1323,91 @@ class _Backdrop extends ConsumerWidget {
   }
 }
 
-/// The row at the top of a chat (CHAT-15, CHAT-20), 48 tall with a
-/// hairline along its top. With something pinned: the pin, the newest pin's
-/// text ("Andy: …"), a chevron that opens it (and moves on to the next,
-/// loading older pages if needed), and the search button. With nothing
-/// pinned it's a quiet search entry, "Search Thunder".
-class _PinnedRow extends ConsumerStatefulWidget {
+/// The rows at the top of a team's chat: its next event (CHAT-21), then
+/// what's pinned (CHAT-15). The search (CHAT-20) is an icon at the end of the
+/// pinned row, or of Next up's when nothing is pinned (#223), and has a row
+/// of its own, "Search Thunder", only where there's neither. Its own widget,
+/// so an event coming or going doesn't rebuild the chat.
+class _TopRows extends ConsumerWidget {
   const new({
     required this.groupId,
-    required this.ids,
+    required this.pinnedIds,
     required this.search,
-    required this.onOpen,
+    required this.onOpenPin,
   });
 
   final GroupId groupId;
-  final List<String> ids;
+  final List<String> pinnedIds;
 
-  /// Whether it has the chat's search (a team's chat, not a conversation).
+  /// Whether there's a search: not for a super admin viewing the team.
   final bool search;
-  final void Function(String messageId) onOpen;
+  final void Function(String messageId) onOpenPin;
 
   @override
-  ConsumerState<_PinnedRow> createState() => _PinnedRowState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pinned = pinnedIds.isNotEmpty;
+    final alone = search && !pinned;
+    // Whether the team has a next event; null until that's known.
+    final next = !alone
+        ? null
+        : ref.watch(
+            nextUpProvider(groupId).select(
+              (n) => n.isLoading && !n.hasValue ? null : n.value != null,
+            ),
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NextUpStrip(
+          groupId: groupId,
+          search: alone ? ChatSearchButton(groupId: groupId) : null,
+        ),
+        if (pinned)
+          _PinnedRow(
+            groupId: groupId,
+            ids: pinnedIds,
+            search: search,
+            onOpen: onOpenPin,
+          )
+        else if (alone && next != true)
+          _SearchRow(groupId: groupId, quiet: next == null),
+      ],
+    );
+  }
 }
 
-class _PinnedRowState extends ConsumerState<_PinnedRow> {
-  int _index = 0;
+/// The search's own row, 48 tall, where the chat has no next event and
+/// nothing pinned to put it beside (CHAT-20): "Search Thunder". While it
+/// isn't known yet whether there's an event ([quiet]) it's only the icon,
+/// where Next up will have it, so its words don't show for a moment and go.
+class _SearchRow extends ConsumerWidget {
+  const new({required this.groupId, required this.quiet});
+
+  final GroupId groupId;
+  final bool quiet;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final gutter = Space.gutter(width);
-    final count = widget.ids.length;
-    void search() => openChatSearch(context, widget.groupId, direct: false);
-
-    final Widget row;
-    if (count == 0) {
-      final name =
-          ref.watch(
-            groupProvider(widget.groupId).select((g) => g.value?.name),
-          ) ??
-          '';
-      row = Semantics(
+    final gutter = Space.gutter(MediaQuery.sizeOf(context).width);
+    if (quiet) {
+      return _TopRow(
+        child: Padding(
+          padding: EdgeInsets.only(right: gutter - 12),
+          child: Align(
+            alignment: Alignment.centerRight,
+            heightFactor: 1,
+            child: ChatSearchButton(groupId: groupId),
+          ),
+        ),
+      );
+    }
+    void search() => openChatSearch(context, groupId, direct: false);
+    final name =
+        ref.watch(groupProvider(groupId).select((g) => g.value?.name)) ?? '';
+    return _TopRow(
+      child: Semantics(
         button: true,
         label: l10n.searchChat,
         onTap: search,
@@ -1405,34 +1444,83 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
             ),
           ),
         ),
-      );
-    } else {
-      final index = _index % count;
-      final id = widget.ids[index];
-      final message = ref
-          .watch(pinnedMessageProvider(widget.groupId, id))
-          .value;
-      final label = count > 1
-          ? l10n.pinnedOf(index + 1, count)
-          : l10n.pinnedMessage;
-      final author = message?.authorName ?? '';
-      final text = message == null
-          ? ''
-          : quoteText(l10n, message.type, message.text);
-      final preview = [author, text].where((p) => p.isNotEmpty).join(': ');
-      void open() {
-        widget.onOpen(id);
-        setState(() => _index = index + 1);
-      }
+      ),
+    );
+  }
+}
 
-      final body = TextStyle(
-        fontFamily: AppFonts.body,
-        fontWeight: AppFonts.reading,
-        fontSize: 16,
-        height: 21 / 16,
-        color: c.textOnPage,
-      );
-      row = Padding(
+/// A row under the header, with a hairline along its top.
+class _TopRow extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: GumdropColors.of(context).divider)),
+    ),
+    child: KnitWords(child: child),
+  );
+}
+
+/// The pinned row (CHAT-15), 48 tall: the pin, the newest pin's text
+/// ("Andy: …"), a chevron that opens it (and moves on to the next, loading
+/// older pages if needed), and the search button (CHAT-20).
+class _PinnedRow extends ConsumerStatefulWidget {
+  const new({
+    required this.groupId,
+    required this.ids,
+    required this.search,
+    required this.onOpen,
+  });
+
+  final GroupId groupId;
+  final List<String> ids;
+
+  /// Whether it has the chat's search (a team's chat, not a conversation).
+  final bool search;
+  final void Function(String messageId) onOpen;
+
+  @override
+  ConsumerState<_PinnedRow> createState() => _PinnedRowState();
+}
+
+class _PinnedRowState extends ConsumerState<_PinnedRow> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = GumdropColors.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final gutter = Space.gutter(width);
+    final count = widget.ids.length;
+    final index = _index % count;
+    final id = widget.ids[index];
+    final message = ref.watch(pinnedMessageProvider(widget.groupId, id)).value;
+    final label = count > 1
+        ? l10n.pinnedOf(index + 1, count)
+        : l10n.pinnedMessage;
+    final author = message?.authorName ?? '';
+    final text = message == null
+        ? ''
+        : quoteText(l10n, message.type, message.text);
+    final preview = [author, text].where((p) => p.isNotEmpty).join(': ');
+    void open() {
+      widget.onOpen(id);
+      setState(() => _index = index + 1);
+    }
+
+    final body = TextStyle(
+      fontFamily: AppFonts.body,
+      fontWeight: AppFonts.reading,
+      fontSize: 16,
+      height: 21 / 16,
+      color: c.textOnPage,
+    );
+    return _TopRow(
+      child: Padding(
         padding: EdgeInsets.only(left: gutter, right: gutter - 12),
         child: Row(
           children: [
@@ -1497,13 +1585,7 @@ class _PinnedRowState extends ConsumerState<_PinnedRow> {
             if (widget.search) ChatSearchButton(groupId: widget.groupId),
           ],
         ),
-      );
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.divider)),
       ),
-      child: KnitWords(child: row),
     );
   }
 }

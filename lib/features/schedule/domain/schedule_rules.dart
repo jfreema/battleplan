@@ -86,6 +86,14 @@ bool canEditPlan(
     (superAdmin || !(me?.isReadOnly ?? false)) &&
     canSeePlan(event, group, me, superAdmin: superAdmin);
 
+/// Being told at the top of the chat how many haven't answered (CHAT-21,
+/// #223): a team's coaches (TEAM-3) and its admins, who are the ones to
+/// chase them. It's words, with nothing to press, and the event's page
+/// shows everyone the same, so a read-only coach (TEAM-18) has it too. Not
+/// in a basic group, which has no coaches (TEAM-14).
+bool seesNoReplies(Group group, Membership? me) =>
+    group.hasPlayers && me != null && (me.isAdmin || me.isCoach);
+
 /// Posting [event] in the chat again as a reminder (SCHED-8): whoever
 /// manages it ([canManageEvent]), while it's on and not over, as
 /// repostEvent checks too.
@@ -400,6 +408,17 @@ Rsvp? answerOf(Iterable<Rsvp> rsvps, String participantId) =>
     coaches: everyone.coaches.where(open).length,
     total: counted.length + everyone.coaches.length,
   );
+}
+
+/// How many of a team's [players] active players haven't answered [event],
+/// by the event's own counts, so there are no answers to read (ARCH §10.2):
+/// what a reminder's card (SCHED-8) and Next up (CHAT-21) say. An answer
+/// left by a player who's off the roster still counts there, so it's never
+/// under 0; [unansweredOf] goes by the answers themselves, where they're
+/// already open.
+int playersNotAnswered(Event event, int players) {
+  final open = players - event.rsvpCounts.answered;
+  return open < 0 ? 0 : open;
 }
 
 /// Whether an admin's answer for [uid] is about themselves or someone

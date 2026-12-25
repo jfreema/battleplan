@@ -1483,6 +1483,45 @@ void main() {
       ));
     });
 
+    test("Next up's no-reply count goes by the event's own counts, for the "
+        "team's coaches and admins (CHAT-21, #223)", () {
+      final event = Event(
+        id: const EventId('e1'),
+        groupId: const GroupId('a'),
+        type: EventType.practice,
+        title: 'Practice',
+        startAt: DateTime.utc(2026, 10, 20, 17),
+        endAt: DateTime.utc(2026, 10, 20, 18),
+        timeZone: 'America/New_York',
+        createdBy: 'sam',
+        rsvpCounts: const RsvpCounts(going: 5, maybe: 1, notGoing: 2),
+        // Coaches' own answers aren't players'.
+        staffCounts: const RsvpCounts(going: 2),
+      );
+      expect(playersNotAnswered(event, 12), 4);
+      expect(playersNotAnswered(event, 8), 0);
+      // Someone who answered has left the roster since.
+      expect(playersNotAnswered(event, 7), 0);
+
+      expect(seesNoReplies(group, member('sam')), isFalse);
+      expect(seesNoReplies(group, null), isFalse);
+      expect(seesNoReplies(group, member('sam').copyWith(coach: true)), isTrue);
+      // An admin who doesn't coach runs the team all the same.
+      final admin = member('sam').copyWith(role: MemberRole.admin);
+      expect(seesNoReplies(group, admin.copyWith(coach: false)), isTrue);
+      // It's something to read, so a read-only coach has it (TEAM-18).
+      expect(
+        seesNoReplies(
+          group,
+          member('sam').copyWith(coach: true, readOnly: true),
+        ),
+        isTrue,
+      );
+      // A basic group has no coaches (TEAM-14).
+      final basic = group.copyWith(kind: GroupKind.group);
+      expect(seesNoReplies(basic, admin), isFalse);
+    });
+
     test('members manage their own events, even once members may no longer '
         'make them (§3 "own only")', () {
       final event = Event(

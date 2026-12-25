@@ -1592,7 +1592,7 @@ class RsvpButtons extends ConsumerWidget {
           )
         : null;
     if (compact) {
-      return _CardRsvpRow(
+      return CardRsvpRow(
         label: label,
         semanticName: participant.shownName,
         // Nothing left to do once it can't be answered: no coral dot (#53).
@@ -2546,14 +2546,18 @@ class _NoteDialogState extends State<_NoteDialog> {
 /// in a column at least 46 wide, with a coral dot while it's unanswered,
 /// then the [pills] (three, or two without Maybe). When the name needs more
 /// than 64 px, or a pill would be narrower than 84 px, the name takes its
-/// own line above.
-class _CardRsvpRow extends StatelessWidget {
+/// own line above. Next up's, on the page at the top of a chat ([onPage],
+/// CHAT-21), has only two pills, so there a name may take what they can
+/// spare before it moves above them.
+class CardRsvpRow extends StatelessWidget {
   const new({
     required this.label,
     required this.semanticName,
     required this.unanswered,
     required this.pills,
     required this.choice,
+    this.onPage = false,
+    super.key,
   });
 
   final String? label;
@@ -2561,6 +2565,7 @@ class _CardRsvpRow extends StatelessWidget {
   final bool unanswered;
   final int pills;
   final Widget choice;
+  final bool onPage;
 
   /// The room between a card's buttons, as [RsvpChoice] leaves it.
   static const double _pillGap = RsvpChoice.cardGap;
@@ -2578,7 +2583,7 @@ class _CardRsvpRow extends StatelessWidget {
         fontSize: 17,
         height: 1.2,
         fontWeight: AppFonts.bold,
-        color: c.textPrimary,
+        color: onPage ? c.textOnPage : c.textPrimary,
       ),
     );
     final name = Semantics(
@@ -2589,7 +2594,12 @@ class _CardRsvpRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: Text('$text?', style: style, maxLines: 1),
+            child: Text(
+              '$text?',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           if (unanswered)
             Positioned(
@@ -2626,7 +2636,7 @@ class _CardRsvpRow extends StatelessWidget {
         final pill =
             (constraints.maxWidth - column - 4 - _pillGap * (pills - 1)) /
             pills;
-        final narrow = column > 72 || pill < 80;
+        final narrow = (!onPage && column > 72) || pill < 80;
         if (narrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,

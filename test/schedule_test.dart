@@ -4736,12 +4736,18 @@ void main() {
         messages: FakeMessageRepository([card('e1')]),
       );
       // One row per player, by first name, and no All my players row
-      // (PLAYER-11).
-      expect(find.byType(SegmentedButton<RsvpStatus>), findsNWidgets(2));
+      // (PLAYER-11). Only the card: Next up above the chat asks about Emma
+      // too (#223).
+      Finder onCard(Finder what) =>
+          find.descendant(of: find.byType(EventCard), matching: what);
+      expect(
+        onCard(find.byType(SegmentedButton<RsvpStatus>)),
+        findsNWidgets(2),
+      );
       expect(find.text('All my players'), findsNothing);
-      expect(find.text('Emma?'), findsOneWidget);
-      expect(find.text('Liam?'), findsOneWidget);
-      await tester.tap(find.text('Going').last);
+      expect(onCard(find.text('Emma?')), findsOneWidget);
+      expect(onCard(find.text('Liam?')), findsOneWidget);
+      await tester.tap(onCard(find.text('Going')).last);
       await tester.pumpAndSettle();
       expect(rsvps.rsvps.single.participantId, 'p2');
       // The question, with no count beside it (#196); the dot by Emma's
