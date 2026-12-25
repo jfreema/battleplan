@@ -89,9 +89,7 @@ abstract class EventDraft with _$EventDraft {
   factory fromEvent(Event event, {bool duplicate = false}) {
     final start = ZonedTime.wallClock(event.timeZone, event.startAt);
     final end = ZonedTime.wallClock(event.timeZone, event.endAt);
-    final firstDay = event.allDay && event.startDate != null
-        ? parseDateKey(event.startDate!)
-        : DateTime.utc(start.year, start.month, start.day);
+    final firstDay = firstDayOf(event);
     final lastDay = event.allDay && event.endDate != null
         ? parseDateKey(event.endDate!)
         : null;
@@ -146,6 +144,54 @@ abstract class EventDraft with _$EventDraft {
       // Most events made before 2026-11-10 were posted only because the
       // box started checked, so a copy doesn't take it from the original.
       postToChat: !duplicate && event.postToChat,
+    );
+  }
+
+  /// The next of several events added one after another (#224): this one
+  /// a week on, with everything else as it is, so a coach only types who's
+  /// next. A game's opponent is empty, and so is a title typed for one,
+  /// which was about that game. The RSVP deadline stays as far before the
+  /// start, and Post to chat goes back off, as on any new event.
+  EventDraft next() {
+    final picked = rsvpDeadline;
+    final wall = picked == null ? null : ZonedTime.wallClock(timeZone, picked);
+    return copyWith(
+      title: hasGameFields ? '' : title,
+      opponent: '',
+      date: date == null ? null : addDays(date!, 7),
+      endDate: endDate == null ? null : addDays(endDate!, 7),
+      rsvpDeadline: null,
+      deadlineDaysBefore: wall == null || date == null
+          ? deadlineDaysBefore
+          : date!
+                .difference(DateTime.utc(wall.year, wall.month, wall.day))
+                .inDays,
+      deadlineMinutes: wall == null
+          ? deadlineMinutes
+          : wall.hour * 60 + wall.minute,
+      postToChat: false,
+      repeat: null,
+    );
+  }
+
+  /// This event as a home game like [game], the team's last one (#224):
+  /// its times, arrival time, time zone and place, on [date]. Not its
+  /// notes or website, which were about that game.
+  EventDraft likeHomeGame(Event game, {required DateTime? date}) {
+    final was = EventDraft.fromEvent(game, duplicate: true);
+    return copyWith(
+      homeAway: HomeAway.home,
+      date: date,
+      endDate: null,
+      timeZone: was.timeZone,
+      allDay: was.allDay,
+      startMinutes: was.startMinutes,
+      endMinutes: was.endMinutes,
+      arriveMinutesBefore: was.arriveMinutesBefore,
+      locationName: was.locationName,
+      locationAddress: was.locationAddress,
+      locationPlaceId: was.locationPlaceId,
+      locationNote: was.locationNote,
     );
   }
 
@@ -419,6 +465,43 @@ DateTime upcomingDay(String timeZone, DateTime now, {int? startMinutes}) {
     return today;
   }
   return addDays(today, 1);
+}
+
+/// The first day of [event], in its own zone.
+DateTime firstDayOf(Event event) {
+  if (event.allDay && event.startDate != null) {
+    return parseDateKey(event.startDate!);
+  }
+  final start = ZonedTime.wallClock(event.timeZone, event.startAt);
+  return DateTime.utc(start.year, start.month, start.day);
+}
+
+/// A week after [event], or, when that has gone by, the first same weekday
+/// it could still start on at [now]: where a game like it probably goes
+/// (#224). A Saturday game's is a Saturday.
+DateTime weekAfter(Event event, DateTime now) {
+  final day = firstDayOf(event);
+  final start = ZonedTime.wallClock(event.timeZone, event.startAt);
+  final from = upcomingDay(
+    event.timeZone,
+    now,
+    startMinutes: event.allDay ? null : start.hour * 60 + start.minute,
+  );
+  final weeks = (from.difference(day).inDays + 6) ~/ 7;
+  return addDays(day, math.max(1, weeks) * 7);
+}
+
+/// The team's last home game among [events], for a new one to copy (#224):
+/// the latest on the schedule, so with half a season in, it's the last one
+/// added. Null when it has had none, or only canceled ones.
+Event? lastHomeGameOf(Iterable<Event> events) {
+  Event? last;
+  for (final e in events) {
+    if (e.type != EventType.game || e.homeAway != HomeAway.home) continue;
+    if (e.isCanceled) continue;
+    if (last == null || e.startAt.isAfter(last.startAt)) last = e;
+  }
+  return last;
 }
 
 /// Why an event can't be saved yet; the form marks that field.

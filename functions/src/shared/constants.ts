@@ -33,6 +33,7 @@ export const Collections = {
   config: 'config',
   notifyLog: 'notifyLog',
   notifyRetries: 'notifyRetries',
+  heldNotices: 'heldNotices',
   plays: 'plays',
   playShares: 'playShares',
   calendarLinks: 'calendarLinks',

@@ -23,6 +23,8 @@ import {
   recountEventRsvps,
   refreshRsvpStartTimes,
   sendDueReminders,
+  sendQuietRunNotices,
+  sendRunNotice,
   settleNextReminder,
 } from '../../src/schedule/service.js';
 import { db } from '../../src/shared/admin.js';
@@ -962,6 +964,170 @@ describe('the events trigger (ARCH §6.4)', () => {
     expect((await db().collection(Collections.rsvps).doc('e1_sam').get()).exists).toBe(false);
     // The card stays; the app shows the event as deleted.
     expect((await db().collection(Collections.messages).doc('e1').get()).exists).toBe(true);
+  });
+});
+
+describe('one notification for events added together (#224)', () => {
+  const MIN = 60_000;
+  const heldId = (run: string, uid = 'alex') => `${uid}_${run}`;
+  const held = async (run: string, uid = 'alex') =>
+    (await db().collection(Collections.heldNotices).doc(heldId(run, uid)).get()).data();
+  /** A game [weeks] weeks on, as the form saves it: in [run], with more to come or not. */
+  const game = (weeks: number, run: string | null, more: boolean, extra: object = {}) =>
+    oneOff(weeks * 7 * DAY, {
+      type: 'game', title: `vs. Team ${weeks}`, opponent: `Team ${weeks}`, homeAway: 'home', postToChat: false,
+      ...(run ? { addedWith: run, moreComing: more } : {}),
+      ...extra,
+    });
+  const sent = () => sends('eventCreated');
+  /** The app says the run is over on its last event: the form was closed, not saved. */
+  const done = async (id: string) => writeEvent(id, { ...(await eventData(id)), moreComing: false, updatedAt: Timestamp.now() });
+  const item = async (key: string, uid: string) =>
+    (await db().collection(Collections.notifications).doc(`${key}_${uid}`).get()).data();
+  const runTick = () => tick.run({ scheduleTime: new Date().toISOString() } as Parameters<typeof tick.run>[0]);
+
+  it('tells the team once, of all of them, when the last is saved', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    await writeEvent('g2', game(2, 'g1', true));
+    expect(await sent()).toEqual([]);
+    expect((await held('g1'))?.sendAt).toBeInstanceOf(Timestamp);
+    await writeEvent('g3', game(3, 'g1', false));
+    const [key, ...rest] = await sent();
+    expect(rest).toEqual([]);
+    expect(key).toBe('alex_g1_created_1');
+    // Everyone but whoever added them, as for one event.
+    expect(await centerFor(key)).toEqual(['lee', 'pat', 'sam']);
+    expect(await body(key, 'pat')).toMatch(/^3 new games, \w{3} \d+ – \w{3} \d+ · First: vs\. Team 1, \w{3}, \w{3} \d+ at /);
+    // It opens the Schedule, and clears with the first of them (#222).
+    expect(await item(key, 'pat')).toMatchObject({ route: `/g/${G}/schedule`, targetType: 'event', targetId: 'g1' });
+    expect(await held('g1')).toMatchObject({ sendAt: null, told: ['g1', 'g2', 'g3'] });
+    // Each still got its own reminder time.
+    expect((await eventData('g2'))?.nextReminderAt).toBeInstanceOf(Timestamp);
+    // Nothing is left for the tick, and a retried trigger tells nobody again.
+    expect(await sendQuietRunNotices(Date.now() + 20 * MIN)).toBe(0);
+    await followUpEventWrite('g1', undefined, await eventData('g1'));
+    await followUpEventWrite('g3', undefined, await eventData('g3'));
+    expect(await sent()).toEqual([key]);
+    expect((await held('g1'))?.sendAt).toBeNull();
+  });
+
+  it('tells the team when the form is closed instead, with an empty next event in it', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    await writeEvent('g2', game(2, 'g1', true));
+    await done('g2');
+    expect(await sent()).toEqual(['alex_g1_created_1']);
+    expect(await body('alex_g1_created_1', 'sam')).toMatch(/^2 new games, /);
+    expect(await sends('eventChanged')).toEqual([]);
+  });
+
+  it('words one event alone as any new event, and opens it', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    await done('g1');
+    expect(await sent()).toEqual(['g1_created']);
+    expect(await body('g1_created', 'pat')).toMatch(/^New game: vs\. Team 1 · /);
+    expect((await item('g1_created', 'pat'))?.route).toBe(`/g/${G}/schedule/e/g1`);
+  });
+
+  it('is sent by the tick when the app is closed partway, 10 minutes after the last one', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    await writeEvent('g2', game(2, 'g1', true));
+    // Still adding them, as far as anyone knows.
+    await runTick();
+    expect(await sendQuietRunNotices(Date.now() + 9 * MIN)).toBe(0);
+    expect(await sent()).toEqual([]);
+    const ref = db().collection(Collections.heldNotices).doc(heldId('g1'));
+    await ref.update({ sendAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await runTick();
+    expect(await sent()).toEqual(['alex_g1_created_1']);
+    expect(await body('alex_g1_created_1', 'pat')).toMatch(/^2 new games, /);
+    await runTick();
+    expect(await sent()).toHaveLength(1);
+    // Back to the form later: the rest get one more, without the first two.
+    await writeEvent('g3', game(3, 'g1', true));
+    await writeEvent('g4', game(4, 'g1', false));
+    expect((await sent()).sort()).toEqual(['alex_g1_created_1', 'alex_g1_created_2']);
+    expect(await body('alex_g1_created_2', 'pat')).toMatch(/^2 new games, .+ · First: vs\. Team 3, /);
+    // And closing the form after the tick has told everyone tells nobody.
+    await done('g3');
+    expect(await sent()).toHaveLength(2);
+  });
+
+  it('settles it with the triggers out of order, or two at once', async () => {
+    const events = [game(1, 'g1', true), game(2, 'g1', true), game(3, 'g1', false)];
+    for (const [i, e] of events.entries()) await db().collection(Collections.events).doc(`g${i + 1}`).set(e);
+    // The last one's trigger first, then the others, late.
+    await followUpEventWrite('g3', undefined, events[2]);
+    await followUpEventWrite('g2', undefined, events[1]);
+    await followUpEventWrite('g1', undefined, events[0]);
+    expect(await sent()).toEqual(['alex_g1_created_1']);
+    expect((await held('g1'))?.sendAt).toBeNull();
+    // The tick and the last trigger at the same moment.
+    for (const [i, more] of [true, false].entries()) await db().collection(Collections.events).doc(`h${i}`).set(game(i + 1, 'h0', more));
+    const told = await Promise.all([sendRunNotice(G, 'alex', 'h0'), sendRunNotice(G, 'alex', 'h0')]);
+    expect(told.sort()).toEqual([0, 2]);
+    expect(await sent()).toHaveLength(2);
+  });
+
+  it('tells of them as they are by then: not the one deleted or canceled, and a new time only once', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    await writeEvent('g2', game(2, 'g1', true));
+    await writeEvent('g3', game(3, 'g1', true));
+    const at = Timestamp.fromMillis(ms((await eventData('g1'))?.startAt) + 30 * MIN);
+    await writeEvent('g1', { ...(await eventData('g1')), startAt: at, endAt: Timestamp.fromMillis(ms(at) + 90 * MIN), updatedAt: Timestamp.now() });
+    await writeEvent('g2', { ...(await eventData('g2')), canceledAt: Timestamp.now(), canceledBy: 'alex', updatedAt: Timestamp.now() });
+    await writeEvent('g3', null);
+    // Nobody knows of them yet, so nobody is told they changed.
+    expect(await sends('eventChanged')).toEqual([]);
+    await writeEvent('g4', game(4, 'g1', false));
+    expect(await sent()).toEqual(['alex_g1_created_1']);
+    expect(await body('alex_g1_created_1', 'pat')).toMatch(/^2 new games, .+ · First: vs\. Team 1, /);
+    // Once they know, a change is news again.
+    await writeEvent('g4', { ...(await eventData('g4')), location: { name: 'Field 9', address: '' }, updatedAt: Timestamp.now() });
+    expect(await sends('eventChanged')).toHaveLength(1);
+  });
+
+  it('leaves out the ones saved with Notify team off or already over, and still tells of the rest', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    await writeEvent('g2', game(2, 'g1', true, { notifyTeam: false }));
+    await writeEvent('p1', game(1, 'g1', true, { startAt: Timestamp.fromMillis(Date.now() - DAY), endAt: Timestamp.fromMillis(Date.now() - DAY + 3_600_000) }));
+    // The last one tells nobody of itself, and lets the others go.
+    await writeEvent('g3', game(3, 'g1', false, { notifyTeam: false }));
+    expect(await sent()).toEqual(['g1_created']);
+    // A run with Notify team off throughout holds nothing.
+    await writeEvent('q1', game(1, 'q1', true, { notifyTeam: false }));
+    expect(await held('q1')).toBeUndefined();
+    await writeEvent('q2', game(2, 'q1', false, { notifyTeam: false }));
+    expect(await sent()).toEqual(['g1_created']);
+  });
+
+  it("never mixes in another person's events, another team's, or old ones", async () => {
+    await team(Y);
+    await person(Y, 'alex', 'admin');
+    await person(Y, 'kim');
+    await writeEvent('g1', game(1, 'g1', true));
+    // Pat names Alex's run on their own event, and Alex's own on the other team.
+    await writeEvent('p1', game(2, 'g1', true, { createdBy: 'pat' }));
+    await writeEvent('y1', game(2, 'g1', true, { groupId: Y }));
+    await writeEvent('old', game(5, 'g1', true, { createdAt: Timestamp.fromMillis(Date.now() - 2 * DAY) }));
+    expect(await sendRunNotice(G, 'alex', 'g1')).toBe(1);
+    expect(await sent()).toEqual(['g1_created']);
+    expect(await centerFor('g1_created')).toEqual(['lee', 'pat', 'sam']);
+  });
+
+  it('puts one that fails off to the next tick, without holding up the others', async () => {
+    await writeEvent('g1', game(1, 'g1', true));
+    // A record with no run in it, which can't be read.
+    await db().collection(Collections.heldNotices).doc('bad').set({ groupId: G, uid: 'alex', run: 'x', told: 7, sendAt: Timestamp.fromMillis(1) });
+    await writeEvent('x', game(1, 'x', true, { notifyTeam: false }));
+    expect(await sendQuietRunNotices(Date.now() + 11 * MIN)).toBe(1);
+    expect(await sent()).toEqual(['g1_created']);
+  });
+
+  it('says nothing about events a restore puts back (#162)', async () => {
+    const at = Timestamp.now();
+    await writeEvent('g1', game(1, 'g1', true, { restoring: at }));
+    expect(await held('g1')).toBeUndefined();
+    expect(await sent()).toEqual([]);
   });
 });
 

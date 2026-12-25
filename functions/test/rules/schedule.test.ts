@@ -314,10 +314,24 @@ describe('creating events (SCHED-3, Q12)', () => {
       { quietChangeAt: now() },
       // And only an edit says who made it (#222); createdBy says it here.
       { editedBy: 'alice', editedAt: now() },
+      // More are coming (#224) only for one of several, by the first's ID.
+      { moreComing: true },
+      { moreComing: false },
+      { addedWith: '' },
+      { addedWith: 'a/b' },
+      { addedWith: 'x'.repeat(129) },
+      { addedWith: 7, moreComing: true },
+      { addedWith: 'new', moreComing: 'yes' },
       { createdBy: 'bob' },
       { updatedAt: ts('2026-01-01T00:00:00Z') },
     ];
     for (const extra of bad) await assertFails(create('alice', 'teamA', extra));
+  });
+
+  it('takes several added together, by the first one\'s ID, and whether more are coming (#224)', async () => {
+    await assertSucceeds(create('alice', 'teamA', { addedWith: 'new', moreComing: true }));
+    await assertSucceeds(as('alice').doc('events/new2').set(fresh('alice', 'teamA', { addedWith: 'new', moreComing: false })));
+    await assertSucceeds(as('alice').doc('events/new3').set(fresh('alice', 'teamA', { addedWith: 'new' })));
   });
 
   it("takes an IANA time zone, the team's or an away event's, and nothing else (#150)", async () => {
@@ -456,6 +470,22 @@ describe('editing, canceling, and deleting events (SCHED-6, SCHED-7)', () => {
     await assertFails(edit('frank', 'eY', { ...moved, quietChangeAt: now() }));
     // Series events change through saveEventSeries, which takes notify instead.
     await assertFails(edit('alice', 'eS', { quietChangeAt: now() }));
+  });
+
+  it('lets one added with others go from more coming to done, and never back or to other events (#224)', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc('events/eA').update({ addedWith: 'eA', moreComing: true }));
+    // An edit meanwhile leaves both be.
+    await assertSucceeds(edit('bob', 'eA', { title: 'vs. Hawks' }));
+    await assertFails(edit('bob', 'eA', { addedWith: 'eB' }));
+    await assertFails(edit('bob', 'eA', { addedWith: null, moreComing: null }));
+    await assertFails(edit('bob', 'eA', { moreComing: 'no' }));
+    // Whoever is adding them is done.
+    await assertSucceeds(edit('bob', 'eA', { moreComing: false }));
+    await assertFails(edit('bob', 'eA', { moreComing: true }));
+    // One added by itself never joins others.
+    await assertFails(edit('carol', 'eY', { addedWith: 'eA', moreComing: false }));
+    await assertFails(edit('carol', 'eY', { moreComing: false }));
   });
 
   it("takes an edit's editor only as whoever is signed in, at the edit's own time (#222)", async () => {

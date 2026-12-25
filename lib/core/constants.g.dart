@@ -35,6 +35,7 @@ abstract final class Collections {
   static const String config = 'config';
   static const String notifyLog = 'notifyLog';
   static const String notifyRetries = 'notifyRetries';
+  static const String heldNotices = 'heldNotices';
   static const String plays = 'plays';
   static const String playShares = 'playShares';
   static const String calendarLinks = 'calendarLinks';

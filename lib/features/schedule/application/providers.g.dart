@@ -2846,18 +2846,110 @@ final class EventsBetweenFamily extends $Family
   String toString() => r'eventsBetweenProvider';
 }
 
+/// A team's (or group's) next 100 events and its latest 100, read once when
+/// the event form opens, for what it can offer from them: [pastPlaces] and
+/// [lastHomeGame].
+
+@ProviderFor(eventsForForm)
+final eventsForFormProvider = EventsForFormFamily._();
+
+/// A team's (or group's) next 100 events and its latest 100, read once when
+/// the event form opens, for what it can offer from them: [pastPlaces] and
+/// [lastHomeGame].
+
+final class EventsForFormProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Event>>,
+          List<Event>,
+          FutureOr<List<Event>>
+        >
+    with $FutureModifier<List<Event>>, $FutureProvider<List<Event>> {
+  /// A team's (or group's) next 100 events and its latest 100, read once when
+  /// the event form opens, for what it can offer from them: [pastPlaces] and
+  /// [lastHomeGame].
+  EventsForFormProvider._({
+    required EventsForFormFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'eventsForFormProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$eventsForFormHash();
+
+  @override
+  String toString() {
+    return r'eventsForFormProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<Event>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<Event>> create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return eventsForForm(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is EventsForFormProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$eventsForFormHash() => r'ea7351ae96fd3acd53577a8d4aef1647331ac3a1';
+
+/// A team's (or group's) next 100 events and its latest 100, read once when
+/// the event form opens, for what it can offer from them: [pastPlaces] and
+/// [lastHomeGame].
+
+final class EventsForFormFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<Event>>, GroupId> {
+  EventsForFormFamily._()
+    : super(
+        retry: null,
+        name: r'eventsForFormProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A team's (or group's) next 100 events and its latest 100, read once when
+  /// the event form opens, for what it can offer from them: [pastPlaces] and
+  /// [lastHomeGame].
+
+  EventsForFormProvider call(GroupId groupId) =>
+      EventsForFormProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'eventsForFormProvider';
+}
+
 /// The places a team's (or group's) events have been at, for the event
-/// form's Place box (#139): from its next 100 events and its latest 100,
-/// read once when the form opens ([placesOf]). Empty while it loads, and if
-/// it can't be read: the box is still there to type in.
+/// form's Place box (#139), from [eventsForForm] ([placesOf]). Empty while
+/// it loads, and if it can't be read: the box is still there to type in.
 
 @ProviderFor(pastPlaces)
 final pastPlacesProvider = PastPlacesFamily._();
 
 /// The places a team's (or group's) events have been at, for the event
-/// form's Place box (#139): from its next 100 events and its latest 100,
-/// read once when the form opens ([placesOf]). Empty while it loads, and if
-/// it can't be read: the box is still there to type in.
+/// form's Place box (#139), from [eventsForForm] ([placesOf]). Empty while
+/// it loads, and if it can't be read: the box is still there to type in.
 
 final class PastPlacesProvider
     extends
@@ -2870,9 +2962,8 @@ final class PastPlacesProvider
         $FutureModifier<List<EventLocation>>,
         $FutureProvider<List<EventLocation>> {
   /// The places a team's (or group's) events have been at, for the event
-  /// form's Place box (#139): from its next 100 events and its latest 100,
-  /// read once when the form opens ([placesOf]). Empty while it loads, and if
-  /// it can't be read: the box is still there to type in.
+  /// form's Place box (#139), from [eventsForForm] ([placesOf]). Empty while
+  /// it loads, and if it can't be read: the box is still there to type in.
   PastPlacesProvider._({
     required PastPlacesFamily super.from,
     required GroupId super.argument,
@@ -2917,12 +3008,11 @@ final class PastPlacesProvider
   }
 }
 
-String _$pastPlacesHash() => r'26ed5fbe46f0a7978b7640b04dda6d5dafe63835';
+String _$pastPlacesHash() => r'056c567443e7bb494bb1f72c5423df1057ae889a';
 
 /// The places a team's (or group's) events have been at, for the event
-/// form's Place box (#139): from its next 100 events and its latest 100,
-/// read once when the form opens ([placesOf]). Empty while it loads, and if
-/// it can't be read: the box is still there to type in.
+/// form's Place box (#139), from [eventsForForm] ([placesOf]). Empty while
+/// it loads, and if it can't be read: the box is still there to type in.
 
 final class PastPlacesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<EventLocation>>, GroupId> {
@@ -2936,15 +3026,97 @@ final class PastPlacesFamily extends $Family
       );
 
   /// The places a team's (or group's) events have been at, for the event
-  /// form's Place box (#139): from its next 100 events and its latest 100,
-  /// read once when the form opens ([placesOf]). Empty while it loads, and if
-  /// it can't be read: the box is still there to type in.
+  /// form's Place box (#139), from [eventsForForm] ([placesOf]). Empty while
+  /// it loads, and if it can't be read: the box is still there to type in.
 
   PastPlacesProvider call(GroupId groupId) =>
       PastPlacesProvider._(argument: groupId, from: this);
 
   @override
   String toString() => r'pastPlacesProvider';
+}
+
+/// The home game a new one can copy (#224), from [eventsForForm]
+/// ([lastHomeGameOf]).
+
+@ProviderFor(lastHomeGame)
+final lastHomeGameProvider = LastHomeGameFamily._();
+
+/// The home game a new one can copy (#224), from [eventsForForm]
+/// ([lastHomeGameOf]).
+
+final class LastHomeGameProvider
+    extends $FunctionalProvider<AsyncValue<Event?>, Event?, FutureOr<Event?>>
+    with $FutureModifier<Event?>, $FutureProvider<Event?> {
+  /// The home game a new one can copy (#224), from [eventsForForm]
+  /// ([lastHomeGameOf]).
+  LastHomeGameProvider._({
+    required LastHomeGameFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'lastHomeGameProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$lastHomeGameHash();
+
+  @override
+  String toString() {
+    return r'lastHomeGameProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<Event?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Event?> create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return lastHomeGame(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is LastHomeGameProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$lastHomeGameHash() => r'8fd2139fe51132fb3741350e467b74c50731ffce';
+
+/// The home game a new one can copy (#224), from [eventsForForm]
+/// ([lastHomeGameOf]).
+
+final class LastHomeGameFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<Event?>, GroupId> {
+  LastHomeGameFamily._()
+    : super(
+        retry: null,
+        name: r'lastHomeGameProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The home game a new one can copy (#224), from [eventsForForm]
+  /// ([lastHomeGameOf]).
+
+  LastHomeGameProvider call(GroupId groupId) =>
+      LastHomeGameProvider._(argument: groupId, from: this);
+
+  @override
+  String toString() => r'lastHomeGameProvider';
 }
 
 /// A team's latest 50 events starting before [before], live.

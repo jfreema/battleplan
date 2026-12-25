@@ -80,6 +80,16 @@ void main() {
     await tester.enterText(titleBox, text);
   }
 
+  /// Opens the event form's More options (#224), where its notes, website,
+  /// RSVPs, reminders, location note, time zone and Post to chat are.
+  Future<void> moreOptions(WidgetTester tester) async {
+    final row = find.text('More options');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
   /// An event [days] from today at [hour] in Chicago, 90 minutes long.
   Event event(
     String id, {
@@ -766,6 +776,7 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       Finder noteBox() => find.widgetWithText(TextField, 'Location note');
+      await moreOptions(tester);
       await tester.ensureVisible(noteBox());
       // No place yet: a note alone isn't one.
       expect(tester.widget<TextField>(noteBox()).enabled, isFalse);
@@ -852,6 +863,7 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       await typeTitle(tester, 'Dinner');
+      await moreOptions(tester);
       // An event goes in the chat only when its creator checks Post to
       // chat (owner's request 2026-11-10).
       for (final (label, on) in [
@@ -881,6 +893,7 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       await typeTitle(tester, 'Tournament');
+      await moreOptions(tester);
       Finder chip(String label) => find.widgetWithText(FilterChip, label);
       // A timed event: every choice, and No reminders on (the default).
       await tester.ensureVisible(chip('15 min'));
@@ -940,8 +953,9 @@ void main() {
           .controller!
           .text;
       await tester.ensureVisible(place);
-      // Nothing is offered until the box is in use.
-      expect(find.text('Central Gym'), findsNothing);
+      // Only as chips over the box (#224) until it's in use.
+      expect(find.widgetWithText(ActionChip, 'Central Gym'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Central Gym'), findsNothing);
       await tester.tap(place);
       await tester.pumpAndSettle();
       // Empty: every place, the most used first, each over its address.
@@ -1473,8 +1487,8 @@ void main() {
         await openFind(tester);
         // Before anything is typed: the places used before.
         expect(find.text('Used before'), findsOneWidget);
-        expect(find.text('The gym'), findsOneWidget);
-        expect(find.text('Riverside Park'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'The gym'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Riverside Park'), findsOneWidget);
         expect(search.asked, isEmpty);
         // Google finds the gym under its own name: it's the team's gym.
         await type(tester, 'Central');
@@ -1806,6 +1820,7 @@ void main() {
       await tester.pumpAndSettle();
       // A team's new event is a Practice until another is picked (#138).
       expect(titlePicked(tester), TitleChoice.practice);
+      await moreOptions(tester);
       Finder chip(String label) => find.widgetWithText(FilterChip, label);
       bool on(String label) => tester.widget<FilterChip>(chip(label)).selected;
       await tester.ensureVisible(chip('No reminders'));
@@ -2179,7 +2194,8 @@ void main() {
 
     testWidgets('Save goes to the field with the problem: it scrolls there, '
         'puts the cursor in it, and says what is wrong (#17)', (tester) async {
-      // A phone, where the form is two and a half screens long.
+      // A phone, where the form with More options open (#224) is over two
+      // screens long.
       final rsvps = await openSchedule(
         tester,
         role: MemberRole.admin,
@@ -2196,9 +2212,10 @@ void main() {
           .first;
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
-      // Down at Notify team, the title is out of sight.
+      await moreOptions(tester);
+      // Down at the end, the title is out of sight.
       await tester.scrollUntilVisible(
-        find.text('Notify team'),
+        find.text('Post to chat'),
         300,
         scrollable: form,
       );
@@ -2417,7 +2434,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Shows as “vs. Hawks”'), findsOneWidget);
-      // The deadline waits for the date, then lands as far before it.
+      // The deadline waits for the date, then lands as far before it. The
+      // closed More options say it came along (#224).
+      expect(find.textContaining('RSVP deadline set'), findsOneWidget);
+      await moreOptions(tester);
       await tester.scrollUntilVisible(
         find.text('Set from the date you pick'),
         200,
@@ -2440,9 +2460,11 @@ void main() {
       );
       expect(saved.title, 'vs. Hawks');
       expect(saved.opponent, 'Hawks');
-      // The picker opens on the first day the game's 6:00 PM is still
-      // ahead in the team's zone: today, or tomorrow in the evening.
-      final picked = upcomingDay(zone, DateTime.now(), startMinutes: 18 * 60);
+      // The picker opens on the first weekday like the original's when the
+      // game's 6:00 PM is still ahead (#224): last week's game was on
+      // today's, so today, or in the evening a week from today.
+      final next = upcomingDay(zone, DateTime.now(), startMinutes: 18 * 60);
+      final picked = next == today() ? next : addDays(today(), 7);
       expect(
         saved.rsvpDeadline,
         ZonedTime.instantOf(zone, addDays(picked, -1), 20 * 60),
@@ -2461,6 +2483,7 @@ void main() {
       Finder box(String label) => find.widgetWithText(CheckboxListTile, label);
       bool checked(String label) =>
           tester.widget<CheckboxListTile>(box(label)).value!;
+      await moreOptions(tester);
       await tester.ensureVisible(box('Post to chat'));
       expect(checked('Post to chat'), isFalse);
       // Notify team is copied as it was.
@@ -4079,6 +4102,7 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       Finder box() => find.widgetWithText(TextField, 'Website');
+      await moreOptions(tester);
       await tester.ensureVisible(box());
       // Not a web address: Save stops at the box and says so.
       await tester.enterText(box(), 'the cup page');

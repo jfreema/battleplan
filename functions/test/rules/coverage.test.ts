@@ -498,6 +498,11 @@ describe('every role, spot checks the other files leave out', () => {
     await assertFails(as('alice').doc('notifyRetries/m1').get());
     await assertFails(as('alice').doc('notifyRetries/m1').set({ kind: 'message' }));
     await assertFails(as('alice').collection('notifyRetries').limit(10).get());
+    // New events whose notification waits for the rest (#224): Functions only.
+    await assertFails(root().doc('heldNotices/alice_e1').get());
+    await assertFails(as('alice').doc('heldNotices/alice_e1').get());
+    await assertFails(as('alice').doc('heldNotices/alice_e1').set({ sendAt: null }));
+    await assertFails(as('alice').collection('heldNotices').limit(10).get());
     await assertFails(root().doc('notifyLog/m1').get());
     await assertFails(as('alice').doc('notifyLog/m1').set({ state: 'done' }));
     await assertFails(root().doc('eventSeries/s1').update({ createdBy: 'root' }));

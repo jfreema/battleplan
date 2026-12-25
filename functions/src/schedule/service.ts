@@ -256,6 +256,20 @@ export function eventCreatedBody(e: EventView): string {
 }
 
 /**
+ * Several new events in one line (#224), soonest first: "10 new games, Jan
+ * 9 – Mar 13 · First: vs. Eagles, Sat, Jan 9 at 10:00 AM". "New events"
+ * when they aren't all of one type, and one date when they share it.
+ */
+export function eventsCreatedBody(events: EventView[]): string {
+  const sorted = [...events].sort((a, b) => a.startMs - b.startMs);
+  const words = new Set(sorted.map((e) => typeWord(e.type)));
+  const word = words.size === 1 ? [...words][0] : 'event';
+  const dates = sorted.map((e) => shortDate(e.allDay && e.startDate ? e.startDate : dateInZone(e.startMs, e.timeZone)));
+  const range = [...new Set([dates[0], dates[dates.length - 1]])].join(' – ');
+  return `${sorted.length} new ${word}s, ${range} · First: ${sorted[0].title}, ${whenLabel(sorted[0])}`;
+}
+
+/**
  * "Canceled: Practice, Tue, Oct 13 at 6:00 PM" (SCHED-7), and what the
  * person canceling it said, if anything (#171): "… · Rained out".
  */
@@ -707,6 +721,11 @@ export function isCoach(member: { role?: unknown; coach?: unknown }): boolean {
 /** Where an event's notifications go (NOTIF-6). */
 export function eventRoute(groupId: string, eventId: string): string {
   return `/g/${groupId}/schedule/e/${eventId}`;
+}
+
+/** Where a notification about several new events goes (#224): the team's Schedule, which has them all. */
+export function scheduleRoute(groupId: string): string {
+  return `/g/${groupId}/schedule`;
 }
 
 /**
@@ -1413,6 +1432,173 @@ export async function hideEndedReminders(nowMs = Date.now(), limit = 200): Promi
   return count;
 }
 
+// ---- One notification for events added together (#224) --------------------
+
+/**
+ * How long after the last of them the notification waits for another, when
+ * whoever is adding them never says they're done: the app closed, the
+ * phone died, a call came. The tick then sends it on its next run, so
+ * families hear within 15 minutes of the last event saved.
+ */
+export const NOTICE_HOLD_MS = 10 * MINUTE_MS;
+
+/** An event made longer ago than this is no news, whatever its run says. */
+const NOTICE_STALE_MS = 24 * HOUR_MS;
+
+/**
+ * How long a run's record is kept after its last event, well past
+ * [NOTICE_STALE_MS], so an event it has told of is never told of again.
+ */
+const NOTICE_KEPT_MS = 7 * 24 * HOUR_MS;
+
+/**
+ * The run of events [d] was added in with "Save and add another" (#224),
+ * or null for one added by itself: `addedWith` is the first event's ID,
+ * the same on each of them, and `moreComing` stays true until whoever is
+ * adding them is done.
+ */
+export function runOf(d: DocumentData | undefined): { id: string; more: boolean } | null {
+  return typeof d?.addedWith === 'string' && d.addedWith ? { id: d.addedWith, more: d.moreComing === true } : null;
+}
+
+/** A run's record. Named for its creator too, so nobody can hold or send another person's. */
+function heldNoticeRef(uid: string, run: string): FirebaseFirestore.DocumentReference {
+  return db().collection(Collections.heldNotices).doc(`${uid}_${run}`);
+}
+
+/**
+ * Whether the team is told of new event [d], made at [madeMs]: not with
+ * Notify team unchecked, not once it's canceled, and not when it had
+ * already started, which put it straight under Past (#17).
+ */
+function tellsOfNew(d: DocumentData, madeMs: number): boolean {
+  const view = eventView(d);
+  return d.notifyTeam !== false && !view.canceled && !startedBefore(view, madeMs);
+}
+
+/**
+ * Holds the notification of a run's event [eventId] until the run is done
+ * or goes quiet (#224). Does nothing when the run's notification has gone
+ * out with it already: triggers can run out of order, so the last event's
+ * may have come first.
+ */
+async function holdNotice(eventId: string, groupId: string, uid: string, run: string, nowMs: number): Promise<void> {
+  const ref = heldNoticeRef(uid, run);
+  await db().runTransaction(async (tx) => {
+    const held = await tx.get(ref);
+    if ((held.get('told') as string[] | undefined)?.includes(eventId)) return;
+    tx.set(
+      ref,
+      {
+        groupId,
+        uid,
+        run,
+        sendAt: Timestamp.fromMillis(nowMs + NOTICE_HOLD_MS),
+        expiresAt: Timestamp.fromMillis(nowMs + NOTICE_KEPT_MS),
+      },
+      { merge: true },
+    );
+  });
+}
+
+/**
+ * Tells the team of every event in [uid]'s run [run] it hasn't been told
+ * of, in one notification (#224): when the run is done, and from the tick
+ * when it went quiet. The events are read fresh, so one deleted, canceled
+ * or changed since is told of as it is now, or not at all. Which events
+ * go is settled in a transaction, so the tick and a trigger running at
+ * once never tell of one twice; a run picked up again after it was told of
+ * (someone came back to the form) gets one more, with only the new ones.
+ * One event alone gets the notification any new event does. Returns how
+ * many events it told of.
+ */
+export async function sendRunNotice(groupId: string, uid: string, run: string, nowMs = Date.now()): Promise<number> {
+  const ref = heldNoticeRef(uid, run);
+  const claimed = await db().runTransaction(async (tx) => {
+    const held = await tx.get(ref);
+    const made = await tx.get(
+      db().collection(Collections.events).where('addedWith', '==', run).where('createdBy', '==', uid),
+    );
+    const told = (held.get('told') as string[] | undefined) ?? [];
+    const fresh = made.docs.filter((d) => {
+      const madeMs = msOf(d.get('createdAt'));
+      return (
+        d.get('groupId') === groupId && !told.includes(d.id) && nowMs - madeMs < NOTICE_STALE_MS && tellsOfNew(d.data(), madeMs)
+      );
+    });
+    if (!fresh.length) {
+      if (held.get('sendAt')) tx.update(ref, { sendAt: null });
+      return null;
+    }
+    const sends = Number(held.get('sends') ?? 0) + 1;
+    tx.set(ref, {
+      groupId,
+      uid,
+      run,
+      told: [...told, ...fresh.map((d) => d.id)],
+      sends,
+      sendAt: null,
+      expiresAt: Timestamp.fromMillis(nowMs + NOTICE_KEPT_MS),
+    });
+    return { sends, events: fresh.map((d) => ({ id: d.id, view: eventView(d.data()) })) };
+  });
+  if (!claimed) return 0;
+  const events = claimed.events.sort((a, b) => a.view.startMs - b.view.startMs);
+  const [first] = events;
+  const several = events.length > 1;
+  await trySend(async () => ({
+    kind: 'eventCreated',
+    groupId,
+    recipients: { members: true },
+    actor: { uid, name: (await authorSnapshot(groupId, uid)).authorName },
+    // The first event, as a series' is, so opening or answering it clears
+    // the bell (#222); a tap shows them all.
+    target: { type: 'event', id: first.id },
+    route: several ? scheduleRoute(groupId) : eventRoute(groupId, first.id),
+    params: { title: first.view.title },
+    body: several ? eventsCreatedBody(events.map((e) => e.view)) : eventCreatedBody(first.view),
+    dedupeKey: several ? `${uid}_${run}_created_${claimed.sends}` : `${first.id}_created`,
+  }));
+  return events.length;
+}
+
+/**
+ * Sends the notifications of runs that went quiet (#224), for the `tick`
+ * job: whoever was adding the events closed the app or left the form open.
+ * One that fails is tried again on the next tick, and doesn't hold up the
+ * rest. A quiet tick costs one empty query. Returns how many events the
+ * teams were told of.
+ */
+export async function sendQuietRunNotices(nowMs = Date.now(), limit = 100): Promise<number> {
+  const due = await db()
+    .collection(Collections.heldNotices)
+    .where('sendAt', '<=', Timestamp.fromMillis(nowMs))
+    .orderBy('sendAt')
+    .limit(limit)
+    .get();
+  let told = 0;
+  for (const d of due.docs) {
+    try {
+      told += await sendRunNotice(String(d.get('groupId')), String(d.get('uid')), String(d.get('run')), nowMs);
+    } catch (e) {
+      logger.error('held_notice_failed', { id: d.id, error: String(e) });
+    }
+  }
+  return told;
+}
+
+/**
+ * Whether the team has yet to hear that event [eventId] exists (#224): its
+ * run's notification is still held. A change or a cancel meanwhile tells
+ * nobody, since that notification will say how the event is by then.
+ */
+async function awaitsNotice(eventId: string, d: DocumentData): Promise<boolean> {
+  const run = runOf(d);
+  if (!run || d.notifyTeam === false) return false;
+  const held = await heldNoticeRef(String(d.createdBy ?? ''), run.id).get();
+  return held.get('sendAt') instanceof Timestamp && !((held.get('told') as string[] | undefined) ?? []).includes(eventId);
+}
+
 // ---- The events trigger ---------------------------------------------------
 
 /** Fields whose change alone needs no follow-up: Functions write them. */
@@ -1507,7 +1693,9 @@ export function startedBefore(e: EventView, nowMs: number): boolean {
  * again, from the person who canceled it; that card sends no push of its
  * own. An edit saved with Notify team unchecked ([quietChange], #179)
  * tells nobody of its new date, time or place either, and any other tells
- * everyone but whoever made it ([editorOf], #222).
+ * everyone but whoever made it ([editorOf], #222). Events added one after
+ * another with "Save and add another" (#224, [runOf]) share one
+ * eventCreated, sent when the last is in ([sendRunNotice]).
  */
 export async function followUpEventWrite(
   eventId: string,
@@ -1539,7 +1727,13 @@ export async function followUpEventWrite(
     // the whole team about it is noise (#17, 2026-11-16: after 6 PM the
     // app's new event opened on today, already over, with Notify team on).
     // The server decides, so every app version agrees.
-    if (after.notifyTeam !== false && !view.canceled && !startedBefore(view, nowMs)) {
+    const run = runOf(after);
+    if (run) {
+      // One of several added together (#224): the team hears once, when
+      // the last is in.
+      if (!run.more) await sendRunNotice(groupId, author, run.id, nowMs);
+      else if (tellsOfNew(after, nowMs)) await holdNotice(eventId, groupId, author, run.id, nowMs);
+    } else if (tellsOfNew(after, nowMs)) {
       await trySend(async () => ({
         kind: 'eventCreated',
         groupId,
@@ -1582,7 +1776,7 @@ export async function followUpEventWrite(
     // named as the actor, which would also keep a new time or place from
     // anyone who blocked them.
     const editor = canceling ? null : editorOf(after);
-    if (line && !quiet) {
+    if (line && !quiet && !(await awaitsNotice(eventId, after))) {
       await notifyEventAudience({
         kind: 'eventChanged',
         groupId,
@@ -1594,6 +1788,12 @@ export async function followUpEventWrite(
         ...(editor ? { exclude: [editor] } : {}),
         dedupeKey: `${eventId}_changed_${msOf(after.updatedAt) || nowMs}`,
       });
+    }
+    // The app says a run is done on its last event, when the form is closed
+    // rather than saved (#224).
+    const run = runOf(after);
+    if (!restored && run && !run.more && runOf(before)?.more) {
+      await sendRunNotice(groupId, String(after.createdBy ?? ''), run.id, nowMs);
     }
   }
   const ref = db().collection(Collections.events).doc(eventId);

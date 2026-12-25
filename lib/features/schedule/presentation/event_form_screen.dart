@@ -25,6 +25,7 @@ import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
@@ -115,6 +116,12 @@ class EventFormRoute extends ConsumerWidget {
 /// game fields, RSVPs and deadline, reminders, Notify team, Post to chat,
 /// and Repeat with its dates, which a tap skips. An edit shows Notify team
 /// once its date, time, or place changes (#179).
+///
+/// A season goes in quickly (#224): "Save and add another" keeps the form
+/// open on the next event, a week on, and the team gets one notification
+/// for all of them; the first game copies the last home game; the team's
+/// places are a tap away; and what's rarely changed waits under More
+/// options.
 class EventFormScreen extends ConsumerStatefulWidget {
   const new({
     required this.group,
@@ -141,7 +148,10 @@ class EventFormScreen extends ConsumerStatefulWidget {
 
 class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   late EventDraft _draft;
-  late final EventDraft _initial;
+
+  /// What the form opened with, or started the next event with (#224), to
+  /// tell whether anything has been filled in.
+  late EventDraft _initial;
   final _title = TextEditingController();
   final _notes = TextEditingController();
   final _website = TextEditingController();
@@ -175,6 +185,29 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   /// A team event's title, picked from the list (#138); null on a group,
   /// whose titles are typed.
   TitleChoice? _choice;
+
+  /// The events added so far with Save and add another (#224); null before
+  /// the first.
+  _Added? _added;
+
+  /// Whether More options is open (#224): on an edit, where whoever came to
+  /// change one thing shouldn't have to look for it.
+  late bool _moreOpen = widget.editing != null;
+
+  /// Whether the location note is with the place rather than under More
+  /// options: when one came along with it, since "Field 4" may be wrong for
+  /// the next game (#224). Settled when the form fills in a place, so the
+  /// box never moves while someone types in it.
+  bool _noteShown = false;
+
+  /// Whether the form has put a place in by itself (#224), from the event
+  /// before or the last home game, and which (null for none). While it's
+  /// as it was put, picking Home or Away changes it ([_pickSide]).
+  bool _placed = false;
+  EventLocation? _placedAt;
+
+  /// Where the home games being added are.
+  EventLocation? _homePlace;
 
   Event? get _editing => widget.editing;
   bool get _isNew => _editing == null;
@@ -235,6 +268,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     _place.text = _draft.locationName;
     _address.text = _draft.locationAddress;
     _locationNote.text = _draft.locationNote;
+    _noteShown = _draft.locationNote.isNotEmpty;
     _opponent.text = _draft.opponent;
     // On a duplicate the date is empty and gets focus (SCHED-3).
     if (widget.duplicateOf != null) {
@@ -246,6 +280,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 
   @override
   void dispose() {
+    // Closing the form any way at all, its X, Back, a swipe, a link to
+    // somewhere else, is being done adding (#224): the team is told now.
+    // Best effort: the server tells them itself in a while (createEvent).
+    if (_added case final added? when added.more) added.finish();
     for (final c in [
       _title,
       _notes,
@@ -318,10 +356,87 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   static String _titleLabel(AppLocalizations l10n, TitleChoice choice) =>
       typeLabel(l10n, choice.type);
 
+  /// Home or Away was picked. A place the form put in by itself (#224) goes
+  /// with the side it was for: an away game after a home one isn't at the
+  /// home field, and a home game after it is again. One the person typed or
+  /// picked stays, and so does any place when neither is picked.
+  void _pickSide(HomeAway? side) {
+    if (side != null && _placed && _current.location == _placedAt) {
+      _putPlace(side == HomeAway.home ? _homePlace : null);
+    }
+    _set((d) => d.copyWith(homeAway: side));
+  }
+
+  /// Puts [place] in the place's boxes for the person, with its pin and
+  /// note; null empties them (#224).
+  void _putPlace(EventLocation? place) => setState(() {
+    _place.text = place?.name ?? '';
+    _address.text = place?.address ?? '';
+    _locationNote.text = place?.note ?? '';
+    _pickedAddress = null;
+    _pinnedPlace = null;
+    _draft = _draft.copyWith(locationPlaceId: place?.placeId);
+    _noteShown = _locationNote.text.isNotEmpty;
+    _placed = true;
+    _placedAt = place;
+  });
+
+  /// "Same as your last home game" (#224): [game]'s times, arrival time and
+  /// place, a week after it or on its next weekday to come, unless a day
+  /// was picked already, here or on Calendar. Who they play is next.
+  void _copyHomeGame(Event game) {
+    final dayPicked = widget.day != null || _draft.date != _initial.date;
+    final draft = _draft.likeHomeGame(
+      game,
+      date: dayPicked
+          ? _draft.date
+          : weekAfter(game, ref.read(clockProvider)()),
+    );
+    _set((_) => draft);
+    _putPlace(draft.location);
+    _homePlace = draft.location;
+    unawaited(_goTo(_opponentFocus));
+  }
+
+  /// Starts the form on the event after [saved], a week later (#224), ready
+  /// for a game's opponent.
+  void _startNext(EventDraft saved) {
+    final next = saved.next();
+    setState(() {
+      _draft = next;
+      // A title typed for one game isn't the next one's.
+      if (_choice != null && next.hasGameFields) {
+        _choice = TitleChoice.forType(next.type);
+      }
+      _title.text = _choice == null || _choice == TitleChoice.other
+          ? next.title
+          : '';
+      _opponent.clear();
+      _tried = false;
+      _moreOpen = false;
+      _noteShown = _locationNote.text.isNotEmpty;
+      _placed = true;
+      _placedAt = next.location;
+      if (next.homeAway == HomeAway.home) _homePlace = next.location;
+      _initial = _current;
+    });
+    final l10n = AppLocalizations.of(context);
+    // Over the date while the keyboard is up, so not for long.
+    showAppSnackBar(context, l10n.eventSavedNext, brief: true);
+    _announce(l10n.eventSavedNext);
+    unawaited(_goTo(next.hasGameFields ? _opponentFocus : _dateFocus));
+  }
+
   void _setRepeat(RepeatRule Function(RepeatRule r) change) =>
       _set((d) => d.copyWith(repeat: change(d.repeat ?? const RepeatRule())));
 
   bool get _touched => _current != _initial;
+
+  /// The next game, with nothing in it yet (#224): there's nothing to save
+  /// until its opponent, or anything else, is filled in. Without this, a
+  /// second tap on Save and add another, or a last one on Save, put a game
+  /// against nobody on the schedule.
+  bool get _blankNext => _added != null && _draft.hasGameFields && !_touched;
 
   /// Whether saving [d] over the event it edits would tell the team
   /// (SCHED-6), as the server decides: a new date, start or end time, all
@@ -400,16 +515,13 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   }
 
   /// Picks the event's date, opening on the day it has, or on a duplicate
-  /// without one the first day its time is still ahead.
+  /// without one a week after the original, where a copy most often goes
+  /// (#224), or its next weekday to come once that has gone by.
   Future<void> _pickStartDate() async {
-    final d = _current;
+    final source = widget.duplicateOf;
+    final now = ref.read(clockProvider)();
     final day = await _pickDate(
-      d.date ??
-          upcomingDay(
-            d.timeZone,
-            ref.read(clockProvider)(),
-            startMinutes: d.allDay ? null : d.startMinutes,
-          ),
+      _draft.date ?? (source == null ? null : weekAfter(source, now)),
     );
     if (day != null) _set((d) => d.copyWith(date: day));
   }
@@ -545,8 +657,13 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   };
 
   /// Scrolls [field] into view, a little below the top, and puts the
-  /// cursor (or the focus) there.
+  /// cursor (or the focus) there, opening More options when it's in there
+  /// (#224).
   Future<void> _goTo(FocusNode field) async {
+    if (!_moreOpen && _inMore(field)) setState(() => _moreOpen = true);
+    // What was just opened, or filled in, is there on the next frame.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final target = field.context;
     if (target != null && target.mounted) {
       await Scrollable.ensureVisible(
@@ -558,6 +675,14 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     }
     if (mounted) field.requestFocus();
   }
+
+  /// Whether [field] is under More options.
+  bool _inMore(FocusNode field) =>
+      field == _notesFocus ||
+      field == _websiteFocus ||
+      field == _deadlineFocus ||
+      field == _remindersFocus ||
+      (field == _locationNoteFocus && !_noteShown);
 
   /// Says [message] where a screen reader wouldn't hear the snackbar: iOS
   /// and macOS read live regions only now and then (Android and the web
@@ -596,7 +721,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     ),
   );
 
-  Future<void> _save() async {
+  /// Saves the event and closes the form, or with [another] stays on it for
+  /// the next one (#224).
+  Future<void> _save({bool another = false}) async {
+    if (_saving) return;
     final l10n = AppLocalizations.of(context);
     final draft = _current;
     final now = ref.read(clockProvider)();
@@ -637,15 +765,41 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       final editing = _editing;
       if (editing == null) {
         if (draft.repeat == null) {
+          final before = _added;
           final id = await repo.createEvent(
             group.id,
             draft,
             createdBy: UserId(uid),
+            addedWith: before?.first,
+            more: another,
           );
-          if (!mounted) return;
-          context.pushReplacement(
-            '/g/${group.id.value}/schedule/e/${id.value}',
+          final added = _Added(
+            repo: repo,
+            first: before?.first ?? id,
+            last: id,
+            count: (before?.count ?? 0) + 1,
+            type: before == null || before.type == draft.type
+                ? draft.type
+                : EventType.other,
+            more: another,
           );
+          if (!mounted) {
+            // The form was closed while it saved.
+            if (another) added.finish();
+            return;
+          }
+          if (another) {
+            _added = added;
+            _startNext(draft);
+          } else if (before != null) {
+            // Back to where the form came from, not to the last of them.
+            _added = added;
+            Navigator.of(context).pop();
+          } else {
+            context.pushReplacement(
+              '/g/${group.id.value}/schedule/e/${id.value}',
+            );
+          }
         } else {
           final result = await repo.createSeries(
             group.id,
@@ -728,7 +882,6 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final d = _current;
-    final deadline = d.deadline;
     final title = _isNew ? l10n.eventNew : l10n.eventEditTitle;
     // The places the team's events have been at (#139).
     // Desktop has no place search: its form has the two boxes alone; nor
@@ -739,6 +892,36 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final pastPlaces =
         ref.watch(pastPlacesProvider(widget.group.id)).value ??
         const <EventLocation>[];
+    // The last home game to copy, for the first one on a blank form (#224).
+    final homeGame =
+        _isNew &&
+            widget.duplicateOf == null &&
+            _added == null &&
+            !_placed &&
+            d.type == EventType.game &&
+            d.homeAway != HomeAway.away &&
+            d.location == null
+        ? ref.watch(lastHomeGameProvider(widget.group.id)).value
+        : null;
+    // The time zone waits under More options (#224) unless it isn't the
+    // person's own, when 6 PM isn't what they'd think.
+    final zone = ref.watch(viewerTimeZoneProvider).value;
+    final zoneShown = zone != null && zone != d.timeZone;
+    // Repeat makes its own several.
+    final canAddAnother = _isNew && d.repeat == null;
+    // Under the form, over the keyboard, where a thumb is (#224); at the
+    // form's end where the keyboard leaves little room for both.
+    final media = MediaQuery.of(context);
+    final barFits =
+        media.size.height - media.viewInsets.bottom >=
+        media.textScaler.scale(300).clamp(300, 480);
+    final addAnother = OutlinedButton.icon(
+      onPressed: _saving || _blankNext
+          ? null
+          : () => unawaited(_save(another: true)),
+      icon: const Icon(AppIcons.add),
+      label: Text(l10n.eventSaveAndAdd, textAlign: TextAlign.center),
+    );
     final missingDate = d.date == null;
     // The address Google has for the pin, while none is typed (#165).
     final askGoogle =
@@ -753,20 +936,25 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final canImport =
         _isNew &&
         widget.duplicateOf == null &&
+        _added == null &&
         canImportSchedule(
           widget.group,
           ref.watch(myMembershipProvider(widget.group.id)),
         );
 
-    Widget section(String text) => Padding(
-      padding: const EdgeInsets.only(top: Space.lg, bottom: Space.xs),
-      child: Text(text, style: theme.textTheme.titleSmall),
-    );
-
     return PopScope(
       canPop: !_touched,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_leave());
+        if (!didPop) {
+          unawaited(_leave());
+        } else if (_added case final added?) {
+          // However it was closed: "Added 10 games." (#224).
+          final message = l10n.seriesCreated(
+            eventCount(l10n, added.type, added.count),
+          );
+          showAppSnackBar(context, message);
+          _announce(message);
+        }
       },
       child: Scaffold(
         appBar: CampAppBar(
@@ -779,13 +967,27 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: Space.sm),
-              child: FilledButton(
-                onPressed: _saving ? null : () => unawaited(_save()),
-                child: Text(l10n.save),
-              ),
+              // Nothing in the next game to save: done adding (#224).
+              child: _blankNext
+                  ? FilledButton(
+                      onPressed: () => unawaited(_leave()),
+                      child: Text(l10n.done),
+                    )
+                  : FilledButton(
+                      onPressed: _saving ? null : () => unawaited(_save()),
+                      child: Text(l10n.save),
+                    ),
             ),
           ],
         ),
+        // The Scaffold's own bottom bar, so a snackbar sits above it, and
+        // lifted over the keyboard, which it isn't by itself.
+        bottomNavigationBar: canAddAnother && barFits
+            ? Padding(
+                padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+                child: _AddAnotherBar(child: addAnother),
+              )
+            : null,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
@@ -823,6 +1025,21 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     ],
                   ),
                   const SizedBox(height: Space.lg),
+                  // The first of a season's home games, in a tap (#224).
+                  if (homeGame != null) ...[
+                    QuietRow(
+                      icon: AppIcons.history,
+                      label: l10n.eventLikeLastHome,
+                      detail: [
+                        timeRange(l10n, homeGame, homeGame.timeZone),
+                        ?placeLabel(l10n, homeGame.location),
+                      ].join(' · '),
+                      goes: false,
+                      onTap: _saving ? null : () => _copyHomeGame(homeGame),
+                      inset: 0,
+                    ),
+                    const SizedBox(height: Space.md),
+                  ],
                   // A game's and a scrimmage's (#183).
                   if (d.hasGameFields) ...[
                     TextField(
@@ -851,9 +1068,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                         ),
                       ],
                       selected: {?d.homeAway},
-                      onSelectionChanged: (s) => _set(
-                        (d) => d.copyWith(homeAway: s.isEmpty ? null : s.first),
-                      ),
+                      onSelectionChanged: (s) =>
+                          _pickSide(s.isEmpty ? null : s.first),
                     ),
                     const SizedBox(height: Space.md),
                   ],
@@ -920,7 +1136,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
-                  section(l10n.eventWhen),
+                  _section(theme, l10n.eventWhen),
                   Focus(
                     focusNode: _dateFocus,
                     child: Builder(
@@ -974,54 +1190,11 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                         }
                       },
                     ),
-                  if (!d.allDay) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(AppIcons.time),
-                      title: Text(_clock(d.startMinutes)),
-                      subtitle: Text(l10n.eventStarts),
-                      trailing: const Icon(AppIcons.edit),
-                      onTap: () async {
-                        final m = await _pickTime(d.startMinutes);
-                        if (m != null) {
-                          // Keep the length when the start moves.
-                          final length =
-                              (d.endMinutes - d.startMinutes) % (24 * 60);
-                          _set(
-                            (d) => d.copyWith(
-                              startMinutes: m,
-                              endMinutes: (m + length) % (24 * 60),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(AppIcons.time),
-                      title: Text(_clock(d.endMinutes)),
-                      subtitle: Text(
-                        d.endMinutes <= d.startMinutes
-                            ? '${l10n.eventEnds} · ${l10n.eventEndsNextDay}'
-                            : l10n.eventEnds,
-                      ),
-                      trailing: const Icon(AppIcons.edit),
-                      onTap: () async {
-                        final m = await _pickTime(d.endMinutes);
-                        if (m != null) _set((d) => d.copyWith(endMinutes: m));
-                      },
-                    ),
-                  ],
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(AppIcons.timeZone),
-                    title: Text(TimeZoneNames.label(d.timeZone)),
-                    subtitle: Text(l10n.eventTimeZone),
-                    trailing: const Icon(AppIcons.edit),
-                    onTap: () => unawaited(_pickTimeZone()),
-                  ),
+                  if (!d.allDay) _times(l10n, d),
+                  if (zoneShown) _timeZoneRow(l10n, d),
                   // When to get there, on a game or a scrimmage (#183).
-                  if (d.hasGameFields)
+                  if (d.hasGameFields) ...[
+                    const SizedBox(height: Space.sm),
                     DropdownButtonFormField<int?>(
                       initialValue: d.arriveMinutesBefore,
                       isExpanded: true,
@@ -1040,8 +1213,9 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                       onChanged: (m) =>
                           _set((d) => d.copyWith(arriveMinutesBefore: m)),
                     ),
+                  ],
                   if (_canRepeat) _repeatSection(context, d),
-                  section(l10n.eventWhere),
+                  _section(theme, l10n.eventWhere),
                   // Find on Google Maps, a search of its own (#164), or
                   // the place it found, with another search and a way to
                   // take the pin off. Directions to it are in the Address
@@ -1065,6 +1239,29 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     ),
                   if (d.locationPlaceId != null || canSearch)
                     const SizedBox(height: Space.md),
+                  // The places used most, a tap each while there's none
+                  // (#224). The rest come up under the box below.
+                  if (d.location == null && pastPlaces.isNotEmpty) ...[
+                    Wrap(
+                      spacing: Space.sm,
+                      runSpacing: Space.xs,
+                      children: [
+                        for (final place in pastPlaces.take(3))
+                          ActionChip(
+                            avatar: const Icon(AppIcons.history, size: 18),
+                            label: Text(
+                              place.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            tooltip: place.address.isEmpty
+                                ? null
+                                : place.address,
+                            onPressed: () => _usePlace(place),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.sm),
+                  ],
                   // The coach's own name for the place (#164). The places
                   // the team's events have been at come up under it, and
                   // picking one fills in its address and pin too (#139).
@@ -1120,178 +1317,27 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     onPinned: _addressPicked,
                     onChanged: () => setState(() {}),
                   ),
-                  const SizedBox(height: Space.sm),
-                  // Where exactly, once there (#163). It goes with a
-                  // place, so it waits for one: a note alone isn't a place.
-                  TextField(
-                    controller: _locationNote,
-                    focusNode: _locationNoteFocus,
-                    enabled: d.location != null,
-                    maxLength: Limits.locationNoteMax,
-                    buildCounter: _nearLimit,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventLocationNote,
-                      hintText: l10n.eventLocationNoteHint,
-                      helperText: d.location == null
-                          ? l10n.eventLocationNoteNeedsPlace
-                          : null,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: Space.sm),
-                  TextField(
-                    controller: _notes,
-                    focusNode: _notesFocus,
-                    minLines: 2,
-                    maxLines: 6,
-                    maxLength: Limits.eventNotesMax,
-                    buildCounter: _nearLimit,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventNotes,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: Space.sm),
-                  // A web page for the event (#185): the tournament's
-                  // page, a sign-up form. Typed as people say it,
-                  // "example.com/cup"; saved as an https link, and only
-                  // a web address is taken (EventDraft.savedWebsite).
-                  TextField(
-                    controller: _website,
-                    focusNode: _websiteFocus,
-                    maxLength: Limits.eventWebsiteMax,
-                    buildCounter: _nearLimit,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventWebsite,
-                      hintText: l10n.eventWebsiteHint,
-                      // Marked once Save has been tried, as the title is.
-                      errorText: switch (d.savedWebsite) {
-                        final link? when _tried && !isWebsite(link) =>
-                          l10n.eventProblemWebsite,
-                        _ => null,
-                      },
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  section(l10n.eventRsvpTitle),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(l10n.eventTakeRsvps),
-                    value: d.rsvpEnabled,
-                    onChanged: (v) =>
-                        _set((d) => d.copyWith(rsvpEnabled: v ?? false)),
-                  ),
-                  // Series events have no deadline (ARCH §6.2).
-                  if (d.rsvpEnabled && d.repeat == null && !_seriesEdit)
-                    ListTile(
-                      focusNode: _deadlineFocus,
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(AppIcons.rsvp),
-                      title: Text(
-                        deadline == null
-                            ? (d.deadlineDaysBefore != null
-                                  ? l10n.eventDeadlineAfterDate
-                                  : l10n.eventNoDeadline)
-                            : '${dayLabel(l10n, ZonedTime.wallClock(d.timeZone, deadline))} '
-                                  '${timeIn(l10n, deadline, d.timeZone)}',
-                        style:
-                            _tried &&
-                                d.problemAt(ref.read(clockProvider)()) ==
-                                    DraftProblem.deadline
-                            ? TextStyle(color: scheme.error)
-                            : null,
-                      ),
-                      subtitle: Text(l10n.eventRsvpDeadline),
-                      trailing:
-                          d.rsvpDeadline == null && d.deadlineDaysBefore == null
-                          ? const Icon(AppIcons.edit)
-                          : IconButton(
-                              tooltip: l10n.eventClearDeadline,
-                              icon: const Icon(AppIcons.close),
-                              onPressed: () => _set(
-                                (d) => d.copyWith(
-                                  rsvpDeadline: null,
-                                  deadlineDaysBefore: null,
-                                  deadlineMinutes: null,
-                                ),
-                              ),
-                            ),
-                      onTap: () => unawaited(_pickDeadline()),
-                    ),
-                  section(l10n.eventReminders),
-                  Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.xs,
-                    children: [
-                      // None is a choice of its own (owner's request
-                      // 2026-11-08), picked while no time is.
-                      FilterChip(
-                        focusNode: _remindersFocus,
-                        label: Text(l10n.reminderNone),
-                        selected: d.reminderOffsets.isEmpty,
-                        onSelected: (_) =>
-                            _set((d) => d.copyWith(reminderOffsets: const [])),
-                      ),
-                      for (final m in reminderChoicesFor(allDay: d.allDay))
-                        FilterChip(
-                          label: Text(reminderLabel(l10n, m)),
-                          selected: d.reminderOffsets.contains(m),
-                          onSelected: (on) => _set(
-                            (d) => d.copyWith(
-                              reminderOffsets: on
-                                  ? [...d.reminderOffsets, m]
-                                  : [
-                                      for (final o in d.reminderOffsets)
-                                        if (o != m) o,
-                                    ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    d.allDay
-                        ? l10n.eventRemindersAllDayHelp
-                        : l10n.eventRemindersHelp,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+                  if (_noteShown) ...[
+                    const SizedBox(height: Space.sm),
+                    _locationNoteBox(l10n, d),
+                  ],
                   // Read once, when the event is made (ARCH §6.4).
-                  if (_isNew) ...[
-                    const SizedBox(height: Space.md),
+                  if (_isNew)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       title: Text(l10n.eventNotifyTeam),
+                      subtitle: _added == null || !d.notifyTeam
+                          ? null
+                          : Text(l10n.eventNotifyOnce),
                       value: d.notifyTeam,
                       onChanged: (v) =>
                           _set((d) => d.copyWith(notifyTeam: v ?? false)),
-                    ),
-                    // Starts unchecked: the event goes in the chat only when
-                    // asked (owner's request 2026-11-10, EventDraft).
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(l10n.eventPostToChat),
-                      value: d.postToChat,
-                      onChanged: (v) =>
-                          _set((d) => d.copyWith(postToChat: v ?? false)),
-                    ),
-                  ] else if (_announcesChange(d)) ...[
-                    // An edit's own Notify team (#179), once the date,
-                    // time, or place has changed: checked, as a change
-                    // always told the team; unchecked, nobody hears.
-                    const SizedBox(height: Space.md),
+                    )
+                  // An edit's own Notify team (#179), once the date, time,
+                  // or place has changed: checked, as a change always told
+                  // the team; unchecked, nobody hears.
+                  else if (_announcesChange(d))
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
@@ -1300,6 +1346,19 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                       onChanged: (v) =>
                           setState(() => _notifyChange = v ?? false),
                     ),
+                  const SizedBox(height: Space.sm),
+                  _MoreOptions(
+                    open: _moreOpen,
+                    summary: _moreSummary(l10n, d),
+                    onTap: () => setState(() => _moreOpen = !_moreOpen),
+                  ),
+                  if (_moreOpen) ...[
+                    const SizedBox(height: Space.sm),
+                    ..._more(context, d, zoneShown: zoneShown),
+                  ],
+                  if (canAddAnother && !barFits) ...[
+                    const SizedBox(height: Space.lg),
+                    addAnother,
                   ],
                 ],
               ),
@@ -1309,6 +1368,278 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       ),
     );
   }
+
+  /// Starts and Ends, beside each other (#224), or one over the other where
+  /// they don't fit: a narrow screen, or large text.
+  Widget _times(AppLocalizations l10n, EventDraft d) {
+    Widget time({
+      required String label,
+      required int minutes,
+      required IconData? icon,
+      required void Function(int m) onPicked,
+    }) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: icon == null ? null : Icon(icon),
+      title: Text(_clock(minutes)),
+      subtitle: Text(label),
+      trailing: const Icon(AppIcons.edit),
+      onTap: () async {
+        final m = await _pickTime(minutes);
+        if (m != null) onPicked(m);
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final beside =
+            box.maxWidth >= MediaQuery.textScalerOf(context).scale(260);
+        final starts = time(
+          label: l10n.eventStarts,
+          minutes: d.startMinutes,
+          icon: AppIcons.time,
+          // Keep the length when the start moves.
+          onPicked: (m) => _set(
+            (d) => d.copyWith(
+              startMinutes: m,
+              endMinutes:
+                  (m + (d.endMinutes - d.startMinutes) % (24 * 60)) % (24 * 60),
+            ),
+          ),
+        );
+        final ends = time(
+          label: d.endMinutes <= d.startMinutes
+              ? '${l10n.eventEnds} · ${l10n.eventEndsNextDay}'
+              : l10n.eventEnds,
+          minutes: d.endMinutes,
+          icon: beside ? null : AppIcons.time,
+          onPicked: (m) => _set((d) => d.copyWith(endMinutes: m)),
+        );
+        if (!beside) return Column(children: [starts, ends]);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: starts),
+            const SizedBox(width: Space.lg),
+            Expanded(child: ends),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _timeZoneRow(AppLocalizations l10n, EventDraft d) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(AppIcons.timeZone),
+    title: Text(TimeZoneNames.label(d.timeZone)),
+    subtitle: Text(l10n.eventTimeZone),
+    trailing: const Icon(AppIcons.edit),
+    onTap: () => unawaited(_pickTimeZone()),
+  );
+
+  /// One of the team's places was tapped (#224): its name, address and pin.
+  void _usePlace(EventLocation place) {
+    _place.text = place.name;
+    _address.text = place.address;
+    _pickedAddress = null;
+    _pin(place.placeId, null);
+  }
+
+  /// Where exactly, once there (#163). It goes with a place, so it waits
+  /// for one: a note alone isn't a place.
+  Widget _locationNoteBox(AppLocalizations l10n, EventDraft d) => TextField(
+    controller: _locationNote,
+    focusNode: _locationNoteFocus,
+    enabled: d.location != null,
+    maxLength: Limits.locationNoteMax,
+    buildCounter: _nearLimit,
+    textCapitalization: TextCapitalization.sentences,
+    decoration: InputDecoration(
+      labelText: l10n.eventLocationNote,
+      hintText: l10n.eventLocationNoteHint,
+      helperText: d.location == null ? l10n.eventLocationNoteNeedsPlace : null,
+      border: const OutlineInputBorder(),
+    ),
+    onChanged: (_) => setState(() {}),
+  );
+
+  /// What's under More options (#224): what most events leave as it is.
+  List<Widget> _more(
+    BuildContext context,
+    EventDraft d, {
+    required bool zoneShown,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final deadline = d.deadline;
+    return [
+      if (!zoneShown) ...[
+        _timeZoneRow(l10n, d),
+        const SizedBox(height: Space.sm),
+      ],
+      if (!_noteShown) ...[
+        _locationNoteBox(l10n, d),
+        const SizedBox(height: Space.sm),
+      ],
+      TextField(
+        controller: _notes,
+        focusNode: _notesFocus,
+        minLines: 2,
+        maxLines: 6,
+        maxLength: Limits.eventNotesMax,
+        buildCounter: _nearLimit,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: l10n.eventNotes,
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: Space.sm),
+      // A web page for the event (#185): the tournament's
+      // page, a sign-up form. Typed as people say it,
+      // "example.com/cup"; saved as an https link, and only
+      // a web address is taken (EventDraft.savedWebsite).
+      TextField(
+        controller: _website,
+        focusNode: _websiteFocus,
+        maxLength: Limits.eventWebsiteMax,
+        buildCounter: _nearLimit,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: l10n.eventWebsite,
+          hintText: l10n.eventWebsiteHint,
+          // Marked once Save has been tried, as the title is.
+          errorText: switch (d.savedWebsite) {
+            final link? when _tried && !isWebsite(link) =>
+              l10n.eventProblemWebsite,
+            _ => null,
+          },
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      _section(theme, l10n.eventRsvpTitle),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text(l10n.eventTakeRsvps),
+        value: d.rsvpEnabled,
+        onChanged: (v) => _set((d) => d.copyWith(rsvpEnabled: v ?? false)),
+      ),
+      // Series events have no deadline (ARCH §6.2).
+      if (d.rsvpEnabled && d.repeat == null && !_seriesEdit)
+        ListTile(
+          focusNode: _deadlineFocus,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(AppIcons.rsvp),
+          title: Text(
+            deadline == null
+                ? (d.deadlineDaysBefore != null
+                      ? l10n.eventDeadlineAfterDate
+                      : l10n.eventNoDeadline)
+                : '${dayLabel(l10n, ZonedTime.wallClock(d.timeZone, deadline))} '
+                      '${timeIn(l10n, deadline, d.timeZone)}',
+            style:
+                _tried &&
+                    d.problemAt(ref.read(clockProvider)()) ==
+                        DraftProblem.deadline
+                ? TextStyle(color: scheme.error)
+                : null,
+          ),
+          subtitle: Text(l10n.eventRsvpDeadline),
+          trailing: d.rsvpDeadline == null && d.deadlineDaysBefore == null
+              ? const Icon(AppIcons.edit)
+              : IconButton(
+                  tooltip: l10n.eventClearDeadline,
+                  icon: const Icon(AppIcons.close),
+                  onPressed: () => _set(
+                    (d) => d.copyWith(
+                      rsvpDeadline: null,
+                      deadlineDaysBefore: null,
+                      deadlineMinutes: null,
+                    ),
+                  ),
+                ),
+          onTap: () => unawaited(_pickDeadline()),
+        ),
+      _section(theme, l10n.eventReminders),
+      Wrap(
+        spacing: Space.sm,
+        runSpacing: Space.xs,
+        children: [
+          // None is a choice of its own (owner's request
+          // 2026-11-08), picked while no time is.
+          FilterChip(
+            focusNode: _remindersFocus,
+            label: Text(l10n.reminderNone),
+            selected: d.reminderOffsets.isEmpty,
+            onSelected: (_) =>
+                _set((d) => d.copyWith(reminderOffsets: const [])),
+          ),
+          for (final m in reminderChoicesFor(allDay: d.allDay))
+            FilterChip(
+              label: Text(reminderLabel(l10n, m)),
+              selected: d.reminderOffsets.contains(m),
+              onSelected: (on) => _set(
+                (d) => d.copyWith(
+                  reminderOffsets: on
+                      ? [...d.reminderOffsets, m]
+                      : [
+                          for (final o in d.reminderOffsets)
+                            if (o != m) o,
+                        ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      Text(
+        d.allDay ? l10n.eventRemindersAllDayHelp : l10n.eventRemindersHelp,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+      if (_isNew) ...[
+        const SizedBox(height: Space.md),
+        // Starts unchecked: the event goes in the chat only when asked
+        // (owner's request 2026-11-10, EventDraft).
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(l10n.eventPostToChat),
+          value: d.postToChat,
+          onChanged: (v) => _set((d) => d.copyWith(postToChat: v ?? false)),
+        ),
+      ],
+    ];
+  }
+
+  /// What the More options row says while it's closed (#224): whatever in it
+  /// isn't as a new event has it, so notes a copy brought along aren't
+  /// missed, or else what's there to find.
+  String _moreSummary(AppLocalizations l10n, EventDraft d) {
+    final usual = widget.group.settings.defaultReminderOffsets.toSet();
+    final set = [
+      if (!_noteShown && d.location != null) d.locationNote.trim(),
+      if (d.description.trim().isNotEmpty) l10n.eventMoreNotes,
+      if (d.savedWebsite != null) l10n.eventMoreWebsite,
+      if (!d.rsvpEnabled) l10n.eventMoreNoRsvps,
+      if (d.rsvpEnabled &&
+          d.repeat == null &&
+          (d.rsvpDeadline != null || d.deadlineDaysBefore != null))
+        l10n.eventMoreDeadline,
+      if (!setEquals(d.reminderOffsets.toSet(), usual)) l10n.eventMoreReminders,
+      if (_isNew && d.postToChat) l10n.eventMorePosts,
+    ].where((t) => t.isNotEmpty);
+    return set.isEmpty ? l10n.eventMoreHelp : set.join(' · ');
+  }
+
+  static Widget _section(ThemeData theme, String text) => Padding(
+    padding: const EdgeInsets.only(top: Space.lg, bottom: Space.xs),
+    child: Text(text, style: theme.textTheme.titleSmall),
+  );
 
   /// A field's counter, only once its text is 80% of its limit (#17,
   /// 2026-11-16: "0/100", "0/200" and "0/2000" sat under empty fields on
@@ -1560,6 +1891,97 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       ],
     );
   }
+}
+
+/// The events added so far with Save and add another (#224).
+@immutable
+class _Added {
+  const new({
+    required this.repo,
+    required this.first,
+    required this.last,
+    required this.count,
+    required this.type,
+    required this.more,
+  });
+
+  /// Where they were saved, for [finish] once the form is gone.
+  final EventRepository repo;
+
+  /// The first one, whose ID the rest carry.
+  final EventId first;
+  final EventId last;
+  final int count;
+
+  /// The type they all are, or Other once they aren't.
+  final EventType type;
+
+  /// Whether the last was saved with another to come, so the team's
+  /// notification is waiting.
+  final bool more;
+
+  /// No more are coming. Nobody is there to hear that it failed, and the
+  /// server tells the team by itself a while later.
+  void finish() =>
+      unawaited(repo.finishAdding(last).onError<Object>((_, _) {}));
+}
+
+/// The bar under the form with Save and add another (#224), as wide as the
+/// form, under a line, clear of the home indicator.
+class _AddAnotherBar extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.lg,
+            vertical: Space.sm,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640 - 2 * Space.lg),
+            child: SizedBox(width: double.infinity, child: child),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The row that opens and closes More options (#224), saying what's in it.
+class _MoreOptions extends StatelessWidget {
+  const new({required this.open, required this.summary, required this.onTap});
+
+  final bool open;
+
+  /// Under the row's name while it's closed.
+  final String summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      expanded: open,
+      button: true,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(
+          AppLocalizations.of(context).eventMoreOptions,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        subtitle: open ? null : Text(summary),
+        trailing: Icon(open ? AppIcons.expandLess : AppIcons.expand),
+        onTap: onTap,
+      ),
+    ),
+  );
 }
 
 /// A searchable list of time zones.

@@ -1,5 +1,7 @@
 // Accessibility of the main screens (SPEC §7.6) in each color scheme:
 // Flutter's guideline checks for tap targets, labels, and text contrast.
+import 'dart:math' as math;
+
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
@@ -14,6 +16,7 @@ import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
+import 'package:battleplan/features/schedule/presentation/event_form_screen.dart';
 import 'package:battleplan/features/schedule/presentation/place_field.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_widgets.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -582,7 +585,7 @@ void main() {
           await tester.tap(open);
           await tester.pumpAndSettle();
           // The team's place, pinned with no address of its own.
-          final used = find.text('Central High');
+          final used = find.widgetWithText(ListTile, 'Central High');
           await tester.scrollUntilVisible(
             used,
             100,
@@ -605,6 +608,39 @@ void main() {
             findsOneWidget,
             reason: 'credit',
           );
+          await clearOfAddAnother(tester);
+        },
+    // The next of several games (#224), its opponent still to type, over
+    // Save and add another, with More options open.
+    'event form, next game':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await _pumpPinned(tester, scheme: scheme);
+          await tester.tap(find.text('Schedule'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('New event'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(ChoiceChip, 'Game'));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Opponent'),
+            'Hawks',
+          );
+          await tester.pumpAndSettle();
+          final next = find.text('Save and add another');
+          await tester.ensureVisible(next);
+          await tester.tap(next);
+          // The message comes, and goes.
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pumpAndSettle();
+          final more = find.text('More options');
+          await tester.ensureVisible(more);
+          await tester.pumpAndSettle();
+          await tester.tap(more);
+          await tester.pumpAndSettle();
+          expect(find.text('Done'), findsOneWidget);
+          expect(find.text('Post to chat'), findsOneWidget);
+          await clearOfAddAnother(tester);
         },
     // A parent who just joined and isn't linked to a player yet (PLAYER-3):
     // the card at the top of the chat, asking and then waiting, the line on
@@ -1457,6 +1493,48 @@ Future<void> clearOfAddButton(WidgetTester tester) async {
       warnIfMissed: false,
     );
     await tester.pumpAndSettle();
+  }
+}
+
+/// Scrolls the event form until none of its rows and boxes is cut off by
+/// Save and add another under it (#224), or by the bar over it: the checks
+/// would read what's left of one as its size and colors, and only leave out
+/// what the screen's own edge cuts off.
+Future<void> clearOfAddAnother(WidgetTester tester) async {
+  final form = find
+      .descendant(
+        of: find.byType(EventFormScreen),
+        matching: find.byType(SingleChildScrollView),
+      )
+      .first;
+  final view = tester.getRect(form);
+  final parts = find.descendant(
+    of: form,
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is ListTile ||
+          w is InputDecorator ||
+          w is ButtonStyleButton ||
+          w is RawChip ||
+          w is InkWell,
+    ),
+  );
+  bool cut(Rect r) =>
+      (r.top < view.top && r.bottom > view.top) ||
+      (r.top < view.bottom && r.bottom > view.bottom);
+  final position = tester
+      .state<ScrollableState>(
+        find.descendant(of: form, matching: find.byType(Scrollable)).first,
+      )
+      .position;
+  bool clear() => !parts.evaluate().any((e) {
+    final box = e.renderObject! as RenderBox;
+    return cut(box.localToGlobal(Offset.zero) & box.size);
+  });
+  // Up, as at the end of the form there's no further down.
+  while (!clear() && position.pixels > 0) {
+    position.jumpTo(math.max(0, position.pixels - 6));
+    await tester.pump();
   }
 }
 

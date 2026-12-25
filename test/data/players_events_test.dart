@@ -732,6 +732,50 @@ void main() {
     });
 
     test(
+      'marks events added one after another with the first one and '
+      'whether more are coming, and one by itself with neither (#224)',
+      () async {
+        final repo = FirestoreEventRepository(db, functions);
+        Future<Map<String, dynamic>> saved(EventId id) async =>
+            (await db.doc('events/${id.value}').get()).data()!;
+        const coach = UserId('coach');
+        final alone = await saved(
+          await repo.createEvent(_g, draft(), createdBy: coach),
+        );
+        expect(alone.keys, isNot(contains('addedWith')));
+        expect(alone.keys, isNot(contains('moreComing')));
+        // The first goes by its own ID, and the rest by the first's.
+        final first = await repo.createEvent(
+          _g,
+          draft(),
+          createdBy: coach,
+          more: true,
+        );
+        expect((await saved(first))['addedWith'], first.value);
+        expect((await saved(first))['moreComing'], isTrue);
+        final last = await repo.createEvent(
+          _g,
+          draft(),
+          createdBy: coach,
+          addedWith: first,
+        );
+        expect((await saved(last))['addedWith'], first.value);
+        expect((await saved(last))['moreComing'], isFalse);
+        // The form was closed instead of saving another.
+        final before = await saved(first);
+        await repo.finishAdding(first);
+        final after = await saved(first);
+        expect(after['moreComing'], isFalse);
+        expect(
+          after..removeWhere((k, _) => k == 'moreComing' || k == 'updatedAt'),
+          before..removeWhere((k, _) => k == 'moreComing' || k == 'updatedAt'),
+        );
+        // Such an event reads as any other.
+        expect((await repo.watchEvent(first).first)!.title, 'vs. Hawks');
+      },
+    );
+
+    test(
       "writes an event's website only when it has one, takes it off "
       'when the box is emptied, and reads only a web address (#185)',
       () async {

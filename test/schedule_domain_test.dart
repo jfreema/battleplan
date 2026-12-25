@@ -787,6 +787,173 @@ void main() {
       );
     });
 
+    test('the next of several is a week on, all but the opponent, with its '
+        'deadline as far before it (#224)', () {
+      const zone = 'America/Chicago';
+      final first = EventDraft(
+        timeZone: zone,
+        type: EventType.game,
+        // Typed for this game (its Title is on Other).
+        title: 'Homecoming',
+        opponent: 'Eagles',
+        homeAway: HomeAway.home,
+        description: 'White jerseys',
+        website: 'example.com/league',
+        locationName: 'Field 3',
+        locationPlaceId: 'ChIJfield3',
+        locationNote: 'Gate B',
+        // The Saturday before the clocks go back.
+        date: DateTime.utc(2026, 10, 31),
+        startMinutes: 10 * 60,
+        endMinutes: 12 * 60,
+        arriveMinutesBefore: 45,
+        rsvpDeadline: ZonedTime.instantOf(
+          zone,
+          DateTime.utc(2026, 10, 29),
+          20 * 60,
+        ),
+        reminderOffsets: const [1440],
+        notifyTeam: false,
+        postToChat: true,
+      );
+      final next = first.next();
+      expect(
+        next,
+        first.copyWith(
+          title: '',
+          opponent: '',
+          date: DateTime.utc(2026, 11, 7),
+          rsvpDeadline: null,
+          deadlineDaysBefore: 2,
+          deadlineMinutes: 20 * 60,
+          postToChat: false,
+        ),
+      );
+      // 10 AM and 8 PM on the wall, either side of the change.
+      expect(
+        next.startAt,
+        ZonedTime.instantOf(zone, DateTime.utc(2026, 11, 7), 10 * 60),
+      );
+      expect(
+        next.next().deadline,
+        ZonedTime.instantOf(zone, DateTime.utc(2026, 11, 12), 20 * 60),
+      );
+      // A practice keeps its name, and a tournament its length.
+      final cup = EventDraft(
+        timeZone: zone,
+        type: EventType.other,
+        title: 'Tournament',
+        allDay: true,
+        date: DateTime.utc(2026, 12, 26),
+        endDate: DateTime.utc(2026, 12, 27),
+      ).next();
+      expect(cup.title, 'Tournament');
+      expect(cup.date, DateTime.utc(2027, 1, 2));
+      expect(cup.endDate, DateTime.utc(2027, 1, 3));
+      expect(cup.deadline, isNull);
+      // A copy whose date isn't picked has none to move.
+      expect(const EventDraft(timeZone: zone).next().date, isNull);
+    });
+
+    test('the last home game is the latest one on, and a new game goes a '
+        'week after it, or on its next weekday to come (#224)', () {
+      const zone = 'America/Chicago';
+      Event game(
+        String id,
+        DateTime day, {
+        HomeAway? homeAway = HomeAway.home,
+        EventType type = EventType.game,
+        bool canceled = false,
+        bool allDay = false,
+      }) => Event(
+        id: EventId(id),
+        groupId: const GroupId('a'),
+        type: type,
+        title: id,
+        homeAway: homeAway,
+        description: 'Bring snacks',
+        website: 'https://example.com/game',
+        location: const EventLocation(name: 'Field 3', note: 'Gate B'),
+        allDay: allDay,
+        startDate: allDay ? dateKey(day) : null,
+        endDate: allDay ? dateKey(day) : null,
+        startAt: ZonedTime.instantOf(zone, day, allDay ? 0 : 10 * 60),
+        endAt: ZonedTime.instantOf(zone, day, allDay ? 24 * 60 : 12 * 60),
+        timeZone: zone,
+        canceledAt: canceled ? DateTime.utc(2026) : null,
+        createdBy: 'coach',
+      );
+      final sat = DateTime.utc(2026, 10, 3);
+      final last = game('last', sat);
+      expect(
+        lastHomeGameOf([
+          game('first', DateTime.utc(2026, 9, 5)),
+          last,
+          game('away', DateTime.utc(2026, 10, 10), homeAway: HomeAway.away),
+          game('neither', DateTime.utc(2026, 10, 11), homeAway: null),
+          game('off', DateTime.utc(2026, 10, 12), canceled: true),
+          game('new', DateTime.utc(2026, 10, 13), type: EventType.scrimmage),
+        ])?.id.value,
+        'last',
+      );
+      expect(lastHomeGameOf(const []), isNull);
+
+      DateTime after(Event e, DateTime day, int minutes) =>
+          weekAfter(e, ZonedTime.instantOf(zone, day, minutes));
+      // Before it, on it, and in the week after it: a week after.
+      for (final day in [1, 3, 9]) {
+        expect(
+          after(last, DateTime.utc(2026, 10, day), 12 * 60),
+          DateTime.utc(2026, 10, 10),
+          reason: 'Oct $day',
+        );
+      }
+      // The next Saturday, until 10 AM comes, and then the one after.
+      expect(
+        after(last, DateTime.utc(2026, 10, 10), 9 * 60 + 59),
+        DateTime.utc(2026, 10, 10),
+      );
+      expect(
+        after(last, DateTime.utc(2026, 10, 10), 10 * 60),
+        DateTime.utc(2026, 10, 17),
+      );
+      // A year later it's still a Saturday, across the clock changes.
+      final later = after(last, DateTime.utc(2027, 9), 0);
+      expect(later, DateTime.utc(2027, 9, 4));
+      expect(later.weekday, DateTime.saturday);
+      // All day, that day will do until it's over.
+      expect(
+        after(
+          game('cup', sat, allDay: true),
+          DateTime.utc(2026, 10, 10),
+          20 * 60,
+        ),
+        DateTime.utc(2026, 10, 10),
+      );
+
+      // What it copies: when and where, not what was said about it.
+      final draft = EventDraft(
+        timeZone: 'America/New_York',
+        type: EventType.game,
+        date: sat,
+        reminderOffsets: const [60],
+      ).likeHomeGame(last, date: DateTime.utc(2026, 10, 10));
+      expect(
+        draft,
+        EventDraft(
+          timeZone: zone,
+          type: EventType.game,
+          homeAway: HomeAway.home,
+          date: DateTime.utc(2026, 10, 10),
+          startMinutes: 10 * 60,
+          endMinutes: 12 * 60,
+          locationName: 'Field 3',
+          locationNote: 'Gate B',
+          reminderOffsets: const [60],
+        ),
+      );
+    });
+
     test('a new event starts today, or tomorrow once 6 PM has come in the '
         "team's zone, whatever the phone's (#17)", () {
       DateTime at(String zone, int day, int h, int m) =>

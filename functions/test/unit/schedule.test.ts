@@ -37,6 +37,7 @@ import {
   eventChangedBody,
   eventCreatedBody,
   eventNeedsFollowUp,
+  eventsCreatedBody,
   eventView,
   inNotGoingAlertWindow,
   isCoach,
@@ -54,6 +55,7 @@ import {
   reminderBody,
   reminderDedupeKey,
   rsvpCountChanged,
+  runOf,
   seriesCanceledBody,
   seriesChangedBody,
   seriesCreatedBody,
@@ -234,6 +236,26 @@ describe('notification wording (NOTIF-5)', () => {
     // A scrimmage says it's one (#183).
     const scrimmage = view({ type: 'scrimmage', title: 'Scrimmage @ Hawks', startMs: Date.parse('2026-10-17T15:00:00Z') });
     expect(eventCreatedBody(scrimmage)).toBe('New scrimmage: Scrimmage @ Hawks · Sat Oct 17, 10:00 AM');
+  });
+
+  it('says several new events in one line, soonest first (#224)', () => {
+    const game = (title: string, at: string, over: object = {}) =>
+      view({ type: 'game', title, startMs: Date.parse(at), ...over });
+    const season = [
+      game('vs. Hawks', '2027-01-16T16:00:00Z'),
+      game('vs. Eagles', '2027-01-09T16:00:00Z'),
+      game('@ Bears', '2027-03-13T16:00:00Z'),
+    ];
+    expect(eventsCreatedBody(season)).toBe('3 new games, Jan 9 – Mar 13 · First: vs. Eagles, Sat, Jan 9 at 10:00 AM');
+    // Of more than one type, they're events, as one of type Other is.
+    expect(eventsCreatedBody([season[0], view({ type: 'practice', startMs: Date.parse('2027-01-12T00:00:00Z') })])).toBe(
+      '2 new events, Jan 11 – Jan 16 · First: Practice, Mon, Jan 11 at 6:00 PM',
+    );
+    // Both on one day, one of them all day, which never shifts to another.
+    const day = { allDay: true, startDate: '2027-01-09', startMs: Date.parse('2027-01-09T06:00:00Z') };
+    expect(eventsCreatedBody([season[1], game('Tournament', '2027-01-09T06:00:00Z', day)])).toBe(
+      '2 new games, Jan 9 · First: Tournament, Sat, Jan 9',
+    );
   });
 
   it('never shifts an all-day event to another day', () => {
@@ -828,6 +850,17 @@ describe('events trigger early exit (ARCH §6.4)', () => {
     expect(eventNeedsFollowUp(base, { ...base, startAt: Timestamp.fromMillis(2000) })).toBe(true);
     expect(eventNeedsFollowUp(base, undefined)).toBe(true);
     expect(eventNeedsFollowUp(undefined, undefined)).toBe(false);
+  });
+
+  it('follows up the last of several added together, when the person is done (#224)', () => {
+    const more = { ...base, addedWith: 'e1', moreComing: true };
+    expect(eventNeedsFollowUp(more, { ...more, moreComing: false })).toBe(true);
+    expect(runOf(more)).toEqual({ id: 'e1', more: true });
+    expect(runOf({ ...more, moreComing: false })).toEqual({ id: 'e1', more: false });
+    expect(runOf({ ...base, addedWith: 'e1' })).toEqual({ id: 'e1', more: false });
+    for (const alone of [undefined, base, { ...base, addedWith: null }, { ...base, addedWith: '' }, { ...base, moreComing: true }]) {
+      expect(runOf(alone)).toBeNull();
+    }
   });
 
   it('leaves series events to saveEventSeries', () => {

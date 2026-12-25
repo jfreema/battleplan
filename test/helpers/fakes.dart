@@ -3210,12 +3210,31 @@ class FakeEventRepository implements EventRepository {
     GroupId groupId,
     EventDraft draft, {
     required UserId createdBy,
+    EventId? addedWith,
+    bool more = false,
   }) async {
+    await createGate?.future;
+    if (createFailure case final failure?) throw failure;
     final id = 'new${_next++}';
     calls.add('create');
+    created.add((addedWith: addedWith?.value, more: more));
     put(_fromDraft(id, groupId, draft, createdBy: createdBy.value));
     return EventId(id);
   }
+
+  /// How each new event said it was added (#224): with which one before
+  /// it, and whether more were coming.
+  final List<({String? addedWith, bool more})> created = [];
+
+  /// Holds [createEvent] until it completes, as a slow connection does.
+  Completer<void>? createGate;
+
+  /// What [createEvent] fails with, when set.
+  AppFailure? createFailure;
+
+  @override
+  Future<void> finishAdding(EventId last) async =>
+      calls.add('finish ${last.value}');
 
   /// Whether the last edit asked to tell the team (#179), and whose it was
   /// (#222).

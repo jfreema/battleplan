@@ -59,11 +59,24 @@ abstract interface class EventRepository {
 
   /// Writes a new one-off event (SCHED-3), taking RSVPs per player and
   /// from members for themselves (PLAYER-6). Returns its ID.
+  ///
+  /// Events added one after another (#224) are told of in one
+  /// notification: [more] says another is coming, so this one's waits, and
+  /// [addedWith] is the first of them, on every one after it. It goes out
+  /// with the first saved without [more], at [finishAdding], or 10 minutes
+  /// after the last one if neither comes.
   Future<EventId> createEvent(
     GroupId groupId,
     EventDraft draft, {
     required UserId createdBy,
+    EventId? addedWith,
+    bool more = false,
   });
+
+  /// No more events are coming after [last], the last one saved with
+  /// `more` (#224): the team is told of them now. Nothing changes if it
+  /// was told already.
+  Future<void> finishAdding(EventId last);
 
   /// Saves the form over a one-off event (SCHED-6). With [notify] false
   /// (Notify team unchecked, #179), a new date, time, or place tells

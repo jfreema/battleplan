@@ -395,18 +395,28 @@ class AnswerStamp extends StatelessWidget {
 /// A quiet row that goes somewhere else (#22): an [icon], its [label] and a
 /// chevron, all muted, at least 48 px tall. "Sync to my calendar" at the top
 /// of Upcoming, and "Import a schedule" at its end and in New event (#221),
-/// where it scrolls with the rest instead of floating over it.
+/// where it scrolls with the rest instead of floating over it. One that
+/// does something right there, as "Same as your last home game" does
+/// (#224), has no chevron ([goes]), and can say what in a [detail] line.
 class QuietRow extends StatelessWidget {
   const new({
     required this.icon,
     required this.label,
     required this.onTap,
     this.inset = Space.md,
+    this.detail,
+    this.goes = true,
     super.key,
   });
 
   final IconData icon;
   final String label;
+
+  /// A smaller line under [label].
+  final String? detail;
+
+  /// Whether it goes somewhere else, which the chevron says.
+  final bool goes;
 
   /// Null while it can't be used.
   final VoidCallback? onTap;
@@ -432,23 +442,36 @@ class QuietRow extends StatelessWidget {
                 Icon(icon, size: 20, color: muted),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    label,
-                    style: GumdropStyle.of(context).label(
-                      TextStyle(
-                        fontSize: 17,
-                        fontWeight: AppFonts.bold,
-                        color: muted,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: GumdropStyle.of(context).label(
+                          TextStyle(
+                            fontSize: 17,
+                            fontWeight: AppFonts.bold,
+                            color: muted,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (detail case final detail?)
+                        Text(
+                          detail,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: muted),
+                        ),
+                    ],
                   ),
                 ),
-                Icon(
-                  AppIcons.chevronRight,
-                  size: 18,
-                  weight: 700,
-                  color: muted,
-                ),
+                if (goes)
+                  Icon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    weight: 700,
+                    color: muted,
+                  ),
               ],
             ),
           ),

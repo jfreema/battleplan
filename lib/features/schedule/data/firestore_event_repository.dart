@@ -205,6 +205,8 @@ class FirestoreEventRepository implements EventRepository {
     GroupId groupId,
     EventDraft draft, {
     required UserId createdBy,
+    EventId? addedWith,
+    bool more = false,
   }) async {
     const zero = {'going': 0, 'maybe': 0, 'notGoing': 0};
     final ref = _events.doc();
@@ -227,10 +229,25 @@ class FirestoreEventRepository implements EventRepository {
         'canceledBy': null,
         'createdBy': createdBy.value,
         'createdAt': FieldValue.serverTimestamp(),
+        // One of several added together (#224), which the events trigger
+        // reads to tell the team once. The first goes by its own ID. Left
+        // out of an event added by itself.
+        if (more || addedWith != null) ...{
+          'addedWith': addedWith?.value ?? ref.id,
+          'moreComing': more,
+        },
       }),
     );
     return EventId(ref.id);
   }
+
+  @override
+  Future<void> finishAdding(EventId last) => _write(
+    () => _events.doc(last.value).update({
+      'moreComing': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }),
+  );
 
   @override
   Future<void> updateEvent(

@@ -17,6 +17,7 @@ import 'package:battleplan/features/schedule/domain/assignment_repository.dart';
 import 'package:battleplan/features/schedule/domain/calendar_link.dart';
 import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/event_draft.dart';
 import 'package:battleplan/features/schedule/domain/event_plan.dart';
 import 'package:battleplan/features/schedule/domain/event_plan_repository.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
@@ -867,20 +868,32 @@ Future<List<Event>> eventsBetween(
   DateTime until,
 ) => ref.watch(eventRepositoryProvider).eventsBetween(groupId, from, until);
 
-/// The places a team's (or group's) events have been at, for the event
-/// form's Place box (#139): from its next 100 events and its latest 100,
-/// read once when the form opens ([placesOf]). Empty while it loads, and if
-/// it can't be read: the box is still there to type in.
+/// A team's (or group's) next 100 events and its latest 100, read once when
+/// the event form opens, for what it can offer from them: [pastPlaces] and
+/// [lastHomeGame].
 @riverpod
-Future<List<EventLocation>> pastPlaces(Ref ref, GroupId groupId) async {
+Future<List<Event>> eventsForForm(Ref ref, GroupId groupId) async {
   final repo = ref.watch(eventRepositoryProvider);
   final now = ref.watch(clockProvider)();
   final pages = await Future.wait([
     repo.watchUpcoming(groupId, now, limit: Limits.queryLimitMax).first,
     repo.watchPast(groupId, now, limit: Limits.queryLimitMax).first,
   ]);
-  return placesOf([for (final page in pages) ...page.events]);
+  return [for (final page in pages) ...page.events];
 }
+
+/// The places a team's (or group's) events have been at, for the event
+/// form's Place box (#139), from [eventsForForm] ([placesOf]). Empty while
+/// it loads, and if it can't be read: the box is still there to type in.
+@riverpod
+Future<List<EventLocation>> pastPlaces(Ref ref, GroupId groupId) async =>
+    placesOf(await ref.watch(eventsForFormProvider(groupId).future));
+
+/// The home game a new one can copy (#224), from [eventsForForm]
+/// ([lastHomeGameOf]).
+@riverpod
+Future<Event?> lastHomeGame(Ref ref, GroupId groupId) async =>
+    lastHomeGameOf(await ref.watch(eventsForFormProvider(groupId).future));
 
 /// A team's latest 50 events starting before [before], live.
 @riverpod

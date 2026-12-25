@@ -1041,11 +1041,13 @@ service cloud.firestore {
       // as updatedAt, so the trigger keeps quiet about that write only. An
       // edit says who made it (#222) the same way, editedBy with editedAt,
       // so the trigger can leave them out of the news of their own change;
-      // an app from before that writes neither.
+      // an app from before that writes neither. An event added with others
+      // (#224) stays with them, and only ever goes from more coming to done.
       allow update: if eventEditorOk(resource.data)
         && !changed().hasAny(['groupId', 'rsvpFor', 'createdBy', 'createdAt', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'seriesId', 'seriesDate',
-            'seriesOverrides', 'notifyTeam', 'postToChat'])
+            'seriesOverrides', 'notifyTeam', 'postToChat', 'addedWith'])
+        && (!changed().hasAny(['moreComing']) || incoming().moreComing == false)
         && (!changed().hasAny(['canceledAt', 'canceledBy', 'cancelNotify', 'cancelPost', 'cancelNote'])
             || (resource.data.get('canceledAt', null) == null
                 && incoming().canceledAt == request.time && incoming().canceledBy == uid()))
@@ -1075,14 +1077,16 @@ service cloud.firestore {
     // An event's own fields (SCHED-3, ARCH §6.2). Game fields only on games
     // and scrimmages (#183); all-day events carry their dates, timed ones none.
     // A website (#185) is a web address or isn't there (validWebsite).
+    // Events added one after another (#224) carry the first one's ID, and
+    // whether more are coming, so the team hears of them all at once.
     function validEvent(e) {
       return e.keys().hasOnly(['groupId', 'type', 'title', 'description', 'location', 'website', 'allDay',
             'startAt', 'endAt', 'startDate', 'endDate', 'timeZone', 'arriveMinutesBefore',
             'opponent', 'homeAway', 'rsvpEnabled', 'rsvpFor', 'rsvpDeadline', 'reminderOffsets',
             'notifyTeam', 'postToChat', 'seriesId', 'seriesDate', 'seriesOverrides', 'rsvpCounts',
             'staffCounts', 'nextReminderAt', 'messageId', 'canceledAt', 'canceledBy', 'cancelNotify',
-            'cancelPost', 'cancelNote', 'quietChangeAt', 'editedBy', 'editedAt', 'createdBy',
-            'createdAt', 'updatedAt'])
+            'cancelPost', 'cancelNote', 'quietChangeAt', 'editedBy', 'editedAt', 'addedWith',
+            'moreComing', 'createdBy', 'createdAt', 'updatedAt'])
         && e.type in ['game', 'scrimmage', 'practice', 'meeting', 'social', 'other']
         && e.title is string && e.title.trim().size() > 0 && e.title.size() <= 100
         && e.description is string && e.description.size() <= 2000
@@ -1108,6 +1112,10 @@ service cloud.firestore {
         && (e.get('cancelNote', null) == null
             || (e.cancelNote is string && e.cancelNote.size() <= 200))
         && (e.get('quietChangeAt', null) == null || e.quietChangeAt is timestamp)
+        && (e.get('addedWith', null) == null
+            ? e.get('moreComing', null) == null
+            : e.addedWith is string && e.addedWith.matches('^[A-Za-z0-9_-]{1,128}$')
+              && e.get('moreComing', false) is bool)
         && e.updatedAt == request.time;
     }
     // A place: a name or an address, or none at all.
@@ -2107,9 +2115,10 @@ service cloud.firestore {
     }
 
     // invites, rateLimits, notifyLog (each notification's progress),
-    // notifyRetries (notifications waiting for retryNotifications, #41), and
-    // ops (the sign-up spike counter, ADMIN-9, where the nightly storage
-    // recount stopped, #41, and the hour's count of failed emails,
-    // ADMIN-14): Functions only (no client access).
+    // notifyRetries (notifications waiting for retryNotifications, #41),
+    // heldNotices (new events whose notification waits for the rest being
+    // added, #224), and ops (the sign-up spike counter, ADMIN-9, where the
+    // nightly storage recount stopped, #41, and the hour's count of failed
+    // emails, ADMIN-14): Functions only (no client access).
   }
 }

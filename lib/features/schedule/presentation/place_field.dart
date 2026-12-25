@@ -210,7 +210,10 @@ class _PlaceFieldState extends State<PlaceField> {
       for (final place in _found)
         if (typed.isNotEmpty && place.name.toLowerCase().contains(typed)) place,
     ];
+    // Only typing asks: a place the form filled in by itself, with the box
+    // not in use, has nothing to find, and each search costs one (#224).
     if (widget.search != null &&
+        widget.focusNode.hasFocus &&
         text != _picked &&
         text.trim().length >= PlaceField.minLetters &&
         (widget.searches?.call(text.trim()) ?? true)) {

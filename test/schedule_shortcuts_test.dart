@@ -369,8 +369,8 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Notes'),
-        'Bring water',
+        find.widgetWithText(TextField, 'Place name'),
+        'Riverside Park',
       );
       await tester.tap(find.text(import));
       await tester.pumpAndSettle();
@@ -378,7 +378,7 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(location(tester), '/g/a/schedule/new');
-      expect(find.text('Bring water'), findsOneWidget);
+      expect(find.text('Riverside Park'), findsOneWidget);
 
       await tester.tap(find.text(import));
       await tester.pumpAndSettle();

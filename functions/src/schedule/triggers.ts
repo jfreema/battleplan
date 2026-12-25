@@ -13,7 +13,8 @@ import {
 
 /**
  * events written → for one-off events: the chat card (only when
- * postToChat is true) and eventCreated on create, eventChanged on a time
+ * postToChat is true) and eventCreated on create (one for all the events
+ * added together, when the last is in, #224), eventChanged on a time
  * or place change or a cancel, and nextReminderAt on any change; the
  * RSVPs, assignments and coaches' plan on delete.
  * Exits early for changes only Functions make and for series events
