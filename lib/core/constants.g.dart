@@ -25,6 +25,7 @@ abstract final class Collections {
   static const String events = 'events';
   static const String rsvps = 'rsvps';
   static const String rsvpNotes = 'rsvpNotes';
+  static const String eventPlans = 'eventPlans';
   static const String groupDocuments = 'groupDocuments';
   static const String notifications = 'notifications';
   static const String reports = 'reports';
@@ -83,6 +84,13 @@ abstract final class Limits {
   static const int notGoingAlertHoursDefault = 24;
   static const int assignmentLabelMax = 40;
   static const int assignmentsPerEventMax = 20;
+  static const int planActivitiesMax = 30;
+  static const int planActivityNameMax = 60;
+  static const int planActivityMinutesMax = 240;
+  static const int planActivityNoteMax = 200;
+  static const int planLineupMax = 60;
+  static const int planPositionMax = 20;
+  static const int planNotesMax = 2000;
   static const int dueTitleMax = 60;
   static const int dueNoteMax = 280;
   static const int dueAmountMaxCents = 1000000;

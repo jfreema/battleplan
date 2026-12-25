@@ -48,6 +48,7 @@ import 'package:battleplan/features/schedule/domain/schedule_rules.dart';
 import 'package:battleplan/features/schedule/domain/website.dart';
 import 'package:battleplan/features/schedule/presentation/event_actions.dart';
 import 'package:battleplan/features/schedule/presentation/event_assignments.dart';
+import 'package:battleplan/features/schedule/presentation/event_plan.dart';
 import 'package:battleplan/features/schedule/presentation/event_row.dart';
 import 'package:battleplan/features/schedule/presentation/google_address.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_format.dart';
@@ -486,6 +487,7 @@ class _Details extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
+    final superAdmin = ref.watch(authUserProvider).value?.isSuperAdmin ?? false;
     final series = event.seriesId == null
         ? null
         : ref.watch(eventSeriesProvider(event.seriesId!)).value;
@@ -608,6 +610,10 @@ class _Details extends ConsumerWidget {
                       title: event.description,
                     ),
                   ),
+                // The coaches' plan (SCHED-17, #216), over the RSVPs: the
+                // page a coach opens at the field, for them alone.
+                if (canSeePlan(event, group, me, superAdmin: superAdmin))
+                  EventPlanRow(event: event),
                 // Snacks, drinks, a scorekeeper (SCHED-15): here in a
                 // group, at the bottom on a team (#185).
                 if (assignments && !assignmentsLast)

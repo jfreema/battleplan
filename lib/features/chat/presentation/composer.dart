@@ -10,9 +10,11 @@ import 'package:battleplan/core/design/gumdrop_style.dart';
 import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/haptics.dart';
+import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/tab_bar_cover.dart';
+import 'package:battleplan/features/chat/application/composer_text.dart';
 import 'package:battleplan/features/chat/application/emoji.dart';
 import 'package:battleplan/features/chat/domain/emoji.dart';
 import 'package:battleplan/features/chat/domain/mentions.dart';
@@ -41,6 +43,7 @@ import 'package:material_ui/material_ui.dart';
 class Composer extends ConsumerStatefulWidget {
   const new({
     required this.onSend,
+    this.groupId,
     this.onPickPhotos,
     this.onTakePhoto,
     this.onCreatePoll,
@@ -58,6 +61,10 @@ class Composer extends ConsumerStatefulWidget {
     this.hasAttachments = false,
     super.key,
   });
+
+  /// The team whose chat it is, for text another screen puts in the box
+  /// (`ComposerText`); null for a box nothing else fills.
+  final GroupId? groupId;
 
   /// The photos waiting to go, above the box (CHAT-3, #26).
   final Widget? tray;
@@ -198,8 +205,39 @@ class _ComposerState extends ConsumerState<Composer>
     WidgetsBinding.instance
       ..addObserver(this)
       ..addPostFrameCallback((_) {
-        if (mounted) _measureRest();
+        if (!mounted) return;
+        _measureRest();
+        // Text put in the box before the chat was open.
+        if (widget.groupId case final team?) {
+          _takeText(ref.read(composerTextProvider(team)));
+        }
       });
+  }
+
+  /// The text last put in the box by another screen ([_takeText]).
+  TextToSend? _taken;
+
+  /// Puts [put] in the box for the person to check and send (Share
+  /// lineup, SCHED-17), under anything they'd typed already. A game's
+  /// lineup shared again takes the place of the one still waiting there.
+  void _takeText(TextToSend? put) {
+    final team = widget.groupId;
+    if (put == null || team == null || !mounted) return;
+    final text = put.text;
+    final typed = _text.text.trimRight();
+    final last = _taken;
+    final all = typed.isEmpty
+        ? text
+        : last != null && last.about == put.about && typed.contains(last.text)
+        ? typed.replaceFirst(last.text, text)
+        : '$typed\n\n$text';
+    _taken = put;
+    _text.value = TextEditingValue(
+      text: all,
+      selection: TextSelection.collapsed(offset: all.length),
+    );
+    setState(() {});
+    ref.read(composerTextProvider(team).notifier).taken();
   }
 
   /// The keyboard came, went, or is on its way: how much of the panel
@@ -554,6 +592,9 @@ class _ComposerState extends ConsumerState<Composer>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (widget.groupId case final team?) {
+      ref.listen(composerTextProvider(team), (_, text) => _takeText(text));
+    }
     final length = _text.text.length;
     final canSend =
         (_text.text.trim().isNotEmpty || widget.hasAttachments) &&

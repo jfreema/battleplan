@@ -142,6 +142,10 @@ async function seedTeam() {
     timeZone: 'America/Chicago', createdBy: OWNER, notifyTeam: true, postToChat: false, rsvpCounts: { going: 1 }, reminderOffsets: [],
   });
   await col(Collections.rsvps).doc(`${EVENT}_${PLAYER}`).set({ groupId: G, eventId: EVENT, participantId: PLAYER, participantType: 'player', status: 'going' });
+  // The coaches' game plan (#216), under the event's ID, with a player in its lineup.
+  await col(Collections.eventPlans).doc(EVENT).set({
+    groupId: G, eventId: EVENT, lineup: [{ playerId: PLAYER, position: 'GK', bench: false }], notes: 'Press high', updatedBy: OWNER,
+  });
   await col(Collections.polls).doc(POLL).set({ groupId: G, question: 'Pizza?', messageId: MSG1, options: [{ id: '0', text: 'Yes' }] });
   await col(Collections.pollVotes).doc(`${POLL}_${PARENT}`).set({ groupId: G, pollId: POLL, uid: PARENT, optionIds: ['0'] });
   await col(Collections.messages).doc(MSG1).set({
@@ -435,6 +439,11 @@ describe('restoring into a new team', () => {
     const player = (await col(Collections.players).where('groupId', '==', N).get()).docs[0];
     expect(await ids(Collections.rsvps, N)).toEqual([`${event.id}_${player.id}`]);
     expect(await data(Collections.playerDetails, player.id)).toMatchObject({ groupId: N, notes: 'left foot' });
+    // The game plan (#216) is the copied event's, with the copied player in its lineup.
+    expect(await ids(Collections.eventPlans, N)).toEqual([event.id]);
+    expect(await data(Collections.eventPlans, event.id)).toMatchObject({
+      eventId: event.id, lineup: [{ playerId: player.id, position: 'GK', bench: false }], notes: 'Press high', updatedBy: OWNER,
+    });
     expect(await ids(Collections.duesPayments, N)).toEqual([N]);
     // A copy has no invite or calendar links of its own yet.
     expect(await ids(Collections.invites, N)).toEqual([]);

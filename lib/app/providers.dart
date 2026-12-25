@@ -63,6 +63,7 @@ import 'package:battleplan/features/safety/data/firestore_safety_repository.dart
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/data/firestore_assignment_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_calendar_link_repository.dart';
+import 'package:battleplan/features/schedule/data/firestore_event_plan_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_event_repository.dart';
 import 'package:battleplan/features/schedule/data/firestore_rsvp_repository.dart';
 import 'package:battleplan/features/schedule/data/functions_place_repository.dart';
@@ -174,6 +175,12 @@ List<Override> buildOverrides({
   ),
   assignmentRepositoryProvider.overrideWithValue(
     FirestoreAssignmentRepository(
+      firestore,
+      badRecords: _badRecords(crashReporter),
+    ),
+  ),
+  eventPlanRepositoryProvider.overrideWithValue(
+    FirestoreEventPlanRepository(
       firestore,
       badRecords: _badRecords(crashReporter),
     ),

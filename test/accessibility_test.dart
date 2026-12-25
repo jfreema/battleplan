@@ -170,12 +170,41 @@ void main() {
     'event, coaches':
         (WidgetTester tester, {required TeamScheme scheme}) async {
           await pumpEventCoaches(tester, scheme: scheme);
-          expect(find.text('Are you coaching?'), findsOneWidget);
+          final question = find.text('Are you coaching?');
+          // At twice the text, the Game plan row (#216) leaves it further
+          // below a phone's fold than the list builds ahead.
+          if (question.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(
+              question,
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(question, findsOneWidget);
         },
     'event, coaches list':
         (WidgetTester tester, {required TeamScheme scheme}) async {
           await pumpEventCoachesList(tester, scheme: scheme);
           expect(find.text('RSVP for a coach'), findsOneWidget);
+        },
+    // The coaches' plans (SCHED-17, #216): a practice's activities, a game's
+    // lineup, and the sheets that change them.
+    'practice plan': pumpPracticePlan,
+    'practice plan, activity':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpPracticePlan(tester, scheme: scheme);
+          await tester.tap(find.text('Passing in threes'));
+          await tester.pumpAndSettle();
+          expect(find.text('Edit activity'), findsOneWidget, reason: 'sheet');
+        },
+    'game plan': pumpGamePlan,
+    'game plan, position':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpGamePlan(tester, scheme: scheme);
+          await tester.tap(find.text('Mia K. #7'));
+          await tester.pumpAndSettle();
+          expect(find.text('Remove from lineup'), findsOneWidget);
         },
     // Search in the chat (CHAT-20), with a result.
     'chat search': (WidgetTester tester, {required TeamScheme scheme}) async {

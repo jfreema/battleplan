@@ -585,6 +585,255 @@ final class EventAssignmentsFamily extends $Family
   String toString() => r'eventAssignmentsProvider';
 }
 
+/// Overridden in app/providers.dart.
+
+@ProviderFor(eventPlanRepository)
+final eventPlanRepositoryProvider = EventPlanRepositoryProvider._();
+
+/// Overridden in app/providers.dart.
+
+final class EventPlanRepositoryProvider
+    extends
+        $FunctionalProvider<
+          EventPlanRepository,
+          EventPlanRepository,
+          EventPlanRepository
+        >
+    with $Provider<EventPlanRepository> {
+  /// Overridden in app/providers.dart.
+  EventPlanRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'eventPlanRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$eventPlanRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<EventPlanRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  EventPlanRepository create(Ref ref) {
+    return eventPlanRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(EventPlanRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<EventPlanRepository>(value),
+    );
+  }
+}
+
+String _$eventPlanRepositoryHash() =>
+    r'fa69ca490e8ec91890464b5e6affc26a61070c8d';
+
+/// An event's coaches' plan, live; null while it has none (SCHED-17). Only
+/// for someone who sees plans ([canSeePlan]): the rules refuse anyone else.
+
+@ProviderFor(eventPlan)
+final eventPlanProvider = EventPlanFamily._();
+
+/// An event's coaches' plan, live; null while it has none (SCHED-17). Only
+/// for someone who sees plans ([canSeePlan]): the rules refuse anyone else.
+
+final class EventPlanProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<EventPlan?>,
+          EventPlan?,
+          Stream<EventPlan?>
+        >
+    with $FutureModifier<EventPlan?>, $StreamProvider<EventPlan?> {
+  /// An event's coaches' plan, live; null while it has none (SCHED-17). Only
+  /// for someone who sees plans ([canSeePlan]): the rules refuse anyone else.
+  EventPlanProvider._({
+    required EventPlanFamily super.from,
+    required EventId super.argument,
+  }) : super(
+         retry: null,
+         name: r'eventPlanProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$eventPlanHash();
+
+  @override
+  String toString() {
+    return r'eventPlanProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<EventPlan?> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<EventPlan?> create(Ref ref) {
+    final argument = this.argument as EventId;
+    return eventPlan(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is EventPlanProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$eventPlanHash() => r'89ced279964bd2eb2cc117a83e61c59b20f45d01';
+
+/// An event's coaches' plan, live; null while it has none (SCHED-17). Only
+/// for someone who sees plans ([canSeePlan]): the rules refuse anyone else.
+
+final class EventPlanFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<EventPlan?>, EventId> {
+  EventPlanFamily._()
+    : super(
+        retry: null,
+        name: r'eventPlanProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// An event's coaches' plan, live; null while it has none (SCHED-17). Only
+  /// for someone who sees plans ([canSeePlan]): the rules refuse anyone else.
+
+  EventPlanProvider call(EventId eventId) =>
+      EventPlanProvider._(argument: eventId, from: this);
+
+  @override
+  String toString() => r'eventPlanProvider';
+}
+
+/// The team's other practices, or games, that have a plan, the latest
+/// first, for Copy from another practice (SCHED-17). Goes through the
+/// plans changed last ([recentPlansMax]); one whose event is gone, or can't
+/// be read, is left out, and it fails when that leaves nothing because of
+/// the ones that couldn't be read, rather than saying there are none.
+
+@ProviderFor(plansToCopy)
+final plansToCopyProvider = PlansToCopyFamily._();
+
+/// The team's other practices, or games, that have a plan, the latest
+/// first, for Copy from another practice (SCHED-17). Goes through the
+/// plans changed last ([recentPlansMax]); one whose event is gone, or can't
+/// be read, is left out, and it fails when that leaves nothing because of
+/// the ones that couldn't be read, rather than saying there are none.
+
+final class PlansToCopyProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<PlanToCopy>>,
+          List<PlanToCopy>,
+          FutureOr<List<PlanToCopy>>
+        >
+    with $FutureModifier<List<PlanToCopy>>, $FutureProvider<List<PlanToCopy>> {
+  /// The team's other practices, or games, that have a plan, the latest
+  /// first, for Copy from another practice (SCHED-17). Goes through the
+  /// plans changed last ([recentPlansMax]); one whose event is gone, or can't
+  /// be read, is left out, and it fails when that leaves nothing because of
+  /// the ones that couldn't be read, rather than saying there are none.
+  PlansToCopyProvider._({
+    required PlansToCopyFamily super.from,
+    required (GroupId, EventId, PlanKind) super.argument,
+  }) : super(
+         retry: null,
+         name: r'plansToCopyProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$plansToCopyHash();
+
+  @override
+  String toString() {
+    return r'plansToCopyProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<PlanToCopy>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<PlanToCopy>> create(Ref ref) {
+    final argument = this.argument as (GroupId, EventId, PlanKind);
+    return plansToCopy(ref, argument.$1, argument.$2, argument.$3);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PlansToCopyProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$plansToCopyHash() => r'baaa6965c8c79405bdec0aa0074a15e2e30a4148';
+
+/// The team's other practices, or games, that have a plan, the latest
+/// first, for Copy from another practice (SCHED-17). Goes through the
+/// plans changed last ([recentPlansMax]); one whose event is gone, or can't
+/// be read, is left out, and it fails when that leaves nothing because of
+/// the ones that couldn't be read, rather than saying there are none.
+
+final class PlansToCopyFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<List<PlanToCopy>>,
+          (GroupId, EventId, PlanKind)
+        > {
+  PlansToCopyFamily._()
+    : super(
+        retry: null,
+        name: r'plansToCopyProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The team's other practices, or games, that have a plan, the latest
+  /// first, for Copy from another practice (SCHED-17). Goes through the
+  /// plans changed last ([recentPlansMax]); one whose event is gone, or can't
+  /// be read, is left out, and it fails when that leaves nothing because of
+  /// the ones that couldn't be read, rather than saying there are none.
+
+  PlansToCopyProvider call(GroupId groupId, EventId eventId, PlanKind kind) =>
+      PlansToCopyProvider._(argument: (groupId, eventId, kind), from: this);
+
+  @override
+  String toString() => r'plansToCopyProvider';
+}
+
 /// The signed-in person's calendar links, live (SCHED-11).
 
 @ProviderFor(myCalendarLinks)

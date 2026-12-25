@@ -4,6 +4,7 @@ import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/event_plan.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 
 /// Who may do what on the schedule, as the rules decide it (ARCH §6.3).
@@ -44,6 +45,28 @@ bool canManageAssignments(
 /// the team, on a team that isn't archived.
 bool canVolunteer(Group group, Membership? me) =>
     !group.isArchived && me != null;
+
+/// Seeing the coaches' plan for [event] (SCHED-17, #216): a team's coaches
+/// (TEAM-3), its admins, and super admins, on a practice, a game or a
+/// scrimmage. The same people read every RSVP note (#198). Nobody else is
+/// shown that there is one, whoever made the event included.
+bool canSeePlan(
+  Event event,
+  Group group,
+  Membership? me, {
+  bool superAdmin = false,
+}) =>
+    group.hasPlayers &&
+    PlanKind.of(event.type) != null &&
+    (superAdmin || (me != null && (me.isAdmin || me.isCoach)));
+
+/// Changing it (SCHED-17): whoever sees it, on a team that isn't archived.
+bool canEditPlan(
+  Event event,
+  Group group,
+  Membership? me, {
+  bool superAdmin = false,
+}) => !group.isArchived && canSeePlan(event, group, me, superAdmin: superAdmin);
 
 /// Posting [event] in the chat again as a reminder (SCHED-8): whoever
 /// manages it ([canManageEvent]), while it's on and not over, as

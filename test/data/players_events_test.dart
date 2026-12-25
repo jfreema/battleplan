@@ -962,6 +962,7 @@ void main() {
         'seriesId': 's1',
         'created': 8,
         'removedRsvps': 2,
+        'removedPlans': 1,
       };
       final repo = FirestoreEventRepository(db, functions);
       const rule = Recurrence(
@@ -975,6 +976,7 @@ void main() {
       expect(created.seriesId, 's1');
       expect(created.created, 8);
       expect(created.removedRsvps, 2);
+      expect(created.removedPlans, 1);
       final sent = functions.lastData('saveEventSeries')! as Map;
       expect(sent['action'], 'create');
       expect(sent['dryRun'], isTrue);

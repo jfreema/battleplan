@@ -65,6 +65,8 @@ import 'package:battleplan/features/schedule/domain/calendar_link.dart';
 import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/event_draft.dart';
+import 'package:battleplan/features/schedule/domain/event_plan.dart';
+import 'package:battleplan/features/schedule/domain/event_plan_repository.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
@@ -3092,8 +3094,14 @@ class FakeEventRepository implements EventRepository {
     ]..sort((a, b) => a.startAt.compareTo(b.startAt));
   }
 
+  /// Events that can't be read, as one the phone hasn't kept can't be with
+  /// no connection.
+  final Set<EventId> unreadable = {};
+
   @override
-  Stream<Event?> watchEvent(EventId id) => _live(() => events[id.value]);
+  Stream<Event?> watchEvent(EventId id) => unreadable.contains(id)
+      ? Stream.error(const Offline('unavailable'))
+      : _live(() => events[id.value]);
 
   @override
   Stream<Event?> watchNextInSeries(
@@ -3480,6 +3488,97 @@ class FakeAssignmentRepository implements AssignmentRepository {
     _check();
     assignments.removeWhere((a) => a.id == assignment.id);
     _changes.add(null);
+  }
+}
+
+/// The coaches' plans in memory (SCHED-17), kept part by part as the
+/// server's merges are, and gone once there's nothing in them.
+class FakeEventPlanRepository implements EventPlanRepository {
+  new([Iterable<EventPlan> initial = const []])
+    : plans = {for (final p in initial) p.eventId: p};
+
+  final Map<EventId, EventPlan> plans;
+
+  /// Each save: the parts it wrote.
+  final List<Set<PlanPart>> saves = [];
+
+  /// The events whose plan was asked for: only a coach's app ever asks.
+  final List<EventId> asked = [];
+  final _changes = StreamController<void>.broadcast();
+
+  /// Makes every write fail as the rules refuse it: shown first, then taken
+  /// back, before the refusal is told with [rollBackFirst], else after.
+  bool refuse = false;
+  bool rollBackFirst = false;
+
+  /// Makes [watch] and [recent] fail, as a lost connection does.
+  bool failReads = false;
+
+  /// Keeps each write to itself, shown but never answered, as Firestore does
+  /// with no connection.
+  bool offline = false;
+
+  /// Adds or replaces a plan, as another coach's change arrives.
+  void put(EventPlan plan) {
+    plans[plan.eventId] = plan;
+    _changes.add(null);
+  }
+
+  @override
+  Stream<EventPlan?> watch(EventId eventId) async* {
+    asked.add(eventId);
+    if (failReads) throw const Offline('unavailable');
+    yield plans[eventId];
+    await for (final _ in _changes.stream) {
+      yield plans[eventId];
+    }
+  }
+
+  @override
+  Future<List<EventPlan>> recent(GroupId groupId) async {
+    if (failReads) throw const Offline('unavailable');
+    return [
+      for (final p in plans.values)
+        if (p.groupId == groupId) p,
+    ];
+  }
+
+  @override
+  Future<void> save(
+    EventPlan plan, {
+    required Set<PlanPart> parts,
+    required UserId by,
+  }) async {
+    final was = plans[plan.eventId];
+    final from = was ?? EventPlan(groupId: plan.groupId, eventId: plan.eventId);
+    plans[plan.eventId] = from.copyWith(
+      activities: parts.contains(PlanPart.activities)
+          ? plan.activities
+          : from.activities,
+      lineup: parts.contains(PlanPart.lineup) ? plan.lineup : from.lineup,
+      notes: parts.contains(PlanPart.notes) ? plan.notes : from.notes,
+      updatedBy: by.value,
+    );
+    if (refuse) {
+      // Shown at once, then taken back, before or after the refusal is told.
+      _changes.add(null);
+      await Future<void>.delayed(Duration.zero);
+      if (was == null) {
+        plans.remove(plan.eventId);
+      } else {
+        plans[plan.eventId] = was;
+      }
+      if (rollBackFirst) {
+        _changes.add(null);
+        await Future<void>.delayed(Duration.zero);
+      } else {
+        scheduleMicrotask(() => _changes.add(null));
+      }
+      throw const PermissionDenied('permission-denied');
+    }
+    saves.add(parts);
+    _changes.add(null);
+    if (offline) await Completer<void>().future;
   }
 }
 

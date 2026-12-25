@@ -39,6 +39,8 @@ const TEAM_DOCS: [collection: string, id: string][] = [
   ['rsvps', 'e1_alice'],
   // A note on an answer (#198), which only some of the team read.
   ['rsvpNotes', 'e1_alice'],
+  // The coaches' plan (#216), which only coaches and admins on the team read.
+  ['eventPlans', 'e1'],
   ['eventSeries', 's1'],
   ['groupDocuments', 'd1'],
 ];
@@ -89,6 +91,7 @@ async function seed() {
     });
     await db.doc('rsvps/e1_alice').set({ groupId: 'teamA', eventId: 'e1', participantType: 'member', participantId: 'alice', status: 'going' });
     await db.doc('rsvpNotes/e1_alice').set({ groupId: 'teamA', eventId: 'e1', participantType: 'member', participantId: 'alice', note: 'Late' });
+    await db.doc('eventPlans/e1').set({ groupId: 'teamA', eventId: 'e1', activities: [], notes: 'Cones', updatedBy: 'alice' });
     await db.doc('eventSeries/s1').set({ groupId: 'teamA', createdBy: 'alice' });
     await db.doc('groupDocuments/d1').set({ groupId: 'teamA', kind: 'file', name: 'Schedule.pdf', uploadedBy: 'alice' });
     await db.doc('reports/r1').set({ groupId: 'teamA', status: 'open', teamVisible: true, reporterId: 'bob', createdAt: ts('2026-10-01T00:00:00Z') });

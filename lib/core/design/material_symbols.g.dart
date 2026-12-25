@@ -64,6 +64,8 @@ abstract final class Symbols {
       IconData(0xf0be, fontFamily: 'MaterialSymbolsRounded');
   static const IconData check_rounded =
       IconData(0xe668, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData checklist_rounded =
+      IconData(0xe6b1, fontFamily: 'MaterialSymbolsRounded');
   static const IconData chevron_left_rounded =
       IconData(0xe5cb, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData chevron_right_rounded =

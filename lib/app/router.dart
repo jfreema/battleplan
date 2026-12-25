@@ -82,6 +82,7 @@ import 'package:battleplan/features/schedule/presentation/calendar_link_screen.d
 import 'package:battleplan/features/schedule/presentation/event_assignments.dart';
 import 'package:battleplan/features/schedule/presentation/event_details_screen.dart';
 import 'package:battleplan/features/schedule/presentation/event_form_screen.dart';
+import 'package:battleplan/features/schedule/presentation/event_plan.dart';
 import 'package:battleplan/features/schedule/presentation/schedule_screen.dart';
 import 'package:battleplan/features/schedule/presentation/your_schedule.dart';
 import 'package:battleplan/features/settings/application/providers.dart';
@@ -1333,6 +1334,31 @@ GoRouter router(Ref ref) {
                                 pageBuilder: (_, state) => PanelPage(
                                   key: state.pageKey,
                                   child: EventAssignmentsScreen(
+                                    groupId: GroupId(
+                                      state.pathParameters['groupId']!,
+                                    ),
+                                    eventId: EventId(
+                                      state.pathParameters['eventId']!,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              // The coaches' plan (SCHED-17, #216).
+                              GoRoute(
+                                path: 'plan',
+                                parentNavigatorKey: rootKey,
+                                // Notes not saved ask first, whichever way
+                                // out is taken.
+                                onExit: (_, _) => EventPlanScreen.mayLeave(),
+                                pageBuilder: (_, state) => PanelPage(
+                                  // One page for each event: a link from
+                                  // one plan to another opens the other,
+                                  // with none of the first's notes in it.
+                                  key: ValueKey(
+                                    '${state.pageKey.value} '
+                                    '${state.pathParameters['eventId']}',
+                                  ),
+                                  child: EventPlanScreen(
                                     groupId: GroupId(
                                       state.pathParameters['groupId']!,
                                     ),

@@ -57,6 +57,8 @@ export const BACKUP_COLLECTIONS = [
   Collections.rsvps,
   // Notes on answers (#198), after the answers they go with.
   Collections.rsvpNotes,
+  // The coaches' plans (#216), named by their event and holding its players' IDs.
+  Collections.eventPlans,
   Collections.assignments,
   Collections.polls,
   Collections.pollVotes,

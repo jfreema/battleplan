@@ -19,6 +19,7 @@ import { consumeRateLimit } from '../shared/rate_limit.js';
 import { requireOpenTeam } from '../shared/roles.js';
 import { restoreWrite } from '../backups/mark.js';
 import { deleteEventAssignments } from './assignments.js';
+import { deleteEventPlans } from './event_plans.js';
 import { placeWithNote, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
 import { isHidden } from '../teams/status.js';
@@ -1403,7 +1404,7 @@ export function changedFields(before: DocumentData, after: DocumentData): string
  * Whether an events write needs the trigger (ARCH §6.4 trigger map): not
  * when only counts, the reminder time, the card, or updatedAt changed, and
  * not for series events, which saveEventSeries follows up itself.
- * Deletes always do (their RSVPs and assignments go).
+ * Deletes always do (their RSVPs, assignments and plan go).
  */
 export function eventNeedsFollowUp(before: DocumentData | undefined, after: DocumentData | undefined): boolean {
   if (!after) return before !== undefined;
@@ -1466,8 +1467,9 @@ export function startedBefore(e: EventView, nowMs: number): boolean {
  * unless notifyTeam is false or the event had already started (#17); on
  * a time or place change or a cancel,
  * eventChanged to everyone but Not going; on any change, nextReminderAt;
- * on delete, the RSVPs and the assignments (SCHED-15). The card stays when
- * an event is deleted; the app shows it as deleted. A cancel says how it
+ * on delete, the RSVPs, the assignments (SCHED-15) and the coaches' plan
+ * (SCHED-17). The card stays when an event is deleted; the app shows it as
+ * deleted. A cancel says how it
  * wants to be done (#171, [cancelOptionsOf]): with cancelNotify false
  * nobody is told, and with cancelPost true the chat gets the event's card
  * again, from the person who canceled it; that card sends no push of its
@@ -1484,6 +1486,7 @@ export async function followUpEventWrite(
   if (!after) {
     await deleteEventRsvps([eventId]);
     await deleteEventAssignments([eventId]);
+    await deleteEventPlans([eventId]);
     return;
   }
   const groupId = String(after.groupId);

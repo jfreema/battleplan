@@ -241,6 +241,9 @@ abstract final class AppIcons {
   static const IconData dj = Symbols.headphones_rounded;
   static const IconData assignmentOther = Symbols.task_alt_rounded;
 
+  /// The coaches' plan for a practice or a game (SCHED-17).
+  static const IconData eventPlan = Symbols.checklist_rounded;
+
   /// RSVP answers (SCHED-4).
   static const IconData going = Symbols.check_circle_rounded;
   static const IconData maybe = Symbols.help_rounded;

@@ -19,6 +19,7 @@ import {
 import { groupMemberId } from '../shared/ids.js';
 import { quotaBytesOf } from '../teams/storage.js';
 import { deleteEventAssignments } from './assignments.js';
+import { countEventPlans, deleteEventPlans, seesPlans } from './event_plans.js';
 import { hasGameFields } from './event_type.js';
 import {
   addDays,
@@ -174,6 +175,12 @@ export interface SeriesResult {
   updated: number;
   removed: number;
   removedRsvps: number;
+  /**
+   * How many of the removed events have a coaches' plan (#216), which goes
+   * with them; 0 for someone who may not know of them, such as a member
+   * who made the series and isn't a coach.
+   */
+  removedPlans: number;
   canceled: number;
 }
 
@@ -310,6 +317,8 @@ interface TeamContext {
   memberName: string;
   isMember: boolean;
   isAdmin: boolean;
+  /** Whether they see the coaches' plans (#216). */
+  seesPlans: boolean;
   membersCanCreate: boolean;
 }
 
@@ -333,6 +342,7 @@ async function teamContext(groupId: string, caller: Caller): Promise<TeamContext
     memberName: member.exists ? String(member.get('displayName') ?? '') : '',
     isMember: member.exists,
     isAdmin: caller.superAdmin || role === 'owner' || role === 'admin',
+    seesPlans: caller.superAdmin || seesPlans(member.data()),
     membersCanCreate: group.get('settings.membersCanCreateEvents') === true,
   };
 }
@@ -431,6 +441,7 @@ const emptyResult = (seriesId: string): SeriesResult => ({
   updated: 0,
   removed: 0,
   removedRsvps: 0,
+  removedPlans: 0,
   canceled: 0,
 });
 
@@ -592,6 +603,14 @@ async function updateThis(
   return result;
 }
 
+/**
+ * How many of [removed] have a coaches' plan (#216), for the confirmation:
+ * told only to whoever sees plans, since nobody else is to know of them.
+ */
+async function plansToTell(run: Run, removed: DocumentSnapshot[]): Promise<number> {
+  return run.ctx.seesPlans ? countEventPlans(removed.map((e) => e.id)) : 0;
+}
+
 /** All of a series' events, in order (index seriesId + startAt). */
 async function seriesEvents(seriesId: string): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
   const snap = await events().where('seriesId', '==', seriesId).orderBy('startAt').get();
@@ -617,8 +636,8 @@ export function followingRule(old: Recurrence, input: Recurrence | undefined, fr
  * "This and following" (SCHED-6): the old series ends the day before this
  * event, and a new one starts on its date with the new rule and template.
  * Upcoming events on dates the new rule still produces keep their docs,
- * RSVPs, and assignments (fields updated, except their own overrides); the
- * others go with their RSVPs and assignments; new dates get new events.
+ * RSVPs, assignments, and plans (fields updated, except their own
+ * overrides); the others go with theirs; new dates get new events.
  * Past events are never touched.
  * When nothing of the series comes before this event, the series itself
  * is updated instead of split. With [notify] false (Notify team unchecked,
@@ -682,12 +701,14 @@ async function updateFollowing(
   const removed = affected.filter((e) => !keep.has(seriesDateOf(e.data())));
   if (creates.length) requireRoom(ctx.group);
   const removedRsvps = await countEventRsvps(removed.map((e) => e.id));
+  const removedPlans = await plansToTell(run, removed);
   const result: SeriesResult = {
     seriesId: newId,
     created: creates.length,
     updated: updates.length,
     removed: removed.length,
     removedRsvps,
+    removedPlans,
     canceled: 0,
   };
   if (dryRun) return result;
@@ -721,6 +742,7 @@ async function updateFollowing(
   await commitAll(writes);
   await deleteEventRsvps(removed.map((e) => e.id));
   await deleteEventAssignments(removed.map((e) => e.id));
+  await deleteEventPlans(removed.map((e) => e.id));
   if (split && messageId) await followSplit(messageId, oldId, newId, new Set(affected.map((e) => e.id)));
   const moved = new Map(
     updates
@@ -882,7 +904,7 @@ async function skipDate(ref: FirebaseFirestore.DocumentReference, date: string, 
 
 /**
  * Deletes this event, or this and every later upcoming one, with their
- * RSVPs and assignments and no notification (SCHED-7). Deleting one event
+ * RSVPs, assignments and plans, and no notification (SCHED-7). Deleting one event
  * skips its date in the series, so a later "this and following" edit
  * doesn't bring it back; deleting the rest ends the series the day before.
  */
@@ -893,13 +915,15 @@ async function deleteEvents(run: Run, scope: 'this' | 'following', dryRun: boole
   const targets =
     scope === 'this' ? [target] : all.filter((e) => seriesDateOf(e.data()) >= from && startMsOf(e.data()) >= nowMs);
   const removedRsvps = await countEventRsvps(targets.map((e) => e.id));
-  const result = { ...emptyResult(series.id), removed: targets.length, removedRsvps };
+  const removedPlans = await plansToTell(run, targets);
+  const result = { ...emptyResult(series.id), removed: targets.length, removedRsvps, removedPlans };
   if (dryRun || !targets.length) return result;
 
   const now = Timestamp.fromMillis(nowMs);
   await commitAll(targets.map((e) => (b) => b.delete(e.ref)));
   await deleteEventRsvps(targets.map((e) => e.id));
   await deleteEventAssignments(targets.map((e) => e.id));
+  await deleteEventPlans(targets.map((e) => e.id));
   if (scope === 'this') {
     await skipDate(series.ref, from, now);
   } else if (all.length === targets.length) {

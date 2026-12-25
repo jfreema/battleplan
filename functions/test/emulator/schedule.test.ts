@@ -161,7 +161,7 @@ beforeEach(async () => {
 describe('creating a series (SCHED-3)', () => {
   it('counts without writing on a dry run', async () => {
     const res = await save('alex', { action: 'create', groupId: G, recurrence: daily(3, 5), template: template(), dryRun: true });
-    expect(res).toEqual({ seriesId: '', created: 5, updated: 0, removed: 0, removedRsvps: 0, canceled: 0 });
+    expect(res).toEqual({ seriesId: '', created: 5, updated: 0, removed: 0, removedRsvps: 0, removedPlans: 0, canceled: 0 });
     expect((await db().collection(Collections.events).get()).size).toBe(0);
     expect((await db().collection(Collections.eventSeries).get()).size).toBe(0);
     expect(await eventCards()).toHaveLength(0);

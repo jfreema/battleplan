@@ -831,6 +831,20 @@
       ]
     },
     {
+      "collectionGroup": "eventPlans",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "groupId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "rsvpNotes",
       "queryScope": "COLLECTION",
       "fields": [

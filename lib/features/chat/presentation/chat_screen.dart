@@ -1018,6 +1018,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             )
           else
             Composer(
+              groupId: widget.groupId,
               // "Message Thunder…", or the other person's name.
               teamName: direct ? otherName : group.name,
               replyingTo: _replyTo,

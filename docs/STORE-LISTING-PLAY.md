@@ -167,10 +167,12 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.20** (ROADMAP task 635; 0 characters so far. It follows `755 (1.5.19)` (`0ad082a9`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.20** (ROADMAP task 635; 338 characters so far: practice plans (636, #216), and game plans and lineups (637, #216). It follows `755 (1.5.19)` (`0ad082a9`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
-(no lines yet)
+• Coaches can add a practice plan to a practice: activities, start times worked out for you, and notes
+• Coaches can add a game plan to a game: a lineup or batting order, positions, and notes, with a button that puts just the lineup in the team's chat for you to send
+• Only the team's coaches and admins see practice plans and game plans
 ```
 
 **1.5.19** (ROADMAP task 630; 194 characters, built as `755 (1.5.19)`: an unsent message waits for its writer (631, #214), and the last team's chat loads sooner (632, #211). It follows `750 (1.5.18)` (`4d66ccf4`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):

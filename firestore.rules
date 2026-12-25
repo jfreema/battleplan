@@ -1371,6 +1371,59 @@ service cloud.firestore {
             || (before.assigneeUid == uid() && after.assigneeUid == null && after.assignedBy == null));
     }
 
+    // The coaches' plan for an event (SCHED-17, #216): a practice's
+    // activities, or a game's lineup, and notes. One for each event, under
+    // the event's own ID, and a record of its own because every member
+    // reads events: only the team's coaches and admins, and super admins,
+    // read it or write it, the people who read every RSVP note (#198). Only
+    // a team has them, not a basic group. The app writes them directly, and
+    // deletes none: emptying one's part leaves the rest, which another coach
+    // may have just added to. Functions delete them with their event and
+    // their team. Archived teams are read-only (TEAM-9).
+    match /eventPlans/{eventId} {
+      // Goes by the event's team, so that a coach reading a plan nobody has
+      // made yet is told there's none, rather than refused; and by the
+      // plan's own, since an event deleted a moment ago can be made again
+      // under its ID on another team, by whoever made it.
+      allow get: if planReader(eventTeam(eventId))
+        && (resource == null || resource.data.groupId == eventTeam(eventId));
+      // A team's plans, for Copy from another practice.
+      allow list: if boundedQuery() && planReader(resource.data.groupId);
+      allow create, update: if planWriteOk(eventId);
+    }
+
+    function eventTeam(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data.groupId;
+    }
+    // Super admins, the team's admins, and its coaches (TEAM-3: a member its
+    // admins marked Coach; an owner is an admin anyway).
+    function planReader(g) {
+      return (superAdmin() && !isDirect(g))
+        || isAdmin(g)
+        || (isMember(g) && member(g).get('coach', false) == true);
+    }
+    function planEditor(g) { return active(g) && !isGroupKind(g) && planReader(g); }
+
+    // Written as themselves, now, on the event it's named for, which never
+    // changes, nor does its team. The lists are held to a length
+    // (Limits.planActivitiesMax and planLineupMax) and not looked into, as
+    // a play's drawing isn't: rules can't loop, and only the people who may
+    // write one read it. The app reads what it can of them.
+    function planWriteOk(eventId) {
+      let p = incoming();
+      return planEditor(p.groupId)
+        && p.eventId == eventId
+        && eventTeam(eventId) == p.groupId
+        && (resource == null || resource.data.groupId == p.groupId)
+        && p.keys().hasOnly(['groupId', 'eventId', 'activities', 'lineup', 'notes',
+            'updatedBy', 'updatedAt'])
+        && p.get('activities', []) is list && p.get('activities', []).size() <= 30
+        && p.get('lineup', []) is list && p.get('lineup', []).size() <= 60
+        && p.get('notes', '') is string && p.get('notes', '').size() <= 2000
+        && p.updatedBy == uid()
+        && p.updatedAt == request.time;
+    }
+
     // ---- Dues (SPEC DUES-1..DUES-4) -----------------------------------------
 
     // Dues and fees, such as uniforms or the team fee: what a team's admins

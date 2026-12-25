@@ -28,6 +28,7 @@ import 'package:battleplan/features/plays/domain/play.dart';
 import 'package:battleplan/features/plays/domain/whiteboard_store.dart';
 import 'package:battleplan/features/polls/domain/poll.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/event_plan.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -783,6 +784,7 @@ Future<void> pumpTeam(
   Size size = phoneSize,
   FakeMessageRepository? messages,
   FakeAssignmentRepository? assignments,
+  FakeEventPlanRepository? plans,
   FakeDuesRepository? dues,
   FakeLedgerRepository? ledger,
   List<GuardianLink>? links,
@@ -851,6 +853,7 @@ Future<void> pumpTeam(
       ..links.addAll(links ?? sceneLinks)
       ..requests.addAll(requests),
     assignmentRepo: assignments,
+    planRepo: plans,
     duesRepo: dues ?? sceneDues(),
     ledgerRepo: ledger ?? sceneLedger(),
     notifications: notifications,
@@ -1334,6 +1337,67 @@ Future<void> pumpEventDetails(
   await tester.pumpAndSettle();
 }
 
+/// The coaches' plans of the scene's practice and game (SCHED-17, #216):
+/// 75 of the practice's 90 minutes, and a lineup with a player who can't go
+/// and one who may not.
+List<EventPlan> get scenePlans => const [
+  EventPlan(
+    groupId: _team,
+    eventId: EventId('e2'),
+    activities: [
+      PlanActivity(id: 'a1', name: 'Warm-up', minutes: 10),
+      PlanActivity(
+        id: 'a2',
+        name: 'Passing in threes',
+        minutes: 20,
+        note: 'Two touches, then one. Switch sides halfway.',
+      ),
+      PlanActivity(id: 'a3', name: 'Corners', minutes: 15),
+      PlanActivity(id: 'a4', name: 'Scrimmage', minutes: 30),
+    ],
+    notes: 'Bring the small goals and both sets of pinnies.',
+  ),
+  EventPlan(
+    groupId: _team,
+    eventId: EventId('e1'),
+    lineup: [
+      LineupSpot(playerId: PlayerId('noah'), position: 'GK'),
+      LineupSpot(playerId: PlayerId('mia'), position: 'CM'),
+      LineupSpot(playerId: PlayerId('ava'), position: 'ST'),
+      LineupSpot(playerId: PlayerId('leo'), bench: true),
+    ],
+    notes: 'Press high. Watch their number 10.',
+  ),
+];
+
+/// A coach's practice plan (SCHED-17, #216).
+Future<void> pumpPracticePlan(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpTeam(
+    tester,
+    scheme: scheme,
+    plans: FakeEventPlanRepository(scenePlans),
+  );
+  await pushTo(tester, '/g/a/schedule/e/e2');
+  await pushTo(tester, '/g/a/schedule/e/e2/plan');
+}
+
+/// A coach's game plan: the starters, the bench, and Share lineup.
+Future<void> pumpGamePlan(
+  WidgetTester tester, {
+  required TeamScheme scheme,
+}) async {
+  await pumpTeam(
+    tester,
+    scheme: scheme,
+    plans: FakeEventPlanRepository(scenePlans),
+  );
+  await pushTo(tester, '/g/a/schedule/e/e1');
+  await pushTo(tester, '/g/a/schedule/e/e1/plan');
+}
+
 /// An event's page on a team whose coaches RSVP too (#199), for a coach
 /// who is also a player's parent: Noah's question, then their own, "Are
 /// you coaching?", which Coach Lee answered Going. Sam Rivera, a parent
@@ -1504,6 +1568,9 @@ goldenScreens = {
   // Coaches RSVP too (#199): a coach's own question, and the COACHES list.
   'event_coaches': pumpEventCoaches,
   'event_coaches_list': pumpEventCoachesList,
+  // The coaches' plans (#216): a practice's, and a game's lineup.
+  'practice_plan': pumpPracticePlan,
+  'game_plan': pumpGamePlan,
   'welcome': (tester, {required scheme}) => pumpApp(
     tester,
     auth: FakeAuthRepository(user: coach),

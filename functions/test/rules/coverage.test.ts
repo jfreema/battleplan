@@ -51,6 +51,7 @@ const DOCS: [collection: string, id: string, field: string, value: string][] = [
   ['events', 'e1', 'groupId', 'teamA'],
   ['rsvps', 'e1_alice', 'groupId', 'teamA'],
   ['rsvpNotes', 'e1_alice', 'groupId', 'teamA'],
+  ['eventPlans', 'e1', 'groupId', 'teamA'],
   ['assignments', 'as1', 'groupId', 'teamA'],
   ['dues', 'du1', 'groupId', 'teamA'],
   ['dueCharges', 'du1_emma', 'groupId', 'teamA'],
@@ -142,6 +143,11 @@ async function seed(group: object = {}) {
     await db.doc('rsvpNotes/e1_alice').set({
       groupId: 'teamA', eventId: 'e1', participantType: 'member', participantId: 'alice', note: 'Leaving early',
       updatedBy: 'alice', eventStartAt: ts(START),
+    });
+    // The coaches' plan for it (#216).
+    await db.doc('eventPlans/e1').set({
+      groupId: 'teamA', eventId: 'e1', activities: [{ id: 'a1', name: 'Warm-up', minutes: 10, note: null }], notes: '',
+      updatedBy: 'alice', updatedAt: ts('2026-10-01T00:00:00Z'),
     });
     await db.doc('assignments/as1').set({
       groupId: 'teamA', eventId: 'e1', kind: 'snacks', label: null, assigneeUid: null, assignedBy: null,
@@ -267,6 +273,11 @@ describe.each([
     // Player details (PLAYER-12): closed to the admins and the guardian too.
     await assertFails(as('alice').collection('playerDetails').where('groupId', '==', 'teamA').limit(10).get());
     for (const uid of ['alice', 'carol', 'dan']) await assertFails(as(uid).doc('playerDetails/emma').get());
+    // The coaches' plans (#216): closed to its owner and admin too.
+    for (const uid of ['alice', 'carol']) {
+      await assertFails(as(uid).doc('eventPlans/e1').get());
+      await assertFails(as(uid).collection('eventPlans').where('groupId', '==', 'teamA').limit(10).get());
+    }
     // The ledger (#182): closed to its owner and its treasurer.
     for (const uid of ['alice', 'bob']) {
       await assertFails(as(uid).collection('ledgerEntries').where('groupId', '==', 'teamA').limit(10).get());
@@ -293,6 +304,11 @@ describe.each([
         eventStartAt: ts(START), status: 'going', respondedBy: 'dan', updatedAt: now(),
       }),
     );
+    // The coaches' plan (#216).
+    await assertFails(
+      as('alice').doc('eventPlans/e1').set({ groupId: 'teamA', eventId: 'e1', notes: 'Cones', updatedBy: 'alice', updatedAt: now() }),
+    );
+    await assertFails(as('alice').doc('eventPlans/e1').delete());
     // Assignments (SCHED-15): no volunteering, and no new tasks from its admins.
     await assertFails(as('bob').doc('assignments/as1').update({ assigneeUid: 'bob', assignedBy: 'bob', updatedAt: now() }));
     await assertFails(

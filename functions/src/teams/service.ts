@@ -849,6 +849,8 @@ export const TEAM_COLLECTIONS = [
   Collections.rsvps,
   // Notes on answers (#198).
   Collections.rsvpNotes,
+  // The coaches' plans for practices and games (#216).
+  Collections.eventPlans,
   Collections.assignments,
   // Dues and who paid them (DUES-1 to DUES-3).
   Collections.dueCharges,

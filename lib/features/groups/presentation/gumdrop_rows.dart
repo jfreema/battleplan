@@ -703,6 +703,7 @@ class PageRow extends StatelessWidget {
     this.bold = false,
     this.titleColor,
     this.semanticsLabel,
+    this.semanticsApart = true,
     super.key,
   });
 
@@ -711,6 +712,11 @@ class PageRow extends StatelessWidget {
   /// What screen readers hear in place of the row's text, which still
   /// taps the row.
   final String? semanticsLabel;
+
+  /// The row is a screen-reader item by itself. False in a list that's
+  /// dragged into order, whose Move up and Move down sit on an item of their
+  /// own: the row joins that one, so they're on the row that's read.
+  final bool semanticsApart;
 
   /// The title at 800 (a highlighted row), and in [titleColor].
   final bool bold;
@@ -792,70 +798,69 @@ class PageRow extends StatelessWidget {
         end != null &&
         end is! Icon &&
         MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final item = MergeSemantics(
-      child: Semantics(
-        button: onTap != null,
-        child: FocusRingInk(
-          onTap: onTap,
-          child: _Spoken(
-            label: semanticsLabel,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 52),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    if (lead != null) ...[lead, const SizedBox(width: 11)],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: text.bodyLarge?.copyWith(
-                              fontSize: 18,
-                              height: 23 / 18,
-                              // A row's title is a bold span in the plain
-                              // face, whether unread or not (#104: Lato has
-                              // no weight between Bold and Black).
-                              fontWeight: bold ? AppFonts.heavy : AppFonts.bold,
-                              color: color,
+    final row = Semantics(
+      button: onTap != null,
+      child: FocusRingInk(
+        onTap: onTap,
+        child: _Spoken(
+          label: semanticsLabel,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  if (lead != null) ...[lead, const SizedBox(width: 11)],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: text.bodyLarge?.copyWith(
+                            fontSize: 18,
+                            height: 23 / 18,
+                            // A row's title is a bold span in the plain
+                            // face, whether unread or not (#104: Lato has
+                            // no weight between Bold and Black).
+                            fontWeight: bold ? AppFonts.heavy : AppFonts.bold,
+                            color: color,
+                          ),
+                        ),
+                        if (sub != null && sub.isNotEmpty)
+                          Text.rich(
+                            subtitleSpan ?? TextSpan(text: sub),
+                            maxLines: subtitleMaxLines,
+                            overflow: subtitleMaxLines == null
+                                ? null
+                                : TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(
+                              fontSize: 16,
+                              height: 20 / 16,
+                              color: c.textMutedOnPage,
                             ),
                           ),
-                          if (sub != null && sub.isNotEmpty)
-                            Text.rich(
-                              subtitleSpan ?? TextSpan(text: sub),
-                              maxLines: subtitleMaxLines,
-                              overflow: subtitleMaxLines == null
-                                  ? null
-                                  : TextOverflow.ellipsis,
-                              style: text.bodyMedium?.copyWith(
-                                fontSize: 16,
-                                height: 20 / 16,
-                                color: c.textMutedOnPage,
-                              ),
-                            ),
-                          if (below)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: end,
-                            ),
-                        ],
-                      ),
+                        if (below)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: end,
+                          ),
+                      ],
                     ),
-                    if (end != null && !apart && !below) ...[
-                      const SizedBox(width: 14),
-                      ConstrainedBox(constraints: endBox, child: end),
-                    ],
+                  ),
+                  if (end != null && !apart && !below) ...[
+                    const SizedBox(width: 14),
+                    ConstrainedBox(constraints: endBox, child: end),
                   ],
-                ),
+                ],
               ),
             ),
           ),
         ),
       ),
     );
+    final item = semanticsApart ? MergeSemantics(child: row) : row;
     if (!apart) return item;
     return Row(
       children: [

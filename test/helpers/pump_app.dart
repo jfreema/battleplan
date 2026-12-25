@@ -63,6 +63,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeEventRepository? eventRepo,
   FakeRsvpRepository? rsvpRepo,
   FakeAssignmentRepository? assignmentRepo,
+  FakeEventPlanRepository? planRepo,
   FakeDuesRepository? duesRepo,
   FakeLedgerRepository? ledgerRepo,
   FakeCalendarLinkRepository? calendarLinks,
@@ -164,6 +165,9 @@ Future<FakeLocalPrefs> pumpApp(
         ),
         assignmentRepositoryProvider.overrideWithValue(
           assignmentRepo ?? FakeAssignmentRepository(),
+        ),
+        eventPlanRepositoryProvider.overrideWithValue(
+          planRepo ?? FakeEventPlanRepository(),
         ),
         duesRepositoryProvider.overrideWithValue(
           duesRepo ?? FakeDuesRepository(),

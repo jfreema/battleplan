@@ -430,6 +430,7 @@ class FirestoreEventRepository implements EventRepository {
         updated: n('updated'),
         removed: n('removed'),
         removedRsvps: n('removedRsvps'),
+        removedPlans: n('removedPlans'),
         canceled: n('canceled'),
       );
     } on FirebaseFunctionsException catch (e) {

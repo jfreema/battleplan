@@ -46,14 +46,22 @@ Future<SeriesScope?> askSeriesScope(BuildContext context, String title) {
 }
 
 /// "Removes 4 practices; 9 people had answered." (SCHED-6), or null when
-/// nothing would be removed.
-String? removalLine(AppLocalizations l10n, EventType type, SeriesResult dry) =>
-    dry.removed == 0
-    ? null
-    : l10n.seriesRemoves(
-        eventCount(l10n, type, dry.removed),
-        l10n.peopleHadAnswered(dry.removedRsvps),
-      );
+/// nothing would be removed. For a coach it goes on to say how many have a
+/// plan (SCHED-17): "2 of them have plans, which are deleted too."
+String? removalLine(AppLocalizations l10n, EventType type, SeriesResult dry) {
+  if (dry.removed == 0) return null;
+  return [
+    l10n.seriesRemoves(
+      eventCount(l10n, type, dry.removed),
+      l10n.peopleHadAnswered(dry.removedRsvps),
+    ),
+    if (dry.removedPlans > 0)
+      if (dry.removed == 1)
+        l10n.planDeletedToo
+      else
+        l10n.planSeriesDeletedToo(dry.removedPlans),
+  ].join(' ');
+}
 
 /// What a "This and following" save does to the series, before it does
 /// it (SCHED-6): "Adds 2 practices." and "Removes 4 practices; 9 people
@@ -256,6 +264,14 @@ Future<bool> deleteEventFlow(
       return false;
     }
     if (!context.mounted) return false;
+  }
+  // A one-off event's plan goes with it (SCHED-17). Its page has read the
+  // plan already, and only for someone who sees it.
+  final plan = eventPlanProvider(event.id);
+  if (scope == null &&
+      ref.exists(plan) &&
+      !(ref.read(plan).value?.isEmpty ?? true)) {
+    removes = l10n.planDeletedToo;
   }
   final now = DateTime.now();
   final soon =

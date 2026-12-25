@@ -613,7 +613,10 @@ $RecurrenceCopyWith<$Res> get recurrence {
 /// @nodoc
 mixin _$SeriesResult {
 
- String? get seriesId; int get created; int get updated; int get removed; int get removedRsvps; int get canceled;
+ String? get seriesId; int get created; int get updated; int get removed; int get removedRsvps;/// How many of the removed events have a coaches' plan (#216), told
+/// only to someone who sees plans; 0 otherwise, and from a server from
+/// before there were any.
+ int get removedPlans; int get canceled;
 /// Create a copy of SeriesResult
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -625,20 +628,20 @@ $SeriesResultCopyWith<SeriesResult> get copyWith => _$SeriesResultCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as SeriesResult;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeriesResult&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.created, _this.created) || other.created == _this.created)&&(identical(other.updated, _this.updated) || other.updated == _this.updated)&&(identical(other.removed, _this.removed) || other.removed == _this.removed)&&(identical(other.removedRsvps, _this.removedRsvps) || other.removedRsvps == _this.removedRsvps)&&(identical(other.canceled, _this.canceled) || other.canceled == _this.canceled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeriesResult&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.created, _this.created) || other.created == _this.created)&&(identical(other.updated, _this.updated) || other.updated == _this.updated)&&(identical(other.removed, _this.removed) || other.removed == _this.removed)&&(identical(other.removedRsvps, _this.removedRsvps) || other.removedRsvps == _this.removedRsvps)&&(identical(other.removedPlans, _this.removedPlans) || other.removedPlans == _this.removedPlans)&&(identical(other.canceled, _this.canceled) || other.canceled == _this.canceled));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SeriesResult;
-  return Object.hash(runtimeType,_this.seriesId,_this.created,_this.updated,_this.removed,_this.removedRsvps,_this.canceled);
+  return Object.hash(runtimeType,_this.seriesId,_this.created,_this.updated,_this.removed,_this.removedRsvps,_this.removedPlans,_this.canceled);
 }
 
 @override
 String toString() {
   final _this = this as SeriesResult;
-  return 'SeriesResult(seriesId: ${_this.seriesId}, created: ${_this.created}, updated: ${_this.updated}, removed: ${_this.removed}, removedRsvps: ${_this.removedRsvps}, canceled: ${_this.canceled})';
+  return 'SeriesResult(seriesId: ${_this.seriesId}, created: ${_this.created}, updated: ${_this.updated}, removed: ${_this.removed}, removedRsvps: ${_this.removedRsvps}, removedPlans: ${_this.removedPlans}, canceled: ${_this.canceled})';
 }
 
 
@@ -649,7 +652,7 @@ abstract mixin class $SeriesResultCopyWith<$Res>  {
   factory $SeriesResultCopyWith(SeriesResult value, $Res Function(SeriesResult) _then) = _$SeriesResultCopyWithImpl;
 @useResult
 $Res call({
- String? seriesId, int created, int updated, int removed, int removedRsvps, int canceled
+ String? seriesId, int created, int updated, int removed, int removedRsvps, int removedPlans, int canceled
 });
 
 
@@ -666,13 +669,14 @@ class _$SeriesResultCopyWithImpl<$Res>
 
 /// Create a copy of SeriesResult
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? seriesId = freezed,Object? created = null,Object? updated = null,Object? removed = null,Object? removedRsvps = null,Object? canceled = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? seriesId = freezed,Object? created = null,Object? updated = null,Object? removed = null,Object? removedRsvps = null,Object? removedPlans = null,Object? canceled = null,}) {
   return _then(SeriesResult(
 seriesId: freezed == seriesId ? _self.seriesId : seriesId // ignore: cast_nullable_to_non_nullable
 as String?,created: null == created ? _self.created : created // ignore: cast_nullable_to_non_nullable
 as int,updated: null == updated ? _self.updated : updated // ignore: cast_nullable_to_non_nullable
 as int,removed: null == removed ? _self.removed : removed // ignore: cast_nullable_to_non_nullable
 as int,removedRsvps: null == removedRsvps ? _self.removedRsvps : removedRsvps // ignore: cast_nullable_to_non_nullable
+as int,removedPlans: null == removedPlans ? _self.removedPlans : removedPlans // ignore: cast_nullable_to_non_nullable
 as int,canceled: null == canceled ? _self.canceled : canceled // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -759,10 +763,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? seriesId,  int created,  int updated,  int removed,  int removedRsvps,  int canceled)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? seriesId,  int created,  int updated,  int removed,  int removedRsvps,  int removedPlans,  int canceled)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SeriesResult() when $default != null:
-return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.removedRsvps,_that.canceled);case _:
+return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.removedRsvps,_that.removedPlans,_that.canceled);case _:
   return orElse();
 
 }
@@ -780,10 +784,10 @@ return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.r
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? seriesId,  int created,  int updated,  int removed,  int removedRsvps,  int canceled)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? seriesId,  int created,  int updated,  int removed,  int removedRsvps,  int removedPlans,  int canceled)  $default,) {final _that = this;
 switch (_that) {
 case _SeriesResult():
-return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.removedRsvps,_that.canceled);case _:
+return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.removedRsvps,_that.removedPlans,_that.canceled);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -800,10 +804,10 @@ return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.r
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? seriesId,  int created,  int updated,  int removed,  int removedRsvps,  int canceled)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? seriesId,  int created,  int updated,  int removed,  int removedRsvps,  int removedPlans,  int canceled)?  $default,) {final _that = this;
 switch (_that) {
 case _SeriesResult() when $default != null:
-return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.removedRsvps,_that.canceled);case _:
+return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.removedRsvps,_that.removedPlans,_that.canceled);case _:
   return null;
 
 }
@@ -815,7 +819,7 @@ return $default(_that.seriesId,_that.created,_that.updated,_that.removed,_that.r
 
 
 class _SeriesResult implements SeriesResult {
-  const _SeriesResult({this.seriesId, this.created = 0, this.updated = 0, this.removed = 0, this.removedRsvps = 0, this.canceled = 0});
+  const _SeriesResult({this.seriesId, this.created = 0, this.updated = 0, this.removed = 0, this.removedRsvps = 0, this.removedPlans = 0, this.canceled = 0});
   
 
 @override final  String? seriesId;
@@ -823,6 +827,10 @@ class _SeriesResult implements SeriesResult {
 @override@JsonKey() final  int updated;
 @override@JsonKey() final  int removed;
 @override@JsonKey() final  int removedRsvps;
+/// How many of the removed events have a coaches' plan (#216), told
+/// only to someone who sees plans; 0 otherwise, and from a server from
+/// before there were any.
+@override@JsonKey() final  int removedPlans;
 @override@JsonKey() final  int canceled;
 
 /// Create a copy of SeriesResult
@@ -835,18 +843,18 @@ _$SeriesResultCopyWith<_SeriesResult> get copyWith => __$SeriesResultCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeriesResult&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.created, created) || other.created == created)&&(identical(other.updated, updated) || other.updated == updated)&&(identical(other.removed, removed) || other.removed == removed)&&(identical(other.removedRsvps, removedRsvps) || other.removedRsvps == removedRsvps)&&(identical(other.canceled, canceled) || other.canceled == canceled));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeriesResult&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.created, created) || other.created == created)&&(identical(other.updated, updated) || other.updated == updated)&&(identical(other.removed, removed) || other.removed == removed)&&(identical(other.removedRsvps, removedRsvps) || other.removedRsvps == removedRsvps)&&(identical(other.removedPlans, removedPlans) || other.removedPlans == removedPlans)&&(identical(other.canceled, canceled) || other.canceled == canceled));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,seriesId,created,updated,removed,removedRsvps,canceled);
+    return Object.hash(runtimeType,seriesId,created,updated,removed,removedRsvps,removedPlans,canceled);
 }
 
 @override
 String toString() {
-    return 'SeriesResult(seriesId: $seriesId, created: $created, updated: $updated, removed: $removed, removedRsvps: $removedRsvps, canceled: $canceled)';
+    return 'SeriesResult(seriesId: $seriesId, created: $created, updated: $updated, removed: $removed, removedRsvps: $removedRsvps, removedPlans: $removedPlans, canceled: $canceled)';
 }
 
 
@@ -857,7 +865,7 @@ abstract mixin class _$SeriesResultCopyWith<$Res> implements $SeriesResultCopyWi
   factory _$SeriesResultCopyWith(_SeriesResult value, $Res Function(_SeriesResult) _then) = __$SeriesResultCopyWithImpl;
 @override @useResult
 $Res call({
- String? seriesId, int created, int updated, int removed, int removedRsvps, int canceled
+ String? seriesId, int created, int updated, int removed, int removedRsvps, int removedPlans, int canceled
 });
 
 
@@ -874,13 +882,14 @@ class __$SeriesResultCopyWithImpl<$Res>
 
 /// Create a copy of SeriesResult
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? seriesId = freezed,Object? created = null,Object? updated = null,Object? removed = null,Object? removedRsvps = null,Object? canceled = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? seriesId = freezed,Object? created = null,Object? updated = null,Object? removed = null,Object? removedRsvps = null,Object? removedPlans = null,Object? canceled = null,}) {
   return _then(_SeriesResult(
 seriesId: freezed == seriesId ? _self.seriesId : seriesId // ignore: cast_nullable_to_non_nullable
 as String?,created: null == created ? _self.created : created // ignore: cast_nullable_to_non_nullable
 as int,updated: null == updated ? _self.updated : updated // ignore: cast_nullable_to_non_nullable
 as int,removed: null == removed ? _self.removed : removed // ignore: cast_nullable_to_non_nullable
 as int,removedRsvps: null == removedRsvps ? _self.removedRsvps : removedRsvps // ignore: cast_nullable_to_non_nullable
+as int,removedPlans: null == removedPlans ? _self.removedPlans : removedPlans // ignore: cast_nullable_to_non_nullable
 as int,canceled: null == canceled ? _self.canceled : canceled // ignore: cast_nullable_to_non_nullable
 as int,
   ));

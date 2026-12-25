@@ -17,6 +17,8 @@ import 'package:battleplan/features/schedule/domain/assignment_repository.dart';
 import 'package:battleplan/features/schedule/domain/calendar_link.dart';
 import 'package:battleplan/features/schedule/domain/device_location.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
+import 'package:battleplan/features/schedule/domain/event_plan.dart';
+import 'package:battleplan/features/schedule/domain/event_plan_repository.dart';
 import 'package:battleplan/features/schedule/domain/event_repository.dart';
 import 'package:battleplan/features/schedule/domain/place_search_repository.dart';
 import 'package:battleplan/features/schedule/domain/places.dart';
@@ -119,6 +121,62 @@ Stream<List<Assignment>> eventAssignments(
   GroupId groupId,
   EventId eventId,
 ) => ref.watch(assignmentRepositoryProvider).watchForEvent(groupId, eventId);
+
+/// Overridden in app/providers.dart.
+@Riverpod(keepAlive: true)
+EventPlanRepository eventPlanRepository(Ref ref) =>
+    throw UnimplementedError('Wired in app/providers.dart');
+
+/// An event's coaches' plan, live; null while it has none (SCHED-17). Only
+/// for someone who sees plans ([canSeePlan]): the rules refuse anyone else.
+@riverpod
+Stream<EventPlan?> eventPlan(Ref ref, EventId eventId) =>
+    ref.watch(eventPlanRepositoryProvider).watch(eventId);
+
+/// A plan another one can be copied from, and its event.
+typedef PlanToCopy = ({Event event, EventPlan plan});
+
+/// The team's other practices, or games, that have a plan, the latest
+/// first, for Copy from another practice (SCHED-17). Goes through the
+/// plans changed last ([recentPlansMax]); one whose event is gone, or can't
+/// be read, is left out, and it fails when that leaves nothing because of
+/// the ones that couldn't be read, rather than saying there are none.
+@riverpod
+Future<List<PlanToCopy>> plansToCopy(
+  Ref ref,
+  GroupId groupId,
+  EventId eventId,
+  PlanKind kind,
+) async {
+  final events = ref.watch(eventRepositoryProvider);
+  final plans = await ref.watch(eventPlanRepositoryProvider).recent(groupId);
+  Object? unread;
+  Future<PlanToCopy?> read(EventPlan plan) async {
+    try {
+      final event = await events
+          .watchEvent(plan.eventId)
+          .first
+          .timeout(const Duration(seconds: 10));
+      return event == null ? null : (event: event, plan: plan);
+    } on Object catch (e) {
+      unread = e;
+      return null;
+    }
+  }
+
+  final found = await Future.wait([
+    for (final plan in plans)
+      if (plan.eventId != eventId && plan.hasAny(kind)) read(plan),
+  ]);
+  final list = [
+    for (final p in found)
+      if (p != null && PlanKind.of(p.event.type) == kind) p,
+  ]..sort((a, b) => b.event.startAt.compareTo(a.event.startAt));
+  if (list.isEmpty && unread != null) {
+    throw Offline('plansToCopy: $unread');
+  }
+  return list;
+}
 
 /// The signed-in person's calendar links, live (SCHED-11).
 @riverpod

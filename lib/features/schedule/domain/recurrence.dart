@@ -182,6 +182,11 @@ abstract class SeriesResult with _$SeriesResult {
     @Default(0) int updated,
     @Default(0) int removed,
     @Default(0) int removedRsvps,
+
+    /// How many of the removed events have a coaches' plan (#216), told
+    /// only to someone who sees plans; 0 otherwise, and from a server from
+    /// before there were any.
+    @Default(0) int removedPlans,
     @Default(0) int canceled,
   }) = _SeriesResult;
 }
