@@ -53,6 +53,11 @@ class BellTarget {
   /// Opening a team's Reports, which lists every open one (SAFE-4).
   const new reports(GroupId team) : this._('report', groupId: team);
 
+  /// Opening a team's Dues, which shows everything I or my players owe
+  /// there: a due that was added, is due soon, or is past due, and a
+  /// reminder about one (DUES-7, #231).
+  const new dues(GroupId team) : this._('due', groupId: team);
+
   /// Opening a team's Media, where its storage is freed (STORE-5).
   new storage(GroupId team)
     : this._('group', id: team.value, only: NotifyKind.storageWarning);

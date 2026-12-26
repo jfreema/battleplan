@@ -4,6 +4,8 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { describe, expect, it } from 'vitest';
+import { dueTagDays } from '../../src/admin/due_tags.js';
+import { dueNoticeBody, noticeOwed, RemindDueInput, tellsFamilies } from '../../src/dues/notices.js';
 import { DeleteDueInput, dueIdFor, dueTerms, MARKED_PAID_ID, playerLabel, reamountShare, SaveDueInput, shareAmount } from '../../src/dues/service.js';
 import { Limits } from '../../src/shared/constants.js';
 
@@ -134,5 +136,69 @@ describe('shareAmount (#175)', () => {
         expect((e as HttpsError).message).toBe('due-amount-below-paid');
       }
     }
+  });
+});
+
+describe('what a due\'s notification says (#231, NOTIF-5)', () => {
+  const fee = { title: 'Fall league fee', dueOn: '2027-01-01' };
+  const today = '2026-12-25';
+
+  it('says whose it is, what for and when, in one line', () => {
+    expect(dueNoticeBody('added', fee, ['Luke'], today)).toBe('New due for Luke: Fall league fee, due Jan 1. Tap to see it.');
+    expect(dueNoticeBody('soon', fee, ['Luke'], today)).toBe('Fall league fee for Luke is due Jan 1.');
+    expect(dueNoticeBody('pastDue', fee, ['Luke'], '2027-01-11')).toBe('Fall league fee for Luke is past due. It was due Jan 1.');
+    expect(dueNoticeBody('reminder', fee, ['Luke'], today)).toBe('Reminder: Fall league fee for Luke is due Jan 1.');
+  });
+
+  it("leaves out the name when it's only their own, and joins several", () => {
+    expect(dueNoticeBody('added', fee, [null], today)).toBe('New due: Fall league fee, due Jan 1. Tap to see it.');
+    expect(dueNoticeBody('soon', fee, [null], today)).toBe('Fall league fee is due Jan 1.');
+    expect(dueNoticeBody('soon', fee, ['Luke', null], today)).toBe('Fall league fee for you and Luke is due Jan 1.');
+    expect(dueNoticeBody('soon', fee, ['Ava', 'Emma', 'Luke'], today)).toBe('Fall league fee for Ava, Emma, and Luke is due Jan 1.');
+    expect(dueNoticeBody('soon', fee, [''], today)).toBe('Fall league fee is due Jan 1.');
+  });
+
+  it('says today, a date that has passed, and none', () => {
+    expect(dueNoticeBody('added', fee, ['Luke'], '2027-01-01')).toBe('New due for Luke: Fall league fee, due today. Tap to see it.');
+    expect(dueNoticeBody('added', fee, ['Luke'], '2027-01-02')).toBe('New due for Luke: Fall league fee, was due Jan 1. Tap to see it.');
+    expect(dueNoticeBody('added', { ...fee, dueOn: null }, ['Luke'], today)).toBe('New due for Luke: Fall league fee. Tap to see it.');
+    expect(dueNoticeBody('reminder', fee, ['Luke'], '2027-01-01')).toBe('Reminder: Fall league fee for Luke is due today.');
+    expect(dueNoticeBody('reminder', fee, ['Luke'], '2027-01-02')).toBe('Reminder: Fall league fee for Luke was due Jan 1.');
+    expect(dueNoticeBody('reminder', { ...fee, dueOn: null }, [null], today)).toBe("Reminder: Fall league fee isn't paid in full yet.");
+  });
+});
+
+describe('when a due is told of by its date (#231)', () => {
+  const days = { soonDays: 7, pastDueDays: 10 };
+
+  it('only on the first day it reads Due soon, and the first it reads Past due', () => {
+    const on = (today: string) => noticeOwed('2027-01-01', today, days);
+    expect(on('2026-12-25')).toBe('soon');
+    expect(on('2027-01-11')).toBe('pastDue');
+    for (const day of ['2026-12-24', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-10', '2027-01-12', '2028-01-11']) {
+      expect(on(day)).toBeNull();
+    }
+    expect(noticeOwed('2027-01-01', '2027-01-01', { soonDays: 0, pastDueDays: 10 })).toBeNull();
+  });
+
+  it("goes by the days super admins set, and the app's own for anything unreadable", () => {
+    expect(dueTagDays(undefined)).toEqual({ soonDays: Limits.dueSoonDays, pastDueDays: Limits.duePastDueDays });
+    expect(dueTagDays({ soonDays: 0, pastDueDays: 1 })).toEqual({ soonDays: 0, pastDueDays: 1 });
+    expect(dueTagDays({ soonDays: 31, pastDueDays: 0 })).toEqual(dueTagDays(null));
+    expect(dueTagDays({ soonDays: '3', pastDueDays: 2.5 })).toEqual(dueTagDays('x'));
+  });
+
+  it('not on a team with Dues off, or one closed to its people', () => {
+    expect(tellsFamilies({ kind: 'team' })).toBe(true);
+    expect(tellsFamilies({ kind: 'group', duesEnabled: true, archivedAt: null })).toBe(true);
+    expect(tellsFamilies(undefined)).toBe(false);
+    for (const g of [{ kind: 'direct' }, { duesEnabled: false }, { archivedAt: 1 }, { suspendedAt: 1 }, { hiddenAt: 1 }, { deletingAt: 1 }]) {
+      expect(tellsFamilies(g)).toBe(false);
+    }
+  });
+
+  it("remindDue takes a due's ID", () => {
+    expect(RemindDueInput.safeParse({ dueId: 'abc' }).success).toBe(true);
+    for (const dueId of ['', 'a/b', 'a_b', 5]) expect(RemindDueInput.safeParse({ dueId }).success).toBe(false);
   });
 });

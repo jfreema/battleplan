@@ -15,6 +15,7 @@
 //           disappear?", then "yes, add it")
 //   soonDays: 7       Due soon from this many days before (0: never)
 //   pastDueDays: 10   Past due from this many days after
+//           families are told on the first day of each (#231, DUES-7)
 // Anything not there is as the app ships; all of it as the app ships takes
 // the field away.
 import { FieldValue } from 'firebase-admin/firestore';
@@ -63,6 +64,26 @@ export type DueTagsEntry = {
 function filled(byTag: ByTag | undefined): ByTag | undefined {
   const kept = Object.fromEntries(Object.entries(byTag ?? {}).filter(([, v]) => typeof v === 'string' && v !== '')) as ByTag;
   return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
+/**
+ * The days Due soon and Past due start, from config/app's dueTags: as the
+ * app ships them for anything that isn't a whole number in range, as the
+ * app reads them (dueTagsFromConfig in due_tags.dart).
+ */
+export function dueTagDays(entry: unknown): { soonDays: number; pastDueDays: number } {
+  const saved = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>;
+  const days = (v: unknown, min: number, max: number, shipped: number) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : shipped;
+  return {
+    soonDays: days(saved.soonDays, 0, Limits.dueSoonDaysMax, Limits.dueSoonDays),
+    pastDueDays: days(saved.pastDueDays, 1, Limits.duePastDueDaysMax, Limits.duePastDueDays),
+  };
+}
+
+/** The days in use now, for the notifications about a due's date (#231, dues/notices.ts). */
+export async function readDueTagDays(): Promise<{ soonDays: number; pastDueDays: number }> {
+  return dueTagDays((await db().collection(Collections.config).doc('app').get()).get('dueTags'));
 }
 
 /** What [input] saves: blank words and empty groups left out, or null when it's all as the app ships. */

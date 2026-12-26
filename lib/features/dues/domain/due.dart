@@ -24,6 +24,11 @@ abstract class Due with _$Due {
     @Default('') String note,
     @Default('') String createdBy,
     DateTime? createdAt,
+
+    /// The last day an admin reminded the families who still owe (Remind,
+    /// #231), "2026-12-25" where the team is, or null. Once a day: only
+    /// the server writes it.
+    String? remindedOn,
   }) = _Due;
 }
 

@@ -116,6 +116,35 @@ void main() {
     }
   });
 
+  test('Remind asks the server, says how many it told, and reads the day it '
+      'last did (#231)', () async {
+    final db = FakeFirebaseFirestore();
+    final fns = FakeFunctions({
+      'remindDue': (_) => {'reminded': 3},
+    });
+    final repo = FirestoreDuesRepository(db, fns);
+    const due = Due(id: 'd1', groupId: g, title: 'Fee', amountCents: 100);
+    expect(await repo.remind(due), 3);
+    expect(fns.lastData('remindDue'), {'dueId': 'd1'});
+    // A second time that day.
+    fns.fail('remindDue', 'failed-precondition', 'already-reminded');
+    await expectLater(
+      repo.remind(due),
+      throwsA(
+        isA<InvalidInput>().having(
+          (f) => f.message,
+          'message',
+          'already-reminded',
+        ),
+      ),
+    );
+    expect(
+      dueFromFirestore('d1', const {'remindedOn': '2026-12-25'}).remindedOn,
+      '2026-12-25',
+    );
+    expect(dueFromFirestore('d1', const {}).remindedOn, isNull);
+  });
+
   test('one due shows its own charges, and mine only mine', () async {
     final db = FakeFirebaseFirestore();
     final repo = FirestoreDuesRepository(db, FakeFunctions());

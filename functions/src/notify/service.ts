@@ -1142,11 +1142,14 @@ export async function removeTeamNotifications(groupId: string, uid: string): Pro
 }
 
 /**
- * Erasing a message or deleting a document takes the center items about it
- * too: their bodies quote it (CHAT-8, DOC-5). Only this service touches
- * `notifications` (ENG-4).
+ * Erasing a message, or deleting a document or a due, takes the center
+ * items about it too: their bodies quote it (CHAT-8, DOC-5, DUES-7). Only
+ * this service touches `notifications` (ENG-4).
  */
-export async function removeTargetNotifications(targetType: 'message' | 'document', targetId: string): Promise<number> {
+export async function removeTargetNotifications(
+  targetType: 'message' | 'document' | 'due',
+  targetId: string,
+): Promise<number> {
   return forEachPage(
     db().collection(Collections.notifications).where('targetType', '==', targetType).where('targetId', '==', targetId),
     (b, d) => b.delete(d.ref),

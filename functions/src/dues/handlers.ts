@@ -3,6 +3,7 @@ import { onCall } from '../shared/callable.js';
 import { requireAuth } from '../shared/guards.js';
 import { parse } from '../shared/validate.js';
 import { setDuesAdmin as setAdmin, SetDuesAdminInput } from './admins.js';
+import { remindDue as remind, RemindDueInput, tellNewDue } from './notices.js';
 import { createDue, DeleteDueInput, deleteDueAndCharges, dueTerms, editDue, SaveDueInput } from './service.js';
 
 /**
@@ -12,7 +13,8 @@ import { createDue, DeleteDueInput, deleteDueAndCharges, dueTerms, editDue, Save
  * refused), and adds a charge for each of
  * participantIds not on it yet (DUES-1, DUES-2): team admins, Dues Admins
  * (DUES-6), and super admins, on a team that isn't archived. With a requestId, a retried add
- * gets back the due it made (TEAM-1's pattern). Returns the due's ID.
+ * gets back the due it made (TEAM-1's pattern). Each family it newly
+ * charges is told once (#231, DUES-7). Returns the due's ID.
  */
 export const saveDue = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -20,10 +22,25 @@ export const saveDue = onCall(async (request) => {
   const actor = { uid, superAdmin: request.auth?.token.superAdmin === true };
   const terms = dueTerms(input);
   if (input.dueId) {
-    await editDue(input.groupId, input.dueId, terms, actor, input.participantIds ?? []);
+    const added = await editDue(input.groupId, input.dueId, terms, actor, input.participantIds ?? []);
+    await tellNewDue(input.dueId, uid, added);
     return { dueId: input.dueId };
   }
-  return { dueId: await createDue(input.groupId, terms, input.participantIds ?? [], actor, input.requestId) };
+  const dueId = await createDue(input.groupId, terms, input.participantIds ?? [], actor, input.requestId);
+  await tellNewDue(dueId, uid);
+  return { dueId };
+});
+
+/**
+ * Reminds the families who still owe on a due, and nobody else (#231,
+ * DUES-7): whoever runs the team's dues, once a day for a due. Refuses a
+ * second one that day with `already-reminded`. Returns how many people
+ * were told: 0 when nobody who owes is on the app.
+ */
+export const remindDue = onCall(async (request) => {
+  const uid = requireAuth(request);
+  const { dueId } = parse(RemindDueInput, request.data);
+  return { reminded: await remind(dueId, { uid, superAdmin: request.auth?.token.superAdmin === true }) };
 });
 
 /** Deletes a due and all its charges (DUES-1): team admins, Dues Admins, and super admins. */

@@ -2,6 +2,7 @@
 import { logger } from 'firebase-functions/v2';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { backfillSearchWords } from '../chat/search.js';
+import { sendDueNotices } from '../dues/notices.js';
 import { resendApiKey } from '../email/service.js';
 import { closeDuePolls } from '../polls/service.js';
 import { runPester } from '../schedule/pester.js';
@@ -61,11 +62,24 @@ export const tick = onSchedule({ schedule: 'every 5 minutes', timeZone: 'America
  * hour's, and its keys keep a repeated run from sending twice. It sends
  * email, so it has the email key, and 9 minutes, the most a scheduled
  * function gets.
+ *
+ * Beside them, for every team, the notifications about a due that's due
+ * soon or past due (#231, DUES-7), which go from 9 AM where the team is:
+ * they need the same clock, so they have no job of their own. Either one
+ * failing doesn't stop the other.
  */
 export const pester = onSchedule(
   { schedule: '0 * * * *', timeZone: 'America/Chicago', timeoutSeconds: 540, secrets: [resendApiKey] },
   async (event) => {
     const scheduled = Date.parse(event.scheduleTime);
-    await runPester(Number.isFinite(scheduled) ? scheduled : Date.now());
+    const nowMs = Number.isFinite(scheduled) ? scheduled : Date.now();
+    const dues = sendDueNotices(nowMs).catch((e) => {
+      logger.error('due_notices_failed', { error: String(e) });
+    });
+    try {
+      await runPester(nowMs);
+    } finally {
+      await dues;
+    }
   },
 );

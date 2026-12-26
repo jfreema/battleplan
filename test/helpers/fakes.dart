@@ -5966,6 +5966,26 @@ class FakeDuesRepository implements DuesRepository {
     _changed();
   }
 
+  /// How many people the next [remind] says it told.
+  int reminds = 1;
+
+  /// The day [remind] marks, as the server does.
+  String remindDay = '2026-11-10';
+
+  @override
+  Future<int> remind(Due due) async {
+    calls.add('remind ${due.id}');
+    _check();
+    final i = dues.indexWhere((d) => d.id == due.id);
+    if (dues[i].remindedOn == remindDay) {
+      throw const InvalidInput('already-reminded');
+    }
+    if (reminds == 0) return 0;
+    dues[i] = dues[i].copyWith(remindedOn: remindDay);
+    _changed();
+    return reminds;
+  }
+
   /// Changes the charge [charge] names, as it is now, the way the app's
   /// transaction does: a refusal throws [InvalidInput] naming it.
   void _change(DueCharge charge, DueCharge Function(DueCharge now) change) {

@@ -107,6 +107,8 @@ abstract final class Limits {
   static const int dueSoonDaysMax = 30;
   static const int duePastDueDays = 10;
   static const int duePastDueDaysMax = 90;
+  static const int dueNoticeFromHour = 9;
+  static const int dueNoticeUntilHour = 21;
   static const int ledgerTitleMax = 60;
   static const int ledgerNoteMax = 280;
   static const int ledgerPartyMax = 80;
@@ -1066,7 +1068,8 @@ enum NotifyKind {
   announcement('announcement'),
   directMessage('directMessage'),
   playerNotGoing('playerNotGoing'),
-  emailFailed('emailFailed');
+  emailFailed('emailFailed'),
+  due('due');
 
   const NotifyKind(this.value);
 
@@ -1091,7 +1094,8 @@ enum NotificationPref {
   eventsChanged('eventsChanged'),
   reminders('reminders'),
   documents('documents'),
-  playerNotGoing('playerNotGoing');
+  playerNotGoing('playerNotGoing'),
+  dues('dues');
 
   const NotificationPref(this.value);
 
@@ -1271,6 +1275,12 @@ const Map<NotifyKind, NotifyKindInfo> notifyKindInfo = {
   NotifyKind.emailFailed: NotifyKindInfo(
     important: true,
     pref: null,
+    center: true,
+    channel: NotifyChannel.team,
+  ),
+  NotifyKind.due: NotifyKindInfo(
+    important: true,
+    pref: NotificationPref.dues,
     center: true,
     channel: NotifyChannel.team,
   ),

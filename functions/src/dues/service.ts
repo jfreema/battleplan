@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { audit } from '../audit/service.js';
 import { DELETED_USER_NAME } from '../chat/service.js';
 import { removeDeletedDue } from '../ledger/service.js';
+import { removeTargetNotifications } from '../notify/service.js';
 import { db } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
 import { Collections, ID_SEPARATOR, Limits } from '../shared/constants.js';
@@ -280,7 +281,8 @@ export function reamountShare(
  * is `failed-precondition`. [addIds] are people to add to it (a player
  * who joined after it was made), each with a new owed charge, checked as a
  * new due's are; anyone already on it is skipped, nobody is taken off, and
- * the due still charges at most duesChargesMax people.
+ * the due still charges at most duesChargesMax people. Returns the people
+ * it added, for the notification their families get (#231).
  */
 export async function editDue(
   groupId: string,
@@ -288,12 +290,12 @@ export async function editDue(
   terms: DueTerms,
   actor: Actor,
   addIds: string[] = [],
-): Promise<void> {
+): Promise<string[]> {
   await requireDuesManager(groupId, actor.uid, actor.superAdmin);
   const group = await db().collection(Collections.groups).doc(groupId).get();
   const isGroup = group.get('kind') === 'group';
   const today = new Date().toISOString().slice(0, 10);
-  await db().runTransaction(async (tx) => {
+  return db().runTransaction(async (tx) => {
     const due = await tx.get(db().collection(Collections.dues).doc(dueId));
     if (!due.exists || due.get('groupId') !== groupId) throw new HttpsError('not-found', 'due-not-found');
     const charges = await tx.get(chargesOf(groupId, dueId));
@@ -331,12 +333,14 @@ export async function editDue(
     for (const p of added) {
       tx.create(db().collection(Collections.dueCharges).doc(dueChargeId(dueId, p.id)), newCharge(groupId, dueId, terms, p, actor.uid));
     }
+    return added.map((p) => p.id);
   });
 }
 
 /**
  * Deletes a due and every one of its charges, in one batch, then takes
- * their payments' lines out of the team's ledger (#182). Deleting
+ * their payments' lines out of the team's ledger (#182), and the
+ * notifications about it out of everyone's bell (#231). Deleting
  * someone else's goes in the audit log (§6.4), with its title only: never
  * what anyone owed or paid.
  */
@@ -352,6 +356,7 @@ export async function deleteDueAndCharges(dueId: string, actor: Actor): Promise<
   // Its payments' lines come out of the ledger (#182): callables do their
   // own follow-up (§6.4), and a charge's delete fires no update trigger.
   await removeDeletedDue(groupId, dueId);
+  await removeTargetNotifications('due', dueId);
   const createdBy = String(due.get('createdBy') ?? '');
   if (createdBy !== actor.uid) {
     await audit({

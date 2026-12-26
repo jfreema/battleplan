@@ -49,6 +49,15 @@ describe('the kind table (NOTIF-2)', () => {
     // Its own switch: Event changes and Reminders off leave it on.
     expect(prefAllowsPush('playerNotGoing', { eventsChanged: false, reminders: false, events: false })).toBe(true);
   });
+
+  it('pushes what a family owes even at Important only, with its own switch, in the center (#231)', () => {
+    // On a channel every Android app has, those from before this too.
+    expect(NOTIFY_KINDS.due).toEqual({ important: true, pref: 'dues', center: true, channel: 'team' });
+    expect(levelAllowsPush('due', { level: 'important', mutedUntilMs: null }, now)).toBe(true);
+    expect(prefAllowsPush('due', {})).toBe(true);
+    expect(prefAllowsPush('due', { dues: false })).toBe(false);
+    expect(prefAllowsPush('due', { reminders: false })).toBe(true);
+  });
 });
 
 describe('levelAllowsPush (NOTIF-3)', () => {

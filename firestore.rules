@@ -200,13 +200,13 @@ service cloud.firestore {
       return n is map
         && n.keys().hasOnly(['messages', 'directMessages', 'replies', 'mentions', 'polls',
                              'eventsNew', 'eventsChanged', 'reminders', 'documents',
-                             'playerNotGoing', 'events'])
+                             'playerNotGoing', 'dues', 'events'])
         && n.get('messages', true) is bool && n.get('directMessages', true) is bool
         && n.get('replies', true) is bool
         && n.get('mentions', true) is bool && n.get('polls', true) is bool
         && n.get('eventsNew', true) is bool && n.get('eventsChanged', true) is bool
         && n.get('reminders', true) is bool && n.get('documents', true) is bool
-        && n.get('playerNotGoing', true) is bool
+        && n.get('playerNotGoing', true) is bool && n.get('dues', true) is bool
         && n.get('events', true) is bool;
     }
 

@@ -50,7 +50,7 @@ export {
 } from './teams/triggers.js';
 export { deleteMessage, hideMessage, openDirectChat, pinMessage, remindUnseen } from './chat/handlers.js';
 export { onDocumentCreated, onDocumentDeleted } from './documents/triggers.js';
-export { deleteDue, saveDue, setDuesAdmin } from './dues/handlers.js';
+export { deleteDue, remindDue, saveDue, setDuesAdmin } from './dues/handlers.js';
 export { setLedgerAccess } from './ledger/handlers.js';
 export { onDueChargeWritten, onLedgerEntryWritten } from './ledger/triggers.js';
 export { reportContent, resolveReport } from './safety/handlers.js';

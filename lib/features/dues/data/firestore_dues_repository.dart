@@ -13,7 +13,8 @@ import 'package:cloud_functions/cloud_functions.dart';
 /// Dues in Firestore (DUES-1 to DUES-3, ARCH §6.2): `dues` for the admins,
 /// `dueCharges` (one per person, id `<dueId>_<participantId>`) that each
 /// person reads their own of, and `duesPayments/<groupId>`. Dues and
-/// their charges change through the `saveDue` and `deleteDue` callables;
+/// their charges change through the `saveDue` and `deleteDue` callables,
+/// and `remindDue` tells the families who still owe (DUES-7);
 /// payments and waivers are written to a charge in a transaction, which
 /// the rules check is one payment added or taken back. Add to ledger
 /// (LEDGER-5) writes the payment's line in `ledgerEntries` in the same
@@ -125,6 +126,15 @@ class FirestoreDuesRepository implements DuesRepository {
   @override
   Future<void> remove(Due due) => _call('deleteDue', {'dueId': due.id});
 
+  @override
+  Future<int> remind(Due due) async {
+    final reply = await _call('remindDue', {'dueId': due.id});
+    return switch (reply) {
+      {'reminded': final num n} => n.toInt(),
+      _ => 0,
+    };
+  }
+
   CollectionReference<Map<String, dynamic>> get _admins =>
       _db.collection(Collections.duesAdmins);
 
@@ -162,15 +172,19 @@ class FirestoreDuesRepository implements DuesRepository {
         'on': on,
       });
 
-  /// Calls [name], turning its refusals into the app's failures.
-  Future<void> _call(String name, Map<String, Object?> input) async {
+  /// Calls [name] and returns its reply, turning its refusals into the
+  /// app's failures.
+  Future<Object?> _call(String name, Map<String, Object?> input) async {
     try {
-      await _functions.httpsCallable(name).call<Object?>(input);
+      return (await _functions.httpsCallable(name).call<Object?>(input)).data;
     } on FirebaseFunctionsException catch (e) {
       final message = serverMessage(e.message);
       throw switch (e.code) {
         // An amount below what someone already paid (DUES-1).
         'failed-precondition' when message == 'due-amount-below-paid' =>
+          InvalidInput(message),
+        // Remind, a second time that day (DUES-7).
+        'failed-precondition' when message == 'already-reminded' =>
           InvalidInput(message),
         'permission-denied' => PermissionDenied(message),
         'not-found' => NotFound(message),
@@ -525,6 +539,7 @@ Due dueFromFirestore(String id, Map<String, dynamic> x) => Due(
   note: x['note'] as String? ?? '',
   createdBy: x['createdBy'] as String? ?? '',
   createdAt: _time(x['createdAt']),
+  remindedOn: x['remindedOn'] as String?,
 );
 
 /// Reads a `dueCharges` document (ARCH §6.2).

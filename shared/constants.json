@@ -365,7 +365,8 @@
       "announcement",
       "directMessage",
       "playerNotGoing",
-      "emailFailed"
+      "emailFailed",
+      "due"
     ],
     "notificationPref": [
       "messages",
@@ -377,7 +378,8 @@
       "eventsChanged",
       "reminders",
       "documents",
-      "playerNotGoing"
+      "playerNotGoing",
+      "dues"
     ],
     "notifyChannel": [
       "messages",
@@ -439,6 +441,8 @@
     "dueSoonDaysMax": 30,
     "duePastDueDays": 10,
     "duePastDueDaysMax": 90,
+    "dueNoticeFromHour": 9,
+    "dueNoticeUntilHour": 21,
     "ledgerTitleMax": 60,
     "ledgerNoteMax": 280,
     "ledgerPartyMax": 80,
@@ -711,6 +715,12 @@
     "emailFailed": {
       "important": true,
       "pref": null,
+      "center": true,
+      "channel": "team"
+    },
+    "due": {
+      "important": true,
+      "pref": "dues",
       "center": true,
       "channel": "team"
     }

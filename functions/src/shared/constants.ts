@@ -104,6 +104,8 @@ export const Limits = {
   dueSoonDaysMax: 30,
   duePastDueDays: 10,
   duePastDueDaysMax: 90,
+  dueNoticeFromHour: 9,
+  dueNoticeUntilHour: 21,
   ledgerTitleMax: 60,
   ledgerNoteMax: 280,
   ledgerPartyMax: 80,
@@ -369,10 +371,10 @@ export type ReportStatus = (typeof reportStatusValues)[number];
 export const devicePlatformValues = ['ios', 'android', 'web'] as const;
 export type DevicePlatform = (typeof devicePlatformValues)[number];
 
-export const notifyKindValues = ['message', 'reply', 'addedToTeam', 'madeAdmin', 'guardianRequest', 'guardianApproved', 'playerAdded', 'contentReported', 'storageWarning', 'pollCreated', 'pollClosed', 'pollVoteReplaced', 'eventCreated', 'eventChanged', 'eventReminder', 'documentAdded', 'mention', 'announcement', 'directMessage', 'playerNotGoing', 'emailFailed'] as const;
+export const notifyKindValues = ['message', 'reply', 'addedToTeam', 'madeAdmin', 'guardianRequest', 'guardianApproved', 'playerAdded', 'contentReported', 'storageWarning', 'pollCreated', 'pollClosed', 'pollVoteReplaced', 'eventCreated', 'eventChanged', 'eventReminder', 'documentAdded', 'mention', 'announcement', 'directMessage', 'playerNotGoing', 'emailFailed', 'due'] as const;
 export type NotifyKind = (typeof notifyKindValues)[number];
 
-export const notificationPrefValues = ['messages', 'directMessages', 'replies', 'mentions', 'polls', 'eventsNew', 'eventsChanged', 'reminders', 'documents', 'playerNotGoing'] as const;
+export const notificationPrefValues = ['messages', 'directMessages', 'replies', 'mentions', 'polls', 'eventsNew', 'eventsChanged', 'reminders', 'documents', 'playerNotGoing', 'dues'] as const;
 export type NotificationPref = (typeof notificationPrefValues)[number];
 
 export const notifyChannelValues = ['messages', 'replies', 'team', 'polls', 'events', 'documents'] as const;
@@ -449,6 +451,7 @@ export const NOTIFY_KINDS = {
   directMessage: { important: true, pref: 'directMessages' as NotificationPref | null, center: false, channel: 'messages' as NotifyChannel },
   playerNotGoing: { important: true, pref: 'playerNotGoing' as NotificationPref | null, center: true, channel: 'events' as NotifyChannel },
   emailFailed: { important: true, pref: null as NotificationPref | null, center: true, channel: 'team' as NotifyChannel },
+  due: { important: true, pref: 'dues' as NotificationPref | null, center: true, channel: 'team' as NotifyChannel },
 } as const;
 
 /** The words a team's language filter masks (SAFE-7), from shared/strong_language.json. */

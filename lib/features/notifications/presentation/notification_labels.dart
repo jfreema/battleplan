@@ -21,6 +21,7 @@ const List<NotificationPref> shownNotificationPrefs = [
   NotificationPref.eventsChanged,
   NotificationPref.reminders,
   NotificationPref.documents,
+  NotificationPref.dues,
 ];
 
 String notificationPrefLabel(AppLocalizations l10n, NotificationPref p) =>
@@ -35,6 +36,7 @@ String notificationPrefLabel(AppLocalizations l10n, NotificationPref p) =>
       NotificationPref.reminders => l10n.prefReminders,
       NotificationPref.documents => l10n.prefDocuments,
       NotificationPref.playerNotGoing => l10n.prefPlayerNotGoing,
+      NotificationPref.dues => l10n.prefDues,
     };
 
 /// All activity, Important only, or Off (NOTIF-3).
@@ -101,6 +103,7 @@ IconData notificationIcon(NotifyKind? kind) => switch (kind) {
   NotifyKind.announcement => AppIcons.announcement,
   NotifyKind.directMessage => AppIcons.directMessage,
   NotifyKind.emailFailed => AppIcons.email,
+  NotifyKind.due => AppIcons.payments,
 };
 
 /// "now", "5m", "3h", "2d", then the date in the viewer's [zone] (SET-7):

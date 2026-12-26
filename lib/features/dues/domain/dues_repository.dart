@@ -61,6 +61,13 @@ abstract interface class DuesRepository {
   /// Removes a due and all its charges, on the server.
   Future<void> remove(Due due);
 
+  /// Reminds the families who still owe on [due], and nobody else (DUES-7,
+  /// #231), on the server: a notification each, once a day for a due.
+  /// Returns how many people were told, 0 when nobody who owes is on the
+  /// app; a second time that day is refused with an `InvalidInput`
+  /// (`already-reminded`).
+  Future<int> remind(Due due);
+
   /// Records a payment on [charge] (DUES-2), in [by]'s name: [amountCents],
   /// or, with none, everything still owed (paid in full), paid on [paidOn]
   /// ("2026-11-05"), with a short [note]. It reads the share as it is now,

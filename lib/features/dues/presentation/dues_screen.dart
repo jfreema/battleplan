@@ -8,6 +8,8 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
+import 'package:battleplan/core/services/time_zones.dart';
+import 'package:battleplan/core/text_lists.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
@@ -17,11 +19,14 @@ import 'package:battleplan/core/widgets/snackbar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
+import 'package:battleplan/features/dues/domain/due_reach.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
 import 'package:battleplan/features/dues/presentation/share_sheet.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/groups.dart';
+import 'package:battleplan/features/notifications/domain/bell_target.dart';
+import 'package:battleplan/features/notifications/notifications.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/players/domain/player.dart';
 import 'package:battleplan/features/players/players.dart';
@@ -96,6 +101,9 @@ class DuesScreen extends ConsumerWidget {
     final coach =
         (group?.hasPlayers ?? false) &&
         (ref.watch(myMembershipProvider(groupId))?.isCoach ?? false);
+    final shown = admin
+        ? ref.watch(teamDuesProvider(groupId).select((d) => d.hasValue))
+        : ref.watch(myChargesProvider(groupId).select((c) => c.hasValue));
     final lede = TextStyle(
       fontFamily: AppFonts.body,
       fontWeight: AppFonts.reading,
@@ -122,26 +130,31 @@ class DuesScreen extends ConsumerWidget {
                 unawaited(context.push('/g/${groupId.value}/dues/admins')),
           ),
       ],
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
-            children: [
-              Text(isGroup ? l10n.duesGroupLede : l10n.duesLede, style: lede),
-              const SizedBox(height: 18),
-              if (admin)
-                _AdminDues(groupId: groupId, archived: archived)
-              else
-                _MyDues(groupId: groupId),
-              const SizedBox(height: 24),
-              _HowToPay(
-                groupId: groupId,
-                isGroup: isGroup,
-                canEdit: (admin || coach) && group != null && !archived,
-              ),
-            ],
+      // What the bell has about this team's dues is what's here (#231), once
+      // it shows.
+      body: ClearsBell(
+        target: shown ? BellTarget.dues(groupId) : null,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+              children: [
+                Text(isGroup ? l10n.duesGroupLede : l10n.duesLede, style: lede),
+                const SizedBox(height: 18),
+                if (admin)
+                  _AdminDues(groupId: groupId, archived: archived)
+                else
+                  _MyDues(groupId: groupId),
+                const SizedBox(height: 24),
+                _HowToPay(
+                  groupId: groupId,
+                  isGroup: isGroup,
+                  canEdit: (admin || coach) && group != null && !archived,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -976,6 +989,8 @@ class DueDetailScreen extends ConsumerWidget {
                       const SizedBox(height: 6),
                       DuesTotalsPanel(totals: totals),
                       DuesQuiet(_summary(l10n, totals)),
+                      if (canEdit && group != null)
+                        _Remind(due: due, group: group, charges: charges),
                       // How to record a payment, which lives behind each row.
                       if (canEdit && charges.isNotEmpty)
                         DuesQuiet(l10n.duesTapToRecord),
@@ -1093,6 +1108,111 @@ class DueDetailScreen extends ConsumerWidget {
     } on AppFailure {
       if (context.mounted) showAppSnackBar(context, l10n.duesSaveFailed);
     }
+  }
+}
+
+/// Remind on a due (DUES-7, #231): one tap tells the families who still owe,
+/// and nobody else, and the button says how many first. Once a day for a
+/// due. Under it, whose players have nobody on the app, since no reminder
+/// reaches them. Nothing until it's known who would be told, and no button
+/// when that's nobody.
+class _Remind extends ConsumerStatefulWidget {
+  const new({required this.due, required this.group, required this.charges});
+
+  final Due due;
+  final Group group;
+
+  /// Everyone's shares of [due].
+  final List<DueCharge> charges;
+
+  @override
+  ConsumerState<_Remind> createState() => _RemindState();
+}
+
+class _RemindState extends ConsumerState<_Remind> {
+  /// The most names the line under the button lists.
+  static const _namesMax = 3;
+
+  bool _sending = false;
+
+  Future<void> _remind() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _sending = true);
+    String said;
+    try {
+      final told = await ref.read(duesRepositoryProvider).remind(widget.due);
+      said = told == 0 ? l10n.duesRemindNobody : l10n.duesRemindSent;
+    } on InvalidInput {
+      // Another admin just did.
+      said = l10n.duesRemindedToday;
+    } on AppFailure {
+      said = l10n.duesRemindFailed;
+    }
+    if (!mounted) return;
+    setState(() => _sending = false);
+    showAppSnackBar(context, said);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final id = widget.group.id;
+    final uid = ref.watch(authUserProvider.select((a) => a.value?.uid));
+    final roster = ref.watch(rosterProvider(id)).value;
+    // A basic group has no players (TEAM-14).
+    final team = widget.group.hasPlayers;
+    final players = team
+        ? ref.watch(playersProvider(id)).value
+        : const <Player>[];
+    final links = team
+        ? ref.watch(guardianLinksProvider(id)).value
+        : const <GuardianLink>[];
+    if (uid == null || roster == null || players == null || links == null) {
+      return const SizedBox.shrink();
+    }
+    final reach = dueReach(
+      charges: widget.charges,
+      roster: roster,
+      players: players,
+      links: links,
+      me: UserId(uid),
+    );
+    // The day where the team is, as the server counts it.
+    final today = dayKey(
+      wallClockIn(widget.group.timeZone, ref.watch(clockProvider)()),
+    );
+    final reminded = widget.due.remindedOn == today;
+    final names = reach.nobody.length > _namesMax + 1
+        ? [
+            ...reach.nobody.take(_namesMax),
+            l10n.duesNobodyMore(reach.nobody.length - _namesMax),
+          ]
+        : reach.nobody;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (reach.families > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: reminded || _sending ? null : _remind,
+              icon: const Icon(AppIcons.notifications),
+              label: Text(
+                reminded
+                    ? l10n.duesRemindedToday
+                    : reach.areFamilies
+                    ? l10n.duesRemindFamilies(reach.families)
+                    : l10n.duesRemindPeople(reach.families),
+              ),
+            ),
+          ),
+        if (names.isNotEmpty)
+          DuesQuiet(l10n.duesNobodyOn(joinAnd(l10n, names))),
+      ],
+    );
   }
 }
 
@@ -1514,6 +1634,11 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
                     ),
                 ],
               ],
+              // Saving a new due tells people (#231), so it says so first.
+              if (!_isEdit && (everyone?.isNotEmpty ?? false))
+                DuesQuiet(
+                  group.hasPlayers ? l10n.duesNewTells : l10n.duesGroupNewTells,
+                ),
               if (_error case final e?) ...[
                 const SizedBox(height: 8),
                 Text(e, style: TextStyle(color: c.cherry.text)),

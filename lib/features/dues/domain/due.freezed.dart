@@ -17,7 +17,10 @@ mixin _$Due {
 
  String get id; GroupId get groupId; String get title;/// In cents, so $45.50 is 4550 (US only, DUES-1).
  int get amountCents;/// The day it's due, "2026-11-30", or null for no date.
- String? get dueOn; String get note; String get createdBy; DateTime? get createdAt;
+ String? get dueOn; String get note; String get createdBy; DateTime? get createdAt;/// The last day an admin reminded the families who still owe (Remind,
+/// #231), "2026-12-25" where the team is, or null. Once a day: only
+/// the server writes it.
+ String? get remindedOn;
 /// Create a copy of Due
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,20 +32,20 @@ $DueCopyWith<Due> get copyWith => _$DueCopyWithImpl<Due>(this as Due, _$identity
 @override
 bool operator ==(Object other) {
   final _this = this as Due;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Due&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.amountCents, _this.amountCents) || other.amountCents == _this.amountCents)&&(identical(other.dueOn, _this.dueOn) || other.dueOn == _this.dueOn)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.createdBy, _this.createdBy) || other.createdBy == _this.createdBy)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Due&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.amountCents, _this.amountCents) || other.amountCents == _this.amountCents)&&(identical(other.dueOn, _this.dueOn) || other.dueOn == _this.dueOn)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.createdBy, _this.createdBy) || other.createdBy == _this.createdBy)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.remindedOn, _this.remindedOn) || other.remindedOn == _this.remindedOn));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Due;
-  return Object.hash(runtimeType,_this.id,_this.groupId,_this.title,_this.amountCents,_this.dueOn,_this.note,_this.createdBy,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.groupId,_this.title,_this.amountCents,_this.dueOn,_this.note,_this.createdBy,_this.createdAt,_this.remindedOn);
 }
 
 @override
 String toString() {
   final _this = this as Due;
-  return 'Due(id: ${_this.id}, groupId: ${_this.groupId}, title: ${_this.title}, amountCents: ${_this.amountCents}, dueOn: ${_this.dueOn}, note: ${_this.note}, createdBy: ${_this.createdBy}, createdAt: ${_this.createdAt})';
+  return 'Due(id: ${_this.id}, groupId: ${_this.groupId}, title: ${_this.title}, amountCents: ${_this.amountCents}, dueOn: ${_this.dueOn}, note: ${_this.note}, createdBy: ${_this.createdBy}, createdAt: ${_this.createdAt}, remindedOn: ${_this.remindedOn})';
 }
 
 
@@ -53,7 +56,7 @@ abstract mixin class $DueCopyWith<$Res>  {
   factory $DueCopyWith(Due value, $Res Function(Due) _then) = _$DueCopyWithImpl;
 @useResult
 $Res call({
- String id, GroupId groupId, String title, int amountCents, String? dueOn, String note, String createdBy, DateTime? createdAt
+ String id, GroupId groupId, String title, int amountCents, String? dueOn, String note, String createdBy, DateTime? createdAt, String? remindedOn
 });
 
 
@@ -70,7 +73,7 @@ class _$DueCopyWithImpl<$Res>
 
 /// Create a copy of Due
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? title = null,Object? amountCents = null,Object? dueOn = freezed,Object? note = null,Object? createdBy = null,Object? createdAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? title = null,Object? amountCents = null,Object? dueOn = freezed,Object? note = null,Object? createdBy = null,Object? createdAt = freezed,Object? remindedOn = freezed,}) {
   return _then(Due(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -80,7 +83,8 @@ as int,dueOn: freezed == dueOn ? _self.dueOn : dueOn // ignore: cast_nullable_to
 as String?,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String,createdBy: null == createdBy ? _self.createdBy : createdBy // ignore: cast_nullable_to_non_nullable
 as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,remindedOn: freezed == remindedOn ? _self.remindedOn : remindedOn // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -165,10 +169,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String title,  int amountCents,  String? dueOn,  String note,  String createdBy,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String title,  int amountCents,  String? dueOn,  String note,  String createdBy,  DateTime? createdAt,  String? remindedOn)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Due() when $default != null:
-return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn,_that.note,_that.createdBy,_that.createdAt);case _:
+return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn,_that.note,_that.createdBy,_that.createdAt,_that.remindedOn);case _:
   return orElse();
 
 }
@@ -186,10 +190,10 @@ return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String title,  int amountCents,  String? dueOn,  String note,  String createdBy,  DateTime? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  GroupId groupId,  String title,  int amountCents,  String? dueOn,  String note,  String createdBy,  DateTime? createdAt,  String? remindedOn)  $default,) {final _that = this;
 switch (_that) {
 case _Due():
-return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn,_that.note,_that.createdBy,_that.createdAt);case _:
+return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn,_that.note,_that.createdBy,_that.createdAt,_that.remindedOn);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +210,10 @@ return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  GroupId groupId,  String title,  int amountCents,  String? dueOn,  String note,  String createdBy,  DateTime? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  GroupId groupId,  String title,  int amountCents,  String? dueOn,  String note,  String createdBy,  DateTime? createdAt,  String? remindedOn)?  $default,) {final _that = this;
 switch (_that) {
 case _Due() when $default != null:
-return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn,_that.note,_that.createdBy,_that.createdAt);case _:
+return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn,_that.note,_that.createdBy,_that.createdAt,_that.remindedOn);case _:
   return null;
 
 }
@@ -221,7 +225,7 @@ return $default(_that.id,_that.groupId,_that.title,_that.amountCents,_that.dueOn
 
 
 class _Due implements Due {
-  const _Due({required this.id, required this.groupId, required this.title, required this.amountCents, this.dueOn, this.note = '', this.createdBy = '', this.createdAt});
+  const _Due({required this.id, required this.groupId, required this.title, required this.amountCents, this.dueOn, this.note = '', this.createdBy = '', this.createdAt, this.remindedOn});
   
 
 @override final  String id;
@@ -234,6 +238,10 @@ class _Due implements Due {
 @override@JsonKey() final  String note;
 @override@JsonKey() final  String createdBy;
 @override final  DateTime? createdAt;
+/// The last day an admin reminded the families who still owe (Remind,
+/// #231), "2026-12-25" where the team is, or null. Once a day: only
+/// the server writes it.
+@override final  String? remindedOn;
 
 /// Create a copy of Due
 /// with the given fields replaced by the non-null parameter values.
@@ -245,18 +253,18 @@ _$DueCopyWith<_Due> get copyWith => __$DueCopyWithImpl<_Due>(this, _$identity);
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Due&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.title, title) || other.title == title)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.dueOn, dueOn) || other.dueOn == dueOn)&&(identical(other.note, note) || other.note == note)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Due&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.title, title) || other.title == title)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.dueOn, dueOn) || other.dueOn == dueOn)&&(identical(other.note, note) || other.note == note)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.remindedOn, remindedOn) || other.remindedOn == remindedOn));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,groupId,title,amountCents,dueOn,note,createdBy,createdAt);
+    return Object.hash(runtimeType,id,groupId,title,amountCents,dueOn,note,createdBy,createdAt,remindedOn);
 }
 
 @override
 String toString() {
-    return 'Due(id: $id, groupId: $groupId, title: $title, amountCents: $amountCents, dueOn: $dueOn, note: $note, createdBy: $createdBy, createdAt: $createdAt)';
+    return 'Due(id: $id, groupId: $groupId, title: $title, amountCents: $amountCents, dueOn: $dueOn, note: $note, createdBy: $createdBy, createdAt: $createdAt, remindedOn: $remindedOn)';
 }
 
 
@@ -267,7 +275,7 @@ abstract mixin class _$DueCopyWith<$Res> implements $DueCopyWith<$Res> {
   factory _$DueCopyWith(_Due value, $Res Function(_Due) _then) = __$DueCopyWithImpl;
 @override @useResult
 $Res call({
- String id, GroupId groupId, String title, int amountCents, String? dueOn, String note, String createdBy, DateTime? createdAt
+ String id, GroupId groupId, String title, int amountCents, String? dueOn, String note, String createdBy, DateTime? createdAt, String? remindedOn
 });
 
 
@@ -284,7 +292,7 @@ class __$DueCopyWithImpl<$Res>
 
 /// Create a copy of Due
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? title = null,Object? amountCents = null,Object? dueOn = freezed,Object? note = null,Object? createdBy = null,Object? createdAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? title = null,Object? amountCents = null,Object? dueOn = freezed,Object? note = null,Object? createdBy = null,Object? createdAt = freezed,Object? remindedOn = freezed,}) {
   return _then(_Due(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -294,7 +302,8 @@ as int,dueOn: freezed == dueOn ? _self.dueOn : dueOn // ignore: cast_nullable_to
 as String?,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String,createdBy: null == createdBy ? _self.createdBy : createdBy // ignore: cast_nullable_to_non_nullable
 as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,remindedOn: freezed == remindedOn ? _self.remindedOn : remindedOn // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
