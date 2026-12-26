@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/notifications/domain/device_repository.dart';
+import 'package:battleplan/features/notifications/domain/icon_number.dart';
 import 'package:battleplan/features/notifications/domain/notification_repository.dart';
 import 'package:battleplan/features/notifications/domain/push_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -24,6 +25,11 @@ DeviceRepository deviceRepository(Ref ref) =>
 /// Overridden in app/providers.dart.
 @Riverpod(keepAlive: true)
 NotificationRepository notificationRepository(Ref ref) =>
+    throw UnimplementedError('Wired in app/providers.dart');
+
+/// Overridden in app/providers.dart.
+@Riverpod(keepAlive: true)
+IconNumber iconNumber(Ref ref) =>
     throw UnimplementedError('Wired in app/providers.dart');
 
 /// This build's version, stored on the `devices` doc. Overridden in

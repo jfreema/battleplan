@@ -131,6 +131,7 @@ void main() {
         ..deviceRegistration = (
           uid: 'coach',
           token: 'fcm-token-1',
+          version: '1.0.0',
           at: DateTime.now().subtract(const Duration(hours: 3)),
         );
       await pumpApp(
@@ -159,6 +160,7 @@ void main() {
         ..deviceRegistration = (
           uid: 'coach',
           token: 'fcm-token-1',
+          version: '1.0.0',
           at: DateTime.now().subtract(const Duration(days: 2)),
         );
       await pumpApp(
@@ -168,6 +170,30 @@ void main() {
         devices: devices,
       );
       expect(devices.writes, 1);
+    });
+
+    testWidgets('a new version of the app is written at once (#228)', (
+      tester,
+    ) async {
+      // As one saved by 1.5.20, which kept no version.
+      for (final version in [null, '0.9.9']) {
+        final devices = FakeDeviceRepository();
+        final prefs = FakeLocalPrefs()
+          ..deviceRegistration = (
+            uid: 'coach',
+            token: 'fcm-token-1',
+            version: version,
+            at: DateTime.now(),
+          );
+        await pumpApp(
+          tester,
+          auth: FakeAuthRepository(user: coach),
+          prefs: prefs,
+          devices: devices,
+        );
+        expect(devices.writes, 1, reason: '$version');
+        expect(prefs.deviceRegistration?.version, '1.0.0');
+      }
     });
 
     testWidgets('no permission, no device doc', (tester) async {

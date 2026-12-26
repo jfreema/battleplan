@@ -1108,7 +1108,8 @@ Players that others answer for never get accounts, and every account belongs to 
   - **The email** names the team, the event, its time and place, and asks about each of the person's players on their own (PLAYER-11): "Is Emma going?" ("Are you going?" for their own player), each with their own **Going**, **Maybe** (when the team allows it, TEAM-5), and **Not going**, and says who sent it.
   - **Answering:** each answer opens a small page on getbattleplan.app that lists each player on their own, with their own answers and optional note (up to 60 characters, kept as the app keeps them, #198): the answer tapped is picked for that player, and the others show what's saved. **Send** saves each player given an answer and leaves the rest as they were. Opening the link never answers by itself, because email services open links to check them; Send does. No sign-in: the link works only for that person, that event, and the players it names, until the event starts or its deadline passes, and it can change the answer until then. The page says who's answering, and offers to open the event in BattlePlan.
   - Every answer follows SCHED-5 (the deadline, whether Maybe is allowed, who may answer for whom) and is recorded as that person's answer.
-  - **Later** (tasks 287 to 290): Going, Maybe, and Not going buttons on event notifications (the iPhone and Android apps show all three; Chrome and Edge show Going and Not going), and reminder emails sent on their own to people who can't get notifications, with **Stop these emails** and a Settings switch.
+  - **From the notification** on an iPhone or iPad: built (#228, NOTIF-2).
+  - **Later** (tasks 287, 289 and 290): the same buttons on Android (all three) and in Chrome and Edge (Going and Not going), and reminder emails sent on their own to people who can't get notifications, with **Stop these emails** and a Settings switch.
 - **SCHED-15 · 1.1 · Assignments.** An event can have assignments: tasks such as **Snacks**, **Drinks**, **Scorekeeper**, **DJ** (#152, owner 2026-12-05: "Under assignments, the options are Snacks, Drinks, Scorekeeper, and Other. Keep those but add "DJ" as an option."), or **Other** (the admin names it, "Field setup"), each with optional details ("Halftime oranges") and at most one person. They're a secondary part of the event, so an **Assignments** row sits out of the way: on a team at the bottom of the event's page, under Who's going and over Reminders and Website (#185, SCHED-4), and in a group, where they're likelier, last among the event's detail rows, above the RSVPs. It reads "3 of 4 taken", "2 open", or "You: Snacks" for your own. It shows for members once the event has assignments, and always for admins, to add the first. It opens the list (route `/g/{groupId}/schedule/e/{eventId}/assignments`).
   - **Volunteering:** anyone on the team taps **Volunteer** on an open task, and **Drop out** on their own. Guardians volunteer as themselves. If someone else took it a moment before, the app says so.
   - **Admins** (and super admins, §3) add assignments (up to 20 an event), assign anyone on the team (or assign someone as they add it), make a task open again, edit its kind and details, and remove it.
@@ -1220,7 +1221,14 @@ Players that others answer for never get accounts, and every account belongs to 
 
   **An email that failed** (#39; the owner, 2026-11-18: "I want it to have an in-app notification that a user's email failed with info about which user, team, etc it was and what the error was. the in-app notification should be sent to super admins."): every super admin, and nobody else, gets a push and an item in the notification center when an email BattlePlan tried to send didn't go (ADMIN-14). It belongs to no team, so it has no team's level, mute or switch to stop it, and its title is **BattlePlan admin**. The first 5 failures in any hour each send one; the 6th sends one that stands for the rest, "More emails are failing: 6 in the last hour. Latest: the day's email limit was reached."; and any more in that hour send nothing, so a day when the email limit is reached can't flood the bell. Every failure is still listed on the Email problems page. No email is ever sent about a failed email.
 
-  Admins can email the people who haven't RSVP'd, who answer from the email (SCHED-14). Answer buttons on pushes, and reminder emails sent on their own, come later.
+  **Answering from the notification** (#228, F1 on the UX and feature ideas page; owner's go 2026-12-25: "Do F1"). On an iPhone or iPad, holding a reminder shows **Going**, **Maybe** (when the team allows it, TEAM-5) and **Can't go**. A tap saves the answer without opening BattlePlan; the reminder goes away and the number on the icon drops (NOTIF-12). It works with BattlePlan closed and with the phone locked.
+  - **Which ones:** reminders about one person who hasn't answered: an event's own reminder (SCHED-8), a coach's Post a reminder, and Pester mode's (SCHED-16). They ask it: "Practice tomorrow at 11:00 AM, Riverside Park. Is Alex going?", or "Are you going?" for one's own answer. A reminder about two players has no buttons, since a button couldn't say whose answer it gives. Neither has one about somebody who has answered, one to a read-only member (TEAM-18), or one about an event that takes no answers. A tap on the reminder itself opens the event, as ever.
+  - **An answer that isn't saved says so,** in a notification that takes the reminder's place: "Not saved: Practice was canceled." The same for an event that was deleted, has started, or has its RSVPs closed; a team they're off, or read-only on; a player they no longer answer for; and a phone that's signed out, or signed in as someone else than the reminder was for. With no connection it says "Not saved: no connection." with the question and its buttons again, to try once more; when it can't tell, "Your answer may not be saved."
+  - **It never replaces another guardian's answer.** If Sam said Can't go for Alex since the reminder came, a tap on Going says "Not saved: Sam already answered Can't go for Alex. Open BattlePlan to change it."
+  - Everything else follows SCHED-5, as in the app, an admin's answers past the deadline included, and the answer is recorded as theirs.
+  - **Android and the web** get the same question in the reminder, and a tap opens the event to answer. Their buttons come later (SCHED-14).
+
+  Admins can email the people who haven't RSVP'd, who answer from the email (SCHED-14). Reminder emails sent on their own come later.
 - **NOTIF-3 · MVP · Notification settings for each team.**
   - Set them from Team settings ("Notifications for this team") or from Notification settings (Profile → Notifications), which every team's page links to at its foot as **Notification settings for all teams** (#28). They sync across your devices.
   - **Level:** All activity, Important only, or Off. It starts where the team's admins set Notifications for new members (TEAM-5), All activity unless they picked another, and the person can change it any time.
@@ -1237,6 +1245,7 @@ Players that others answer for never get accounts, and every account belongs to 
   - "Alex created a poll: Pizza after the game?"
   - "New game: vs. Eagles · Sat Oct 18, 10:00 AM" ("New scrimmage: Scrimmage @ Hawks · …" for a scrimmage, #183)
   - "Emma, Liam: Practice today at 6:00 PM" (to a guardian; no names for a member's own player)
+  - "Practice tomorrow at 11:00 AM, Riverside Park. Is Alex going?" (a reminder about one person who hasn't answered, #228; "Are you going?" for one's own answer). When it would be longer than 140 characters the place goes, then the end of the title, never the question.
   - "Sam Rivera can't go: Practice today at 6:00 PM" (to the coaches and admins, #197), and when the answer changed, what it was: "Sam Rivera changed from Going to Can't go: Practice today at 6:00 PM", "Sam Rivera changed from Going to Maybe: Practice tomorrow at 9:00 AM". A note on the answer ends the line ("… at 6:00 PM · "Out of town"", #198), and one added just after follows on its own ("Sam Rivera's note: "Out of town" · Practice today at 6:00 PM"). The answers are worded as the app's buttons are; an all-day event has no time.
   - "Setup email to Pat Lee (pat@example.com) for Thunder, from Sam Rivera, failed: the day's email limit was reached.", "Invite to pat@example.com for Thunder, from Sam Rivera, failed: the provider rejected this address.", "Password reset email to Pat Lee (pat@example.com) failed: couldn't reach the email provider." (to super admins, under "BattlePlan admin", #39). What isn't known is left out. A notification holds 140 characters, so a line that would be longer gives up who caused it, then the team, then the name, and never why it failed.
 - **NOTIF-6 · MVP · Tap to open.** Tapping a notification opens the exact message, poll, event, or document, switching teams if needed. "You're now Eli's guardian", or any request approved, opens the team's Schedule, where the events they can answer now are waiting (#227; the player's card until then, which has no answers to give). An email that failed opens that failure on the Super Admin Panel's Email problems page (ADMIN-14), which only a super admin can open.
@@ -1259,7 +1268,7 @@ Players that others answer for never get accounts, and every account belongs to 
     | What you do | What it clears |
     |---|---|
     | Open an event | Everything about it |
-    | Answer an event: on its page, Schedule, its card in the chat, Next up, or the email (SCHED-14) | That it's new, changed, or waiting for your answer. Not "Sam Rivera can't go" (#197), which is about someone else's answer: opening the event clears that |
+    | Answer an event: on its page, Schedule, its card in the chat, Next up, its reminder (#228, NOTIF-2), or the email (SCHED-14) | That it's new, changed, or waiting for your answer. Not "Sam Rivera can't go" (#197), which is about someone else's answer: opening the event clears that |
     | Approve or decline a request to join the roster, or open it to review | That person's request |
     | Read the chat (CHAT-9) | Replies to you, mentions, announcements, and new polls, as far down as you've read |
     | Vote in a poll, or open its votes | That it was posted, that it closed, and that another guardian replaced your vote |
@@ -1277,7 +1286,11 @@ Players that others answer for never get accounts, and every account belongs to 
   - Items appear even when pushes are muted or off for that team. Activity from people you blocked never appears.
   - Read state syncs across devices. Items older than 90 days are removed automatically.
 - **NOTIF-12 · v1.1.**
-  - App icon badge: the number of unread notification-center items.
+  - **The number on BattlePlan's icon** (#228; owner's go 2026-12-25: "Do F1"), on an iPhone or iPad: how many answers are waiting for you, so a reminder swiped away isn't forgotten. It counts one for each event in the next 7 days and each person you answer for on it who has no answer, your players and yourself where you're asked (PLAYER-6): two kids and one practice is 2.
+    - It isn't the bell's number (NOTIF-11). The bell counts news you haven't seen, and clears as you look; this counts what's still to do, and only an answer clears it, yours or another guardian's.
+    - It goes down as answers are given, from the app, the reminder or the email, and as events start, close or are canceled, with BattlePlan closed too. A phone that's off is put right by its next notification about an event, or when BattlePlan is opened.
+    - It leaves out what you wouldn't be reminded of: teams that are muted, Off (NOTIF-3), archived, or where you're read-only (TEAM-18), and everything with Reminders off (NOTIF-4). Signing out clears it. It needs notifications allowed; the iPhone's own Badges switch for BattlePlan turns off just the number.
+    - Android shows its own dot on the icon while a notification is waiting, with no number of ours, and the web has none.
   - Mention notifications. Built with CHAT-14 (task 135).
   - A "Hide message text in notifications" option.
 - **NOTIF-13 · Later.**
@@ -2118,7 +2131,7 @@ Decided 2026-10-12, at the owner's request (ARCH D60). The first go-live is the 
 
 ### v1.1 backlog, in priority order
 
-The web parts are built before the Phase 1 go-live (ROADMAP). Native-only parts, such as app icon badges, come with Phases 4 and 5.
+The web parts are built before the Phase 1 go-live (ROADMAP). Native-only parts, such as the number on the app's icon, come with Phases 4 and 5.
 
 
 1. @mentions, pins, announcements (CHAT-14, CHAT-15). Built (task 135).
@@ -2128,7 +2141,7 @@ The web parts are built before the Phase 1 go-live (ROADMAP). Native-only parts,
 5. Team-specific link previews for invites (ARCH §6.6). Built (task 140).
 6. Folders and the chat photo gallery (DOC-7). The gallery is built (task 141); folders aren't.
 7. Announcement-only mode (TEAM-12), polls list (POLL-6)
-8. App icon badges, hidden notification text (NOTIF-12), files in chat (CHAT-16)
+8. Hidden notification text (NOTIF-12), files in chat (CHAT-16). The number on the iPhone's icon is built (task 646).
 9. Persistent team list on very wide screens (§5.5)
 10. Attendance history and CSV exports of RSVPs and the roster for admins
 11. A branded invite page with the team's logo and color (`/join`)

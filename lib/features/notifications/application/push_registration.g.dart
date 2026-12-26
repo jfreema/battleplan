@@ -10,9 +10,9 @@ part of 'push_registration.dart';
 // ignore_for_file: type=lint, type=warning
 /// Keeps this install's `devices` doc current while someone is signed in
 /// and notifications are allowed (NOTIF-10, ARCH §6.5): written after
-/// sign-in, again whenever FCM rotates the token, and at least daily on
-/// start or return to the app so the 60-day device prune never removes a
-/// device in use. Started from app.dart; SessionService removes the doc at
+/// sign-in, again whenever FCM rotates the token or the app is a new
+/// version, and at least daily on start or return to the app so the 60-day
+/// device prune never removes a device in use. Started from app.dart; SessionService removes the doc at
 /// sign-out.
 
 @ProviderFor(PushRegistration)
@@ -20,17 +20,17 @@ final pushRegistrationProvider = PushRegistrationProvider._();
 
 /// Keeps this install's `devices` doc current while someone is signed in
 /// and notifications are allowed (NOTIF-10, ARCH §6.5): written after
-/// sign-in, again whenever FCM rotates the token, and at least daily on
-/// start or return to the app so the 60-day device prune never removes a
-/// device in use. Started from app.dart; SessionService removes the doc at
+/// sign-in, again whenever FCM rotates the token or the app is a new
+/// version, and at least daily on start or return to the app so the 60-day
+/// device prune never removes a device in use. Started from app.dart; SessionService removes the doc at
 /// sign-out.
 final class PushRegistrationProvider
     extends $NotifierProvider<PushRegistration, void> {
   /// Keeps this install's `devices` doc current while someone is signed in
   /// and notifications are allowed (NOTIF-10, ARCH §6.5): written after
-  /// sign-in, again whenever FCM rotates the token, and at least daily on
-  /// start or return to the app so the 60-day device prune never removes a
-  /// device in use. Started from app.dart; SessionService removes the doc at
+  /// sign-in, again whenever FCM rotates the token or the app is a new
+  /// version, and at least daily on start or return to the app so the 60-day
+  /// device prune never removes a device in use. Started from app.dart; SessionService removes the doc at
   /// sign-out.
   PushRegistrationProvider._()
     : super(
@@ -59,13 +59,13 @@ final class PushRegistrationProvider
   }
 }
 
-String _$pushRegistrationHash() => r'0d400e84df4780016e48cef369933185e913207d';
+String _$pushRegistrationHash() => r'928a6029bc427382d6de623e0d42c6d2c95a4dfa';
 
 /// Keeps this install's `devices` doc current while someone is signed in
 /// and notifications are allowed (NOTIF-10, ARCH §6.5): written after
-/// sign-in, again whenever FCM rotates the token, and at least daily on
-/// start or return to the app so the 60-day device prune never removes a
-/// device in use. Started from app.dart; SessionService removes the doc at
+/// sign-in, again whenever FCM rotates the token or the app is a new
+/// version, and at least daily on start or return to the app so the 60-day
+/// device prune never removes a device in use. Started from app.dart; SessionService removes the doc at
 /// sign-out.
 
 abstract class _$PushRegistration extends $Notifier<void> {

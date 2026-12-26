@@ -14,14 +14,14 @@ part 'push_registration.g.dart';
 
 /// Keeps this install's `devices` doc current while someone is signed in
 /// and notifications are allowed (NOTIF-10, ARCH §6.5): written after
-/// sign-in, again whenever FCM rotates the token, and at least daily on
-/// start or return to the app so the 60-day device prune never removes a
-/// device in use. Started from app.dart; SessionService removes the doc at
+/// sign-in, again whenever FCM rotates the token or the app is a new
+/// version, and at least daily on start or return to the app so the 60-day
+/// device prune never removes a device in use. Started from app.dart; SessionService removes the doc at
 /// sign-out.
 @Riverpod(keepAlive: true)
 class PushRegistration extends _$PushRegistration {
-  /// The doc is rewritten for the same person and token only if the last
-  /// write is older.
+  /// The doc is rewritten for the same person, token and version only if
+  /// the last write is older.
   static const refreshAfter = Duration(days: 1);
 
   /// Set while SessionService signs out. A token FCM issues once the old
@@ -126,11 +126,14 @@ class PushRegistration extends _$PushRegistration {
     }
     final prefs = ref.read(localPrefsRepositoryProvider);
     final last = prefs.deviceRegistration;
+    final version = ref.read(deviceAppVersionProvider);
     final now = DateTime.now();
     final fresh =
         last != null &&
         last.uid == uid &&
         last.token == token &&
+        // The server sends an iPhone's icon its number by version (#228).
+        last.version == version &&
         now.difference(last.at) < refreshAfter;
     if (fresh && !force) return;
     try {
@@ -141,12 +144,17 @@ class PushRegistration extends _$PushRegistration {
             uid: uid,
             token: token,
             platform: ref.read(pushRepositoryProvider).platform,
-            appVersion: ref.read(deviceAppVersionProvider),
+            appVersion: version,
           );
       // Sign-out began meanwhile: it removes the doc after this write, and
       // its cleared record must stay cleared.
       if (_paused) return;
-      await prefs.setDeviceRegistration((uid: uid, token: token, at: now));
+      await prefs.setDeviceRegistration((
+        uid: uid,
+        token: token,
+        version: version,
+        at: now,
+      ));
     } on Object catch (e) {
       // Tried again on the next start, return to the app, or token change.
       Log.warn('Could not register this device for push', e);

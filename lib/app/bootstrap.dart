@@ -75,8 +75,9 @@ Future<void> bootstrap({
   final functions = FirebaseFunctions.instanceFor(region: 'us-central1');
   final storage = FirebaseStorage.instance;
 
+  String? emulatorHost;
   if (env.useEmulators) {
-    final host = _emulatorHostOverride.isNotEmpty
+    final host = emulatorHost = _emulatorHostOverride.isNotEmpty
         ? _emulatorHostOverride
         : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
         ? '10.0.2.2'
@@ -150,6 +151,7 @@ Future<void> bootstrap({
         storage: storage,
         // The emulators have no push service.
         messaging: env.useEmulators ? null : FirebaseMessaging.instance,
+        emulatorHost: emulatorHost,
         prefs: prefs,
         analytics: analytics,
         crashReporter: crashReporter,

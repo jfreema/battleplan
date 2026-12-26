@@ -18,8 +18,8 @@ import {
   pesterEmailRoom,
   pesterHourlyKey,
   planPesterEmails,
-  takesAnswers,
 } from '../../src/schedule/pester.js';
+import { takesAnswers } from '../../src/schedule/answerers.js';
 import type { EventView } from '../../src/schedule/service.js';
 import { Limits, PESTER_HOURS } from '../../src/shared/constants.js';
 

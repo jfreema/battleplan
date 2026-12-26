@@ -15,10 +15,11 @@ import { deleteLedgerAccess, handOverLedger } from '../ledger/service.js';
 import { sendEmail } from '../email/service.js';
 import { addedToTeamEmail } from '../email/templates.js';
 import { teamUrl } from '../links/service.js';
-import { removeTeamNotifications, trySend } from '../notify/service.js';
+import { removeTeamNotifications, sendIconNumbers, trySend } from '../notify/service.js';
 import { removeGuardianFromTeam } from '../players/service.js';
 import { hideReportsAbout } from '../safety/service.js';
 import { tryClearAssignmentsOf } from '../schedule/assignments.js';
+import { answersWaitingFor } from '../schedule/waiting.js';
 import { db, storage } from '../shared/admin.js';
 import { forEachPage } from '../shared/batch.js';
 import {
@@ -525,11 +526,16 @@ export async function refreshMemberCount(groupId: string): Promise<void> {
     .update({ memberCount: all.data().count, readOnlyCount: readOnly.data().count });
 }
 
-/** Clears a former member's notification-center items for the team; a failure only logs. */
+/**
+ * Clears a former member's notification-center items for the team, and
+ * takes the answers it waited for off their icon (#228); a failure only
+ * logs.
+ */
 export async function clearTeamNotifications(groupId: string, uid: string): Promise<void> {
   await removeTeamNotifications(groupId, uid).catch((e) =>
     logger.warn('team_notifications_cleanup_failed', { groupId, uid, error: String(e) }),
   );
+  await sendIconNumbers([uid], answersWaitingFor);
 }
 
 /**

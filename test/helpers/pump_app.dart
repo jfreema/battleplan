@@ -58,6 +58,7 @@ Future<FakeLocalPrefs> pumpApp(
   FakeSafetyRepository? safety,
   FakeMediaRepository? media,
   FakeDeviceRepository? devices,
+  FakeIconNumber? iconNumber,
   FakeNotificationRepository? notifications,
   FakeBrowserInfo browser = const FakeBrowserInfo(),
   FakeEventRepository? eventRepo,
@@ -153,6 +154,9 @@ Future<FakeLocalPrefs> pumpApp(
         pushRepositoryProvider.overrideWithValue(push ?? FakePushRepository()),
         deviceRepositoryProvider.overrideWithValue(
           devices ?? FakeDeviceRepository(),
+        ),
+        iconNumberProvider.overrideWithValue(
+          iconNumber ?? FakeIconNumber(shown: false),
         ),
         notificationRepositoryProvider.overrideWithValue(
           notifications ?? FakeNotificationRepository(),

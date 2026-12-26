@@ -139,7 +139,7 @@ describe('the daily reminder (#202)', () => {
     // Emma's parents, not Liam's family, who answered.
     const key = 'e1_pester_2027-01-11';
     expect(await centerFor(key)).toEqual(['dan', 'maria']);
-    expect(await body(key, 'maria')).toBe("Emma hasn't RSVP'd yet: Practice on Wed, Jan 13 at 6:00 PM · Riverside Park");
+    expect(await body(key, 'maria')).toBe('Practice on Wed, Jan 13 at 6:00 PM, Riverside Park. Is Emma going?');
     expect(pushedTo()).toEqual(['dan', 'maria']);
     expect(mail.sent.map((m) => m.to).sort()).toEqual(['dan@example.com', 'maria@example.com']);
     expect(mail.sent[0].subject).toBe('Thunder: RSVP for Practice, Wed, Jan 13 at 6:00 PM');
@@ -260,7 +260,7 @@ describe('the daily reminder (#202)', () => {
     const did = await run(sixMonday);
     expect(did).toMatchObject({ cards: 1, daily: 1, emails: 0 });
     expect(await centerFor('e1_pester_2027-01-11')).toEqual(['coach']);
-    expect(await body('e1_pester_2027-01-11', 'coach')).toMatch(/^You haven't RSVP'd yet: Practice on Wed, Jan 13/);
+    expect(await body('e1_pester_2027-01-11', 'coach')).toMatch(/^Practice on Wed, Jan 13 .+ Are you going\?$/);
   });
 
   it("leaves out events that don't take answers, are past their deadline, canceled or too far off", async () => {
@@ -288,7 +288,7 @@ describe('the hourly reminders (#202, #207)', () => {
     // 3, 4 and 5 PM: once each; 2 PM is too early and 4:30 is 4 PM's hour.
     expect(fcm.sent.filter((p) => p.token === 'tok-maria')).toHaveLength(3);
     expect(fcm.sent.find((p) => p.token === 'tok-maria')?.body).toBe(
-      "Emma hasn't RSVP'd yet: Practice today at 6:00 PM · Riverside Park",
+      'Practice today at 6:00 PM, Riverside Park. Is Emma going?',
     );
     expect(pushedTo()).toEqual(['dan', 'maria']);
     expect(await cards()).toEqual([]);

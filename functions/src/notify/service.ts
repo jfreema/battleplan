@@ -74,7 +74,32 @@ export interface NotifyInput {
    * written read, and the bell never counts what they've just read.
    */
   messageAtMs?: number;
+  /**
+   * The one RSVP each person's notification asks for (#228, NOTIF-2), or
+   * null for whoever's asks for none, or for more than one: then an iPhone
+   * shows Going, Maybe and Can't go when they hold it. [body] already asks.
+   */
+  ask?: (uid: string) => Ask | null;
+  /**
+   * How many answers each of these people has waiting (#228, NOTIF-12;
+   * answersWaitingFor in schedule/waiting.ts), for the number on
+   * BattlePlan's icon: a push about an event carries it, so a phone that
+   * was off gets it with the notification.
+   */
+  waiting?: CountWaiting;
 }
+
+/** An RSVP a notification can be answered from (#228). */
+export interface Ask {
+  eventId: string;
+  /** The player, or the person themselves in a group or as a coach (PLAYER-6). */
+  participantId: string;
+  /** The team takes Maybe. */
+  maybe: boolean;
+}
+
+/** How many answers each of [uids] has waiting. */
+export type CountWaiting = (uids: string[]) => Promise<Map<string, number>>;
 
 /** A recipient's settings for this team (NOTIF-3), from their membership, and how far they've read its chat (CHAT-9). */
 export interface MemberSettings {
@@ -176,6 +201,31 @@ export interface PushContent {
   kind: NotifyKind;
   /** The dedupe key; the app finds its center item at notifications/{nkey}_{myUid}. */
   nkey: string;
+  /** The RSVP it can be answered from on an iPhone, and whose phone it's for (#228). */
+  ask?: (Ask & { uid: string }) | null;
+  /** The number for BattlePlan's icon (#228), on an iPhone that keeps it right. */
+  badge?: number;
+}
+
+/**
+ * The sets of buttons an iPhone shows on a held notification (#228). The
+ * app registers both under these names at launch (NotificationAnswers.swift);
+ * one from before them shows the notification with no buttons.
+ */
+export const ASK_CATEGORY = { maybe: 'RSVP', noMaybe: 'RSVP_NO_MAYBE' } as const;
+
+/**
+ * What an iPhone needs to answer from the notification (#228): its
+ * buttons, and beside `aps`, whose answer it is and for what. `rsvpUid` is
+ * who was asked, so a phone someone else has signed in on since doesn't
+ * answer as them.
+ */
+function askPayload(ask: PushContent['ask']): { aps: { category?: string }; fields: Record<string, string> } {
+  if (!ask) return { aps: {}, fields: {} };
+  return {
+    aps: { category: ask.maybe ? ASK_CATEGORY.maybe : ASK_CATEGORY.noMaybe },
+    fields: { rsvpEventId: ask.eventId, rsvpParticipantId: ask.participantId, rsvpUid: ask.uid },
+  };
 }
 
 /**
@@ -185,12 +235,23 @@ export interface PushContent {
  * the previous notification instead of stacking.
  */
 export function buildPayload(c: PushContent): BaseMessage {
+  const ask = askPayload(c.ask);
   return {
     notification: { title: c.teamName, body: truncate(c.body) },
     // No team: an empty id, which no chat's path matches, and a stack of
     // its own on iOS.
     data: { route: c.route, groupId: c.groupId ?? '', kind: c.kind, nkey: c.nkey },
-    apns: { payload: { aps: { 'thread-id': c.groupId ?? 'admin', sound: 'default' } } },
+    apns: {
+      payload: {
+        aps: {
+          'thread-id': c.groupId ?? 'admin',
+          sound: 'default',
+          ...ask.aps,
+          ...(c.badge === undefined ? {} : { badge: c.badge }),
+        },
+        ...ask.fields,
+      },
+    },
     android: { priority: 'high', notification: { channelId: NOTIFY_KINDS[c.kind].channel } },
     webpush: {
       notification: { icon: appUrl('/icons/Icon-192.png') },
@@ -573,14 +634,15 @@ function listedUids(input: NotifyInput): string[] {
  * Queues a failed send in `notifyRetries/{dedupeKey}` (Functions only). It
  * keeps what the retry needs: the recipients as resolved, when the send got
  * that far, and the body rendered for each of them when it's per person,
- * since a function can't be stored. A key already queued stays as it is.
+ * and what each is asked (#228), since a function can't be stored. A key
+ * already queued stays as it is.
  */
 async function queueRetry(input: NotifyInput, progress: Progress, now: number): Promise<void> {
   let uids = progress.uids;
   // Per-person bodies need their people: worked out here when the send
   // failed before it got that far.
-  if (typeof input.body === 'function' && !uids) uids = (await recipientsOf(input)).map((m) => m.uid);
-  const body = input.body;
+  if ((typeof input.body === 'function' || input.ask) && !uids) uids = (await recipientsOf(input)).map((m) => m.uid);
+  const { body, ask } = input;
   const doc = {
     kind: input.kind,
     groupId: input.groupId,
@@ -592,6 +654,7 @@ async function queueRetry(input: NotifyInput, progress: Progress, now: number): 
     params: input.params,
     body: typeof body === 'string' ? body : null,
     bodies: typeof body === 'function' ? Object.fromEntries((uids ?? []).map((uid) => [uid, truncate(body(uid))])) : null,
+    asks: ask ? Object.fromEntries((uids ?? []).flatMap((uid) => (ask(uid) ? [[uid, ask(uid)]] : []))) : null,
     teamName: progress.teamName ?? input.teamName ?? null,
     ...(input.pushOnly === true ? { pushOnly: true } : {}),
     ...(input.messageAtMs !== undefined ? { messageAtMs: input.messageAtMs } : {}),
@@ -607,9 +670,10 @@ async function queueRetry(input: NotifyInput, progress: Progress, now: number): 
   }
 }
 
-/** A queued notification as [run] takes it. */
-export function inputFromRetry(dedupeKey: string, d: Record<string, unknown>): NotifyInput {
+/** A queued notification as [run] takes it; [waiting] counts for its icon numbers (#228). */
+export function inputFromRetry(dedupeKey: string, d: Record<string, unknown>, waiting?: CountWaiting): NotifyInput {
   const bodies = d.bodies as Record<string, string> | null | undefined;
+  const asks = d.asks as Record<string, Ask> | null | undefined;
   return {
     kind: d.kind as NotifyKind,
     groupId: (d.groupId as string | null | undefined) ?? null,
@@ -624,6 +688,8 @@ export function inputFromRetry(dedupeKey: string, d: Record<string, unknown>): N
     ...(typeof d.teamName === 'string' ? { teamName: d.teamName } : {}),
     ...(d.pushOnly === true ? { pushOnly: true } : {}),
     ...(typeof d.messageAtMs === 'number' ? { messageAtMs: d.messageAtMs } : {}),
+    ...(asks ? { ask: (uid: string) => asks[uid] ?? null } : {}),
+    ...(waiting && (d.target as NotifyInput['target'] | undefined)?.type === 'event' ? { waiting } : {}),
   };
 }
 
@@ -639,6 +705,8 @@ export async function retryDueNotifications(
   nowMs = Date.now(),
   // Stops taking new ones a minute before the job's five run out.
   stopAtMs = nowMs + 4 * MINUTE_MS,
+  // Counts answers waiting for the icon (#228), which a queued one can't keep.
+  waiting?: CountWaiting,
 ): Promise<{ sent: number; gaveUp: number; waiting: number }> {
   const due = await db()
     .collection(Collections.notifyRetries)
@@ -649,7 +717,7 @@ export async function retryDueNotifications(
   const out = { sent: 0, gaveUp: 0, waiting: 0 };
   for (const doc of due.docs) {
     if (pushRetry.now() >= stopAtMs) break; // the rest wait for the next minute
-    const input = inputFromRetry(doc.id, doc.data());
+    const input = inputFromRetry(doc.id, doc.data(), waiting);
     const createdMs = (doc.get('createdAt') as Timestamp | undefined)?.toMillis() ?? 0;
     if (nowMs - createdMs >= NOTIFY_GIVE_UP_MS) {
       logGaveUp(input, 'late');
@@ -850,6 +918,28 @@ interface Device {
   uid: string;
   token: string;
   refs: DocumentReference[];
+  /** An iPhone or iPad whose app keeps the number on its icon right (#228, [keepsIconNumber]). */
+  iconNumber: boolean;
+}
+
+/** The first version of the app that keeps its icon's number right (#228). */
+const ICON_NUMBER_FROM = [1, 5, 21];
+
+/**
+ * Whether a device is sent the number on BattlePlan's icon (#228): an
+ * iPhone or iPad on a version of the app that asks for it on opening and
+ * takes it off at sign-out. On an older one the number would stay wrong,
+ * and a number sent alone would show as an empty banner in the open app.
+ */
+export function keepsIconNumber(platform: unknown, appVersion: unknown): boolean {
+  if (platform !== 'ios' || typeof appVersion !== 'string') return false;
+  const version = /^(\d+)\.(\d+)\.(\d+)/.exec(appVersion);
+  if (!version) return false;
+  for (const [i, from] of ICON_NUMBER_FROM.entries()) {
+    const part = Number(version[i + 1]);
+    if (part !== from) return part > from;
+  }
+  return true;
 }
 
 /**
@@ -860,7 +950,7 @@ interface Device {
 async function devicesOf(uids: string[]): Promise<Device[]> {
   const snaps = await Promise.all(
     chunk(uids, 30).map((part) =>
-      db().collection(Collections.devices).where('uid', 'in', part).select('uid', 'token').get(),
+      db().collection(Collections.devices).where('uid', 'in', part).select('uid', 'token', 'platform', 'appVersion').get(),
     ),
   );
   const byToken = new Map<string, Device>();
@@ -869,18 +959,23 @@ async function devicesOf(uids: string[]): Promise<Device[]> {
     if (!token) continue;
     const known = byToken.get(token);
     if (known) known.refs.push(d.ref);
-    else byToken.set(token, { uid: d.get('uid') as string, token, refs: [d.ref] });
+    else {
+      byToken.set(token, {
+        uid: d.get('uid') as string,
+        token,
+        refs: [d.ref],
+        iconNumber: keepsIconNumber(d.get('platform'), d.get('appVersion')),
+      });
+    }
   }
   return [...byToken.values()];
 }
 
 /**
- * Pushes to every device of [uids] (ARCH §6.5 step 4), each person's
- * devices in one run of up to 500, resending brief failures
- * (sendWithRetries) and forgetting dead tokens. After each run but the
- * last, the marker notes who has been pushed, so a send that fails partway
- * is finished without pushing anyone twice; the last is noted by the
- * marker's `done`.
+ * Pushes to every device of [uids] (ARCH §6.5 step 4, [sendToDevices]).
+ * After each run but the last, the marker notes who has been pushed, so a
+ * send that fails partway is finished without pushing anyone twice; the
+ * last is noted by the marker's `done`.
  */
 async function deliver(
   input: NotifyInput,
@@ -890,15 +985,23 @@ async function deliver(
   startedAt: number,
 ): Promise<void> {
   const devices = await devicesOf(uids);
-  const payload = (body: string) =>
-    buildPayload({
-      teamName,
-      body,
-      route: input.route,
-      groupId: input.groupId,
-      kind: input.kind,
-      nkey: input.dedupeKey,
-    });
+  const numbers = await iconNumbersFor(input.waiting, devices);
+  const messageTo = (d: Device): TokenMessage => {
+    const ask = input.ask?.(d.uid);
+    return {
+      ...buildPayload({
+        teamName,
+        body: bodyFor(input, d.uid),
+        route: input.route,
+        groupId: input.groupId,
+        kind: input.kind,
+        nkey: input.dedupeKey,
+        ask: ask ? { ...ask, uid: d.uid } : null,
+        badge: d.iconNumber ? numbers.get(d.uid) : undefined,
+      }),
+      token: d.token,
+    };
+  };
   // The emulators have no FCM: log what would go out, like email does.
   if (process.env.FUNCTIONS_EMULATOR === 'true') {
     logger.info('push_not_sent_emulator', {
@@ -912,17 +1015,30 @@ async function deliver(
     });
     return;
   }
+  const total = await sendToDevices(devices, messageTo, startedAt, (part) =>
+    noteProgress(marker, { pushed: FieldValue.arrayUnion(...new Set(part.map((d) => d.uid))) }),
+  );
+  logger.info('push_sent', { kind: input.kind, groupId: input.groupId, ...total });
+}
+
+/**
+ * Sends each of [devices] its message, each person's devices in one run of
+ * up to 500, resending brief failures (sendWithRetries) and forgetting dead
+ * tokens. [afterRun] is told of each run but the last. One message per
+ * token, so what differs by person needs no second path.
+ * (sendEachForMulticast does the same underneath, and its token form is
+ * deprecated in firebase-admin 14.)
+ */
+async function sendToDevices(
+  devices: Device[],
+  messageTo: (d: Device) => TokenMessage,
+  startedAt: number,
+  afterRun: (part: Device[]) => Promise<void> = async () => undefined,
+): Promise<{ sent: number; failed: number; removed: number; retried: number; gaveUp: number }> {
   const total = { sent: 0, failed: 0, removed: 0, retried: 0, gaveUp: 0 };
-  // One message per token, so per-person bodies need no second path.
-  // (sendEachForMulticast does the same underneath, and its token form is
-  // deprecated in firebase-admin 14.)
   const runs = chunkByPerson(devices, Limits.pushTokensPerSend);
   for (const [n, part] of runs.entries()) {
-    const res = await sendWithRetries(
-      part.map((d) => ({ ...payload(bodyFor(input, d.uid)), token: d.token })),
-      (messages) => messaging().sendEach(messages),
-      startedAt,
-    );
+    const res = await sendWithRetries(part.map(messageTo), (messages) => messaging().sendEach(messages), startedAt);
     total.sent += res.sent;
     total.failed += res.failed;
     total.retried += res.retried;
@@ -934,11 +1050,71 @@ async function deliver(
       await batch.commit();
     }
     total.removed += dead.length;
-    if (n < runs.length - 1) {
-      await noteProgress(marker, { pushed: FieldValue.arrayUnion(...new Set(part.map((d) => d.uid))) });
-    }
+    if (n < runs.length - 1) await afterRun(part);
   }
-  logger.info('push_sent', { kind: input.kind, groupId: input.groupId, ...total });
+  return total;
+}
+
+/**
+ * The number for each person with a device in [devices] that shows one
+ * (#228). A count that fails leaves the numbers out: the notification
+ * matters more, and the app puts its number right when it's opened.
+ */
+async function iconNumbersFor(waiting: CountWaiting | undefined, devices: Device[]): Promise<Map<string, number>> {
+  const uids = [...new Set(devices.filter((d) => d.iconNumber).map((d) => d.uid))];
+  if (!waiting || !uids.length) return new Map();
+  try {
+    return await waiting(uids);
+  } catch (e) {
+    logger.warn('icon_numbers_not_counted', { people: uids.length, error: String(e) });
+    return new Map();
+  }
+}
+
+/**
+ * The message that changes the number on BattlePlan's icon and nothing else
+ * (#228): no words and no sound, so iOS shows nothing. It's tried once and
+ * never kept (`apns-expiration: 0`): Apple keeps one notification for a
+ * phone that's off, the newest, and a number must not push a reminder out
+ * of that place. `kind` tells the app, when it's open, to show no banner.
+ */
+export function iconNumberMessage(badge: number): BaseMessage {
+  return {
+    apns: {
+      headers: { 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': '0' },
+      payload: { aps: { badge }, kind: 'iconNumber' },
+    },
+  };
+}
+
+/**
+ * Puts the number on BattlePlan's icon right for each of [uids] (#228,
+ * NOTIF-12), on the devices that show one; people with none cost one read
+ * each and no count. Nothing goes out while a super admin has pushes
+ * turned off (#206). Never throws: it follows something already done, and
+ * the app asks for its number when it's opened. Returns how many devices
+ * were told.
+ */
+export async function sendIconNumbers(uids: string[], waiting: CountWaiting, startedAt = Date.now()): Promise<number> {
+  try {
+    const devices = (await devicesOf([...new Set(uids)])).filter((d) => d.iconNumber);
+    if (!devices.length || stops(await readKillSwitchesOrNone(), 'pushes')) return 0;
+    const numbers = await waiting([...new Set(devices.map((d) => d.uid))]);
+    if (process.env.FUNCTIONS_EMULATOR === 'true') {
+      logger.info('icon_numbers_not_sent_emulator', { devices: devices.length, numbers: Object.fromEntries(numbers) });
+      return 0;
+    }
+    const total = await sendToDevices(
+      devices,
+      (d) => ({ ...iconNumberMessage(numbers.get(d.uid) ?? 0), token: d.token }),
+      startedAt,
+    );
+    logger.info('icon_numbers_sent', total);
+    return total.sent;
+  } catch (e) {
+    logger.warn('icon_numbers_failed', { people: uids.length, error: String(e) });
+    return 0;
+  }
 }
 
 /** Signing out everywhere (AUTH-9, NOTIF-10) or deleting the account stops every device's pushes. */

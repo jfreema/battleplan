@@ -158,6 +158,52 @@ final class NotificationRepositoryProvider
 String _$notificationRepositoryHash() =>
     r'99b36fc3dcdf929239df5d3089f0dc5f633f8de9';
 
+/// Overridden in app/providers.dart.
+
+@ProviderFor(iconNumber)
+final iconNumberProvider = IconNumberProvider._();
+
+/// Overridden in app/providers.dart.
+
+final class IconNumberProvider
+    extends $FunctionalProvider<IconNumber, IconNumber, IconNumber>
+    with $Provider<IconNumber> {
+  /// Overridden in app/providers.dart.
+  IconNumberProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'iconNumberProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$iconNumberHash();
+
+  @$internal
+  @override
+  $ProviderElement<IconNumber> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  IconNumber create(Ref ref) {
+    return iconNumber(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(IconNumber value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<IconNumber>(value),
+    );
+  }
+}
+
+String _$iconNumberHash() => r'c4745bbacae31d4c77fb3036a50f4776d16008d7';
+
 /// This build's version, stored on the `devices` doc. Overridden in
 /// app/providers.dart, since features can't import app/ (ARCH §5.2).
 

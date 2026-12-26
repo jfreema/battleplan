@@ -167,7 +167,7 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.21** (ROADMAP task 639; 497 characters so far: nothing over the answer buttons on Schedule, and Add on the day picked on Calendar (640, #221), a bell that clears itself (641, #222), the top of the chat (642, #223), adding the next game in 3 taps (643, #224), Ask to link in reach for new parents (644, #227), and seven bugs (645, #236), of which the notes have the two a coach would notice. It follows `758 (1.5.20)` (`020a21ab`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.21** (ROADMAP task 639; 497 characters so far: nothing over the answer buttons on Schedule, and Add on the day picked on Calendar (640, #221), a bell that clears itself (641, #222), the top of the chat (642, #223), adding the next game in 3 taps (643, #224), Ask to link in reach for new parents (644, #227), and seven bugs (645, #236), of which the notes have the two a coach would notice. Answering from the notification (646, #228) is the iPhone's alone, so it isn't here. It follows `758 (1.5.20)` (`020a21ab`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines and that one's two. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • Nothing covers the answer buttons on Schedule anymore

@@ -209,6 +209,8 @@ export const Limits = {
   rsvpEmailsPerTeamPerDayMax: 100,
   rsvpEmailRepeatDays: 7,
   answerLinkTriesPerHour: 20,
+  notificationAnswersPerHour: 60,
+  answersWaitingDays: 7,
   pesterDaysDefault: 3,
   pesterHoursDefault: 3,
   pesterDailyHour: 9,

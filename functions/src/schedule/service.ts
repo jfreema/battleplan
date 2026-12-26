@@ -14,15 +14,20 @@ import {
   REMINDER_HIDE_AFTER_MS,
   type HiddenChange,
 } from '../chat/service.js';
-import { chunk, NOTIFY_GIVE_UP_MS, trySend } from '../notify/service.js';
+import { questionOf } from '../answers/page.js';
+import { chunk, NOTIFY_GIVE_UP_MS, trySend, truncate, type Ask } from '../notify/service.js';
 import { consumeRateLimit } from '../shared/rate_limit.js';
 import { isReadOnly, readOnlyRefusal, requireOpenTeam } from '../shared/roles.js';
 import { restoreWrite } from '../backups/mark.js';
+import { askedCoaches, asksCoaches, isCoach, takesAnswers } from './answerers.js';
 import { deleteEventAssignments } from './assignments.js';
 import { deleteEventPlans } from './event_plans.js';
 import { placeWithNote, samePlace, type Place } from './place.js';
 import { addDays, dateInZone, knownZone, wallTimeToMs, type Recurrence } from './recurrence.js';
-import { isHidden } from '../teams/status.js';
+import { answersWaitingFor } from './waiting.js';
+import { closedToMembers, isHidden } from '../teams/status.js';
+
+export { askedCoaches, asksCoaches, isCoach } from './answerers.js';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -369,6 +374,25 @@ export function unansweredBody(e: EventView, nowMs: number, playerNames: string[
   return `${who} ${one ? "hasn't" : "haven't"} RSVP'd yet: ${reminderLine(e, nowMs)}`;
 }
 
+/**
+ * A reminder that can be answered where it's read (#228), so it asks:
+ * "Practice tomorrow at 11:00 AM, Riverside Park. Is Alex going?", or "Are
+ * you going?" for one's own answer. The question is what the buttons under
+ * it answer, so it's never the part that's cut: past the length a
+ * notification shows, the place goes first, and then the end of the title.
+ */
+export function askBody(e: EventView, nowMs: number, person: { name: string; self: boolean }): string {
+  const max = Limits.notificationBodyMax;
+  const question = questionOf(person);
+  const when = `${relativeDay(e, nowMs)}${e.allDay ? '' : ` at ${timeLabel(e.startMs, e.timeZone)}`}`;
+  const place = locationLabel(e.location).replace(/[.\s]+$/, '');
+  const fits = (line: string) => [...line].length <= max;
+  const full = `${e.title} ${when}${place ? `, ${place}` : ''}. ${question}`;
+  if (fits(full)) return full;
+  const rest = ` ${when}. ${question}`;
+  return `${truncate(e.title, max - [...rest].length)}${rest}`;
+}
+
 /** "Emma, Liam: …" for a guardian (PLAYER-7), else [prefix] + the line. */
 export function withPlayers(playerNames: string[], line: string, prefix = ''): string {
   return playerNames.length ? `${playerNames.join(', ')}: ${line}` : `${prefix}${line}`;
@@ -546,28 +570,6 @@ export interface AudienceInput {
   askedCoaches?: ReadonlySet<string>;
 }
 
-/** Whether a team asks its coaches to RSVP (#199, `groups.coachesRsvp`): only a team does, never a basic group. */
-export function asksCoaches(group: DocumentData | undefined): boolean {
-  return group?.coachesRsvp === true && (group.kind ?? 'team') === 'team';
-}
-
-/**
- * The coaches who answer for themselves on a team that turned Coaches
- * RSVP too on (#199, PLAYER-6): each member marked Coach ([coach], as the
- * app's Membership.isCoach decides it), unless they're one of its active
- * players themselves (a 'self' link to a player in [activePlayers]), who
- * answer once, on the player's row, and count as a player. Nor a read-only
- * member (#218), whom updateGroupMember never leaves marked Coach.
- */
-export function askedCoaches(
-  members: { uid: string; coach: boolean; readOnly?: boolean }[],
-  links: { uid: string; playerId: string; relation?: string }[],
-  activePlayers: { has(id: string): boolean },
-): Set<string> {
-  const players = new Set(links.filter((l) => l.relation === 'self' && activePlayers.has(l.playerId)).map((l) => l.uid));
-  return new Set(members.filter((m) => m.coach && !m.readOnly && !players.has(m.uid)).map((m) => m.uid));
-}
-
 /**
  * The answers that decide who hears about an event (PLAYER-7), by
  * participant ID. On a team (any kind but 'group'; a missing kind is a
@@ -650,17 +652,104 @@ export function audienceOf(a: AudienceInput): Map<string, string[]> {
   return out;
 }
 
+/** The one answer a reminder asks someone for (#228): whose, and how to ask. */
+export interface OneAsk {
+  participantId: string;
+  name: string;
+  self: boolean;
+}
+
+/**
+ * Who a reminder can be answered from where it's read (#228): everyone it
+ * reaches about just one player who has no answer yet, or about just their
+ * own answer, in a group or as a coach the team asks (#199). A reminder
+ * about two asks nothing, since its buttons couldn't say who they're for;
+ * nor does one to a read-only member (#218), who answers for nobody, or
+ * about someone who has answered. [AudienceInput.mode] is the reminder's,
+ * so it's about the same players [audienceOf] names.
+ */
+export function asksOf(a: AudienceInput): Map<string, OneAsk> {
+  const out = new Map<string, OneAsk>();
+  for (const m of a.members) {
+    if (m.readOnly) continue;
+    const about = a.links
+      .filter((l) => l.uid === m.uid && a.playerNames.has(l.playerId))
+      .filter((l) => (a.mode === 'unanswered' ? !a.statuses.has(l.playerId) : a.statuses.get(l.playerId) !== 'not_going'))
+      .map((l) => ({ participantId: l.playerId, name: a.playerNames.get(l.playerId)!, self: l.relation === 'self' }));
+    if ((a.group === true || a.askedCoaches?.has(m.uid)) && !a.statuses.has(m.uid)) {
+      about.push({ participantId: m.uid, name: '', self: true });
+    }
+    if (about.length === 1 && !a.statuses.has(about[0].participantId)) out.set(m.uid, about[0]);
+  }
+  return out;
+}
+
 /** First names, as the roster labels players (PLAYER-8). */
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
-/** Reads what [audienceOf] needs for one event. */
+/** Reads who hears about one event ([audienceOf]). */
 export async function eventAudience(
   groupId: string,
   eventId: string,
   mode: AudienceInput['mode'],
 ): Promise<Map<string, string[]>> {
+  return audienceOf({ ...(await readAudience(groupId, eventId)).input, mode });
+}
+
+/** A reminder's recipients, and what each is told and asked. */
+export interface ReminderPeople {
+  uids: string[];
+  body: (uid: string) => string;
+  ask: (uid: string) => Ask | null;
+}
+
+/**
+ * Who a reminder of event [data] goes to at [nowMs], and its words for
+ * each (SCHED-8, PLAYER-7): for whoever is taking part ('reminder'), or
+ * hasn't RSVP'd ('unanswered'). Someone it asks for one answer ([asksOf])
+ * gets the question, which their iPhone answers from the notification
+ * (#228), while the event and the team take answers.
+ */
+export async function reminderPeople(
+  groupId: string,
+  eventId: string,
+  data: DocumentData,
+  mode: 'reminder' | 'unanswered',
+  nowMs: number,
+): Promise<ReminderPeople> {
+  const { input, group } = await readAudience(groupId, eventId);
+  const view = eventView(data);
+  const people = audienceOf({ ...input, mode });
+  const open =
+    takesAnswers(data, nowMs) &&
+    !view.canceled &&
+    !startedBefore(view, nowMs) &&
+    group?.archivedAt == null &&
+    !closedToMembers(group);
+  const asks = open ? asksOf({ ...input, mode }) : new Map<string, OneAsk>();
+  const maybe = (group?.settings as { allowMaybe?: unknown } | undefined)?.allowMaybe !== false;
+  return {
+    uids: [...people.keys()],
+    body: (uid) => {
+      const one = asks.get(uid);
+      if (one) return askBody(view, nowMs, one);
+      const names = people.get(uid) ?? [];
+      return mode === 'unanswered' ? unansweredBody(view, nowMs, names) : reminderBody(view, nowMs, names);
+    },
+    ask: (uid) => {
+      const one = asks.get(uid);
+      return one ? { eventId, participantId: one.participantId, maybe } : null;
+    },
+  };
+}
+
+/** Reads what [audienceOf] and [asksOf] need for one event, and its team. */
+async function readAudience(
+  groupId: string,
+  eventId: string,
+): Promise<{ input: Omit<AudienceInput, 'mode'>; group: DocumentData | undefined }> {
   const [group, members, rsvps, links, players] = await Promise.all([
     db().collection(Collections.groups).doc(groupId).get(),
     db().collection(Collections.groupMembers).where('groupId', '==', groupId).select('uid', 'role', 'coach', 'readOnly').get(),
@@ -689,8 +778,7 @@ export async function eventAudience(
   );
   // The coaches with their own answer, where the team asks them (#199).
   const coaches = asksCoaches(group.data()) ? askedCoaches(memberList, linkList, playerNames) : new Set<string>();
-  return audienceOf({
-    mode,
+  const input = {
     group: group.get('kind') === 'group',
     members: memberList,
     askedCoaches: coaches,
@@ -706,16 +794,8 @@ export async function eventAudience(
     ),
     links: linkList,
     playerNames,
-  });
-}
-
-/**
- * Whether a membership is one of the team's coaches (TEAM-3), as the app's
- * Membership.isCoach decides it: marked Coach by its admins, and until
- * someone says otherwise the owner coaches.
- */
-export function isCoach(member: { role?: unknown; coach?: unknown }): boolean {
-  return typeof member.coach === 'boolean' ? member.coach : member.role === 'owner';
+  };
+  return { input, group: group.data() };
 }
 
 /** Where an event's notifications go (NOTIF-6). */
@@ -732,12 +812,11 @@ export function scheduleRoute(groupId: string): string {
 }
 
 /**
- * Sends [kind] about one event to its audience, naming each guardian's
- * players (PLAYER-7). [line] is the plain wording; [prefix] goes before it
- * for people with no players named.
+ * Tells an event's audience of a change to it, naming each guardian's
+ * players (PLAYER-7). [line] is the wording for the players named.
  */
 export async function notifyEventAudience(input: {
-  kind: 'eventChanged' | 'eventReminder';
+  kind: 'eventChanged';
   groupId: string;
   eventId: string;
   event: EventView;
@@ -761,6 +840,39 @@ export async function notifyEventAudience(input: {
       route: eventRoute(input.groupId, input.eventId),
       params: { title: input.event.title },
       body: (uid: string) => input.line(audience.get(uid) ?? []),
+      waiting: answersWaitingFor,
+      dedupeKey: input.dedupeKey,
+    };
+  });
+}
+
+/**
+ * Sends a reminder of event [data] (SCHED-8): on the tick, or posted by
+ * hand by [actor], to the people [reminderPeople] finds.
+ */
+async function sendReminder(input: {
+  groupId: string;
+  eventId: string;
+  data: DocumentData;
+  mode: 'reminder' | 'unanswered';
+  actor: { uid: string; name: string } | null;
+  dedupeKey: string;
+  nowMs: number;
+}): Promise<string[]> {
+  return trySend(async () => {
+    const people = await reminderPeople(input.groupId, input.eventId, input.data, input.mode, input.nowMs);
+    if (!people.uids.length) return null;
+    return {
+      kind: 'eventReminder',
+      groupId: input.groupId,
+      recipients: { uids: people.uids },
+      actor: input.actor,
+      target: { type: 'event', id: input.eventId },
+      route: eventRoute(input.groupId, input.eventId),
+      params: { title: eventView(input.data).title },
+      body: people.body,
+      ask: people.ask,
+      waiting: answersWaitingFor,
       dedupeKey: input.dedupeKey,
     };
   });
@@ -1321,15 +1433,14 @@ export async function repostEventToChat(
     reminder: true,
     hideAt: Timestamp.fromMillis(view.endMs + REMINDER_HIDE_AFTER_MS),
   });
-  await notifyEventAudience({
-    kind: 'eventReminder',
+  await sendReminder({
     groupId,
     eventId,
-    event: view,
+    data,
     mode: unanswered ? 'unanswered' : 'reminder',
-    line: (names) => (unanswered ? unansweredBody(view, nowMs, names) : reminderBody(view, nowMs, names)),
     actor: { uid: caller.uid, name: String(member.get('displayName') ?? '') },
     dedupeKey: `${eventId}_repost_${messageId}`,
+    nowMs,
   });
   return { messageId };
 }
@@ -1560,6 +1671,7 @@ export async function sendRunNotice(groupId: string, uid: string, run: string, n
     route: several ? scheduleRoute(groupId) : eventRoute(groupId, first.id),
     params: { title: first.view.title },
     body: several ? eventsCreatedBody(events.map((e) => e.view)) : eventCreatedBody(first.view),
+    waiting: answersWaitingFor,
     dedupeKey: several ? `${uid}_${run}_created_${claimed.sends}` : `${first.id}_created`,
   }));
   return events.length;
@@ -1746,6 +1858,7 @@ export async function followUpEventWrite(
         route: eventRoute(groupId, eventId),
         params: { title: view.title },
         body: eventCreatedBody(view),
+        waiting: answersWaitingFor,
         dedupeKey: `${eventId}_created`,
       }));
     }
@@ -1880,15 +1993,14 @@ export async function sendDueReminders(now = Timestamp.now(), pageSize = 100): P
         const view = eventView(data);
         const offset = dueReminderOffset(view, nowMs);
         if (offset !== null) {
-          await notifyEventAudience({
-            kind: 'eventReminder',
+          await sendReminder({
             groupId: String(data.groupId),
             eventId: doc.id,
-            event: view,
+            data,
             mode: 'reminder',
-            line: (names) => reminderBody(view, nowMs, names),
             actor: null,
             dedupeKey: reminderDedupeKey(doc.id, offset, view.startMs),
+            nowMs,
           });
           sent++;
         }

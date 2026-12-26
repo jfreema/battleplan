@@ -41,19 +41,20 @@ import { groupMemberId } from '../shared/ids.js';
 import { rateLimitDocId } from '../shared/rate_limit.js';
 import { pesterOf, type PesterSettings } from '../teams/service.js';
 import { readPlans, teamPlanSettings, type Plans } from '../teams/plans.js';
+import { takesAnswers } from './answerers.js';
 import { dateInZone, knownZone, zoneOffsetMs } from './recurrence.js';
 import {
-  eventAudience,
   eventCardText,
   eventRoute,
   eventView,
   locationLabel,
   postEventCard,
   reminderHideAt,
-  unansweredBody,
+  reminderPeople,
   whenLabel,
   type EventView,
 } from './service.js';
+import { answersWaitingFor } from './waiting.js';
 import { closedToMembers } from '../teams/status.js';
 
 const HOUR_MS = 3_600_000;
@@ -132,17 +133,6 @@ export function pesterDue(
   if (dailyHour && away >= 1 && away <= settings.days) return 'daily';
   if (!e.allDay && e.startMs - nowMs <= settings.hours * HOUR_MS) return 'hourly';
   return null;
-}
-
-/**
- * Whether an event still takes answers at [nowMs]: RSVPs on, and before
- * its deadline, as "Only people who haven't RSVP'd" asks of a reminder
- * posted by hand (SCHED-8).
- */
-export function takesAnswers(event: DocumentData, nowMs: number): boolean {
-  const deadline: unknown = event.rsvpDeadline;
-  const deadlineMs = deadline instanceof Timestamp ? deadline.toMillis() : 0;
-  return event.rsvpEnabled !== false && !(deadlineMs && deadlineMs <= nowMs);
 }
 
 /** The chat card Pester mode posts for an event on [date] ('YYYY-MM-DD'), which is also the day's push's key: one a day. */
@@ -287,18 +277,20 @@ export async function pesterTeam(
     // Whoever hasn't answered, as a reminder posted by hand for them
     // finds them (SCHED-8): the people linked to a player with no answer,
     // and the coaches who answer for themselves and haven't (#199).
-    const audience = await eventAudience(team.id, doc.id, 'unanswered');
-    if (!audience.size) continue;
+    const people = await reminderPeople(team.id, doc.id, data, 'unanswered', nowMs);
+    if (!people.uids.length) continue;
     const push = (dedupeKey: string, pushOnly: boolean) =>
       trySend({
         kind: 'eventReminder',
         groupId: team.id,
-        recipients: { uids: [...audience.keys()] },
+        recipients: { uids: people.uids },
         actor: null,
         target: { type: 'event', id: doc.id },
         route: eventRoute(team.id, doc.id),
         params: { title: view.title },
-        body: (uid: string) => unansweredBody(view, nowMs, audience.get(uid) ?? []),
+        body: people.body,
+        ask: people.ask,
+        waiting: answersWaitingFor,
         dedupeKey,
         teamName,
         ...(pushOnly ? { pushOnly: true } : {}),

@@ -5,6 +5,10 @@ import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/features/notifications/data/fcm_push_repository.dart';
 import 'package:battleplan/features/notifications/domain/push_repository.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+// The streams the phone's side adds to; the plugin only reads them.
+// ignore: depend_on_referenced_packages
+import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart'
+    show FirebaseMessagingPlatform;
 import 'package:flutter_test/flutter_test.dart';
 
 NotificationSettings _settings(AuthorizationStatus status) =>
@@ -122,6 +126,44 @@ void main() {
     messaging.refreshes.add('token-2');
     expect(await next, 'token-2');
   });
+
+  test("a tap on Going, Maybe or Can't go opens nothing: the iPhone's side "
+      'answers it (#228)', () async {
+    const data = {'route': '/g/g1/e/e1'};
+    for (final action in ['RSVP_going', 'RSVP_maybe', 'RSVP_not_going']) {
+      messaging.initial = RemoteMessage(data: data, actionIdentifier: action);
+      expect(await repo.initialMessage(), isNull, reason: action);
+    }
+    final opened = <PushMessage>[];
+    final sub = repo.openedMessages().listen(opened.add);
+    FirebaseMessagingPlatform.onMessageOpenedApp
+      ..add(const RemoteMessage(data: data, actionIdentifier: 'RSVP_going'))
+      // A plain tap, as iOS names it, and as Android doesn't.
+      ..add(
+        const RemoteMessage(
+          data: data,
+          actionIdentifier: 'com.apple.UNNotificationDefaultActionIdentifier',
+        ),
+      )
+      ..add(const RemoteMessage(data: data));
+    await pumpEventQueue();
+    expect(opened, hasLength(2));
+    await sub.cancel();
+  });
+
+  test(
+    "the number for an iPhone's icon is no news in the app (NOTIF-12)",
+    () async {
+      final shown = <PushMessage>[];
+      final sub = repo.foregroundMessages().listen(shown.add);
+      FirebaseMessagingPlatform.onMessage
+        ..add(const RemoteMessage(data: {'kind': 'iconNumber'}))
+        ..add(const RemoteMessage(data: {'kind': 'eventReminder'}));
+      await pumpEventQueue();
+      expect(shown.single.kind, NotifyKind.eventReminder);
+      await sub.cancel();
+    },
+  );
 
   test('deletes the token, and reports when it cannot (NOTIF-10)', () async {
     expect(await repo.deleteToken(), isTrue);

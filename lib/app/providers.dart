@@ -48,6 +48,7 @@ import 'package:battleplan/features/imports/data/functions_import_repository.dar
 import 'package:battleplan/features/ledger/application/providers.dart';
 import 'package:battleplan/features/ledger/data/firestore_ledger_repository.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
+import 'package:battleplan/features/notifications/data/apple_icon_number.dart';
 import 'package:battleplan/features/notifications/data/fcm_push_repository.dart';
 import 'package:battleplan/features/notifications/data/firestore_device_repository.dart';
 import 'package:battleplan/features/notifications/data/firestore_notification_repository.dart';
@@ -100,6 +101,7 @@ List<Override> buildOverrides({
   required CrashReporter crashReporter,
   required RemoteConfig remoteConfig,
   PhotoPicker photoPicker = const ImagePickerPhotoPicker(),
+  String? emulatorHost,
 }) => [
   appEnvProvider.overrideWithValue(env),
   appVersionProvider.overrideWithValue(build.version),
@@ -268,6 +270,11 @@ List<Override> buildOverrides({
   ),
   deviceRepositoryProvider.overrideWithValue(
     FirestoreDeviceRepository(firestore),
+  ),
+  iconNumberProvider.overrideWithValue(
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+        ? AppleIconNumber(functions, emulatorHost: emulatorHost)
+        : const NoIconNumber(),
   ),
   notificationRepositoryProvider.overrideWithValue(
     FirestoreNotificationRepository(firestore),

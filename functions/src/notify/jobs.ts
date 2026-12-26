@@ -1,6 +1,7 @@
 // The notification retry job (ARCH §6.4 scheduled jobs, §6.5).
 import { logger } from 'firebase-functions/v2';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { answersWaitingFor } from '../schedule/waiting.js';
 import { retryDueNotifications } from './service.js';
 
 /**
@@ -12,7 +13,7 @@ import { retryDueNotifications } from './service.js';
 export const retryNotifications = onSchedule(
   { schedule: 'every 1 minutes', timeZone: 'America/Chicago', timeoutSeconds: 300 },
   async () => {
-    const result = await retryDueNotifications();
+    const result = await retryDueNotifications(undefined, undefined, answersWaitingFor);
     if (result.sent || result.gaveUp || result.waiting) logger.info('notify_retries', result);
   },
 );

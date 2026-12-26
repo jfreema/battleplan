@@ -3,7 +3,14 @@ import 'package:battleplan/features/auth/domain/app_open.dart';
 
 /// The last `devices` doc this install wrote: for whom, with which token,
 /// and when (NOTIF-10).
-typedef DeviceRegistration = ({String uid, String token, DateTime at});
+typedef DeviceRegistration = ({
+  String uid,
+  String token,
+
+  /// Null on one saved before 1.5.21.
+  String? version,
+  DateTime at,
+});
 
 /// A sign-in method waiting to be linked to the account for `email`
 /// (AUTH-7): `google.com` or `apple.com`.
@@ -65,7 +72,7 @@ abstract interface class LocalPrefsRepository {
   Future<void> setPushPrePromptShown();
 
   /// Lets the app rewrite its device doc at most daily on start, and always
-  /// for a new person or token. Cleared at sign-out.
+  /// for a new person, token or version. Cleared at sign-out.
   DeviceRegistration? get deviceRegistration;
 
   Future<void> setDeviceRegistration(DeviceRegistration? value);

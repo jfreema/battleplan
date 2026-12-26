@@ -10,6 +10,7 @@ import {
   recountEventRsvps,
   rsvpCountChanged,
 } from './service.js';
+import { iconNumbersAfterAnswer, iconNumbersAfterEvent } from './waiting.js';
 
 /**
  * events written → for one-off events: the chat card (only when
@@ -19,7 +20,9 @@ import {
  * RSVPs, assignments and coaches' plan on delete.
  * Exits early for changes only Functions make and for series events
  * (saveEventSeries follows those up itself). A change calendar links print
- * marks the team's cached calendar (SCHED-11).
+ * marks the team's cached calendar (SCHED-11). One that starts or stops
+ * waiting for answers, a series event included, changes the number on the
+ * team's icons (#228).
  */
 export const onEventWritten = onDocumentWritten('events/{eventId}', async (event) => {
   const before = event.data?.before.data();
@@ -28,6 +31,7 @@ export const onEventWritten = onDocumentWritten('events/{eventId}', async (event
   await Promise.all([
     followUpEventWrite(event.params.eventId, before, after),
     groupId && calendarChanged(event.params.eventId, before, after) ? markTeamCalendarChanged(groupId) : null,
+    iconNumbersAfterEvent(before, after),
   ]);
 });
 
@@ -38,19 +42,23 @@ export const onEventWritten = onDocumentWritten('events/{eventId}', async (event
  * still on the answer from before #198 moves to its own record
  * (moveOldRsvpNote). Otherwise exits early when the answer didn't change
  * (a moved event's eventStartAt, a renamed player). The notification never
- * fails the count: it logs and queues its own retry (trySend).
+ * fails the count: it logs and queues its own retry (trySend). An answer
+ * given or cleared changes the number on the icons of whoever answers for
+ * that person (#228).
  */
 export const onRsvpWritten = onDocumentWritten('rsvps/{rsvpId}', async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   const oldNote = noteTextOf((after ?? before)?.note) ? moveOldRsvpNote(event.params.rsvpId, before, after) : null;
+  const iconNumbers = iconNumbersAfterAnswer(before, after);
   if (!rsvpCountChanged(before, after)) {
-    await oldNote;
+    await Promise.all([oldNote, iconNumbers]);
     return;
   }
   const eventId = (after?.eventId ?? before?.eventId) as string | undefined;
   await Promise.all([
     oldNote,
+    iconNumbers,
     typeof eventId === 'string' && eventId ? recountEventRsvps(eventId) : null,
     alertCoachesOfNotGoing(event.params.rsvpId, before, after),
   ]);

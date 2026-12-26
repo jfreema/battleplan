@@ -8,8 +8,10 @@ import {
   centerItemId,
   chunk,
   chunkByPerson,
+  iconNumberMessage,
   inputFromRetry,
   isBriefFailure,
+  keepsIconNumber,
   levelAllowsPush,
   memberSettingsOf,
   prefAllowsPush,
@@ -237,6 +239,24 @@ describe('buildPayload (ARCH §6.5)', () => {
     expect(p.webpush?.fcmOptions).toEqual({ link: 'https://demo-battleplan.web.app/app/admin/email-problems?id=f1' });
   });
 
+  it("puts what an iPhone needs to answer from it beside aps, and the icon's number in it (#228)", () => {
+    const ask = { eventId: 'e1', participantId: 'emma', maybe: true, uid: 'maria' };
+    const apns = (over: object) => buildPayload({ ...content, kind: 'eventReminder', ...over }).apns?.payload;
+    expect(apns({ ask, badge: 3 })).toEqual({
+      aps: { 'thread-id': 'g1', sound: 'default', category: 'RSVP', badge: 3 },
+      rsvpEventId: 'e1',
+      rsvpParticipantId: 'emma',
+      rsvpUid: 'maria',
+    });
+    // A team that doesn't take Maybe has two buttons.
+    expect(apns({ ask: { ...ask, maybe: false } })?.aps.category).toBe('RSVP_NO_MAYBE');
+    // None waiting takes the number off; no number leaves it as it is.
+    expect(apns({ badge: 0 })?.aps).toEqual({ 'thread-id': 'g1', sound: 'default', badge: 0 });
+    expect(apns({ ask: null })).toEqual({ aps: { 'thread-id': 'g1', sound: 'default' } });
+    // Android and the web get neither.
+    expect(buildPayload({ ...content, ask, badge: 3 }).data).toEqual(buildPayload(content).data);
+  });
+
   it('uses no tag, which would replace earlier notifications instead of stacking (NOTIF-8)', () => {
     const p = buildPayload(content);
     expect(p.android?.notification).not.toHaveProperty('tag');
@@ -259,6 +279,26 @@ describe('buildPayload (ARCH §6.5)', () => {
   it('shortens the body to the limit', () => {
     const p = buildPayload({ ...content, body: `Alex: ${'x'.repeat(500)}` });
     expect([...(p.notification?.body ?? '')].length).toBe(Limits.notificationBodyMax);
+  });
+});
+
+describe("the number on BattlePlan's icon (#228, NOTIF-12)", () => {
+  it('goes to iPhones and iPads on 1.5.21 or later', () => {
+    for (const v of ['1.5.21+760.abc1234', '1.5.21', '1.5.22+1', '1.6.0+1', '2.0.0+1', '1.10.0']) {
+      expect(keepsIconNumber('ios', v), v).toBe(true);
+    }
+    for (const v of ['1.5.20+758.f5832424', '1.4.99', '0.9.30', '', 'dev', undefined, null]) {
+      expect(keepsIconNumber('ios', v), String(v)).toBe(false);
+    }
+    expect(keepsIconNumber('android', '1.5.21+760')).toBe(false);
+    expect(keepsIconNumber('web', '1.5.21+760')).toBe(false);
+  });
+
+  it('is sent alone with nothing to show, and never kept for a phone that is off, where it would replace a reminder', () => {
+    const m = iconNumberMessage(2);
+    expect(m.notification).toBeUndefined();
+    expect(m.apns?.payload).toEqual({ aps: { badge: 2 }, kind: 'iconNumber' });
+    expect(m.apns?.headers).toMatchObject({ 'apns-expiration': '0', 'apns-push-type': 'alert' });
   });
 });
 
@@ -418,5 +458,16 @@ describe('inputFromRetry (#41)', () => {
     expect(input.body).toBe('Alex: hi');
     expect(input.actor).toBeNull();
     expect('teamName' in input).toBe(false);
+  });
+
+  it('keeps what each person was asked, and counts afresh for the icon on an event (#228)', async () => {
+    const ask = { eventId: 'e1', participantId: 'emma', maybe: true };
+    const waiting = async () => new Map([['sam', 2]]);
+    const input = inputFromRetry('e1_r60', { ...stored, kind: 'eventReminder', body: '', bodies: {}, asks: { sam: ask } }, waiting);
+    expect([input.ask?.('sam'), input.ask?.('pat')]).toEqual([ask, null]);
+    expect(input.waiting).toBe(waiting);
+    // A chat message carries no number, and one queued before this asks nothing.
+    const message = inputFromRetry('m1', { ...stored, target: { type: 'message', id: 'm1' }, body: 'hi' }, waiting);
+    expect([message.waiting, message.ask]).toEqual([undefined, undefined]);
   });
 });

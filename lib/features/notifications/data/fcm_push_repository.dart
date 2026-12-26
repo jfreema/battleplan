@@ -60,18 +60,21 @@ class FcmPushRepository implements PushRepository {
   Stream<String> tokenRefreshes() => _messaging.onTokenRefresh;
 
   @override
-  Stream<PushMessage> foregroundMessages() =>
-      FirebaseMessaging.onMessage.map(_message);
+  Stream<PushMessage> foregroundMessages() => FirebaseMessaging.onMessage
+      // The number for an iPhone's icon, sent alone (NOTIF-12), says nothing.
+      .where((m) => m.data['kind'] != 'iconNumber')
+      .map(_message);
 
   @override
-  Stream<PushMessage> openedMessages() =>
-      FirebaseMessaging.onMessageOpenedApp.map(_message);
+  Stream<PushMessage> openedMessages() => FirebaseMessaging.onMessageOpenedApp
+      .where((m) => !_isAnswer(m))
+      .map(_message);
 
   @override
   Future<PushMessage?> initialMessage() async {
     try {
       final m = await _messaging.getInitialMessage();
-      return m == null ? null : _message(m);
+      return m == null || _isAnswer(m) ? null : _message(m);
     } on Object catch (e) {
       Log.warn('Could not read the launch notification', e);
       return null;
@@ -157,6 +160,12 @@ PushPermission _permissionOf(NotificationSettings s) =>
       AuthorizationStatus.deniedPermanently => PushPermission.denied,
       AuthorizationStatus.notDetermined => PushPermission.notDetermined,
     };
+
+/// Whether this was Going, Maybe or Can't go on an iPhone's reminder, which
+/// ios/Runner/NotificationAnswers.swift answers without opening anything
+/// (#228).
+bool _isAnswer(RemoteMessage m) =>
+    m.actionIdentifier?.startsWith('RSVP_') ?? false;
 
 PushMessage _message(RemoteMessage m) => PushMessage(
   title: m.notification?.title,

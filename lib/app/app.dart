@@ -11,6 +11,7 @@ import 'package:battleplan/features/admin/application/providers.dart'
 import 'package:battleplan/features/auth/application/app_open_recorder.dart';
 import 'package:battleplan/features/auth/application/session_service.dart';
 import 'package:battleplan/features/auth/presentation/verify_email_banner.dart';
+import 'package:battleplan/features/notifications/application/icon_number_keeper.dart';
 import 'package:battleplan/features/notifications/application/push_registration.dart';
 import 'package:battleplan/features/notifications/presentation/push_banner.dart';
 import 'package:battleplan/features/schedule/application/providers.dart'
@@ -34,6 +35,8 @@ class BattleplanApp extends ConsumerWidget {
     ref
       ..watch(pushRegistrationProvider)
       ..watch(pushHandlerProvider)
+      // How many answers are waiting, on the app's icon (NOTIF-12).
+      ..watch(iconNumberKeeperProvider)
       // Signs out when this account's sessions were ended elsewhere (AUTH-9).
       ..watch(sessionRevocationWatcherProvider)
       // Which app and version this is, on the profile for the Super Admin

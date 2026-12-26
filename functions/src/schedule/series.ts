@@ -59,6 +59,7 @@ import {
   type CancelOptions,
   type EventView,
 } from './service.js';
+import { answersWaitingFor } from './waiting.js';
 import { isWebsite, websiteOf } from './website.js';
 import { isHidden } from '../teams/status.js';
 
@@ -550,6 +551,7 @@ async function createSeries(
       route: eventRoute(input.groupId, first.ref.id),
       params: { title: template.title },
       body: seriesCreatedBody(template.title, summary),
+      waiting: answersWaitingFor,
       dedupeKey: `${seriesId}_created`,
     });
   }
@@ -784,6 +786,7 @@ async function updateFollowing(
       route: eventRoute(groupId, upcoming[0].id),
       params: { title: template.title },
       body: seriesChangedBody(template.title, summary),
+      waiting: answersWaitingFor,
       dedupeKey: `${newId}_changed_${autoId()}`,
     });
   }
@@ -880,6 +883,7 @@ async function cancelEvents(
       route: eventRoute(groupId, targets[0].id),
       params: { title: first.title },
       body: seriesCanceledBody(first, targets.length),
+      waiting: answersWaitingFor,
       dedupeKey: `${targets[0].id}_canceled_${targets.length}`,
     });
   }

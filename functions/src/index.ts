@@ -21,7 +21,7 @@ export { backups, backupTeams } from './backups/handlers.js';
 export { importDocuments, importEvents, importMessages } from './imports/handlers.js';
 export { calendarFeed, setCalendarLink } from './calendar/handlers.js';
 export { siteScheme } from './site/handlers.js';
-export { answerPage, emailRsvpReminder } from './answers/handlers.js';
+export { answerFromNotification, answerPage, answersWaiting, emailRsvpReminder } from './answers/handlers.js';
 export {
   addMemberByEmail,
   archiveGroup,

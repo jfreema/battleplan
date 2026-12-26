@@ -22,7 +22,9 @@ import { followingRule, normalizeTemplate, SaveSeriesInput, withWebsite } from '
 import { isWebsite, websiteOf } from '../../src/schedule/website.js';
 import { hasGameFields } from '../../src/schedule/event_type.js';
 import {
+  askBody,
   askedCoaches,
+  asksOf,
   asksCoaches,
   audienceOf,
   coachName,
@@ -65,6 +67,7 @@ import {
   unansweredBody,
   type EventView,
 } from '../../src/schedule/service.js';
+import { Limits } from '../../src/shared/constants.js';
 
 const rec = (r: Partial<Recurrence> & { startDate: string }): Recurrence => ({
   freq: 'weekly',
@@ -225,6 +228,30 @@ const view = (over: Partial<EventView> = {}): EventView => ({
 });
 
 describe('notification wording (NOTIF-5)', () => {
+  it('asks at the end of a reminder that can be answered from it (#228)', () => {
+    const noon = Date.parse('2026-10-13T17:00:00Z');
+    const alex = { name: 'Alex', self: false };
+    expect(askBody(view(), noon - 86_400_000, alex)).toBe('Practice tomorrow at 6:00 PM, Riverside Park. Is Alex going?');
+    expect(askBody(view({ location: null }), noon, { name: 'Alex', self: true })).toBe('Practice today at 6:00 PM. Are you going?');
+    // No double full stop after a place that ends in one.
+    expect(askBody(view({ location: { name: 'Riverside Rd.', address: '' } }), noon, alex)).toBe(
+      'Practice today at 6:00 PM, Riverside Rd. Is Alex going?',
+    );
+    expect(askBody(view({ allDay: true, startDate: '2026-10-14', title: 'Tournament', location: null }), noon, alex)).toBe(
+      'Tournament tomorrow. Is Alex going?',
+    );
+  });
+
+  it('never cuts the question: the place goes first, then the end of the title (#228)', () => {
+    const noon = Date.parse('2026-10-13T17:00:00Z');
+    const alex = { name: 'Alex', self: false };
+    const far = view({ title: 'T'.repeat(40), location: { name: 'P'.repeat(100), address: '' } });
+    expect(askBody(far, noon, alex)).toBe(`${'T'.repeat(40)} today at 6:00 PM. Is Alex going?`);
+    const long = askBody(view({ title: '⚾'.repeat(100), location: null }), noon, { name: 'N'.repeat(40), self: false });
+    expect([...long].length).toBe(Limits.notificationBodyMax);
+    expect(long).toMatch(/⚾… today at 6:00 PM\. Is N{40} going\?$/);
+  });
+
   it('words new, canceled, and card lines in the event zone', () => {
     expect(eventCreatedBody(view({ type: 'practice' }))).toBe('New practice: Practice · Tue Oct 13, 6:00 PM');
     expect(eventCanceledBody(view())).toBe('Canceled: Practice, Tue, Oct 13 at 6:00 PM');
@@ -981,6 +1008,40 @@ describe('who hears about an event (SCHED-6, SCHED-8, PLAYER-7, Q14)', () => {
     const both = [...links, { uid: 'dan', playerId: 'dad', relation: 'self' }];
     const names = new Map([...playerNames, ['dad', 'Dan']]);
     expect(audienceOf({ members, links: both, playerNames: names, statuses: new Map(), mode: 'reminder' }).get('dan')).toEqual(['You', 'Ava']);
+  });
+
+  it('asks in the notification only when it is about one person with no answer (#228)', () => {
+    const asks = (over: Partial<Parameters<typeof asksOf>[0]>) =>
+      Object.fromEntries(
+        [...asksOf({ members, links, playerNames, statuses: new Map(), mode: 'reminder', ...over })].map(([uid, a]) => [uid, a.participantId]),
+      );
+    // Dan has one player; Maria has two, so hers could be for either.
+    expect(asks({})).toEqual({ dan: 'ava' });
+    // Once Liam can't go, the reminder is about Emma alone.
+    expect(asks({ statuses: new Map([['liam', 'not_going']]) })).toEqual({ dan: 'ava', maria: 'emma' });
+    // Emma is going: the plain reminder still names both, so it doesn't ask;
+    // one for whoever hasn't RSVP'd is about Liam alone.
+    expect(asks({ statuses: new Map([['emma', 'going']]) })).toEqual({ dan: 'ava' });
+    expect(asks({ statuses: new Map([['emma', 'going']]), mode: 'unanswered' })).toEqual({ dan: 'ava', maria: 'liam' });
+    // Answered: nothing to ask, whatever the answer.
+    for (const s of ['going', 'maybe', 'not_going']) expect(asks({ statuses: new Map([['ava', s]]) })).toEqual({});
+    // Nobody read-only (#218), who can't answer.
+    expect(asks({ members: members.map((m) => ({ ...m, readOnly: m.uid === 'dan' })) })).toEqual({});
+  });
+
+  it("asks people for their own answer: a player, everyone in a group, a coach the team asks (#228)", () => {
+    const base = { members, links: [], playerNames, statuses: new Map<string, string>(), mode: 'reminder' as const };
+    expect([...asksOf(base).keys()]).toEqual([]);
+    expect([...asksOf({ ...base, group: true }).keys()]).toEqual(['coach', 'maria', 'dan', 'aunt']);
+    expect(asksOf({ ...base, links: [{ uid: 'aunt', playerId: 'ava', relation: 'self' }] }).get('aunt')).toEqual({
+      participantId: 'ava', name: 'Ava', self: true,
+    });
+    const coaches = { ...base, askedCoaches: new Set(['coach']) };
+    expect(asksOf(coaches).get('coach')).toMatchObject({ participantId: 'coach', self: true });
+    // A coach who hasn't answered, with a player who hasn't either: that's two.
+    const both = { ...coaches, links: [{ uid: 'coach', playerId: 'ava' }] };
+    expect(asksOf(both).has('coach')).toBe(false);
+    expect(asksOf({ ...both, statuses: new Map([['coach', 'going']]) }).get('coach')?.participantId).toBe('ava');
   });
 
   it('asks no read-only member to answer (TEAM-18), who still hears of the event', () => {

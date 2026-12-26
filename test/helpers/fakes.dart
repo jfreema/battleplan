@@ -46,6 +46,7 @@ import 'package:battleplan/features/imports/domain/event_import.dart';
 import 'package:battleplan/features/ledger/domain/ledger.dart';
 import 'package:battleplan/features/ledger/domain/ledger_repository.dart';
 import 'package:battleplan/features/notifications/domain/device_repository.dart';
+import 'package:battleplan/features/notifications/domain/icon_number.dart';
 import 'package:battleplan/features/notifications/domain/notification_item.dart';
 import 'package:battleplan/features/notifications/domain/notification_repository.dart';
 import 'package:battleplan/features/notifications/domain/push_repository.dart';
@@ -1609,6 +1610,43 @@ class FakeDeviceRepository implements DeviceRepository {
     log.add('device remove $installId');
     docs.remove(installId);
   }
+}
+
+/// The number on the app's icon (#228): an iPhone's unless [shown] is false.
+class FakeIconNumber implements IconNumber {
+  new({this.shown = true, this.count = 0});
+
+  @override
+  final bool shown;
+
+  /// How many answers the server says are waiting.
+  int count;
+
+  /// Asking the server fails while this is set.
+  bool fail = false;
+
+  /// Holds the server's reply until it completes, when set.
+  Completer<void>? hold;
+
+  int starts = 0;
+  int asked = 0;
+
+  /// What's on the icon; null until something puts it there.
+  int? number;
+
+  @override
+  Future<void> start() async => starts++;
+
+  @override
+  Future<int> waiting() async {
+    asked++;
+    await hold?.future;
+    if (fail) throw const Offline();
+    return count;
+  }
+
+  @override
+  Future<void> show(int number) async => this.number = number;
 }
 
 /// The notification center on an in-memory list, newest first.

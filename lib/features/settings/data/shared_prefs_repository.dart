@@ -171,6 +171,7 @@ class SharedPrefsRepository implements LocalPrefsRepository {
       return (
         uid: d['uid'] as String,
         token: d['token'] as String,
+        version: d['version'] as String?,
         at: DateTime.fromMillisecondsSinceEpoch((d['at'] as num).toInt()),
       );
     } on Object {
@@ -186,6 +187,7 @@ class SharedPrefsRepository implements LocalPrefsRepository {
           jsonEncode({
             'uid': value.uid,
             'token': value.token,
+            'version': value.version,
             'at': value.at.millisecondsSinceEpoch,
           }),
         );

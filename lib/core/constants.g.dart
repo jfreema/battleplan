@@ -212,6 +212,8 @@ abstract final class Limits {
   static const int rsvpEmailsPerTeamPerDayMax = 100;
   static const int rsvpEmailRepeatDays = 7;
   static const int answerLinkTriesPerHour = 20;
+  static const int notificationAnswersPerHour = 60;
+  static const int answersWaitingDays = 7;
   static const int pesterDaysDefault = 3;
   static const int pesterHoursDefault = 3;
   static const int pesterDailyHour = 9;

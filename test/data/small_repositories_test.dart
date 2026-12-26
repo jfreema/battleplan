@@ -1047,8 +1047,18 @@ void main() {
       final repo = await open();
       expect(repo.deviceRegistration, isNull);
       final at = DateTime.fromMillisecondsSinceEpoch(1700000000000);
-      await repo.setDeviceRegistration((uid: 'u1', token: 't1', at: at));
-      expect(repo.deviceRegistration, (uid: 'u1', token: 't1', at: at));
+      await repo.setDeviceRegistration((
+        uid: 'u1',
+        token: 't1',
+        version: '1.5.21+1',
+        at: at,
+      ));
+      expect(repo.deviceRegistration, (
+        uid: 'u1',
+        token: 't1',
+        version: '1.5.21+1',
+        at: at,
+      ));
       await repo.setDeviceRegistration(null);
       expect(repo.deviceRegistration, isNull);
 
