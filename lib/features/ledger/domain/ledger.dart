@@ -160,8 +160,8 @@ abstract class LedgerFilter with _$LedgerFilter {
       (category == null || e.category == category);
 }
 
-/// Money in and out of a ledger's lines that count, for a month or a
-/// category (LEDGER-1).
+/// Money in and out of a ledger's lines that count, for what a filter
+/// chip picked (LEDGER-1).
 typedef LedgerTotals = ({int inCents, int outCents});
 
 LedgerTotals ledgerTotals(Iterable<LedgerEntry> entries) {
@@ -178,8 +178,7 @@ LedgerTotals ledgerTotals(Iterable<LedgerEntry> entries) {
   return (inCents: inCents, outCents: outCents);
 }
 
-/// One month of the Ledger (LEDGER-1): its lines, newest first, and its
-/// money in and out.
+/// One month of the Ledger (LEDGER-1): its lines, newest first.
 typedef LedgerMonth = ({String month, List<LedgerEntry> entries});
 
 /// Newest first: the later day, then the later added (one just added, with

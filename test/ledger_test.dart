@@ -205,7 +205,7 @@ void main() {
     });
   });
 
-  testWidgets('the list: totals, months with their own, the filter, and '
+  testWidgets('the list: the balance, months by name alone, the filter, and '
       'removed lines only when asked (LEDGER-1)', (tester) async {
     final ledger = FakeLedgerRepository()
       ..entries.addAll([
@@ -237,8 +237,9 @@ void main() {
     );
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text(r'$45 in · $20 out · $25 net'), findsOneWidget);
-    expect(find.text(r'$0 in · $15 out · −$15 net'), findsOneWidget);
+    // No month has totals of its own (#238).
+    expect(find.textContaining(' net'), findsNothing);
+    expect(find.textContaining(' in · '), findsNothing);
     expect(find.text(r'+$45'), findsOneWidget);
     expect(find.text(r'−$20'), findsOneWidget);
     expect(find.text('From Emma #7 · Venmo · Dec 3'), findsOneWidget);

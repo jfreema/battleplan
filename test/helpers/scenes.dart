@@ -1663,8 +1663,8 @@ goldenScreens = {
   // Manage dues (DUES-1, DUES-5, #237): everyone's, for the admins.
   'dues': (tester, {required scheme}) =>
       pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage'),
-  // The ledger (LEDGER-1): the balance, money in and out, and each month's
-  // lines, as the owner sees it from the Team card.
+  // The ledger (LEDGER-1): the balance, money in and out, and the lines
+  // under each month's name, as the owner sees it from the Team card.
   'ledger': (tester, {required scheme}) => pumpFromTeamTab(
     tester,
     scheme: scheme,

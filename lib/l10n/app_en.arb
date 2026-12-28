@@ -3912,8 +3912,6 @@
   "ledgerEmptyRead": "Nothing here yet.",
   "ledgerNoneShown": "No entries match.",
   "ledgerLoadMore": "Show older entries",
-  "ledgerMonthTotals": "{moneyIn} in · {moneyOut} out · {net} net",
-  "@ledgerMonthTotals": {"placeholders": {"moneyIn": {"type": "String"}, "moneyOut": {"type": "String"}, "net": {"type": "String"}}},
   "ledgerSpokenIn": "Money in, {amount}",
   "@ledgerSpokenIn": {"placeholders": {"amount": {"type": "String"}}},
   "ledgerSpokenOut": "Money out, {amount}",

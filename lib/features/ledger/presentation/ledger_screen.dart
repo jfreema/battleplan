@@ -31,12 +31,13 @@ enum _LedgerMenu { export, treasurers }
 
 /// The ledger at `/g/:groupId/ledger` (LEDGER-1), for the team's owner and
 /// the treasurers the owner adds: the balance, money in and money out at
-/// the top, then every line by month, newest first, each month with its
-/// own totals. Filter chips pick money in, money out, or a category, with
-/// that pick's totals; Show removed brings back removed lines, struck
-/// through. Writers add entries; the menu has Export CSV and, for the
-/// owner, Treasurers. Anyone else is told it isn't theirs to see, and
-/// never what's in it.
+/// the top, then every line under its month's name, newest first. A month
+/// has no totals of its own: they took attention from the entries and
+/// their receipts (#238). Filter chips pick money in, money out, or a
+/// category, with that pick's totals; Show removed brings back removed
+/// lines, struck through. Writers add entries; the menu has Export CSV
+/// and, for the owner, Treasurers. Anyone else is told it isn't theirs to
+/// see, and never what's in it.
 class LedgerScreen extends ConsumerWidget {
   const new({required this.groupId, super.key});
 
@@ -146,11 +147,6 @@ class _LedgerList extends ConsumerWidget {
     final months = ledgerMonths(shown);
     final picked = filter.direction != null || filter.category != null;
     final pickedTotals = ledgerTotals(shown);
-    // The oldest month on screen may go on past the lines loaded so far:
-    // its totals wait for the rest.
-    final partial = !lines.reachedEnd && months.isNotEmpty
-        ? months.last.month
-        : null;
 
     Widget chip(String label, {required bool selected, VoidCallback? onTap}) =>
         Padding(
@@ -245,15 +241,9 @@ class _LedgerList extends ConsumerWidget {
       );
     } else {
       for (final m in months) {
-        final totals = ledgerTotals(m.entries);
         children
           ..add(const SizedBox(height: 12))
-          ..add(
-            _MonthHeading(
-              month: m.month,
-              totals: m.month == partial ? null : totals,
-            ),
-          );
+          ..add(_MonthHeading(month: m.month));
         for (final (i, e) in m.entries.indexed) {
           children.add(
             PageListRow(
@@ -308,46 +298,30 @@ class _LedgerList extends ConsumerWidget {
   }
 }
 
-/// A month's heading (LEDGER-1): "December 2026", and "$300 in · $125.50
-/// out · net $174.50" once all its lines are loaded.
+/// A month's heading (LEDGER-1): "December 2026", and nothing else, so the
+/// list is entries and receipts (#238).
 class _MonthHeading extends StatelessWidget {
-  const new({required this.month, required this.totals});
+  const new({required this.month});
 
   final String month;
-  final LedgerTotals? totals;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final t = totals;
     return Semantics(
       header: true,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              ledgerMonthName(l10n, month),
-              style: TextStyle(
-                fontFamily: AppFonts.body,
-                fontWeight: AppFonts.bold,
-                fontSize: 17,
-                height: 22 / 17,
-                color: c.textOnPage,
-              ),
-            ),
-            if (t != null)
-              Text(
-                l10n.ledgerMonthTotals(
-                  ledgerMoney(l10n, t.inCents),
-                  ledgerMoney(l10n, t.outCents),
-                  ledgerBalance(l10n, t.inCents - t.outCents),
-                ),
-                style: ledgerMuted(c).copyWith(fontSize: 16),
-              ),
-          ],
+        child: Text(
+          ledgerMonthName(l10n, month),
+          style: TextStyle(
+            fontFamily: AppFonts.body,
+            fontWeight: AppFonts.bold,
+            fontSize: 17,
+            height: 22 / 17,
+            color: c.textOnPage,
+          ),
         ),
       ),
     );

@@ -47,12 +47,13 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.22** (ROADMAP task 648; made 2026-12-28, with 1.5.21 (`92bd1a5b`) live at both stores, so main carries the version being worked on. What people see since 1.5.21: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed with it, so paste that again too.)
+**What's New in 1.5.22** (ROADMAP task 648; made 2026-12-28, with 1.5.21 (`92bd1a5b`) live at both stores, so main carries the version being worked on. What people see since 1.5.21: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed with it, so paste that again too.)
 
 ```
 • Dues are in order: the one due soonest is on top, and what's paid is at the bottom
 • Dues shows admins just what their own family owes. Everyone's dues are in Manage dues, in Team settings
 • Admins can see any family's Dues page as that family sees it, without changing a thing
+• Ledger: no more monthly totals between your entries and receipts
 ```
 
 **What's New in 1.5.21** (ROADMAP task 639; live in the App Store since 2026-12-26, built from `92bd1a5b`; made 2026-12-25, after 1.5.20 (758, `020a21ab`) was sent for review at both stores, so main carried the version being worked on. What people see since 1.5.20: nothing over the answer buttons on Schedule, and Add on the day picked on Calendar (640, #221), a bell that clears itself (641, #222), the top of the chat (642, #223), adding the next game in 3 taps (643, #224), Ask to link in reach for new parents (644, #227), seven bugs (645, #236), of which the notes have the two a coach would notice, answering from the notification, with the number on the icon (646, #228), which only the iPhone and iPad have, so the Play notes leave its two lines out, and telling families what they owe (647, #231). Each feature's commit adds its line below, in the same words as the Play notes, except where those are shortened to fit 500 characters; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji.)
