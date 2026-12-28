@@ -6,7 +6,9 @@ import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
+import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/special_edition.dart';
 import 'package:battleplan/features/groups/presentation/color_scheme_screen.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
@@ -25,6 +27,10 @@ import 'package:material_ui/material_ui.dart';
 /// admins **For admins**: Admin settings, Media, Reports, and Import. The
 /// roster, Invite, and Dues are on the Team tab (SPEC §5.3). A super admin
 /// viewing a team they're not on (ADMIN-3) gets the admin rows only.
+///
+/// **Manage dues** (#237) is there for whoever runs the dues, while the team
+/// has them on (TEAM-17); for a Dues Admin who isn't one of the team's admins
+/// (DUES-6) it's the only row for admins there is.
 class TeamInfoScreen extends ConsumerWidget {
   const new({required this.groupId, super.key});
 
@@ -38,6 +44,9 @@ class TeamInfoScreen extends ConsumerWidget {
     final admin =
         (ref.watch(myMembershipProvider(groupId))?.isAdmin ?? false) ||
         (ref.watch(authUserProvider).value?.isSuperAdmin ?? false);
+    final dues =
+        (group?.has(TeamFeature.dues) ?? false) &&
+        ref.watch(canRunDuesProvider(groupId));
     final isGroup = group?.isGroup ?? false;
 
     SettingsRow row(String route, IconData icon, String title) => SettingsRow(
@@ -46,9 +55,10 @@ class TeamInfoScreen extends ConsumerWidget {
       onTap: () => unawaited(context.push('/g/${groupId.value}/$route')),
     );
 
+    final title = isGroup ? l10n.groupSettings : l10n.teamSettings;
     return GumdropScaffold(
       maxWidth: 560,
-      title: isGroup ? l10n.groupSettings : l10n.teamSettings,
+      title: title,
       // "‹ Thunder": the arrow goes back into the team (#14; it was the
       // chevron alone).
       backLabel: group == null ? null : backLabelFrom(context, group.name),
@@ -134,7 +144,7 @@ class TeamInfoScreen extends ConsumerWidget {
                   ],
                 ),
               ],
-              if (admin) ...[
+              if (admin || dues) ...[
                 if (!viewing) const SizedBox(height: 12),
                 PageHeading(l10n.teamAdminHeading),
                 const SizedBox(height: 10),
@@ -142,16 +152,32 @@ class TeamInfoScreen extends ConsumerWidget {
                   children: [
                     // The team's own settings, for its admins (TEAM-5):
                     // the sliders, as the gear is this page's.
-                    row(
-                      'settings',
-                      AppIcons.tune,
-                      isGroup ? l10n.groupAdmin : l10n.teamAdmin,
-                    ),
-                    row('media', AppIcons.media, l10n.mediaMenu),
-                    row('reports', AppIcons.report, l10n.reportsMenu),
-                    // Bringing the schedule over from another app (SPEC
-                    // §6.15).
-                    row('import', AppIcons.download, l10n.importMenu),
+                    if (admin)
+                      row(
+                        'settings',
+                        AppIcons.tune,
+                        isGroup ? l10n.groupAdmin : l10n.teamAdmin,
+                      ),
+                    // Everyone's dues (DUES-1, DUES-5), which its back says
+                    // it came from here.
+                    if (dues)
+                      SettingsRow(
+                        icon: AppIcons.payments,
+                        title: l10n.duesManage,
+                        onTap: () => unawaited(
+                          context.push(
+                            '/g/${groupId.value}/dues/manage',
+                            extra: BackLabel(title),
+                          ),
+                        ),
+                      ),
+                    if (admin) ...[
+                      row('media', AppIcons.media, l10n.mediaMenu),
+                      row('reports', AppIcons.report, l10n.reportsMenu),
+                      // Bringing the schedule over from another app (SPEC
+                      // §6.15).
+                      row('import', AppIcons.download, l10n.importMenu),
+                    ],
                   ],
                 ),
               ],

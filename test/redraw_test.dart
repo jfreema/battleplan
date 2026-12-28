@@ -29,6 +29,7 @@ void main() {
     ('/g/a/team', RosterScreen),
     ('/g/a/schedule', ScheduleScreen),
     ('/g/a/dues', DuesScreen),
+    ('/g/a/dues/manage', DuesManageScreen),
     // The coach's Plays tab: the whiteboard, or the saved plays.
     ('/g/a/plays', PlaysRoute),
   ]) {

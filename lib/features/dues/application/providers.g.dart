@@ -738,7 +738,7 @@ final class MyPayersProvider
   }
 }
 
-String _$myPayersHash() => r'de0456cc4d9c2ca74455de1b4186b038d14d99cb';
+String _$myPayersHash() => r'6a9482245508d1578a5310df0c8873b06c1e6726';
 
 /// Who I pay for on [groupId] (DUES-2): my players on a team, myself in a
 /// group, the same people I answer RSVPs for ([participantsFor]). On a team
@@ -837,7 +837,7 @@ final class MyChargesProvider
   }
 }
 
-String _$myChargesHash() => r'c95ac9bacabea0bdfce3600fbf8f74a3ff7b7dbd';
+String _$myChargesHash() => r'734167afafbcd6bfd1de4d7461dff96e0c5bcd74';
 
 /// What I owe on [groupId] (DUES-2): my own share, or my players'. Loading
 /// until [myPayers] knows whom I pay for, and failing when it fails.
@@ -861,6 +861,218 @@ final class MyChargesFamily extends $Family
 
   @override
   String toString() => r'myChargesProvider';
+}
+
+/// Whom someone else on [groupId] pays for, for See as a family (DUES-8,
+/// #237), worked out as my own are ([myPayers]), so the page is the one they
+/// have: a member's players (in a group, the member), or with [type] a
+/// player, just that player, whose family isn't on the app yet. Empty for
+/// someone who's no longer there.
+
+@ProviderFor(viewedPayers)
+final viewedPayersProvider = ViewedPayersFamily._();
+
+/// Whom someone else on [groupId] pays for, for See as a family (DUES-8,
+/// #237), worked out as my own are ([myPayers]), so the page is the one they
+/// have: a member's players (in a group, the member), or with [type] a
+/// player, just that player, whose family isn't on the app yet. Empty for
+/// someone who's no longer there.
+
+final class ViewedPayersProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<DuePayer>>,
+          AsyncValue<List<DuePayer>>,
+          AsyncValue<List<DuePayer>>
+        >
+    with $Provider<AsyncValue<List<DuePayer>>> {
+  /// Whom someone else on [groupId] pays for, for See as a family (DUES-8,
+  /// #237), worked out as my own are ([myPayers]), so the page is the one they
+  /// have: a member's players (in a group, the member), or with [type] a
+  /// player, just that player, whose family isn't on the app yet. Empty for
+  /// someone who's no longer there.
+  ViewedPayersProvider._({
+    required ViewedPayersFamily super.from,
+    required (GroupId, ParticipantType, String) super.argument,
+  }) : super(
+         retry: null,
+         name: r'viewedPayersProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$viewedPayersHash();
+
+  @override
+  String toString() {
+    return r'viewedPayersProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<List<DuePayer>>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<List<DuePayer>> create(Ref ref) {
+    final argument = this.argument as (GroupId, ParticipantType, String);
+    return viewedPayers(ref, argument.$1, argument.$2, argument.$3);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<List<DuePayer>> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<List<DuePayer>>>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ViewedPayersProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$viewedPayersHash() => r'fbfc712c2212176331553a9a6ec4cb8021e81a75';
+
+/// Whom someone else on [groupId] pays for, for See as a family (DUES-8,
+/// #237), worked out as my own are ([myPayers]), so the page is the one they
+/// have: a member's players (in a group, the member), or with [type] a
+/// player, just that player, whose family isn't on the app yet. Empty for
+/// someone who's no longer there.
+
+final class ViewedPayersFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          AsyncValue<List<DuePayer>>,
+          (GroupId, ParticipantType, String)
+        > {
+  ViewedPayersFamily._()
+    : super(
+        retry: null,
+        name: r'viewedPayersProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whom someone else on [groupId] pays for, for See as a family (DUES-8,
+  /// #237), worked out as my own are ([myPayers]), so the page is the one they
+  /// have: a member's players (in a group, the member), or with [type] a
+  /// player, just that player, whose family isn't on the app yet. Empty for
+  /// someone who's no longer there.
+
+  ViewedPayersProvider call(GroupId groupId, ParticipantType type, String id) =>
+      ViewedPayersProvider._(argument: (groupId, type, id), from: this);
+
+  @override
+  String toString() => r'viewedPayersProvider';
+}
+
+/// What someone else on [groupId] owes, for See as a family ([viewedPayers]).
+/// Only for whoever runs the dues: the rules refuse anyone else (DUES-4).
+
+@ProviderFor(viewedCharges)
+final viewedChargesProvider = ViewedChargesFamily._();
+
+/// What someone else on [groupId] owes, for See as a family ([viewedPayers]).
+/// Only for whoever runs the dues: the rules refuse anyone else (DUES-4).
+
+final class ViewedChargesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<DueCharge>>,
+          List<DueCharge>,
+          Stream<List<DueCharge>>
+        >
+    with $FutureModifier<List<DueCharge>>, $StreamProvider<List<DueCharge>> {
+  /// What someone else on [groupId] owes, for See as a family ([viewedPayers]).
+  /// Only for whoever runs the dues: the rules refuse anyone else (DUES-4).
+  ViewedChargesProvider._({
+    required ViewedChargesFamily super.from,
+    required (GroupId, ParticipantType, String) super.argument,
+  }) : super(
+         retry: null,
+         name: r'viewedChargesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$viewedChargesHash();
+
+  @override
+  String toString() {
+    return r'viewedChargesProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<List<DueCharge>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<DueCharge>> create(Ref ref) {
+    final argument = this.argument as (GroupId, ParticipantType, String);
+    return viewedCharges(ref, argument.$1, argument.$2, argument.$3);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ViewedChargesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$viewedChargesHash() => r'7a2a533d5943e9fb48c4b3d4e6b16d676c236f5f';
+
+/// What someone else on [groupId] owes, for See as a family ([viewedPayers]).
+/// Only for whoever runs the dues: the rules refuse anyone else (DUES-4).
+
+final class ViewedChargesFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          Stream<List<DueCharge>>,
+          (GroupId, ParticipantType, String)
+        > {
+  ViewedChargesFamily._()
+    : super(
+        retry: null,
+        name: r'viewedChargesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// What someone else on [groupId] owes, for See as a family ([viewedPayers]).
+  /// Only for whoever runs the dues: the rules refuse anyone else (DUES-4).
+
+  ViewedChargesProvider call(
+    GroupId groupId,
+    ParticipantType type,
+    String id,
+  ) => ViewedChargesProvider._(argument: (groupId, type, id), from: this);
+
+  @override
+  String toString() => r'viewedChargesProvider';
 }
 
 /// How to pay the team (DUES-3).

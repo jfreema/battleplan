@@ -286,6 +286,7 @@ void main() {
       'Calendar link',
       'For admins',
       'Admin settings',
+      'Manage dues',
       'Media',
       'Reports',
       'Import',
@@ -323,6 +324,7 @@ void main() {
     expect(find.text('Notifications for this team'), findsOneWidget);
     expect(find.text('For admins'), findsNothing);
     expect(find.text('Admin settings'), findsNothing);
+    expect(find.text('Manage dues'), findsNothing);
     expect(find.text('Media'), findsNothing);
   });
 

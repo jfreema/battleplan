@@ -380,15 +380,19 @@ void main() {
     // a share's sheet with its payments, Record a payment, Who owes what,
     // the forms, and what a guardian owes.
     'dues': (WidgetTester tester, {required TeamScheme scheme}) =>
-        pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues'),
+        pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage'),
     'due': (WidgetTester tester, {required TeamScheme scheme}) async {
-      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-      await pushTo(tester, '/g/a/dues/d0');
+      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
+      await pushTo(tester, '/g/a/dues/manage/d0');
     },
     'due status sheet':
         (WidgetTester tester, {required TeamScheme scheme}) async {
-          await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-          await pushTo(tester, '/g/a/dues/d0');
+          await pumpFromTeamTab(
+            tester,
+            scheme: scheme,
+            path: '/g/a/dues/manage',
+          );
+          await pushTo(tester, '/g/a/dues/manage/d0');
           // At large text Leo's row can start past what the list has built.
           await tester.scrollUntilVisible(
             find.text('Leo #9'),
@@ -407,8 +411,12 @@ void main() {
         },
     'record a payment':
         (WidgetTester tester, {required TeamScheme scheme}) async {
-          await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-          await pushTo(tester, '/g/a/dues/d0');
+          await pumpFromTeamTab(
+            tester,
+            scheme: scheme,
+            path: '/g/a/dues/manage',
+          );
+          await pushTo(tester, '/g/a/dues/manage/d0');
           // At large text Leo's row can start past what the list has built.
           await tester.scrollUntilVisible(
             find.text('Leo #9'),
@@ -423,7 +431,7 @@ void main() {
           expect(find.text('Date paid'), findsOneWidget, reason: 'dialog');
         },
     'who owes what': (WidgetTester tester, {required TeamScheme scheme}) async {
-      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
+      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
       await tester.ensureVisible(find.text('Who owes what'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Who owes what'));
@@ -450,14 +458,39 @@ void main() {
           expect(find.text('Waive part'), findsOneWidget);
         },
     'new due': (WidgetTester tester, {required TeamScheme scheme}) async {
-      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-      await pushTo(tester, '/g/a/dues/new');
+      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
+      await pushTo(tester, '/g/a/dues/manage/new');
     },
     'edit due': (WidgetTester tester, {required TeamScheme scheme}) async {
-      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-      await pushTo(tester, '/g/a/dues/d0');
-      await pushTo(tester, '/g/a/dues/d0/edit');
+      await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
+      await pushTo(tester, '/g/a/dues/manage/d0');
+      await pushTo(tester, '/g/a/dues/manage/d0/edit');
     },
+    // Dues as everyone has it, with Manage dues at the top for an admin
+    // (#237), then See as a family: whose, and the page they get (DUES-8).
+    "an admin's own dues":
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await goldenScreens['dues_own']!(tester, scheme: scheme);
+          expect(find.text('Manage dues'), findsOneWidget);
+        },
+    'whose dues to see':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await pumpFromTeamTab(
+            tester,
+            scheme: scheme,
+            path: '/g/a/dues/manage',
+          );
+          await tester.ensureVisible(find.text('See as a family'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('See as a family'));
+          await tester.pumpAndSettle();
+          expect(find.text('Whose Dues page?'), findsOneWidget);
+        },
+    'dues as a family sees them':
+        (WidgetTester tester, {required TeamScheme scheme}) async {
+          await goldenScreens['dues_as']!(tester, scheme: scheme);
+          expect(find.textContaining('sees in Dues.'), findsOneWidget);
+        },
     "a guardian's dues":
         (WidgetTester tester, {required TeamScheme scheme}) async {
           await pumpTeam(tester, scheme: scheme, user: _sam);
@@ -896,7 +929,11 @@ void main() {
     testWidgets('headings are their own nodes, a due is a button, and dues '
         'rows read as sentences', (tester) async {
       final handle = tester.ensureSemantics();
-      await pumpFromTeamTab(tester, scheme: TeamScheme.army, path: '/g/a/dues');
+      await pumpFromTeamTab(
+        tester,
+        scheme: TeamScheme.army,
+        path: '/g/a/dues/manage',
+      );
       // The heading, without the note under it.
       await tester.scrollUntilVisible(
         find.text('How to pay'),
@@ -923,7 +960,7 @@ void main() {
         isSemantics(isButton: true, hasTapAction: true),
       );
       // A share on a due reads as one sentence, and still taps.
-      await pushTo(tester, '/g/a/dues/d0');
+      await pushTo(tester, '/g/a/dues/manage/d0');
       expect(
         tester.getSemantics(find.text('Leo #9')),
         isSemantics(
@@ -934,7 +971,7 @@ void main() {
       );
       // And on Who owes what, with the due's name, and Past due last once
       // its date is over (#153).
-      await goTo(tester, '/g/a/dues/people');
+      await goTo(tester, '/g/a/dues/manage/people');
       expect(
         find.bySemanticsLabel(
           r'Ava #12, Tournament fee, $20 left of $30, Past due',

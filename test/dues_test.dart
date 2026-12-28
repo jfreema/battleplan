@@ -646,7 +646,7 @@ void main() {
       ..dues.add(uniforms)
       ..charges.addAll([share('emma', 'Emma #7'), share('liam', 'Liam #9')]);
     await pumpCoach(tester, dues);
-    await go(tester, '/g/a/dues/d0/edit');
+    await go(tester, '/g/a/dues/manage/d0/edit');
     await tester.enterText(find.byType(TextField).at(1), '50,00');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -660,7 +660,7 @@ void main() {
   ) async {
     final dues = FakeDuesRepository();
     await pumpCoach(tester, dues);
-    await go(tester, '/g/a/dues/gone/edit');
+    await go(tester, '/g/a/dues/manage/gone/edit');
     expect(find.text('This due was deleted.'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
     expect(dues.calls, isEmpty);
@@ -671,7 +671,7 @@ void main() {
   ) async {
     final dues = FakeDuesRepository();
     await pumpCoach(tester, dues);
-    await go(tester, '/g/a/dues/new');
+    await go(tester, '/g/a/dues/manage/new');
     await tester.enterText(find.byType(TextField).at(0), 'Fee');
     await tester.enterText(find.byType(TextField).at(1), '12.345');
     await tester.tap(find.text('Save'));
@@ -688,9 +688,9 @@ void main() {
       ..dues.add(uniforms)
       ..charges.addAll([share('emma', 'Emma #7'), share('liam', 'Liam #9')]);
     await pumpCoach(tester, dues);
-    await go(tester, '/g/a/dues');
+    await go(tester, '/g/a/dues/manage');
     expect(find.text(r'0 of 2 paid · $90 left'), findsOneWidget);
-    await go(tester, '/g/a/dues/d0');
+    await go(tester, '/g/a/dues/manage/d0');
     // The app's dots, as every menu has (#14), not the platform's.
     expect(
       find.descendant(
@@ -717,12 +717,12 @@ void main() {
     testWidgets('for an admin, on the list and on a due', (tester) async {
       final dues = FakeDuesRepository()..failReads = true;
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       // The dues, and how to pay.
       expect(find.text(inline), findsNWidgets(2));
       expect(find.text('Try again'), findsNWidgets(2));
       expect(find.text('Edit how to pay'), findsNothing);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text(error), findsOneWidget);
     });
 
@@ -750,9 +750,12 @@ void main() {
       playerRepo: players,
       duesRepo: dues,
     );
-    // Dues is on the Team tab's card (SPEC §5.3).
+    // Dues is on the Team tab's card (SPEC §5.3), and Manage dues at the top
+    // of it (#237).
     await go(tester, '/g/a/team');
     await tester.tap(find.text('Dues'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage dues'));
     await tester.pumpAndSettle();
     expect(
       find.text("No dues yet. Add one to track who's paid."),
@@ -843,7 +846,7 @@ void main() {
       ],
       duesRepo: dues,
     );
-    await go(tester, '/g/a/dues/new');
+    await go(tester, '/g/a/dues/manage/new');
     expect(find.text('Coach Lee'), findsOneWidget);
     expect(find.text('Sam Rivera'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(0), 'Snacks');
@@ -873,7 +876,7 @@ void main() {
       ],
       duesRepo: dues,
     );
-    await go(tester, '/g/a/dues/new');
+    await go(tester, '/g/a/dues/manage/new');
     await tester.enterText(find.byType(TextField).at(0), 'Snacks');
     await tester.enterText(find.byType(TextField).at(1), '5');
     await tester.scrollUntilVisible(
@@ -1055,7 +1058,7 @@ void main() {
           note: 'Thanks!',
         );
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       await tester.tap(find.text('Edit how to pay'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
@@ -1091,7 +1094,7 @@ void main() {
     testWidgets('a save that fails says so', (tester) async {
       final dues = FakeDuesRepository()..failWrites = const Offline();
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       await tester.tap(find.text('Edit how to pay'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '@thunder');
@@ -1106,7 +1109,7 @@ void main() {
       addTearDown(payments.close);
       final dues = FakeDuesRepository()..paymentsStream = payments.stream;
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.textContaining('a way to pay'), findsNothing);
       expect(find.textContaining('Add how people can pay'), findsNothing);
       expect(find.text('Edit how to pay'), findsNothing);
@@ -1118,7 +1121,7 @@ void main() {
       final dues = FakeDuesRepository()
         ..paymentsStream = Stream.error(const Offline());
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text("Couldn't load this."), findsOneWidget);
       expect(find.text('Edit how to pay'), findsNothing);
     });
@@ -1126,7 +1129,7 @@ void main() {
     testWidgets('with none yet, admins are asked to add one; others are told '
         "the admins haven't", (tester) async {
       await pumpCoach(tester, FakeDuesRepository());
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(
         find.text('Add how people can pay: Venmo, Cash App, or Apple Cash.'),
         findsOneWidget,
@@ -1215,7 +1218,7 @@ void main() {
         role: MemberRole.owner,
         group: testGroup('a', 'Book club').copyWith(kind: GroupKind.group),
       );
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       await tester.tap(find.text('Edit how to pay'));
       await tester.pumpAndSettle();
       expect(find.text('Like "Put your name in the note"'), findsOneWidget);
@@ -1271,7 +1274,7 @@ void main() {
       final dues = FakeDuesRepository()
         ..dues.add(uniforms.copyWith(dueOn: '2030-10-31'));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       expect(find.text('Oct 31'), findsOneWidget);
       expect(
         node(tester, find.byTooltip('Clear date')).id,
@@ -1291,7 +1294,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.add(share('emma', 'Emma #7'));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       expect(find.text(r'$45 · Unpaid'), findsOneWidget);
@@ -1321,7 +1324,7 @@ void main() {
         role: MemberRole.owner,
         playerRepo: repo,
       );
-      await go(tester, '/g/a/dues/new');
+      await go(tester, '/g/a/dues/manage/new');
       expect(find.byType(SkeletonList), findsOneWidget);
       expect(find.text('Add players to the roster first.'), findsNothing);
       expect(
@@ -1341,7 +1344,7 @@ void main() {
         role: MemberRole.owner,
         playerRepo: repo,
       );
-      await go(tester, '/g/a/dues/new');
+      await go(tester, '/g/a/dues/manage/new');
       expect(find.text("Couldn't load this."), findsOneWidget);
     });
 
@@ -1349,7 +1352,7 @@ void main() {
       tester,
     ) async {
       await pumpCoach(tester, FakeDuesRepository());
-      await go(tester, '/g/a/dues/new');
+      await go(tester, '/g/a/dues/manage/new');
       expect(find.text('Like "Uniform fee"'), findsOneWidget);
       expect(find.text(r'Like $45'), findsOneWidget);
       expect(find.text('Each person who owes it sees this.'), findsOneWidget);
@@ -1368,7 +1371,7 @@ void main() {
     ) async {
       final dues = FakeDuesRepository()..failWrites = const Offline();
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/new');
+      await go(tester, '/g/a/dues/manage/new');
       await tester.enterText(find.byType(TextField).at(0), 'Fee');
       await tester.enterText(find.byType(TextField).at(1), '10');
       await tester.tap(find.text('Save'));
@@ -1389,7 +1392,7 @@ void main() {
         final dues = FakeDuesRepository()
           ..dues.add(uniforms.copyWith(dueOn: on));
         await pumpCoach(tester, dues);
-        await go(tester, '/g/a/dues/d0/edit');
+        await go(tester, '/g/a/dues/manage/d0/edit');
         await tester.tap(find.text('Due date'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: on);
@@ -1409,7 +1412,7 @@ void main() {
           share('liam', 'Liam #9'),
         ]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       // Back to the due it came from.
       expect(
         find.descendant(
@@ -1464,7 +1467,7 @@ void main() {
           share('zed', 'Zed'),
         ]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       final order = [
         for (final n in ['Ava', 'Zed', 'Abe', 'Ben', 'Cal'])
           tester.getTopLeft(find.text(n)).dy,
@@ -1485,9 +1488,9 @@ void main() {
           ).copyWith(dueOn: '2020-01-15', status: DueStatus.paid),
         ]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text('Past due since Jan 15'), findsOneWidget);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text(r'$45 · Past due since Jan 15'), findsOneWidget);
       // Emma's row has its date, and Past due under Unpaid; Liam paid.
       expect(find.text(r'$45 · Due Jan 15'), findsOneWidget);
@@ -1513,7 +1516,7 @@ void main() {
         ..dues.add(uniforms.copyWith(dueOn: '2099-01-15'))
         ..charges.add(share('emma', 'Emma #7').copyWith(dueOn: '2099-01-15'));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       // The due's line, and Emma's.
       expect(find.text(r'$45 · Due Jan 15'), findsNWidgets(2));
       expect(find.text('Unpaid'), findsOneWidget);
@@ -1525,13 +1528,13 @@ void main() {
       final dues = FakeDuesRepository()
         ..dues.add(uniforms.copyWith(title: long));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       // Cut short in the bar, so whole under it.
       expect(find.text(long), findsNWidgets(2));
       final short = FakeDuesRepository()
         ..dues.add(uniforms.copyWith(title: 'Fee'));
       await pumpCoach(tester, short);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text('Fee'), findsOneWidget);
     });
 
@@ -1542,7 +1545,7 @@ void main() {
           share('emma', 'Emma #7').copyWith(status: DueStatus.waived),
         );
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text('All waived'), findsOneWidget);
       expect(find.textContaining('0 of 0'), findsNothing);
     });
@@ -1563,7 +1566,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.add(share('emma', 'Emma #7'));
       await pumpDues(tester, dues, role: MemberRole.owner, playerRepo: repo);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Add people'));
       await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
@@ -1618,7 +1621,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.addAll([share('emma', 'Emma #7'), share('liam', 'Liam #9')]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(
         find.text(
           "Tap someone to record a payment, mark them paid, or waive some or all of what's left.",
@@ -1649,7 +1652,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.addAll([share('emma', 'Emma #7'), share('liam', 'Liam #9')]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       tester.takeAnnouncements();
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
@@ -1716,7 +1719,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.add(partly(share('emma', 'Emma #7'), [2000]));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Record a payment'));
@@ -1746,7 +1749,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.add(share('emma', 'Emma #7'));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Record a payment'));
@@ -1787,7 +1790,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.add(partly(share('emma', 'Emma #7'), [2000]));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Waive the rest'));
@@ -1812,7 +1815,7 @@ void main() {
           share('emma', 'Emma #7').copyWith(status: DueStatus.paid),
         );
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text(r'$45 paid'), findsOneWidget);
       expect(find.text('1 of 1 paid'), findsOneWidget);
       await tester.tap(find.text('Emma #7'));
@@ -1837,7 +1840,7 @@ void main() {
         role: MemberRole.owner,
         group: testGroup('a', 'Thunder').copyWith(archivedAt: DateTime(2026)),
       );
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       expect(find.text('Payments'), findsOneWidget);
@@ -1854,7 +1857,7 @@ void main() {
           share('liam', 'Liam #9'),
         ]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       await tester.enterText(find.byType(TextField).at(1), '25');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -1883,7 +1886,7 @@ void main() {
           share('emma', 'Emma #7').copyWith(status: DueStatus.paid),
         );
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       await tester.enterText(find.byType(TextField).at(1), '40');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -1909,7 +1912,7 @@ void main() {
           ),
         );
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mark paid in full'));
@@ -1934,7 +1937,7 @@ void main() {
         ..charges.add(share('emma', 'Emma #7'))
         ..failWrites = const InvalidInput('due-amount-below-paid');
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       await tester.enterText(find.byType(TextField).at(1), '5');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -2063,7 +2066,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.addAll([share('emma', 'Emma #7'), share('liam', 'Liam #9')]);
       await pumpCoach(tester, dues, today: DateTime(2026, 12, 7, 9));
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       tester.takeAnnouncements();
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
@@ -2164,7 +2167,7 @@ void main() {
           share('liam', 'Liam #9').copyWith(amountCents: 1),
         ]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       for (final name in ['Emma #7', 'Liam #9']) {
         await tester.tap(find.text(name));
         await tester.pumpAndSettle();
@@ -2190,7 +2193,7 @@ void main() {
         ..dues.add(uniforms.copyWith(amountCents: 100000))
         ..charges.add(emma);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Waive part'));
@@ -2257,7 +2260,7 @@ void main() {
           withWaiver(share('liam', 'Liam #9'), 500),
         ]);
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       Finder amount() => find.byType(TextField).at(1);
       await tester.enterText(amount(), '29.99');
       await tester.tap(find.text('Save'));
@@ -2296,7 +2299,7 @@ void main() {
         ..dues.add(uniforms)
         ..charges.add(withWaiver(share('liam', 'Liam #9'), 4000));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/d0/edit');
+      await go(tester, '/g/a/dues/manage/d0/edit');
       await tester.enterText(find.byType(TextField).at(1), '40');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -2336,9 +2339,9 @@ void main() {
           'and none on the one paid', (tester) async {
         final handle = tester.ensureSemantics();
         await pumpCoach(tester, fall(), today: today);
-        await go(tester, '/g/a/dues');
+        await go(tester, '/g/a/dues/manage');
         expect(find.text(line), findsOneWidget);
-        await go(tester, '/g/a/dues/d0');
+        await go(tester, '/g/a/dues/manage/d0');
         // The due's line, and Emma's own date while it isn't Past due.
         expect(
           find.text('\$45 · $line'),
@@ -2382,10 +2385,10 @@ void main() {
         recordedCents: 2000,
       );
       await pumpCoach(tester, repo, today: DateTime(2026, 12, 15));
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text('Partly paid'), findsOneWidget);
       expect(find.text('Due today'), findsOneWidget);
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(find.text('Due today'), findsOneWidget);
     });
   });
@@ -2418,9 +2421,9 @@ void main() {
       ) async {
         final handle = tester.ensureSemantics();
         await pumpCoach(tester, fall(), today: today, tags: tags);
-        await go(tester, '/g/a/dues');
+        await go(tester, '/g/a/dues/manage');
         expect(find.text(line), findsOneWidget);
-        await go(tester, '/g/a/dues/d0');
+        await go(tester, '/g/a/dues/manage/d0');
         expect(find.text('Owes'), findsOneWidget);
         expect(find.text('Unpaid'), findsNothing);
         for (final other in ['Due soon', 'Due today', 'Late', 'Past due']) {
@@ -2436,7 +2439,7 @@ void main() {
             findsOneWidget,
           );
         }
-        await go(tester, '/g/a/dues/people');
+        await go(tester, '/g/a/dues/manage/people');
         expect(find.text('Owes'), findsOneWidget);
         if (tag != null) expect(find.text(tag), findsOneWidget);
         handle.dispose();
@@ -2453,7 +2456,7 @@ void main() {
         today: DateTime(2026, 12, 20),
         tags: tags,
       );
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       final context = tester.element(find.text('Late'));
       expect(tagOnDark(GumdropColors.of(context)), isTrue);
       final pill = find.ancestor(
@@ -2486,7 +2489,7 @@ void main() {
         today: DateTime(2026, 12, 17),
         tags: const DueTagSettings(),
       );
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text('Unpaid'), findsOneWidget);
       expect(find.text('Late'), findsNothing);
       expect(find.text('Past due'), findsNothing);
@@ -2556,7 +2559,7 @@ void main() {
         'what is one tap away', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpCoach(tester, twoDues());
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text('OWED IN ALL'), findsOneWidget);
       // Unpaid, not Left (the owner, 2026-12-10).
       expect(find.text('UNPAID'), findsOneWidget);
@@ -2585,7 +2588,7 @@ void main() {
         'read as one sentence', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpCoach(tester, twoDues());
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       // Liam owes $60, Emma $25.
       expect(
         tester.getTopLeft(find.text('Liam #9')).dy,
@@ -2633,7 +2636,7 @@ void main() {
           share('emma', 'Emma #7').copyWith(status: DueStatus.paid),
         );
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(find.text('Nothing left'), findsOneWidget);
       expect(find.text(r'$45 of $45 paid'), findsOneWidget);
     });
@@ -2646,7 +2649,7 @@ void main() {
         ..dues.add(uniforms.copyWith(dueOn: '2020-01-15'))
         ..charges.add(share('emma', 'Emma #7').copyWith(dueOn: '2020-01-15'));
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(find.text(r'$45 · Due Jan 15'), findsOneWidget);
       expect(find.text('Unpaid'), findsOneWidget);
       expect(find.text('Past due'), findsOneWidget);
@@ -2659,9 +2662,9 @@ void main() {
 
     testWidgets('with no dues, it says so', (tester) async {
       await pumpCoach(tester, FakeDuesRepository());
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(find.text('No dues yet.'), findsOneWidget);
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text('Who owes what'), findsNothing);
     });
 
@@ -2670,7 +2673,7 @@ void main() {
     ) async {
       final dues = twoDues();
       await pumpDues(tester, dues, playerRepo: linkedToEmma());
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(
         find.text('Only admins and Dues Admins see what everyone owes.'),
         findsOneWidget,
@@ -2681,7 +2684,7 @@ void main() {
     testWidgets("when a due's shares can't load, it says so", (tester) async {
       final dues = twoDues()..failReads = true;
       await pumpCoach(tester, dues);
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(
         find.text("Couldn't load this. Check your connection and try again."),
         findsOneWidget,
@@ -2697,11 +2700,11 @@ void main() {
         role: MemberRole.owner,
         size: const Size(375, 3000),
       );
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(tester.takeException(), isNull);
-      await go(tester, '/g/a/dues/people');
+      await go(tester, '/g/a/dues/manage/people');
       expect(tester.takeException(), isNull);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -2723,10 +2726,10 @@ void main() {
         role: MemberRole.owner,
         group: testGroup('a', 'Thunder').copyWith(archivedAt: DateTime(2026)),
       );
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text('New due'), findsNothing);
       expect(find.text('Edit how to pay'), findsNothing);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(find.text('Add people'), findsNothing);
       expect(find.byTooltip('More actions'), findsNothing);
       await tester.tap(find.text('Emma #7'));
@@ -2744,7 +2747,7 @@ void main() {
         role: MemberRole.owner,
         group: testGroup('a', 'Thunder').copyWith(archivedAt: DateTime(2026)),
       );
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(find.text('No dues.'), findsOneWidget);
     });
   });
@@ -2902,7 +2905,7 @@ void main() {
         role: MemberRole.owner,
         size: const Size(375, 3000),
       );
-      await go(tester, '/g/a/dues');
+      await go(tester, '/g/a/dues/manage');
       expect(tester.takeException(), isNull);
       // At most two lines (30 × 2 each): "How to" and "pay", never a
       // letter or two at a time beside the button.
@@ -2921,7 +2924,7 @@ void main() {
             .didExceedMaxLines,
         isFalse,
       );
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       expect(
         tester
             .renderObject<RenderParagraph>(find.textContaining('Due Nov 30'))

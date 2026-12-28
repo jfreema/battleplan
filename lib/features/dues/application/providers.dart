@@ -4,6 +4,7 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/domain/dues_repository.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/membership.dart';
 import 'package:battleplan/features/players/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/rsvp.dart' show Participant;
 import 'package:battleplan/features/schedule/domain/schedule_rules.dart'
@@ -107,6 +108,11 @@ AsyncValue<List<DuePayer>> myPayers(Ref ref, GroupId groupId) {
   if (!memberships.hasValue) return _pending(memberships);
   final me = ref.watch(myMembershipProvider(groupId));
   if (me == null) return const AsyncData([]);
+  return _payersOf(ref, groupId, me);
+}
+
+/// Who [me], a member of [groupId], pays for ([myPayers]).
+AsyncValue<List<DuePayer>> _payersOf(Ref ref, GroupId groupId, Membership me) {
   final group = ref.watch(settledGroupProvider(groupId));
   if (!group.hasValue) return _pending(group);
   final List<Participant> people;
@@ -140,8 +146,15 @@ AsyncValue<T> _pending<T>(AsyncValue<Object?> v) => v.hasError
 /// What I owe on [groupId] (DUES-2): my own share, or my players'. Loading
 /// until [myPayers] knows whom I pay for, and failing when it fails.
 @riverpod
-Stream<List<DueCharge>> myCharges(Ref ref, GroupId groupId) {
-  final payers = ref.watch(myPayersProvider(groupId));
+Stream<List<DueCharge>> myCharges(Ref ref, GroupId groupId) =>
+    _chargesOf(ref, groupId, ref.watch(myPayersProvider(groupId)));
+
+/// The shares of [payers] on [groupId] ([myCharges]).
+Stream<List<DueCharge>> _chargesOf(
+  Ref ref,
+  GroupId groupId,
+  AsyncValue<List<DuePayer>> payers,
+) {
   if (payers.value case final list?) {
     return ref.watch(duesRepositoryProvider).watchMine(groupId, list);
   }
@@ -149,6 +162,47 @@ Stream<List<DueCharge>> myCharges(Ref ref, GroupId groupId) {
   // Stays loading until the payers are known.
   return const Stream.empty();
 }
+
+/// Whom someone else on [groupId] pays for, for See as a family (DUES-8,
+/// #237), worked out as my own are ([myPayers]), so the page is the one they
+/// have: a member's players (in a group, the member), or with [type] a
+/// player, just that player, whose family isn't on the app yet. Empty for
+/// someone who's no longer there.
+@riverpod
+AsyncValue<List<DuePayer>> viewedPayers(
+  Ref ref,
+  GroupId groupId,
+  ParticipantType type,
+  String id,
+) {
+  if (type == ParticipantType.player) {
+    final players = ref.watch(playersProvider(groupId));
+    if (!players.hasValue) return _pending(players);
+    return AsyncData([
+      for (final p in players.requireValue)
+        if (p.id.value == id && !p.isPending)
+          (type: type, id: id, name: p.label),
+    ]);
+  }
+  final member = ref.watch(memberProvider(groupId, UserId(id)));
+  if (!member.hasValue) return _pending(member);
+  final them = member.requireValue;
+  return them == null ? const AsyncData([]) : _payersOf(ref, groupId, them);
+}
+
+/// What someone else on [groupId] owes, for See as a family ([viewedPayers]).
+/// Only for whoever runs the dues: the rules refuse anyone else (DUES-4).
+@riverpod
+Stream<List<DueCharge>> viewedCharges(
+  Ref ref,
+  GroupId groupId,
+  ParticipantType type,
+  String id,
+) => _chargesOf(
+  ref,
+  groupId,
+  ref.watch(viewedPayersProvider(groupId, type, id)),
+);
 
 /// How to pay the team (DUES-3).
 @riverpod

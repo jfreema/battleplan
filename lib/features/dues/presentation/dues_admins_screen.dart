@@ -29,8 +29,8 @@ List<Membership> duesAdminCandidates(
     if (!m.pending && !m.isAdmin && !current.contains(m.uid)) m,
 ]..sort((a, b) => a.displayName.compareTo(b.displayName));
 
-/// Dues Admins at `/g/:groupId/dues/admins` (DUES-6), the owner's, from
-/// Dues: who runs the dues without being an admin (the owner, 2026-12-10:
+/// Dues Admins at `/g/:groupId/dues/manage/admins` (DUES-6), the owner's,
+/// from Manage dues: who runs the dues without being an admin (the owner, 2026-12-10:
 /// "should be another role called "Dues Admin" that can see who owes what
 /// and be able to assign dues or waive them"), with Add a Dues Admin, and
 /// a tap to remove one. Nobody else on the team sees who they are: no tag
@@ -132,7 +132,7 @@ class DuesAdminsScreen extends ConsumerWidget {
     final manage = ref.watch(canManageDuesAdminsProvider(groupId));
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final archived = group?.isArchived ?? false;
-    final back = backLabelFrom(context, l10n.duesTitle);
+    final back = backLabelFrom(context, l10n.duesManage);
     if (!manage) {
       return GumdropScaffold(
         maxWidth: 560,

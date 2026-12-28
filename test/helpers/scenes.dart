@@ -1660,8 +1660,9 @@ goldenScreens = {
     await goTo(tester, '/teams/scheme');
   },
   'group_schedule': pumpGroupSchedule,
+  // Manage dues (DUES-1, DUES-5, #237): everyone's, for the admins.
   'dues': (tester, {required scheme}) =>
-      pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues'),
+      pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage'),
   // The ledger (LEDGER-1): the balance, money in and out, and each month's
   // lines, as the owner sees it from the Team card.
   'ledger': (tester, {required scheme}) => pumpFromTeamTab(
@@ -1693,19 +1694,19 @@ goldenScreens = {
   // One due's breakdown (DUES-2): who owes most first, each with what
   // they've paid and what's left.
   'dues_due': (tester, {required scheme}) async {
-    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-    await pushTo(tester, '/g/a/dues/d0');
+    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
+    await pushTo(tester, '/g/a/dues/manage/d0');
   },
   // Who owes what (DUES-5): everyone across every due, by person.
   'dues_people': (tester, {required scheme}) async {
-    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-    await pushTo(tester, '/g/a/dues/people');
+    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
+    await pushTo(tester, '/g/a/dues/manage/people');
   },
   // Who runs the dues without being an admin (DUES-6): the owner's Dues
   // Admins, Jo, and Add a Dues Admin.
   'dues_admins': (tester, {required scheme}) async {
-    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues');
-    await pushTo(tester, '/g/a/dues/admins');
+    await pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues/manage');
+    await pushTo(tester, '/g/a/dues/manage/admins');
   },
   // Every tag a share can have (#175): Who owes what on a Monday, with a
   // share due Friday (Due soon), one due today, one 5 days ago (no date
@@ -1719,8 +1720,8 @@ goldenScreens = {
       overrides: [clockProvider.overrideWithValue(() => sceneTagsToday)],
     );
     await openTeamTab(tester);
-    await pushTo(tester, '/g/a/dues');
-    await pushTo(tester, '/g/a/dues/people');
+    await pushTo(tester, '/g/a/dues/manage');
+    await pushTo(tester, '/g/a/dues/manage/people');
   },
   // Leo's uniform fee, as an admin opens it (#175): $10 waived for a
   // sibling, $20 paid, and Waive part beside Record a payment.
@@ -1732,8 +1733,8 @@ goldenScreens = {
       overrides: [clockProvider.overrideWithValue(() => sceneTagsToday)],
     );
     await openTeamTab(tester);
-    await pushTo(tester, '/g/a/dues');
-    await pushTo(tester, '/g/a/dues/d0');
+    await pushTo(tester, '/g/a/dues/manage');
+    await pushTo(tester, '/g/a/dues/manage/d0');
     // At large text Leo's row can start past what the list has built.
     await tester.scrollUntilVisible(
       find.text('Leo #9'),
@@ -1743,6 +1744,17 @@ goldenScreens = {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Leo #9'));
     await tester.pumpAndSettle();
+  },
+  // Dues itself, for an admin (#237): what everyone gets, with the way to
+  // Manage dues at the top.
+  'dues_own': (tester, {required scheme}) =>
+      pumpFromTeamTab(tester, scheme: scheme, path: '/g/a/dues'),
+  // See as a family (DUES-8): an admin looks at Sam's Dues page.
+  'dues_as': (tester, {required scheme}) async {
+    await pumpTeam(tester, scheme: scheme, dues: sceneFamilyDues());
+    await openTeamTab(tester);
+    await pushTo(tester, '/g/a/dues/manage');
+    await pushTo(tester, '/g/a/dues/manage/as/member/sam');
   },
   // What a parent sees (DUES-2, DUES-3): Leo's dues, and how to pay.
   'dues_member': (tester, {required scheme}) async {

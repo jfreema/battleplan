@@ -313,7 +313,7 @@ void main() {
       expect(
         find.text(
           'To add a dues payment, check Add to ledger when you record it in '
-          'Dues.',
+          'Manage dues.',
         ),
         findsOneWidget,
       );
@@ -599,7 +599,7 @@ void main() {
         ..charges.add(share());
       final prefs = FakeLocalPrefs();
       await pumpAs(tester, 'pat', dues: dues, prefs: prefs);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       final box = find.widgetWithText(CheckboxListTile, 'Add to ledger');
@@ -638,7 +638,7 @@ void main() {
         );
       final ledger = FakeLedgerRepository()..duesLines['d0_emma'] = {'pay-2'};
       await pumpAs(tester, 'pat', dues: dues, ledger: ledger);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       expect(
@@ -665,7 +665,7 @@ void main() {
         );
       final ledger = FakeLedgerRepository()..mine = {_g: LedgerLevel.read};
       await pumpAs(tester, 'sam', dues: dues, ledger: ledger);
-      await go(tester, '/g/a/dues/d0');
+      await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
       expect(find.text('Add to ledger'), findsNothing);

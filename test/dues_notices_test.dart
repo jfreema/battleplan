@@ -184,7 +184,7 @@ void main() {
     Future<void> open(
       WidgetTester tester,
       FakeDuesRepository dues, {
-      String path = '/g/a/dues/d0',
+      String path = '/g/a/dues/manage/d0',
       Group? team,
       MemberRole role = MemberRole.owner,
       List<GuardianLink>? links,
@@ -372,7 +372,7 @@ void main() {
     testWidgets('New due says who will hear, without the amount', (
       tester,
     ) async {
-      await open(tester, FakeDuesRepository(), path: '/g/a/dues/new');
+      await open(tester, FakeDuesRepository(), path: '/g/a/dues/manage/new');
       final line = find.text(
         "Each family gets a notification when you save. It doesn't say the "
         'amount.',
@@ -388,7 +388,7 @@ void main() {
     testWidgets('an edit, which tells nobody, says nothing of it', (
       tester,
     ) async {
-      await open(tester, leagueFee(), path: '/g/a/dues/d0/edit');
+      await open(tester, leagueFee(), path: '/g/a/dues/manage/d0/edit');
       expect(find.text('Save'), findsOneWidget);
       expect(find.textContaining('gets a notification'), findsNothing);
     });

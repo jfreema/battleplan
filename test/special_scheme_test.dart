@@ -189,13 +189,13 @@ void main() {
             .whereType<KnitPainter>();
         expect(knits, sweater ? isNotEmpty : isEmpty, reason: scheme.value);
         expect(knits.every((k) => k.plain), isTrue, reason: scheme.value);
-        // "‹ Team", the way back.
+        // "‹ Dues", the way back from Manage dues.
         expect(
           outlined(
             tester,
             find.descendant(
               of: find.byType(BackChevron),
-              matching: find.text('Team'),
+              matching: find.text('Dues'),
             ),
           ),
           sweater,

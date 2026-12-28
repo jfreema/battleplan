@@ -994,9 +994,10 @@ GoRouter router(Ref ref) {
               ),
             ),
           ),
-          // Dues (DUES-1 to DUES-3): everyone's for admins, my own for
-          // the rest. Every Dues screen is behind the team's Dues switch
-          // (TEAM-17), and every ledger screen behind its own.
+          // Dues (DUES-1 to DUES-8): what I owe, for everyone, and under it
+          // Manage dues, for whoever runs them (#237). Every Dues screen is
+          // behind the team's Dues switch (TEAM-17), and every ledger screen
+          // behind its own.
           GoRoute(
             path: 'dues',
             pageBuilder: (_, state) => PanelPage(
@@ -1010,63 +1011,23 @@ GoRouter router(Ref ref) {
               ),
             ),
             routes: [
+              // Everyone's dues (DUES-1, DUES-5), from Team settings and
+              // Dues.
               GoRoute(
-                path: 'new',
+                path: 'manage',
                 pageBuilder: (_, state) => PanelPage(
                   key: state.pageKey,
                   child: TeamFeatureGate(
                     groupId: GroupId(state.pathParameters['groupId']!),
                     feature: TeamFeature.dues,
-                    child: NewDueScreen(
+                    child: DuesManageScreen(
                       groupId: GroupId(state.pathParameters['groupId']!),
-                    ),
-                  ),
-                ),
-              ),
-              // Dues Admins (DUES-6): the owner's, like Treasurers.
-              GoRoute(
-                path: 'admins',
-                pageBuilder: (_, state) => PanelPage(
-                  key: state.pageKey,
-                  child: TeamFeatureGate(
-                    groupId: GroupId(state.pathParameters['groupId']!),
-                    feature: TeamFeature.dues,
-                    child: DuesAdminsScreen(
-                      groupId: GroupId(state.pathParameters['groupId']!),
-                    ),
-                  ),
-                ),
-              ),
-              // Who owes what (DUES-5): everyone's dues, person by person.
-              GoRoute(
-                path: 'people',
-                pageBuilder: (_, state) => PanelPage(
-                  key: state.pageKey,
-                  child: TeamFeatureGate(
-                    groupId: GroupId(state.pathParameters['groupId']!),
-                    feature: TeamFeature.dues,
-                    child: DuesPeopleScreen(
-                      groupId: GroupId(state.pathParameters['groupId']!),
-                    ),
-                  ),
-                ),
-              ),
-              GoRoute(
-                path: ':dueId',
-                pageBuilder: (_, state) => PanelPage(
-                  key: state.pageKey,
-                  child: TeamFeatureGate(
-                    groupId: GroupId(state.pathParameters['groupId']!),
-                    feature: TeamFeature.dues,
-                    child: DueDetailScreen(
-                      groupId: GroupId(state.pathParameters['groupId']!),
-                      dueId: state.pathParameters['dueId']!,
                     ),
                   ),
                 ),
                 routes: [
                   GoRoute(
-                    path: 'edit',
+                    path: 'new',
                     pageBuilder: (_, state) => PanelPage(
                       key: state.pageKey,
                       child: TeamFeatureGate(
@@ -1074,10 +1035,109 @@ GoRouter router(Ref ref) {
                         feature: TeamFeature.dues,
                         child: NewDueScreen(
                           groupId: GroupId(state.pathParameters['groupId']!),
-                          dueId: state.pathParameters['dueId'],
                         ),
                       ),
                     ),
+                  ),
+                  // Dues Admins (DUES-6): the owner's, like Treasurers.
+                  GoRoute(
+                    path: 'admins',
+                    pageBuilder: (_, state) => PanelPage(
+                      key: state.pageKey,
+                      child: TeamFeatureGate(
+                        groupId: GroupId(state.pathParameters['groupId']!),
+                        feature: TeamFeature.dues,
+                        child: DuesAdminsScreen(
+                          groupId: GroupId(state.pathParameters['groupId']!),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Who owes what (DUES-5): everyone's dues, person by
+                  // person.
+                  GoRoute(
+                    path: 'people',
+                    pageBuilder: (_, state) => PanelPage(
+                      key: state.pageKey,
+                      child: TeamFeatureGate(
+                        groupId: GroupId(state.pathParameters['groupId']!),
+                        feature: TeamFeature.dues,
+                        child: DuesPeopleScreen(
+                          groupId: GroupId(state.pathParameters['groupId']!),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // See as a family (DUES-8): one person's Dues page, to
+                  // look at only. Anything but a member or a player goes
+                  // back to Manage dues.
+                  GoRoute(
+                    path: 'as/:type/:id',
+                    redirect: (_, state) =>
+                        ParticipantType.tryParse(
+                              state.pathParameters['type'],
+                            ) ==
+                            null
+                        ? '/g/${state.pathParameters['groupId']}/dues/manage'
+                        : null,
+                    pageBuilder: (_, state) => PanelPage(
+                      key: state.pageKey,
+                      child: TeamFeatureGate(
+                        groupId: GroupId(state.pathParameters['groupId']!),
+                        feature: TeamFeature.dues,
+                        child: DuesPreviewScreen(
+                          groupId: GroupId(state.pathParameters['groupId']!),
+                          type: ParticipantType.tryParse(
+                            state.pathParameters['type'],
+                          )!,
+                          id: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: ':dueId',
+                    pageBuilder: (_, state) => PanelPage(
+                      key: state.pageKey,
+                      child: TeamFeatureGate(
+                        groupId: GroupId(state.pathParameters['groupId']!),
+                        feature: TeamFeature.dues,
+                        child: DueDetailScreen(
+                          groupId: GroupId(state.pathParameters['groupId']!),
+                          dueId: state.pathParameters['dueId']!,
+                        ),
+                      ),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        pageBuilder: (_, state) => PanelPage(
+                          key: state.pageKey,
+                          child: TeamFeatureGate(
+                            groupId: GroupId(state.pathParameters['groupId']!),
+                            feature: TeamFeature.dues,
+                            child: NewDueScreen(
+                              groupId: GroupId(
+                                state.pathParameters['groupId']!,
+                              ),
+                              dueId: state.pathParameters['dueId'],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              // Where a due, New due, Who owes what and Dues Admins were
+              // until #237, for a browser tab or a bookmark left on one.
+              GoRoute(
+                path: ':page',
+                redirect: (_, state) => duesToManage(state.uri).toString(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    redirect: (_, state) => duesToManage(state.uri).toString(),
                   ),
                 ],
               ),
@@ -1576,6 +1636,16 @@ Uri? rosterToTeam(Uri uri) => switch (uri.pathSegments) {
     pathSegments: ['g', id, 'team', ...rest],
   ),
   _ => null,
+};
+
+/// Where a page under a team's Dues is since #237: the admins' pages moved
+/// from `/g/:groupId/dues/…` to `/g/:groupId/dues/manage/…`, with any query
+/// kept.
+Uri duesToManage(Uri uri) => switch (uri.pathSegments) {
+  ['g', final id, 'dues', ...final rest] => uri.replace(
+    pathSegments: ['g', id, 'dues', 'manage', ...rest],
+  ),
+  _ => uri,
 };
 
 /// When a message a link opens at was sent (`?at=`, milliseconds), which

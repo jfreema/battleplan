@@ -1316,7 +1316,7 @@ void main() {
         'Profile, Messages or Teams', () {
       for (final (from, to) in [
         ('/g/a/info', '/g/a/chat'),
-        ('/g/a/dues/d1', '/g/a/chat'),
+        ('/g/a/dues/manage/d1', '/g/a/chat'),
         ('/g/new', '/teams'),
         ('/settings/blocked', '/profile'),
         ('/profile/icon', '/profile'),

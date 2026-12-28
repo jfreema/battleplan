@@ -20,6 +20,7 @@ import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/domain/due_reach.dart';
+import 'package:battleplan/features/dues/domain/due_viewers.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
 import 'package:battleplan/features/dues/presentation/share_sheet.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -79,11 +80,13 @@ void _retryEveryone(WidgetRef ref, Group group) => group.hasPlayers
     ? ref.invalidate(playersProvider(group.id))
     : ref.invalidate(rosterProvider(group.id));
 
-/// Dues at `/g/:groupId/dues` (DUES-1 to DUES-3). Admins see every due with
-/// how many have paid and what's still owed, and add new ones; everyone
-/// else sees only what they, or their players, owe. Under it, how to pay
-/// the team: Venmo, Cash App or Apple Cash handles the admins or coaches
-/// share. No money goes through BattlePlan.
+/// Dues at `/g/:groupId/dues` (DUES-2, DUES-3), from the Team tab's card:
+/// what I, or my players, owe, and how to pay the team: Venmo, Cash App or
+/// Apple Cash handles the admins or coaches share. No money goes through
+/// BattlePlan. It's the same page for everyone, admins too (#237; until
+/// then an admin's had everyone's dues on it, so they never saw what a
+/// family does); whoever runs the dues also has Manage dues at the top, the
+/// way to [DuesManageScreen]. Notifications about a due open this page.
 class DuesScreen extends ConsumerWidget {
   const new({required this.groupId, super.key});
 
@@ -92,24 +95,15 @@ class DuesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final c = GumdropColors.of(context);
     final group = ref.watch(settledGroupProvider(groupId)).value;
-    final admin = isDuesAdmin(ref, groupId);
-    final isGroup = group?.isGroup ?? false;
-    final archived = group?.isArchived ?? false;
-    // Coaches share how to pay too (DUES-3, TEAM-3); dues stay the admins'.
+    final runs = isDuesAdmin(ref, groupId);
+    // Coaches share how to pay too (DUES-3, TEAM-3); dues stay the admins',
+    // who edit it in Manage dues with the rest.
     final coach =
         (group?.hasPlayers ?? false) &&
         (ref.watch(myMembershipProvider(groupId))?.isCoach ?? false);
-    final shown = admin
-        ? ref.watch(teamDuesProvider(groupId).select((d) => d.hasValue))
-        : ref.watch(myChargesProvider(groupId).select((c) => c.hasValue));
-    final lede = TextStyle(
-      fontFamily: AppFonts.body,
-      fontWeight: AppFonts.reading,
-      fontSize: 16,
-      height: 22 / 16,
-      color: c.textMutedOnPage,
+    final shown = ref.watch(
+      myChargesProvider(groupId).select((c) => c.hasValue),
     );
 
     return GumdropScaffold(
@@ -118,45 +112,343 @@ class DuesScreen extends ConsumerWidget {
       // Opened from the Team tab's card (SPEC §5.3).
       backLabel: backLabelFrom(
         context,
-        isGroup ? l10n.groupPeople : l10n.tabTeam,
+        group?.isGroup ?? false ? l10n.groupPeople : l10n.tabTeam,
       ),
+      // What the bell has about this team's dues is what's here (#231), once
+      // it shows.
+      body: ClearsBell(
+        target: shown ? BellTarget.dues(groupId) : null,
+        child: _DuesPage(
+          groupId: groupId,
+          canEditPayments: coach && !runs && !(group?.isArchived ?? false),
+          top: [
+            if (runs) ...[
+              PageRows(
+                children: [
+                  PageRow(
+                    icon: AppIcons.tune,
+                    title: l10n.duesManage,
+                    subtitle: l10n.duesManageSub,
+                    subtitleMaxLines: null,
+                    onTap: () => unawaited(
+                      context.push('/g/${groupId.value}/dues/manage'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Someone whose Dues page this is, when it isn't mine: a member, or a
+/// player with no family on the app yet ([dueViewers]).
+typedef _Viewer = ({ParticipantType type, String id});
+
+/// What's on the Dues page: a line about it, what's owed, and how to pay.
+/// One widget for my own page and for See as a family ([viewer]), so what an
+/// admin is shown is what the family gets.
+class _DuesPage extends ConsumerWidget {
+  const new({
+    required this.groupId,
+    this.viewer,
+    this.canEditPayments = false,
+    this.top = const [],
+  });
+
+  final GroupId groupId;
+
+  /// Whose page it is; null for mine.
+  final _Viewer? viewer;
+  final bool canEditPayments;
+
+  /// What's above the page's own: Manage dues, or whose page this is.
+  final List<Widget> top;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final group = ref.watch(settledGroupProvider(groupId)).value;
+    final isGroup = group?.isGroup ?? false;
+    return _DuesList(
+      children: [
+        ...top,
+        _Lede(isGroup ? l10n.duesGroupLede : l10n.duesLede),
+        const SizedBox(height: 18),
+        _MyDues(groupId: groupId, viewer: viewer),
+        const SizedBox(height: 24),
+        _HowToPay(
+          groupId: groupId,
+          isGroup: isGroup,
+          canEdit: canEditPayments && group != null,
+        ),
+      ],
+    );
+  }
+}
+
+/// A Dues page's column, up to 560 wide and centered.
+class _DuesList extends StatelessWidget {
+  const new({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+        children: children,
+      ),
+    ),
+  );
+}
+
+/// The line under a Dues page's title, saying what's on it.
+class _Lede extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      fontFamily: AppFonts.body,
+      fontWeight: AppFonts.reading,
+      fontSize: 16,
+      height: 22 / 16,
+      color: GumdropColors.of(context).textMutedOnPage,
+    ),
+  );
+}
+
+/// Manage dues at `/g/:groupId/dues/manage` (DUES-1, DUES-5, #237), the
+/// admins' and Dues Admins' own page, from Team settings (the owner,
+/// 2026-12-28: "Maybe the dues panel that i use now should be in the team
+/// settings page?") and from the top of Dues: what everyone owes, New due,
+/// every due with the one due the soonest on top, how to pay, and See as a
+/// family. It was the Dues page itself until then. Anyone else who opens
+/// the address is told whose it is and reads nothing.
+class DuesManageScreen extends ConsumerWidget {
+  const new({required this.groupId, super.key});
+
+  final GroupId groupId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final group = ref.watch(settledGroupProvider(groupId)).value;
+    final isGroup = group?.isGroup ?? false;
+    final archived = group?.isArchived ?? false;
+    final runs = isDuesAdmin(ref, groupId);
+    return GumdropScaffold(
+      maxWidth: 560,
+      title: l10n.duesManage,
+      // Dues is what's under it on a web reload; Team settings says so when
+      // it's opened from there.
+      backLabel: backLabelFrom(context, l10n.duesTitle),
       // The owner's Dues Admins (DUES-6), like the ledger's Treasurers.
       actions: [
         if (ref.watch(canManageDuesAdminsProvider(groupId)) && group != null)
           IconButton(
             tooltip: l10n.duesAdmins,
             icon: const Icon(AppIcons.duesAdmins),
-            onPressed: () =>
-                unawaited(context.push('/g/${groupId.value}/dues/admins')),
+            onPressed: () => unawaited(
+              context.push('/g/${groupId.value}/dues/manage/admins'),
+            ),
           ),
       ],
-      // What the bell has about this team's dues is what's here (#231), once
-      // it shows.
-      body: ClearsBell(
-        target: shown ? BellTarget.dues(groupId) : null,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+      body: !runs
+          ? Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly))
+          : _DuesList(
               children: [
-                Text(isGroup ? l10n.duesGroupLede : l10n.duesLede, style: lede),
+                _Lede(isGroup ? l10n.duesGroupManageLede : l10n.duesManageLede),
                 const SizedBox(height: 18),
-                if (admin)
-                  _AdminDues(groupId: groupId, archived: archived)
-                else
-                  _MyDues(groupId: groupId),
+                _AdminDues(groupId: groupId, group: group),
                 const SizedBox(height: 24),
                 _HowToPay(
                   groupId: groupId,
                   isGroup: isGroup,
-                  canEdit: (admin || coach) && group != null && !archived,
+                  canEdit: group != null && !archived,
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// See as a family at `/g/:groupId/dues/manage/as/:type/:id` (DUES-8, #237;
+/// the owner, 2026-12-28: "i need a way to test what the dues look like as a
+/// user without having to switch users"): the Dues page of one member, or of
+/// a player whose family isn't on the app yet, under a line saying whose it
+/// is. Only to look at: it's my own sign-in reading what the rules already
+/// let whoever runs the dues read, so nothing on it acts as them, clears
+/// their bell, or tells them.
+class DuesPreviewScreen extends ConsumerWidget {
+  const new({
+    required this.groupId,
+    required this.type,
+    required this.id,
+    super.key,
+  });
+
+  final GroupId groupId;
+  final ParticipantType type;
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final runs = isDuesAdmin(ref, groupId);
+    final Widget body;
+    if (!runs) {
+      body = Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly));
+    } else {
+      final isPlayer = type == ParticipantType.player;
+      final player = isPlayer
+          ? ref.watch(
+              playersProvider(groupId).select(
+                (p) => p.value?.where((x) => x.id.value == id).firstOrNull,
+              ),
+            )
+          : null;
+      final name = isPlayer
+          ? player?.label
+          : ref.watch(
+              memberProvider(
+                groupId,
+                UserId(id),
+              ).select((m) => m.value?.displayName),
+            );
+      body = _DuesPage(
+        groupId: groupId,
+        viewer: (type: type, id: id),
+        top: [
+          // Kept while the name loads, so the page never moves under it.
+          SettingsPanel(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Builder(
+              builder: (context) => Row(
+                children: [
+                  Icon(
+                    AppIcons.visibility,
+                    size: 22,
+                    color: GumdropColors.of(context).textPrimary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      name == null
+                          ? l10n.duesSeeAsNote
+                          : isPlayer
+                          ? l10n.duesSeeAsFamilyNote(name)
+                          : l10n.duesSeeAsNameNote(name),
+                      style: duesMuted(
+                        GumdropColors.of(context),
+                      ).copyWith(color: GumdropColors.of(context).textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
+          const SizedBox(height: 18),
+        ],
+      );
+    }
+    return GumdropScaffold(
+      maxWidth: 560,
+      title: l10n.duesTitle,
+      backLabel: l10n.duesManage,
+      body: body,
+    );
+  }
+}
+
+/// Whose Dues page to look at (DUES-8), over Manage dues: each family by
+/// name with its players under it, then the players with no family on the app
+/// yet. Read only once it opens.
+class _SeeAsSheet extends ConsumerWidget {
+  const new({required this.group});
+
+  final Group group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final id = group.id;
+    final me = ref.watch(authUserProvider.select((a) => a.value?.uid));
+    final roster = ref.watch(rosterProvider(id));
+    final players = group.hasPlayers ? ref.watch(playersProvider(id)) : null;
+    final links = group.hasPlayers
+        ? ref.watch(guardianLinksProvider(id))
+        : null;
+    final reads = [roster, ?players, ?links];
+    final Widget list;
+    if (reads.any((r) => r.hasError && !r.hasValue)) {
+      list = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: DuesLoadError(
+          inline: true,
+          onRetry: () => ref
+            ..invalidate(rosterProvider(id))
+            ..invalidate(playersProvider(id))
+            ..invalidate(guardianLinksProvider(id)),
         ),
+      );
+    } else if (me == null || reads.any((r) => !r.hasValue)) {
+      list = const SkeletonList(rows: 3);
+    } else {
+      final viewers = dueViewers(
+        isTeam: group.hasPlayers,
+        roster: roster.requireValue,
+        me: UserId(me),
+        players: players?.value ?? const [],
+        links: links?.value ?? const [],
+      );
+      list = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (viewers.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(
+                group.hasPlayers ? l10n.duesNoPlayers : l10n.duesSeeAsNoOne,
+              ),
+            ),
+          for (final v in viewers)
+            ListTile(
+              title: Text(v.name),
+              subtitle: v.players.isNotEmpty
+                  ? Text(v.players.join(', '))
+                  : v.nobody
+                  ? Text(l10n.duesSeeAsNobodyOn)
+                  : null,
+              onTap: () => Navigator.of(context).pop(v),
+            ),
+        ],
+      );
+    }
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              l10n.duesSeeAsPick,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          list,
+        ],
       ),
     );
   }
@@ -164,20 +456,57 @@ class DuesScreen extends ConsumerWidget {
 
 /// The admins' list (DUES-1, DUES-5): what's owed in all, paid, and left
 /// across every due, with Who owes what a tap away, then each due with how
-/// many have paid.
-class _AdminDues extends ConsumerWidget {
-  const new({required this.groupId, required this.archived});
+/// many have paid, the one due the soonest on top ([duesInOrder], #237).
+class _AdminDues extends ConsumerStatefulWidget {
+  const new({required this.groupId, required this.group});
 
   final GroupId groupId;
 
-  /// Read-only (TEAM-9): no New due.
-  final bool archived;
+  /// Null while it loads. Archived, it's read-only (TEAM-9): no New due.
+  final Group? group;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AdminDues> createState() => _AdminDuesState();
+}
+
+class _AdminDuesState extends ConsumerState<_AdminDues> {
+  /// Every due's shares have come, or failed, once. What's settled goes
+  /// under what's still owed, so the list waits for them rather than move a
+  /// due as someone reaches for it; one added later just takes its place.
+  bool _arrived = false;
+
+  /// See as a family (DUES-8): whose, then their page.
+  Future<void> _seeAs(Group group) async {
+    final who = await showCardSheet<DueViewer>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _SeeAsSheet(group: group),
+    );
+    if (who == null || !mounted) return;
+    await context.push<void>(
+      '/g/${group.id.value}/dues/manage/as/${who.type.value}/'
+      '${Uri.encodeComponent(who.id)}',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final groupId = widget.groupId;
+    final group = widget.group;
+    final archived = group?.isArchived ?? false;
     final dues = ref.watch(teamDuesProvider(groupId));
-    final list = dues.value;
+    final shares = {
+      for (final d in dues.value ?? const <Due>[])
+        d.id: ref.watch(dueChargesProvider(groupId, d.id)),
+    };
+    _arrived =
+        _arrived ||
+        (dues.hasValue && shares.values.every((s) => s.hasValue || s.hasError));
+    final list = _arrived && dues.hasValue
+        ? duesInOrder(dues.requireValue, (d) => shares[d.id]?.value)
+        : null;
     final all = ref.watch(teamChargesProvider(groupId)).value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,21 +515,36 @@ class _AdminDues extends ConsumerWidget {
         if (all != null && (list?.isNotEmpty ?? false)) ...[
           DuesTotalsPanel(
             totals: dueTotals(all),
-            onWhoOwesWhat: () =>
-                unawaited(context.push('/g/${groupId.value}/dues/people')),
+            onWhoOwesWhat: () => unawaited(
+              context.push('/g/${groupId.value}/dues/manage/people'),
+            ),
           ),
           const SizedBox(height: 16),
         ],
-        if (!archived)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.icon(
-              onPressed: () =>
-                  unawaited(context.push('/g/${groupId.value}/dues/new')),
-              icon: const Icon(AppIcons.add),
-              label: Text(l10n.duesNew),
-            ),
-          ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            if (!archived)
+              FilledButton.icon(
+                onPressed: () => unawaited(
+                  context.push('/g/${groupId.value}/dues/manage/new'),
+                ),
+                icon: const Icon(AppIcons.add),
+                label: Text(l10n.duesNew),
+              ),
+            if (group != null)
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_seeAs(group)),
+                icon: const Icon(AppIcons.visibility, size: 20),
+                label: Text(
+                  group.hasPlayers
+                      ? l10n.duesSeeAsFamily
+                      : l10n.duesSeeAsMember,
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 16),
         if (list == null && dues.hasError)
           DuesLoadError(
@@ -215,8 +559,9 @@ class _AdminDues extends ConsumerWidget {
           for (final due in list) ...[
             _DueCard(
               due: due,
-              onTap: () =>
-                  unawaited(context.push('/g/${groupId.value}/dues/${due.id}')),
+              onTap: () => unawaited(
+                context.push('/g/${groupId.value}/dues/manage/${due.id}'),
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -399,26 +744,31 @@ class _TitleLine extends StatelessWidget {
 /// still owed in all; a share with payments opens to show them. On a
 /// team, someone not linked to a player yet is pointed to "Who are you
 /// here for?" (PLAYER-3), or told their claim waits, rather than told they
-/// owe nothing.
+/// owe nothing. With [viewer], what they owe instead (DUES-8).
 class _MyDues extends ConsumerWidget {
-  const new({required this.groupId});
+  const new({required this.groupId, this.viewer});
 
   final GroupId groupId;
+  final _Viewer? viewer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final c = GumdropColors.of(context);
-    final mine = ref.watch(myChargesProvider(groupId));
-    final payers = ref.watch(myPayersProvider(groupId)).value ?? const [];
+    final (charges, whom) = switch (viewer) {
+      null => (myChargesProvider(groupId), myPayersProvider(groupId)),
+      (:final type, :final id) => (
+        viewedChargesProvider(groupId, type, id),
+        viewedPayersProvider(groupId, type, id),
+      ),
+    };
+    final mine = ref.watch(charges);
+    final payers = ref.watch(whom).value ?? const [];
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final list = mine.value;
     if (list == null) {
       return mine.hasError
-          ? DuesLoadError(
-              inline: true,
-              onRetry: () => ref.invalidate(myChargesProvider(groupId)),
-            )
+          ? DuesLoadError(inline: true, onRetry: () => ref.invalidate(charges))
           : const SkeletonList();
     }
     final owed = list.fold(0, (sum, x) => sum + x.owedCents);
@@ -427,16 +777,8 @@ class _MyDues extends ConsumerWidget {
         {for (final x in list) '${x.participantType.value}/${x.participantId}'}
             .length >
         1;
-    // What's still owed first, soonest due first.
-    final sorted = [...list]
-      ..sort((a, b) {
-        final byStatus = (a.owedCents == 0 ? 1 : 0).compareTo(
-          b.owedCents == 0 ? 1 : 0,
-        );
-        return byStatus != 0
-            ? byStatus
-            : (a.dueOn ?? '~').compareTo(b.dueOn ?? '~');
-      });
+    // What's still owed first, soonest due first, as Manage dues has them.
+    final sorted = sharesInOrder(list);
 
     // On a team with players, linked to none of them: as on an event
     // (PLAYER-3, PLAYER-6), and waiting is told the same way everywhere
@@ -444,7 +786,9 @@ class _MyDues extends ConsumerWidget {
     final unlinked =
         (group?.hasPlayers ?? false) &&
         !payers.any((p) => p.type == ParticipantType.player);
-    final pick = unlinked
+    // Someone else's claims aren't read: See as a family offers only people
+    // who are linked, and one unlinked since is told the plain line.
+    final pick = unlinked && viewer == null
         ? ref.watch(myPlayerPickProvider(groupId))
         : const PlayerPick();
     final waiting = pick.stage == PlayerPickStage.waiting;
@@ -471,8 +815,11 @@ class _MyDues extends ConsumerWidget {
               children: [
                 Text(l10n.duesPlayersOnly, style: muted),
                 // Not on an archived team, nor for a read-only member,
-                // who claims nobody (TEAM-18).
-                if (!(group?.isArchived ?? false) &&
+                // who claims nobody (TEAM-18), nor for a super admin who
+                // isn't on the team, nor on someone else's page (DUES-8).
+                if (viewer == null &&
+                    ref.watch(myMembershipProvider(groupId)) != null &&
+                    !(group?.isArchived ?? false) &&
                     !ref.watch(readOnlyHereProvider(groupId)))
                   TextButton(
                     onPressed: () => openPlayerPick(context, groupId),
@@ -878,7 +1225,7 @@ class _PaymentsDialogState extends State<_PaymentsDialog> {
   }
 }
 
-/// One due at `/g/:groupId/dues/:dueId` (admins, DUES-2): what's owed in
+/// One due at `/g/:groupId/dues/manage/:dueId` (admins, DUES-2): what's owed in
 /// all, paid, and left, then everyone's share, who owes most first, each
 /// with what they've paid and what's left. A tap opens the share: record a
 /// payment, or all that's left, waive it, or take back a payment. Admins add
@@ -906,8 +1253,8 @@ class DueDetailScreen extends ConsumerWidget {
     return GumdropScaffold(
       maxWidth: 560,
       title: due?.title ?? l10n.duesTitle,
-      // Dues, or Who owes what when opened from there.
-      backLabel: backLabelFrom(context, l10n.duesTitle),
+      // Manage dues, or Who owes what when opened from there.
+      backLabel: backLabelFrom(context, l10n.duesManage),
       actions: [
         if (due != null && canEdit)
           PopupMenuButton<String>(
@@ -917,7 +1264,7 @@ class DueDetailScreen extends ConsumerWidget {
             icon: const Icon(AppIcons.more),
             onSelected: (v) => v == 'edit'
                 ? unawaited(
-                    context.push('/g/${groupId.value}/dues/$dueId/edit'),
+                    context.push('/g/${groupId.value}/dues/manage/$dueId/edit'),
                   )
                 : unawaited(_delete(context, ref, due)),
             itemBuilder: (_) => [
@@ -1294,7 +1641,7 @@ class _AddPeopleDialogState extends ConsumerState<_AddPeopleDialog> {
   }
 }
 
-/// A new due at `/g/:groupId/dues/new`, or a due's edit (admins, DUES-1):
+/// A new due at `/g/:groupId/dues/manage/new`, or a due's edit (admins, DUES-1):
 /// what it's for, the amount, a date, a note everyone on it sees, and,
 /// when new, who owes it: every active player on a team, or every member
 /// of a group, with any left out by unchecking.
@@ -1492,8 +1839,8 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
       _note.text = editing.note;
       _dueOn = editing.dueOn;
     }
-    // Edit goes back to the due it came from; New due to Dues.
-    final back = _isEdit ? editing?.title : l10n.duesTitle;
+    // Edit goes back to the due it came from; New due to Manage dues.
+    final back = _isEdit ? editing?.title : l10n.duesManage;
     if (group == null || (_isEdit && editing == null)) {
       // On the edit route, nothing to save until the due loads: a list
       // that failed, or a due that's gone, says so.

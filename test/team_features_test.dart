@@ -163,7 +163,13 @@ void main() {
       'a': testGroup('a', 'Thunder').copyWith(duesEnabled: false),
     });
     await pumpAs(tester, 'sam', groups: groups, dues: thunderDues());
-    for (final path in ['/g/a/dues', '/g/a/dues/people', '/g/a/dues/d0']) {
+    for (final path in [
+      '/g/a/dues',
+      '/g/a/dues/manage',
+      '/g/a/dues/manage/as/member/una',
+      '/g/a/dues/manage/people',
+      '/g/a/dues/manage/d0',
+    ]) {
       await go(tester, path);
       expect(
         find.text(

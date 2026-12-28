@@ -113,14 +113,14 @@ void main() {
       'and waives as admins do', (tester) async {
     final dues = thunderDues();
     await pumpAs(tester, 'dana', dues: dues);
-    await go(tester, '/g/a/dues');
+    await go(tester, '/g/a/dues/manage');
     expect(find.text('Who owes what'), findsOneWidget);
     expect(find.text('New due'), findsOneWidget);
     expect(find.text(r'0 of 2 paid · $90 left'), findsOneWidget);
     // The owner's alone: no Dues Admins for her.
     expect(find.byTooltip('Dues Admins'), findsNothing);
 
-    await go(tester, '/g/a/dues/d0');
+    await go(tester, '/g/a/dues/manage/d0');
     await tester.tap(find.text('Emma #7'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Waive'));
@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(dues.calls, ['status d0_emma waived', 'pay d0_liam rest']);
 
-    await go(tester, '/g/a/dues/people');
+    await go(tester, '/g/a/dues/manage/people');
     expect(find.text('Emma #7'), findsOneWidget);
     expect(find.text('Liam #9'), findsOneWidget);
   });
@@ -146,7 +146,7 @@ void main() {
     await go(tester, '/g/a/dues');
     expect(find.text('Who owes what'), findsNothing);
     expect(find.text('New due'), findsNothing);
-    await go(tester, '/g/a/dues/admins');
+    await go(tester, '/g/a/dues/manage/admins');
     expect(find.text("You can't do that on this team."), findsOneWidget);
   });
 
@@ -156,10 +156,10 @@ void main() {
   ) async {
     final dues = FakeDuesRepository()..dues.add(uniforms);
     await pumpAs(tester, 'pat', dues: dues);
-    await go(tester, '/g/a/dues');
+    await go(tester, '/g/a/dues/manage');
     await tester.tap(find.byTooltip('Dues Admins'));
     await tester.pumpAndSettle();
-    expect(path(tester), '/g/a/dues/admins');
+    expect(path(tester), '/g/a/dues/manage/admins');
     expect(find.text('No Dues Admins yet.'), findsOneWidget);
 
     await tester.tap(find.text('Add a Dues Admin'));
@@ -191,7 +191,7 @@ void main() {
   testWidgets('an admin has no Dues Admins, and the roster never says who '
       'one is', (tester) async {
     await pumpAs(tester, 'sam', dues: thunderDues());
-    await go(tester, '/g/a/dues');
+    await go(tester, '/g/a/dues/manage');
     expect(find.text('Who owes what'), findsOneWidget);
     expect(find.byTooltip('Dues Admins'), findsNothing);
     await go(tester, '/g/a/team');

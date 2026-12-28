@@ -323,14 +323,14 @@ void main() {
       final dues = _Flaky(const <Never>[]);
       await open(
         tester,
-        '/g/a/dues',
+        '/g/a/dues/manage',
         overrides: [teamDuesProvider(_a).overrideWith((ref) => dues.stream())],
       );
       await failsThenLoads(tester, dues, inline: true);
       final again = _Flaky(const <Never>[]);
       await open(
         tester,
-        '/g/a/dues/people',
+        '/g/a/dues/manage/people',
         overrides: [teamDuesProvider(_a).overrideWith((ref) => again.stream())],
       );
       await failsThenLoads(tester, again);

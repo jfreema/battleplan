@@ -14,8 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Who owes what at `/g/:groupId/dues/people` (admins, DUES-5), a tap from
-/// Dues: what's owed in all, paid, and left, then each person (a player on
+/// Who owes what at `/g/:groupId/dues/manage/people` (admins, DUES-5), a tap
+/// from Manage dues: what's owed in all, paid, and left, then each person (a player on
 /// a team, a member in a group), who owes most first, with what they owe
 /// in all, have paid, and have left, and every due they're on: what it's
 /// for, what they've paid, and what's left. A tap on a due opens it, to
@@ -78,7 +78,7 @@ class DuesPeopleScreen extends ConsumerWidget {
     return GumdropScaffold(
       maxWidth: 560,
       title: l10n.duesWhoOwesWhat,
-      backLabel: l10n.duesTitle,
+      backLabel: l10n.duesManage,
       body: body,
     );
   }
@@ -186,7 +186,7 @@ class _Person extends ConsumerWidget {
                 // Back here, to Who owes what.
                 onTap: () => unawaited(
                   context.push(
-                    '/g/${groupId.value}/dues/${share.dueId}',
+                    '/g/${groupId.value}/dues/manage/${share.dueId}',
                     extra: BackLabel(l10n.duesWhoOwesWhat),
                   ),
                 ),

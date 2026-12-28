@@ -470,6 +470,54 @@ DueCharge _newest(List<DueCharge> shares) => shares.reduce(
       (b.updatedAt ?? DateTime(0)).isAfter(a.updatedAt ?? DateTime(0)) ? b : a,
 );
 
+/// The order dues are listed in (#237; the owner, 2026-12-28: "the one due
+/// the soonest should be on top when you go the dues listing"), in Manage
+/// dues and in What you owe alike: what still has something owed on it
+/// first, by date, the earliest on top, so one whose date has gone by is
+/// above the next one due, and one with no date is after those that have
+/// one; then what's settled (paid or waived), the same way. By title, then
+/// ID, where the dates are the same, so a list never shuffles.
+typedef DueOrder = ({bool settled, String? dueOn, String title, String id});
+
+int compareDueOrder(DueOrder a, DueOrder b) {
+  if (a.settled != b.settled) return a.settled ? 1 : -1;
+  // A date is "2026-11-30", so the text sorts as the days do, and "~" after
+  // every one of them.
+  final date = (a.dueOn ?? '~').compareTo(b.dueOn ?? '~');
+  if (date != 0) return date;
+  final title = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  return title != 0 ? title : a.id.compareTo(b.id);
+}
+
+/// [dues] in the order they're listed ([compareDueOrder]). One is settled
+/// once nobody on it owes anything; [sharesOf] is everyone's shares of it,
+/// null while they load, when it's taken as still owed.
+List<Due> duesInOrder(
+  Iterable<Due> dues,
+  List<DueCharge>? Function(Due due) sharesOf,
+) {
+  DueOrder order(Due d) {
+    final shares = sharesOf(d) ?? const <DueCharge>[];
+    return (
+      settled: shares.isNotEmpty && shares.every((c) => c.owedCents == 0),
+      dueOn: d.dueOn,
+      title: d.title,
+      id: d.id,
+    );
+  }
+
+  final keyed = [for (final d in dues) (due: d, order: order(d))]
+    ..sort((a, b) => compareDueOrder(a.order, b.order));
+  return [for (final k in keyed) k.due];
+}
+
+/// One person's own shares in the order they're listed ([compareDueOrder]).
+List<DueCharge> sharesInOrder(Iterable<DueCharge> shares) {
+  DueOrder order(DueCharge c) =>
+      (settled: c.owedCents == 0, dueOn: c.dueOn, title: c.title, id: c.id);
+  return [...shares]..sort((a, b) => compareDueOrder(order(a), order(b)));
+}
+
 /// Who owes most first (what's left, largest first), then partly paid
 /// before paid, paid, then waived; then by name, then by title (DUES-2).
 int compareShares(DueCharge a, DueCharge b) {
