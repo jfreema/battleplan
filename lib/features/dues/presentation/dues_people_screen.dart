@@ -168,13 +168,13 @@ class _Person extends ConsumerWidget {
         ),
         PageRows(
           children: [
-            for (final share in person.shares)
+            for (final (share, sub) in [
+              for (final x in person.shares) (x, shareSubtitle(l10n, c, x)),
+            ])
               PageRow(
                 title: share.title,
-                subtitle: [
-                  shareLine(l10n, share),
-                  ?shareDueLine(l10n, share),
-                ].join(' · '),
+                subtitle: sub.text,
+                subtitleSpan: sub.span,
                 subtitleMaxLines: null,
                 semanticsLabel: [
                   person.name,

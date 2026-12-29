@@ -229,6 +229,8 @@
   "@duesPaidOfAmount": {"placeholders": {"paid": {"type": "String"}, "amount": {"type": "String"}}},
   "duesLeft": "{amount} left",
   "@duesLeft": {"placeholders": {"amount": {"type": "String"}}},
+  "duesOfAmount": "of {amount}",
+  "@duesOfAmount": {"description": "After what's left on a share's card, in smaller letters: \"$70 left of $90\", the due's original amount.", "placeholders": {"amount": {"type": "String"}}},
   "duesLeftOf": "{left} left of {amount}",
   "@duesLeftOf": {"placeholders": {"left": {"type": "String"}, "amount": {"type": "String"}}},
   "duesAmountPaid": "{amount} paid",

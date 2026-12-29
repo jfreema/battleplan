@@ -134,25 +134,33 @@ String dateTagName(
   DueTagSettings tags = const DueTagSettings(),
 ]) => dueTagName(l10n, dateTagOf(t), tags);
 
-/// Where a share stands, for its row (DUES-2): "$45", "$20 of $45 paid ·
-/// $25 left", "$45 paid", or on a waived share with some paid, "$20 of $45
-/// paid · rest waived". With part of it waived (#175), its amount is
-/// what's left of the due's, and the row says what was waived: "$10
-/// waived · $35 left", "$20 of $35 paid · $15 left · $10 waived".
-String shareLine(AppLocalizations l10n, DueCharge c) {
+/// What's still owed on a share, which leads wherever the share is shown,
+/// in bold, over what was paid or waived of it (#240; the owner,
+/// 2026-12-28: "The amount owed should be more prominent than the amount
+/// waived."): "$45", or what's left once some of it was paid or waived,
+/// "$25 left". Null once it's paid or waived: nothing is owed.
+String? shareOwed(AppLocalizations l10n, DueCharge c) => switch (c.state) {
+  DueShareState.owes when c.waivedCents == 0 => formatDues(l10n, c.amountCents),
+  DueShareState.owes ||
+  DueShareState.partlyPaid => l10n.duesLeft(formatDues(l10n, c.owedCents)),
+  DueShareState.paid || DueShareState.waived => null,
+};
+
+/// The rest of where a share stands, quieter and after [shareOwed] (#240):
+/// "$20 of $45 paid", "$45 paid", or on a waived share with some paid,
+/// "$20 of $45 paid · rest waived". With part of it waived (#175), its
+/// amount is what's left of the due's, and what was waived comes last:
+/// "$10 waived", "$20 of $35 paid · $10 waived". Null on a share that's
+/// owed in full, whose amount says it all.
+String? shareRest(AppLocalizations l10n, DueCharge c) {
   String d(int cents) => formatDues(l10n, cents);
   final waived = c.waivedCents > 0
       ? l10n.duesAmountWaived(d(c.waivedCents))
       : null;
   return switch (c.state) {
-    DueShareState.owes when waived != null => [
-      waived,
-      l10n.duesLeft(d(c.owedCents)),
-    ].join(' · '),
-    DueShareState.owes => d(c.amountCents),
+    DueShareState.owes => waived,
     DueShareState.partlyPaid => [
       l10n.duesPaidOfAmount(d(c.paidCents), d(c.amountCents)),
-      l10n.duesLeft(d(c.owedCents)),
       ?waived,
     ].join(' · '),
     DueShareState.paid => [
@@ -166,6 +174,66 @@ String shareLine(AppLocalizations l10n, DueCharge c) {
     ].join(' · '),
     DueShareState.waived => d(c.fullCents),
   };
+}
+
+/// What was paid and waived of a share, for its card, where what's left
+/// is over it with the due's original amount ("$40 left of $90", #240;
+/// the owner, 2026-12-28: "Put the original amount of the dye in there as
+/// well."): "$30 paid · $20 waived", which with what's left add up to that
+/// amount. With nothing left there's no amount over it, so it's in here:
+/// "$35 of $45 paid · $10 waived".
+String? shareParts(AppLocalizations l10n, DueCharge c) {
+  String d(int cents) => formatDues(l10n, cents);
+  return switch (c.state) {
+    DueShareState.partlyPaid => [
+      l10n.duesAmountPaid(d(c.paidCents)),
+      if (c.waivedCents > 0) l10n.duesAmountWaived(d(c.waivedCents)),
+    ].join(' · '),
+    DueShareState.paid when c.waivedCents > 0 => [
+      l10n.duesPaidOfAmount(d(c.paidCents), d(c.fullCents)),
+      l10n.duesAmountWaived(d(c.waivedCents)),
+    ].join(' · '),
+    _ => shareRest(l10n, c),
+  };
+}
+
+/// How an amount owed is lettered among muted words (#240): bold, in the
+/// full text color.
+TextStyle duesOwedStyle(GumdropColors c) =>
+    TextStyle(fontWeight: AppFonts.bold, color: c.textOnPage);
+
+/// A share's words under its row's title (#240): what's owed in bold with
+/// its date beside it, "$35 left · Due Nov 30", and under them, quieter,
+/// [whom] it's for, what was paid or waived of it ([shareRest]), and the
+/// due's [note]. With nothing owed, there's no bold line. The same words
+/// plain and styled, as [PageRow] takes them.
+({String text, TextSpan span}) shareSubtitle(
+  AppLocalizations l10n,
+  GumdropColors colors,
+  DueCharge c, {
+  String? whom,
+  String note = '',
+}) {
+  final owed = shareOwed(l10n, c);
+  final date = shareDueLine(l10n, c);
+  final under = [
+    [?whom, ?shareRest(l10n, c)].join(' · '),
+    note,
+  ].where((x) => x.isNotEmpty).join('\n');
+  final after = [
+    if (date != null) ' · $date',
+    if (owed != null && under.isNotEmpty) '\n',
+    under,
+  ].join();
+  return (
+    text: '${owed ?? ''}$after',
+    span: TextSpan(
+      children: [
+        if (owed != null) TextSpan(text: owed, style: duesOwedStyle(colors)),
+        TextSpan(text: after),
+      ],
+    ),
+  );
 }
 
 /// The same in words, for a screen reader's sentence: "$45 unpaid", "$25
@@ -435,9 +503,10 @@ class DuesBar extends StatelessWidget {
 }
 
 /// What's owed in all, paid, and left, across [totals]' shares (DUES-5),
-/// and what was waived once anything was (#175), apart from what was
-/// paid, on a card, with a bar for what's paid. Screen readers hear it as
-/// one sentence. With [onWhoOwesWhat], a row under it opens Who owes what.
+/// and what was waived once anything was (#175), quieter (#240) and apart
+/// from what was paid, on a card, with a bar for what's paid. Screen
+/// readers hear it as one sentence. With [onWhoOwesWhat], a row under it
+/// opens Who owes what.
 class DuesTotalsPanel extends StatelessWidget {
   const new({required this.totals, this.onWhoOwesWhat, super.key});
 
@@ -454,34 +523,37 @@ class DuesTotalsPanel extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final c = GumdropColors.of(context);
-          Widget figure(String label, int cents) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // A small label in the plain face's capitals (#104), at 12
-              // on the 15 px line it had (#132; 11 before).
-              Text(
-                label.toUpperCase(),
-                style: GumdropStyle.caps(
-                  TextStyle(
-                    fontSize: TypeScale.label,
-                    height: 15 / TypeScale.label,
-                    color: c.textMuted,
+          // [quiet] for what was waived, so it never reads as loud as what's
+          // still owed (#240).
+          Widget figure(String label, int cents, {bool quiet = false}) =>
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // A small label in the plain face's capitals (#104), at 12
+                  // on the 15 px line it had (#132; 11 before).
+                  Text(
+                    label.toUpperCase(),
+                    style: GumdropStyle.caps(
+                      TextStyle(
+                        fontSize: TypeScale.label,
+                        height: 15 / TypeScale.label,
+                        color: c.textMuted,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              Text(
-                d(cents),
-                style: TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontWeight: AppFonts.bold,
-                  fontSize: 22,
-                  height: 28 / 22,
-                  color: c.textPrimary,
-                ),
-              ),
-            ],
-          );
+                  Text(
+                    d(cents),
+                    style: TextStyle(
+                      fontFamily: AppFonts.body,
+                      fontWeight: quiet ? AppFonts.reading : AppFonts.bold,
+                      fontSize: 22,
+                      height: 28 / 22,
+                      color: quiet ? c.textMuted : c.textPrimary,
+                    ),
+                  ),
+                ],
+              );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -513,7 +585,11 @@ class DuesTotalsPanel extends StatelessWidget {
                           figure(l10n.duesPaidInAll, totals.paidCents),
                           figure(l10n.duesLeftInAll, totals.owedCents),
                           if (totals.waivedCents > 0)
-                            figure(l10n.duesWaivedInAll, totals.waivedCents),
+                            figure(
+                              l10n.duesWaivedInAll,
+                              totals.waivedCents,
+                              quiet: true,
+                            ),
                         ],
                       ),
                       const SizedBox(height: 10),

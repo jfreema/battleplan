@@ -47,7 +47,18 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.23** (ROADMAP task 651; made 2026-12-28, when the owner stopped 1.5.22 on its way to the stores to have this fix in: neither released it, so its lines are here too. What people see since 1.5.21 (`92bd1a5b`), live at both stores: nothing hidden behind the phone's own bar (652, #239), and all of 1.5.22: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed since 1.5.21, so paste that again too.)
+**What's New in 1.5.24** (ROADMAP task 653; made 2026-12-28, when the owner stopped 1.5.23 on its way to the stores to have this fix in: neither store released it or 1.5.22, so their lines are here too. What people see since 1.5.21 (`92bd1a5b`), live at both stores: what's owed standing out over what was waived in Dues (654, #240), and all of 1.5.23 and 1.5.22: nothing hidden behind the phone's own bar (652, #239), dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed since 1.5.21, so paste that again too.)
+
+```
+• The bottom of a card or a page no longer hides behind your phone's own buttons
+• Dues: what you owe is in bold, and what was waived is after it
+• Dues are in order: the one due soonest is on top, and what's paid is at the bottom
+• Dues shows admins just what their own family owes. Everyone's dues are in Manage dues, in Team settings
+• Admins can see any family's Dues page as that family sees it, without changing a thing
+• Ledger: no more monthly totals between your entries and receipts
+```
+
+**What's New in 1.5.23** (ROADMAP task 651; never released at either store: the owner stopped it on 2026-12-28 for 1.5.24, above, which has its lines; made 2026-12-28, when the owner stopped 1.5.22 on its way to the stores to have this fix in: neither released it, so its lines are here too. What people see since 1.5.21 (`92bd1a5b`), live at both stores: nothing hidden behind the phone's own bar (652, #239), and all of 1.5.22: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed since 1.5.21, so paste that again too.)
 
 ```
 • The bottom of a card or a page no longer hides behind your phone's own buttons

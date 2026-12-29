@@ -255,6 +255,8 @@ class _ShareSheet extends ConsumerWidget {
     final c = GumdropColors.of(context);
     final left = formatDues(l10n, charge.owedCents);
     final owing = charge.status == DueStatus.owed && charge.owedCents > 0;
+    final owed = shareOwed(l10n, charge);
+    final parts = shareParts(l10n, charge);
     void pick(_ShareAction a) => Navigator.of(context).pop(a);
     Widget action(
       IconData icon,
@@ -312,13 +314,50 @@ class _ShareSheet extends ConsumerWidget {
                         color: c.textPrimary,
                       ),
                     ),
+                    // What's owed is the biggest thing on the card (#240):
+                    // the payments and waivers under it are titled in bold.
+                    // Once some was paid or waived, the due's original
+                    // amount follows, smaller: "$70 left of $90".
+                    if (owed != null)
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: owed),
+                            if (charge.fullCents != charge.owedCents)
+                              TextSpan(
+                                text: [
+                                  ' ',
+                                  l10n.duesOfAmount(
+                                    formatDues(l10n, charge.fullCents),
+                                  ),
+                                ].join(),
+                                style: TextStyle(
+                                  fontWeight: AppFonts.reading,
+                                  fontSize: 18,
+                                  color: c.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          fontFamily: AppFonts.body,
+                          fontWeight: AppFonts.bold,
+                          fontSize: 26,
+                          height: 32 / 26,
+                          color: c.textPrimary,
+                        ),
+                      ),
                     Text(
                       [
                         if (mine && showName)
                           l10n.duesFor(charge.participantName),
-                        shareLine(l10n, charge),
+                        // Its state belongs to the amount over it, so what
+                        // was waived comes last. With nothing owed, what
+                        // was paid or waived is what the state is about.
+                        if (owed == null) ?parts,
                         shareStateName(l10n, charge.state, tags),
                         if (tag != null) dateTagName(l10n, tag, tags),
+                        if (owed != null) ?parts,
                       ].join(' · '),
                       style: duesMuted(c),
                     ),
@@ -472,6 +511,32 @@ class _ShareSheet extends ConsumerWidget {
   }
 }
 
+/// What's left on a share, over the amount to type: "$25 left" in bold,
+/// then [rest], what was paid or waived of it ("$20 of $45 paid", #240).
+class _LeftLine extends StatelessWidget {
+  const new({required this.left, required this.rest});
+
+  final String left;
+  final String? rest;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GumdropColors.of(context);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: AppLocalizations.of(context).duesLeft(left),
+            style: duesOwedStyle(c),
+          ),
+          if (rest case final rest?) TextSpan(text: ' · $rest'),
+        ],
+      ),
+      style: duesMuted(c),
+    );
+  }
+}
+
 /// Record a payment (DUES-2): how much, up to what's left, the day it was
 /// paid (today unless changed), and a short note. It saves itself, trying
 /// again with the same payment if a try fails, so it's never recorded
@@ -588,10 +653,9 @@ class _RecordPaymentDialogState extends ConsumerState<_RecordPaymentDialog> {
               [charge.participantName, charge.title].join(' · '),
               style: duesMuted(c),
             ),
-            // "$20 of $45 paid · $25 left", or "$45 left".
-            Text(
-              charge.partlyPaid ? shareLine(l10n, charge) : l10n.duesLeft(left),
-              style: duesMuted(c),
+            _LeftLine(
+              left: left,
+              rest: charge.partlyPaid ? shareRest(l10n, charge) : null,
             ),
             const SizedBox(height: 12),
             LabeledField(
@@ -761,13 +825,7 @@ class _WaivePartDialogState extends ConsumerState<_WaivePartDialog> {
               [charge.participantName, charge.title].join(' · '),
               style: duesMuted(c),
             ),
-            // "$20 of $45 paid · $25 left", or "$45 left".
-            Text(
-              charge.partlyPaid || charge.waivedCents > 0
-                  ? shareLine(l10n, charge)
-                  : l10n.duesLeft(left),
-              style: duesMuted(c),
-            ),
+            _LeftLine(left: left, rest: shareRest(l10n, charge)),
             const SizedBox(height: 12),
             LabeledField(
               label: l10n.duesFieldAmount,

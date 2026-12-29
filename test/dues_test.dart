@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_icons.dart';
+import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
@@ -375,13 +376,15 @@ void main() {
         test('in words, for the row and for screen readers', () {
           final l10n = AppLocalizationsEn();
           final owes = waived(c(), [1000]);
-          expect(shareLine(l10n, owes), r'$10 waived · $35 left');
+          expect(shareOwed(l10n, owes), r'$35 left');
+          expect(shareRest(l10n, owes), r'$10 waived');
           expect(shareSpoken(l10n, owes), r'$35 unpaid, $10 waived');
           final partly = waived(c(paid: [2000]), [1000]);
-          expect(
-            shareLine(l10n, partly),
-            r'$20 of $35 paid · $15 left · $10 waived',
-          );
+          expect(shareOwed(l10n, partly), r'$15 left');
+          expect(shareRest(l10n, partly), r'$20 of $35 paid · $10 waived');
+          // On the card, beside "of $45", so they add up to it (#240).
+          expect(shareParts(l10n, owes), r'$10 waived');
+          expect(shareParts(l10n, partly), r'$20 paid · $10 waived');
           expect(shareSpoken(l10n, partly), r'$15 left of $35, $10 waived');
           final paid = owes.copyWith(
             status: DueStatus.paid,
@@ -390,14 +393,17 @@ void main() {
             ],
             recordedCents: 3500,
           );
-          expect(shareLine(l10n, paid), r'$35 paid · $10 waived');
+          expect(shareOwed(l10n, paid), isNull);
+          expect(shareRest(l10n, paid), r'$35 paid · $10 waived');
+          expect(shareParts(l10n, paid), r'$35 of $45 paid · $10 waived');
           expect(shareSpoken(l10n, paid), r'$35 paid, $10 waived');
           // All of the rest let go: the due's whole amount.
           final rest = partly.copyWith(status: DueStatus.waived);
-          expect(shareLine(l10n, rest), r'$20 of $45 paid · rest waived');
+          expect(shareOwed(l10n, rest), isNull);
+          expect(shareRest(l10n, rest), r'$20 of $45 paid · rest waived');
           expect(shareSpoken(l10n, rest), r'$20 paid, rest waived');
           expect(
-            shareLine(l10n, owes.copyWith(status: DueStatus.waived)),
+            shareRest(l10n, owes.copyWith(status: DueStatus.waived)),
             r'$45',
           );
         });
@@ -450,14 +456,21 @@ void main() {
       });
 
       test('in words, for the row and for screen readers', () {
-        expect(shareLine(l10n, c()), r'$45');
-        expect(shareLine(l10n, c(paid: [2000])), r'$20 of $45 paid · $25 left');
-        expect(shareLine(l10n, c(status: DueStatus.paid)), r'$45 paid');
-        expect(
-          shareLine(l10n, c(status: DueStatus.waived, paid: [2000])),
-          r'$20 of $45 paid · rest waived',
-        );
-        expect(shareLine(l10n, c(status: DueStatus.waived)), r'$45');
+        // What's owed, and the rest of it apart (#240).
+        for (final (charge, owed, rest) in [
+          (c(), r'$45', null),
+          (c(paid: [2000]), r'$25 left', r'$20 of $45 paid'),
+          (c(status: DueStatus.paid), null, r'$45 paid'),
+          (
+            c(status: DueStatus.waived, paid: [2000]),
+            null,
+            r'$20 of $45 paid · rest waived',
+          ),
+          (c(status: DueStatus.waived), null, r'$45'),
+        ]) {
+          expect(shareOwed(l10n, charge), owed);
+          expect(shareRest(l10n, charge), rest);
+        }
         expect(shareSpoken(l10n, c()), r'$45 unpaid');
         expect(shareSpoken(l10n, c(paid: [2000])), r'$25 left of $45');
         expect(shareSpoken(l10n, c(status: DueStatus.paid)), r'$45 paid');
@@ -1297,7 +1310,13 @@ void main() {
       await go(tester, '/g/a/dues/manage/d0');
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
-      expect(find.text(r'$45 · Unpaid'), findsOneWidget);
+      final sheet = find.byType(BottomSheet);
+      for (final x in [r'$45', 'Unpaid']) {
+        expect(
+          find.descendant(of: sheet, matching: find.text(x)),
+          findsOneWidget,
+        );
+      }
       // Only what it can change to.
       expect(find.text('Mark not paid'), findsNothing);
       expect(find.text('Undo waive'), findsNothing);
@@ -1507,7 +1526,7 @@ void main() {
       // Its sheet says so too.
       await tester.tap(find.text('Emma #7'));
       await tester.pumpAndSettle();
-      expect(find.text(r'$45 · Unpaid · Past due'), findsOneWidget);
+      expect(find.text('Unpaid · Past due'), findsOneWidget);
       handle.dispose();
     });
 
@@ -1671,7 +1690,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dues.calls, ['pay d0_emma 2000 Venmo']);
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text(r'$20 of $45 paid · $25 left'), findsOneWidget);
+      expect(find.text('\$25 left\n\$20 of \$45 paid'), findsOneWidget);
       expect(find.text('Partly paid'), findsOneWidget);
       expect(find.text(r'0 of 2 paid · 1 partly paid · $70 left'), findsOne);
       expect(
@@ -1709,7 +1728,7 @@ void main() {
       await tester.tap(find.text('Undo payment'));
       await tester.pumpAndSettle();
       expect(dues.calls.last, startsWith('undo d0_emma '));
-      expect(find.text(r'$25 of $45 paid · $20 left'), findsOneWidget);
+      expect(find.text('\$20 left\n\$25 of \$45 paid'), findsOneWidget);
     });
 
     testWidgets('more than what is left is refused before anything is saved', (
@@ -1804,7 +1823,7 @@ void main() {
       await tester.tap(find.text('Undo waive'));
       await tester.pumpAndSettle();
       expect(dues.calls.last, 'status d0_emma owed');
-      expect(find.text(r'$20 of $45 paid · $25 left'), findsOneWidget);
+      expect(find.text('\$25 left\n\$20 of \$45 paid'), findsOneWidget);
     });
 
     testWidgets('a share marked paid before payments were recorded is paid in '
@@ -1967,7 +1986,7 @@ void main() {
       await go(tester, '/g/a/dues');
       // $25 left on uniforms, and $45 for photos.
       expect(find.text(r'$70 owed'), findsOneWidget);
-      expect(find.text(r'$20 of $45 paid · $25 left'), findsOneWidget);
+      expect(find.text('\$25 left\n\$20 of \$45 paid'), findsOneWidget);
       expect(find.text('Partly paid'), findsOneWidget);
       expect(find.text(r'$45 paid'), findsOneWidget);
       // No totals or Who owes what: that's the admins'.
@@ -1998,10 +2017,8 @@ void main() {
       // Headed by what it's for, with each payment: its amount, day, who
       // recorded it, and its note.
       expect(find.text('Uniform fee'), findsNWidgets(2));
-      expect(
-        find.text(r'$20 of $45 paid · $25 left · Partly paid'),
-        findsOneWidget,
-      );
+      expect(find.text(r'$25 left of $45'), findsOneWidget);
+      expect(find.text(r'Partly paid · $20 paid'), findsOneWidget);
       expect(find.text('Payments'), findsOneWidget);
       expect(find.text(r'$20 · Nov 1'), findsOneWidget);
       expect(find.text('Recorded by Coach Lee\nVenmo'), findsOneWidget);
@@ -2034,7 +2051,7 @@ void main() {
       await tester.tap(find.textContaining('For Emma #7'));
       await tester.pumpAndSettle();
       expect(
-        find.text(r'For Emma #7 · $20 of $45 paid · $25 left · Partly paid'),
+        find.text(r'For Emma #7 · Partly paid · $20 paid'),
         findsOneWidget,
       );
     });
@@ -2112,7 +2129,7 @@ void main() {
       expect((emma.amountCents, emma.waivedCents), (3500, 1000));
       expect(emma.waivers.single.waivedOn, '2026-12-07');
       // Still Unpaid: a waived part isn't paid.
-      expect(find.text(r'$10 waived · $35 left'), findsOneWidget);
+      expect(find.text('\$35 left\n\$10 waived'), findsOneWidget);
       expect(find.text('Unpaid'), findsNWidgets(2));
       expect(find.text('Partly paid'), findsNothing);
       expect(find.text(r'0 of 2 paid · $80 left'), findsOneWidget);
@@ -2153,7 +2170,7 @@ void main() {
           emma.waivers.single.id,
         ),
       );
-      expect(find.text(r'$35 of $45 paid · $10 left'), findsOneWidget);
+      expect(find.text('\$10 left\n\$35 of \$45 paid'), findsOneWidget);
       expect(dues.charges.first.status, DueStatus.owed);
       expect(find.text('WAIVED'), findsNothing);
     });
@@ -2224,7 +2241,7 @@ void main() {
       await pumpDues(tester, dues, playerRepo: linkedToEmma());
       await go(tester, '/g/a/dues');
       expect(find.text(r'$35 owed'), findsOneWidget);
-      expect(find.text(r'$10 waived · $35 left'), findsOneWidget);
+      expect(find.text('\$35 left\n\$10 waived'), findsOneWidget);
       // With only a waiver, the share still opens to show it.
       expect(
         tester.getSemantics(find.text('Uniform fee')),
@@ -2241,6 +2258,104 @@ void main() {
       expect(find.byTooltip(r'Undo the $10 waiver'), findsNothing);
       expect(dues.calls, isEmpty);
       handle.dispose();
+    });
+
+    // The owner, 2026-12-28: "The amount owed should be more prominent than
+    // the amount waived."
+    testWidgets('what is owed stands out over what was waived, on the page, '
+        "the card, and the admins' pages (#240)", (tester) async {
+      final dues = FakeDuesRepository()
+        ..dues.add(uniforms)
+        ..charges.add(
+          withWaiver(
+            share('emma', 'Emma #7'),
+            1000,
+          ).copyWith(dueOn: '2099-11-30'),
+        );
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(user: coach),
+        groups: {'a': testGroup('a', 'Thunder')},
+        memberships: [testMembership('a', 'coach', role: MemberRole.owner)],
+        playerRepo: linkedToEmma(),
+        duesRepo: dues,
+      );
+      // How [part] of the text [whole] is drawn.
+      TextStyle styleOf(String whole, String part) {
+        TextStyle? found;
+        void visit(InlineSpan span, TextStyle over) {
+          if (span is! TextSpan) return;
+          final style = over.merge(span.style);
+          if (span.text?.contains(part) ?? false) found = style;
+          for (final x in span.children ?? const <InlineSpan>[]) {
+            visit(x, style);
+          }
+        }
+
+        visit(
+          tester
+              .widget<RichText>(
+                find.descendant(
+                  of: find.text(whole),
+                  matching: find.byType(RichText),
+                ),
+              )
+              .text,
+          const TextStyle(),
+        );
+        return found!;
+      }
+
+      void louder(TextStyle owed, TextStyle waived) {
+        expect(owed.fontWeight, AppFonts.bold);
+        expect(waived.fontWeight, isNot(AppFonts.bold));
+        expect(owed.color, isNot(waived.color));
+        expect(owed.fontSize, greaterThanOrEqualTo(waived.fontSize!));
+      }
+
+      const row = '\$35 left · Due Nov 30\n\$10 waived';
+      await go(tester, '/g/a/dues');
+      louder(styleOf(row, r'$35 left'), styleOf(row, r'$10 waived'));
+      expect(styleOf(r'$35 owed', r'$35').fontWeight, AppFonts.bold);
+
+      // The card: what's owed is bigger than the waiver's own title too.
+      await tester.tap(find.text('Uniform fee'));
+      await tester.pumpAndSettle();
+      // The due's original amount is there too, smaller (the owner, the
+      // same day: "Put the original amount of the dye in there as well.").
+      const amounts = r'$35 left of $45';
+      final owed = styleOf(amounts, r'$35 left');
+      louder(owed, styleOf(amounts, r'of $45'));
+      louder(owed, styleOf(r'Unpaid · $10 waived', r'$10 waived'));
+      expect(
+        owed.fontSize,
+        greaterThan(styleOf(r'$10 waived · Dec 7', r'$10').fontSize!),
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // The admins' pages: the due's, with its totals, and Who owes what.
+      for (final path in ['d0', 'people']) {
+        await go(tester, '/g/a/dues/manage/$path');
+        louder(styleOf(row, r'$35 left'), styleOf(row, r'$10 waived'));
+      }
+      // In the totals, Unpaid's figure over Waived's.
+      TextStyle figure(String label) => tester
+          .widget<Text>(
+            find
+                .descendant(
+                  of: find
+                      .ancestor(
+                        of: find.text(label),
+                        matching: find.byType(Column),
+                      )
+                      .first,
+                  matching: find.byType(Text),
+                )
+                .last,
+          )
+          .style!;
+      louder(figure('UNPAID'), figure('WAIVED'));
     });
 
     // The owner's Samsung, 2026-12-28: "the bottom of the fee card gets
@@ -2643,7 +2758,7 @@ void main() {
       );
       expect(find.text('Past due'), findsNothing);
       // A tap opens the due, to record a payment, and comes back here.
-      await tester.tap(find.text(r'$20 of $45 paid · $25 left'));
+      await tester.tap(find.text('\$25 left\n\$20 of \$45 paid'));
       await tester.pumpAndSettle();
       expect(find.byType(DueDetailScreen), findsOneWidget);
       expect(
@@ -2815,7 +2930,7 @@ void main() {
       // The two whose dates are over, not the one paid or the one to come.
       expect(find.text('Past due'), findsNWidgets(2));
       expect(
-        find.text(r'$25 of $45 paid · $20 left · Due Jan 16'),
+        find.text('\$20 left · Due Jan 16\n\$25 of \$45 paid'),
         findsOneWidget,
       );
       expect(find.text(r'$90 · Due Jan 18'), findsOneWidget);

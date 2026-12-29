@@ -842,14 +842,24 @@ class _MyDues extends ConsumerWidget {
         const SizedBox(height: 4),
         if (list.isEmpty && pointer != null)
           pointer
+        else if (owed > 0)
+          // As loud as an amount gets on the page: it's what they came to
+          // see (#240).
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              l10n.duesTotalOwed(formatDues(l10n, owed)),
+              style: duesOwedStyle(c).copyWith(
+                fontFamily: AppFonts.body,
+                fontSize: 22,
+                height: 28 / 22,
+              ),
+            ),
+          )
         else
           DuesQuiet(
-            owed > 0
-                ? l10n.duesTotalOwed(formatDues(l10n, owed))
-                // Only waived shares, or none: nothing to thank them for.
-                : list.any((x) => x.paid)
-                ? l10n.duesAllPaid
-                : l10n.duesEmptyMember,
+            // Only waived shares, or none: nothing to thank them for.
+            list.any((x) => x.paid) ? l10n.duesAllPaid : l10n.duesEmptyMember,
           ),
         if (list.isNotEmpty) ...[
           PageRows(
@@ -882,10 +892,11 @@ class _MyDues extends ConsumerWidget {
   }
 }
 
-/// One share, on the page (DUES-2): what it's for (and for whom), where it
-/// stands ("$20 of $45 paid · $25 left"), when it's due, the due's note,
-/// and a pill saying Unpaid, Partly paid, Paid, or Waived, with its date
-/// tag under it while something's left (Due soon, Due today, or Past
+/// One share, on the page (DUES-2): what it's for, what's still owed, in
+/// bold, and when it's due ("$25 left · Due Nov 30"), then quieter (#240),
+/// for whom, what was paid or waived of it ("$20 of $45 paid"), and the
+/// due's note. A pill says Unpaid, Partly paid, Paid, or Waived, with its
+/// date tag under it while something's left (Due soon, Due today, or Past
 /// due, #153, #175). Screen readers hear one sentence: "Uniform fee,
 /// for Luke #7, $25 left of $45, Due Nov 30, Past due". Admins tap it to
 /// record a payment or waive some of it; whoever owes it, to see its
@@ -914,15 +925,14 @@ class _ChargeRow extends ConsumerWidget {
     final dueLine = shareDueLine(l10n, charge);
     final tags = duesTags(ref);
     final tag = tags.dateTag(charge, duesToday(ref));
-    final sub = [
-      [
-        if (showName && mine) l10n.duesFor(charge.participantName),
-        shareLine(l10n, charge),
-        ?dueLine,
-      ].join(' · '),
+    final sub = shareSubtitle(
+      l10n,
+      c,
+      charge,
+      whom: showName && mine ? l10n.duesFor(charge.participantName) : null,
       // Admins read the note once, at the top of the due.
-      if (mine && charge.note.isNotEmpty) charge.note,
-    ].join('\n');
+      note: mine ? charge.note : '',
+    );
     final spoken = [
       if (mine) charge.title,
       if (mine && showName) l10n.duesFor(charge.participantName),
@@ -934,7 +944,8 @@ class _ChargeRow extends ConsumerWidget {
     ].join(', ');
     return PageRow(
       title: mine ? charge.title : charge.participantName,
-      subtitle: sub,
+      subtitle: sub.text,
+      subtitleSpan: sub.span,
       // Never cut off: the amount and date are what it's for (SPEC §7.6).
       subtitleMaxLines: null,
       onTap: onTap,
