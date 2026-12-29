@@ -66,7 +66,7 @@ async function fall(extra: object = {}): Promise<void> {
     settings: { membersCanInvite: false, allowMaybe: false, defaultReminderOffsets: [60, 1440] },
     chatTheme: { bubbleColor: '#E53935', background: 'photo', backgroundPath: 'groups/fall/theme/2.jpg' },
     colorScheme: 'navy', newMemberNotificationLevel: 'none', duesEnabled: false, ledgerEnabled: true,
-    hidePastReminders: false, notGoingAlertHours: 48,
+    duesAsFees: true, hidePastReminders: false, notGoingAlertHours: 48,
     memberCount: 8, playerCount: 2, storageBytes: 100, storageQuotaBytes: 500 * 1024 * 1024, storageQuotaCustom: true,
     lastMessageAt: Timestamp.now(), archivedAt: null, suspendedAt: null, status: 'active', createdAt: Timestamp.now(),
     ...extra,
@@ -174,6 +174,8 @@ describe('starting a new season (TEAM-16)', () => {
       // Dues and the ledger as the admins turned them (TEAM-17).
       duesEnabled: false,
       ledgerEnabled: true,
+      // Fees for Dues, as the admins picked (#241).
+      duesAsFees: true,
       // Hide past event reminders as the admins turned it (#190).
       hidePastReminders: false,
       // How close to an event a Can't go tells the coaches (#197).
@@ -422,7 +424,7 @@ describe('starting a new season (TEAM-16)', () => {
     await groups().doc('fall').update({
       kind: 'group', sport: 'other', colorScheme: FieldValue.delete(), newMemberNotificationLevel: FieldValue.delete(),
       duesEnabled: FieldValue.delete(), ledgerEnabled: FieldValue.delete(), hidePastReminders: FieldValue.delete(),
-      notGoingAlertHours: FieldValue.delete(),
+      notGoingAlertHours: FieldValue.delete(), duesAsFees: FieldValue.delete(),
     });
     const { groupId } = await start();
     const made = (await groups().doc(groupId).get()).data()!;
@@ -434,6 +436,7 @@ describe('starting a new season (TEAM-16)', () => {
     // Nor Dues or the ledger turned either way (TEAM-17): the defaults.
     expect(made).not.toHaveProperty('duesEnabled');
     expect(made).not.toHaveProperty('ledgerEnabled');
+    expect(made).not.toHaveProperty('duesAsFees');
     expect(made).not.toHaveProperty('hidePastReminders');
     expect(made).not.toHaveProperty('notGoingAlertHours');
     // Nor Coaches RSVP too, which a group never has (#199).

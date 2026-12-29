@@ -220,6 +220,11 @@ abstract class Group with _$Group {
     /// The ledger is turned on (TEAM-17): not until the admins turn it on.
     @Default(false) bool ledgerEnabled,
 
+    /// The team says Fees where the app says Dues (#241, TEAM-17), for
+    /// everyone on it: only the word, on every page and in notifications.
+    /// Off until the admins turn it on.
+    @Default(false) bool duesAsFees,
+
     /// Reminder cards in the chat hide themselves a day after their event
     /// ends (#190): until the admins turn Hide past event reminders off.
     @Default(true) bool hidePastReminders,
@@ -285,6 +290,10 @@ abstract class Group with _$Group {
         TeamFeature.dues => duesEnabled,
         TeamFeature.ledger => ledgerEnabled,
       };
+
+  /// The team's word for what people owe it (#241), as the strings with a
+  /// `word` take it: "fees" or "dues".
+  String get duesWord => duesAsFees ? 'fees' : 'dues';
 
   /// A basic group (TEAM-14): everyone is here for themselves, with no
   /// players, guardians, or Plays.

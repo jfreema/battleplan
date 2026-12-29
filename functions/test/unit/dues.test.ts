@@ -166,6 +166,14 @@ describe('what a due\'s notification says (#231, NOTIF-5)', () => {
     expect(dueNoticeBody('reminder', fee, ['Luke'], '2027-01-02')).toBe('Reminder: Fall league fee for Luke was due Jan 1.');
     expect(dueNoticeBody('reminder', { ...fee, dueOn: null }, [null], today)).toBe("Reminder: Fall league fee isn't paid in full yet.");
   });
+
+  it('says fee on a team that says Fees (#241), and still when it is due', () => {
+    expect(dueNoticeBody('added', fee, ['Luke'], today, true)).toBe('New fee for Luke: Fall league fee, due Jan 1. Tap to see it.');
+    expect(dueNoticeBody('added', { ...fee, dueOn: null }, [null], today, true)).toBe('New fee: Fall league fee. Tap to see it.');
+    for (const notice of ['soon', 'pastDue', 'reminder'] as const) {
+      expect(dueNoticeBody(notice, fee, ['Luke'], today, true)).toBe(dueNoticeBody(notice, fee, ['Luke'], today));
+    }
+  });
 });
 
 describe('when a due is told of by its date (#231)', () => {

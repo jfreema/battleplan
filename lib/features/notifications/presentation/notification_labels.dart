@@ -24,20 +24,25 @@ const List<NotificationPref> shownNotificationPrefs = [
   NotificationPref.dues,
 ];
 
-String notificationPrefLabel(AppLocalizations l10n, NotificationPref p) =>
-    switch (p) {
-      NotificationPref.messages => l10n.prefMessages,
-      NotificationPref.directMessages => l10n.prefDirectMessages,
-      NotificationPref.replies => l10n.prefReplies,
-      NotificationPref.mentions => l10n.prefMentions,
-      NotificationPref.polls => l10n.prefPolls,
-      NotificationPref.eventsNew => l10n.prefEventsNew,
-      NotificationPref.eventsChanged => l10n.prefEventsChanged,
-      NotificationPref.reminders => l10n.prefReminders,
-      NotificationPref.documents => l10n.prefDocuments,
-      NotificationPref.playerNotGoing => l10n.prefPlayerNotGoing,
-      NotificationPref.dues => l10n.prefDues,
-    };
+/// A kind of notification in words. [duesWord] is what my teams call dues
+/// (#241): "dues", "fees", or "both" when they don't all say the same.
+String notificationPrefLabel(
+  AppLocalizations l10n,
+  NotificationPref p, {
+  String duesWord = 'dues',
+}) => switch (p) {
+  NotificationPref.messages => l10n.prefMessages,
+  NotificationPref.directMessages => l10n.prefDirectMessages,
+  NotificationPref.replies => l10n.prefReplies,
+  NotificationPref.mentions => l10n.prefMentions,
+  NotificationPref.polls => l10n.prefPolls,
+  NotificationPref.eventsNew => l10n.prefEventsNew,
+  NotificationPref.eventsChanged => l10n.prefEventsChanged,
+  NotificationPref.reminders => l10n.prefReminders,
+  NotificationPref.documents => l10n.prefDocuments,
+  NotificationPref.playerNotGoing => l10n.prefPlayerNotGoing,
+  NotificationPref.dues => l10n.prefDues(duesWord),
+};
 
 /// All activity, Important only, or Off (NOTIF-3).
 String notificationLevelLabel(AppLocalizations l10n, NotificationLevel l) =>
@@ -47,14 +52,16 @@ String notificationLevelLabel(AppLocalizations l10n, NotificationLevel l) =>
       NotificationLevel.none => l10n.levelOff,
     };
 
-/// What a level does, in a group's words for a [group] (TEAM-14).
+/// What a level does, in a group's words for a [group] (TEAM-14), with the
+/// team's own word for dues (#241).
 String notificationLevelHelp(
   AppLocalizations l10n,
   NotificationLevel l, {
   bool group = false,
+  String duesWord = 'dues',
 }) => switch (l) {
   NotificationLevel.all => group ? l10n.levelAllHelpGroup : l10n.levelAllHelp,
-  NotificationLevel.important => l10n.levelImportantHelp,
+  NotificationLevel.important => l10n.levelImportantHelp(duesWord),
   NotificationLevel.none => group ? l10n.levelOffHelpGroup : l10n.levelOffHelp,
 };
 

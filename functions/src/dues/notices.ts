@@ -69,9 +69,10 @@ export function dueDay(day: string): string {
  * A due's notification (NOTIF-5), without the amount. [who] is whose share
  * it is, in the order of the roster's names: a player's first name, or null
  * for the reader's own. Their own share alone needs no name. [today] is the
- * date in the team's time zone.
+ * date in the team's time zone. [asFees] is a team that says Fees where the
+ * app says Dues (#241): "New fee", while a date is still what it's due.
  */
-export function dueNoticeBody(notice: DueNotice, due: NoticeDue, who: Whose, today: string): string {
+export function dueNoticeBody(notice: DueNotice, due: NoticeDue, who: Whose, today: string, asFees = false): string {
   const names = who.filter((n): n is string => n !== null && n !== '');
   const people = who.includes(null) ? (names.length ? ['you', ...names] : []) : names;
   const forWhom = people.length ? ` for ${andList(people)}` : '';
@@ -80,7 +81,7 @@ export function dueNoticeBody(notice: DueNotice, due: NoticeDue, who: Whose, tod
   const day = due.dueOn === null ? null : due.dueOn === today ? 'today' : dueDay(due.dueOn);
   switch (notice) {
     case 'added':
-      return `New due${forWhom}: ${due.title}${day ? `, ${passed ? 'was due' : 'due'} ${day}` : ''}. Tap to see it.`;
+      return `New ${asFees ? 'fee' : 'due'}${forWhom}: ${due.title}${day ? `, ${passed ? 'was due' : 'due'} ${day}` : ''}. Tap to see it.`;
     case 'soon':
       return `${due.title}${forWhom} is due ${day}.`;
     case 'pastDue':
@@ -189,7 +190,7 @@ async function tell(t: Telling): Promise<void> {
     target: { type: 'due', id: t.dueId },
     route: `/g/${t.group.id}/dues`,
     params: { title: t.due.title },
-    body: (uid) => dueNoticeBody(t.notice, t.due, t.people.get(uid) ?? [], t.today),
+    body: (uid) => dueNoticeBody(t.notice, t.due, t.people.get(uid) ?? [], t.today, t.group.get('duesAsFees') === true),
     dedupeKey: t.dedupeKey,
     teamName: String(t.group.get('name') ?? ''),
   });

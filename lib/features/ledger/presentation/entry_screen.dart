@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/documents/documents.dart'
     show pdfViewProvider;
+import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/ledger/application/providers.dart';
 import 'package:battleplan/features/ledger/domain/ledger.dart';
@@ -43,10 +44,13 @@ class LedgerEntryScreen extends ConsumerWidget {
     LedgerEntry e,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final word = ref.read(duesWordProvider(groupId));
     final ok = await showConfirmDialog(
       context,
       title: l10n.ledgerRemoveTitle,
-      message: e.fromDues ? l10n.ledgerRemoveBodyDues : l10n.ledgerRemoveBody,
+      message: e.fromDues
+          ? l10n.ledgerRemoveBodyDues(word)
+          : l10n.ledgerRemoveBody,
       confirmLabel: l10n.ledgerRemove,
       cancelLabel: l10n.cancel,
       destructive: true,
@@ -65,6 +69,7 @@ class LedgerEntryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final c = GumdropColors.of(context);
     final async = ref.watch(ledgerEntryProvider(entryId));
     final e = async.value;
@@ -96,7 +101,10 @@ class LedgerEntryScreen extends ConsumerWidget {
     final removable = canWrite && !e.removed;
     final strike = e.removed ? TextDecoration.lineThrough : null;
     final rows = <(String, String)>[
-      (l10n.ledgerFieldCategory, ledgerCategoryName(l10n, e.category)),
+      (
+        l10n.ledgerFieldCategory,
+        ledgerCategoryName(l10n, e.category, word: word),
+      ),
       (l10n.ledgerFieldDate, ledgerDay(l10n, e.occurredOn)),
       if (e.party.isNotEmpty)
         (e.isIn ? l10n.ledgerFieldFrom : l10n.ledgerFieldTo, e.party),
@@ -172,7 +180,7 @@ class LedgerEntryScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   [
-                    ledgerRemovedLine(l10n, e, name),
+                    ledgerRemovedLine(l10n, e, name, word: word),
                     if (e.removedReason == null && e.removedAt != null)
                       when(e.removedAt),
                   ].join(' · '),
@@ -203,7 +211,7 @@ class LedgerEntryScreen extends ConsumerWidget {
                 ),
               // A line from Dues says so, and where its amount is changed.
               if (e.fromDues) ...[
-                Text(l10n.ledgerFromDues, style: ledgerMuted(c)),
+                Text(l10n.ledgerFromDues(word), style: ledgerMuted(c)),
                 const SizedBox(height: 12),
               ],
               if (e.receipts.isNotEmpty) ...[

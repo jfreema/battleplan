@@ -227,6 +227,23 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setDuesAsFees(GroupId id, {required bool on}) async {
+    try {
+      // Top-level, like the features it's beside (TEAM-17). Only a word:
+      // nothing in Dues changes (#241).
+      await _db.collection(Collections.groups).doc(id.value).update({
+        'duesAsFees': on,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw switch (e.code) {
+        'permission-denied' => PermissionDenied(e.code),
+        _ => UnknownFailure(e.code),
+      };
+    }
+  }
+
+  @override
   Future<void> setHidePastReminders(GroupId id, {required bool on}) async {
     try {
       // Top-level, like the features (TEAM-17): older builds write
@@ -974,6 +991,8 @@ Group groupFromFirestore(String id, Map<String, dynamic> d) {
     duesEnabled: d[TeamFeature.dues.field] as bool? ?? TeamFeature.dues.on,
     ledgerEnabled:
         d[TeamFeature.ledger.field] as bool? ?? TeamFeature.ledger.on,
+    // Missing, or anything but true, is Dues, as the server reads it (#241).
+    duesAsFees: d['duesAsFees'] == true,
     // Missing is on (#190).
     hidePastReminders: d['hidePastReminders'] as bool? ?? true,
     // Missing, or a number that isn't one of the choices, is 24 hours,

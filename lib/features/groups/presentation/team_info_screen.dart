@@ -164,7 +164,7 @@ class TeamInfoScreen extends ConsumerWidget {
                     if (dues)
                       SettingsRow(
                         icon: AppIcons.payments,
-                        title: l10n.duesManage,
+                        title: l10n.duesManage(group?.duesWord ?? 'dues'),
                         onTap: () => unawaited(
                           context.push(
                             '/g/${groupId.value}/dues/manage',

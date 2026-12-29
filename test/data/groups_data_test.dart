@@ -383,6 +383,20 @@ void main() {
       });
       expect(direct.has(TeamFeature.dues), isFalse);
       expect(direct.has(TeamFeature.ledger), isFalse);
+      // Fees for Dues (#241): off until the admins turn it on, its own
+      // field outside settings; anything but true is Dues.
+      expect(team.duesAsFees, isFalse);
+      expect(team.duesWord, 'dues');
+      await repo.setDuesAsFees(_g, on: true);
+      d = (await db.doc('groups/g1').get()).data()!;
+      expect(d['duesAsFees'], isTrue);
+      expect((d['settings'] as Map?)?.containsKey('duesAsFees'), isNot(isTrue));
+      team = (await repo.watchGroup(_g).first)!;
+      expect(team.duesWord, 'fees');
+      expect(
+        groupFromFirestore('x', const {'duesAsFees': 'fees'}).duesAsFees,
+        isFalse,
+      );
       // Hide past event reminders (#190): on until the admins turn it
       // off, its own field outside settings; and when a message of the
       // team was last hidden, which Functions write.

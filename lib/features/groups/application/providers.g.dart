@@ -724,6 +724,96 @@ final class SettledGroupFamily extends $Family
   String toString() => r'settledGroupProvider';
 }
 
+/// [id]'s word for what people owe it (#241), "dues" or "fees", for the
+/// strings with a `word`. Dues until the team's read.
+
+@ProviderFor(duesWord)
+final duesWordProvider = DuesWordFamily._();
+
+/// [id]'s word for what people owe it (#241), "dues" or "fees", for the
+/// strings with a `word`. Dues until the team's read.
+
+final class DuesWordProvider extends $FunctionalProvider<String, String, String>
+    with $Provider<String> {
+  /// [id]'s word for what people owe it (#241), "dues" or "fees", for the
+  /// strings with a `word`. Dues until the team's read.
+  DuesWordProvider._({
+    required DuesWordFamily super.from,
+    required GroupId super.argument,
+  }) : super(
+         retry: null,
+         name: r'duesWordProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$duesWordHash();
+
+  @override
+  String toString() {
+    return r'duesWordProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<String> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  String create(Ref ref) {
+    final argument = this.argument as GroupId;
+    return duesWord(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DuesWordProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$duesWordHash() => r'e9c1c408f14ac735cad1ba7afed49cd651e8e605';
+
+/// [id]'s word for what people owe it (#241), "dues" or "fees", for the
+/// strings with a `word`. Dues until the team's read.
+
+final class DuesWordFamily extends $Family
+    with $FunctionalFamilyOverride<String, GroupId> {
+  DuesWordFamily._()
+    : super(
+        retry: null,
+        name: r'duesWordProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// [id]'s word for what people owe it (#241), "dues" or "fees", for the
+  /// strings with a `word`. Dues until the team's read.
+
+  DuesWordProvider call(GroupId id) =>
+      DuesWordProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'duesWordProvider';
+}
+
 /// The most players [id] can have (#205): its plan's limit, which the
 /// server holds it to, so "A team can have up to 150 players." says the
 /// one that stopped it. [Limits.playersPerGroupMax] until the team's read.

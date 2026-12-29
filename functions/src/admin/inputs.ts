@@ -209,6 +209,8 @@ export const UpdateGroupInput = z
     // them.
     duesEnabled: z.boolean().optional(),
     ledgerEnabled: z.boolean().optional(),
+    // Fees instead of Dues, or Dues again (#241), as the rules check it.
+    duesAsFees: z.boolean().optional(),
     // Hide past event reminders on or off (#190), as the rules check it.
     hidePastReminders: z.boolean().optional(),
     // How close to an event's start a player's Can't go tells the coaches

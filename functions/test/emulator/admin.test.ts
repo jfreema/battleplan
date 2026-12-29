@@ -894,6 +894,14 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
     expect(second).toMatchObject({ before: { duesEnabled: null }, after: { duesEnabled: false } });
   });
 
+  it('says Fees instead of Dues (#241), audited', async () => {
+    await asRoot(adminOp('updateGroup'), { groupId: 'thunder', duesAsFees: true });
+    const t = (await groups().doc('thunder').get()).data()!;
+    expect(t.duesAsFees).toBe(true);
+    expect(t.settings).not.toHaveProperty('duesAsFees');
+    expect((await audits('updateGroup'))[0]).toMatchObject({ before: { duesAsFees: null }, after: { duesAsFees: true } });
+  });
+
   it('turns Hide past event reminders off or on (#190), audited', async () => {
     await asRoot(adminOp('updateGroup'), { groupId: 'thunder', hidePastReminders: false });
     const t = (await groups().doc('thunder').get()).data()!;
@@ -985,6 +993,7 @@ describe('editing a team the super admin is not on (ADMIN-3)', () => {
       { specialScheme: { scheme: 'uglysweatergreen' } }, { specialScheme: null },
       { newMemberNotificationLevel: 'off' }, { newMemberNotificationLevel: null },
       { duesEnabled: 'false' }, { ledgerEnabled: null }, { ledgerEnabled: 1 },
+      { duesAsFees: 'fees' }, { duesAsFees: null },
       { hidePastReminders: 'off' }, { hidePastReminders: null },
       { notGoingAlertHours: 6 }, { notGoingAlertHours: '24' }, { notGoingAlertHours: null },
       { coachesRsvp: 'true' }, { coachesRsvp: 1 }, { coachesRsvp: null }, { coachesRsvpSince: 1 },

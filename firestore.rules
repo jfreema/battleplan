@@ -254,7 +254,7 @@ service cloud.firestore {
         && onlyChanges(['name', 'nameLower', 'description', 'photoPath', 'color',
                         'sport', 'timeZone', 'settings', 'chatTheme', 'colorScheme',
                         'newMemberNotificationLevel', 'duesEnabled', 'ledgerEnabled',
-                        'hidePastReminders', 'notGoingAlertHours', 'coachesRsvp',
+                        'duesAsFees', 'hidePastReminders', 'notGoingAlertHours', 'coachesRsvp',
                         'coachesRsvpSince', 'pesterMode', 'pesterDays', 'pesterHours',
                         'updatedAt'])
         && validGroup(incoming(), g)
@@ -280,6 +280,10 @@ service cloud.firestore {
         // touched: the switch only hides it in the app.
         && (!('duesEnabled' in changed()) || incoming().get('duesEnabled', null) is bool)
         && (!('ledgerEnabled' in changed()) || incoming().get('ledgerEnabled', null) is bool)
+        // Fees instead of Dues, the word alone, for everyone on the team
+        // (#241): true or false, absent is Dues. Top-level for the same
+        // reason; Functions read it for a new due's notification.
+        && (!('duesAsFees' in changed()) || incoming().get('duesAsFees', null) is bool)
         // Hide past event reminders (#190): true or false, absent is on.
         // Top-level for the same reason; Functions act on the change.
         && (!('hidePastReminders' in changed()) || incoming().get('hidePastReminders', null) is bool)

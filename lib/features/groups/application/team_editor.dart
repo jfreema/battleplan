@@ -101,6 +101,12 @@ class TeamEditor {
         )
       : _groups.setFeature(id, feature, on: on);
 
+  /// Says Fees instead of Dues on the team, or Dues again (#241); a super
+  /// admin who isn't one of the team's admins through the audited callable.
+  Future<void> setDuesAsFees(GroupId id, {required bool on}) => asSuperAdmin
+      ? _admin.updateGroup(id, duesAsFees: on)
+      : _groups.setDuesAsFees(id, on: on);
+
   /// Turns Hide past event reminders on or off (#190); a super admin who
   /// isn't one of the team's admins through the audited callable.
   Future<void> setHidePastReminders(GroupId id, {required bool on}) =>

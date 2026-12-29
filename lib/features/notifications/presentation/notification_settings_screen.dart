@@ -8,6 +8,7 @@ import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
+import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/my_team.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
@@ -84,6 +85,15 @@ class _NotificationSettingsScreenState
           (t.membership.isAdmin || t.membership.isCoach),
     );
 
+    // One switch for every team, so it says what my teams do: Dues, Fees,
+    // or both (#241).
+    final words = {
+      for (final t in teams)
+        if (t.group.has(TeamFeature.dues) && t.group.archivedAt == null)
+          t.group.duesWord,
+    };
+    final duesWord = words.length > 1 ? 'both' : words.firstOrNull ?? 'dues';
+
     const headingGap = SizedBox(height: 10);
     const gap = SizedBox(height: 12);
     // The app's frame and Settings' rows, so the page reads as part of
@@ -112,7 +122,9 @@ class _NotificationSettingsScreenState
             children: [
               for (final pref in shownNotificationPrefs)
                 SwitchListTile(
-                  title: Text(notificationPrefLabel(l10n, pref)),
+                  title: Text(
+                    notificationPrefLabel(l10n, pref, duesWord: duesWord),
+                  ),
                   value: profile?.notifies(pref) ?? true,
                   onChanged: profile == null
                       ? null

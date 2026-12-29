@@ -41,7 +41,9 @@ class TeamFeatureGate extends ConsumerWidget {
             true;
     final off = switch (feature) {
       TeamFeature.dues =>
-        isGroup ? l10n.featureDuesOffGroup : l10n.featureDuesOff,
+        isGroup
+            ? l10n.featureDuesOffGroup(group.duesWord)
+            : l10n.featureDuesOff(group.duesWord),
       TeamFeature.ledger =>
         isGroup ? l10n.featureLedgerOffGroup : l10n.featureLedgerOff,
     };
@@ -49,7 +51,7 @@ class TeamFeatureGate extends ConsumerWidget {
     return GumdropScaffold(
       maxWidth: 560,
       title: switch (feature) {
-        TeamFeature.dues => l10n.duesTitle,
+        TeamFeature.dues => l10n.duesTitle(group.duesWord),
         TeamFeature.ledger => l10n.ledgerTitle,
       },
       // Both are opened from the Team tab's card (SPEC §5.3).

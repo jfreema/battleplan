@@ -253,7 +253,7 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
                         if (group.has(TeamFeature.dues))
                           (
                             icon: AppIcons.payments,
-                            label: l10n.duesMenu,
+                            label: l10n.duesMenu(group.duesWord),
                             onTap: () => unawaited(context.push('/g/$id/dues')),
                           ),
                         // The ledger (LEDGER-1), only for its owner and the

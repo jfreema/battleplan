@@ -9,6 +9,7 @@ import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
+import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,13 +31,14 @@ class DuesPeopleScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final c = GumdropColors.of(context);
     final admin = isDuesAdmin(ref, groupId);
     final all = admin ? ref.watch(teamChargesProvider(groupId)) : null;
     final list = all?.value;
     final Widget body;
     if (!admin) {
-      body = Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly));
+      body = Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly(word)));
     } else if (list == null) {
       body = (all?.hasError ?? false)
           ? DuesLoadError(onRetry: () => retryTeamCharges(ref, groupId))
@@ -56,7 +58,7 @@ class DuesPeopleScreen extends ConsumerWidget {
             ).aboveSystemBar(context),
             children: [
               Text(
-                l10n.duesPeopleLede,
+                l10n.duesPeopleLede(word),
                 style: TextStyle(
                   fontFamily: AppFonts.body,
                   fontWeight: AppFonts.reading,
@@ -67,9 +69,9 @@ class DuesPeopleScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 18),
               if (people.isEmpty)
-                DuesQuiet(l10n.duesPeopleEmpty)
+                DuesQuiet(l10n.duesPeopleEmpty(word))
               else ...[
-                DuesTotalsPanel(totals: dueTotals(list)),
+                DuesTotalsPanel(totals: dueTotals(list), word: word),
                 const SizedBox(height: 20),
                 for (final p in people) ...[
                   _Person(groupId: groupId, person: p),
@@ -84,7 +86,7 @@ class DuesPeopleScreen extends ConsumerWidget {
     return GumdropScaffold(
       maxWidth: 560,
       title: l10n.duesWhoOwesWhat,
-      backLabel: l10n.duesManage,
+      backLabel: l10n.duesManage(word),
       body: body,
     );
   }

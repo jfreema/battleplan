@@ -94,7 +94,7 @@ class TreasurersScreen extends ConsumerWidget {
       ),
     );
     if (who == null || !context.mounted) return;
-    final level = await _pickLevel(context, who, null);
+    final level = await _pickLevel(context, ref, who, null);
     if (level == null || !context.mounted) return;
     await _set(context, ref, who, level);
   }
@@ -102,12 +102,14 @@ class TreasurersScreen extends ConsumerWidget {
   /// Read, or Read and write, for [m]; with [current], also Remove.
   Future<LedgerLevel?> _pickLevel(
     BuildContext context,
+    WidgetRef ref,
     Membership m,
     LedgerLevel? current,
   ) => showCardDialog<LedgerLevel>(
     context: context,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
+      final word = ref.read(duesWordProvider(groupId));
       return AlertDialog(
         title: Text(m.displayName),
         content: Column(
@@ -125,7 +127,7 @@ class TreasurersScreen extends ConsumerWidget {
                 subtitle: Text(
                   level == LedgerLevel.read
                       ? l10n.ledgerLevelReadHelp
-                      : l10n.ledgerLevelReadWriteHelp,
+                      : l10n.ledgerLevelReadWriteHelp(word),
                 ),
                 onTap: () => Navigator.of(context).pop(level),
               ),
@@ -212,6 +214,7 @@ class TreasurersScreen extends ConsumerWidget {
                               builder: (context) => _ChangeSheet(
                                 name: m.displayName,
                                 level: level,
+                                word: ref.read(duesWordProvider(groupId)),
                               ),
                             );
                             if (picked == null || !context.mounted) return;
@@ -268,10 +271,13 @@ typedef _Change = ({LedgerLevel? level});
 
 /// A treasurer's sheet: Read, Read and write, or Remove as treasurer.
 class _ChangeSheet extends StatelessWidget {
-  const new({required this.name, required this.level});
+  const new({required this.name, required this.level, required this.word});
 
   final String name;
   final LedgerLevel level;
+
+  /// The team's word for dues (#241).
+  final String word;
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +301,7 @@ class _ChangeSheet extends StatelessWidget {
               subtitle: Text(
                 l == LedgerLevel.read
                     ? l10n.ledgerLevelReadHelp
-                    : l10n.ledgerLevelReadWriteHelp,
+                    : l10n.ledgerLevelReadWriteHelp(word),
               ),
               // The level they have already: nothing to change.
               onTap: () =>

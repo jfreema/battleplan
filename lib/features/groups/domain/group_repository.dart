@@ -40,6 +40,9 @@ abstract interface class GroupRepository {
   /// Nothing in the feature is deleted or changed.
   Future<void> setFeature(GroupId id, TeamFeature feature, {required bool on});
 
+  /// Says Fees instead of Dues on the team, or Dues again (#241).
+  Future<void> setDuesAsFees(GroupId id, {required bool on});
+
   /// Turns Hide past event reminders on or off (#190). Admins only. The
   /// server then hides, or shows again, the reminders that hid themselves.
   Future<void> setHidePastReminders(GroupId id, {required bool on});

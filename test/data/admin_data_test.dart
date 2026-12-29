@@ -531,6 +531,12 @@ void main() {
         'groupId': 'g1',
         'duesEnabled': false,
       });
+      // Fees instead of Dues (#241).
+      await repo.updateGroup(_g, duesAsFees: true);
+      expect(functions.lastData('admin.updateGroup'), {
+        'groupId': 'g1',
+        'duesAsFees': true,
+      });
       await repo.updateGroup(_g, hidePastReminders: false);
       expect(functions.lastData('admin.updateGroup'), {
         'groupId': 'g1',

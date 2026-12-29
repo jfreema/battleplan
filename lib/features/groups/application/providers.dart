@@ -167,6 +167,12 @@ AsyncValue<Group?> settledGroup(Ref ref, GroupId id) => ref.watch(
   groupProvider(id).select((g) => g.whenData((g) => g?.withoutNewestMessage())),
 );
 
+/// [id]'s word for what people owe it (#241), "dues" or "fees", for the
+/// strings with a `word`. Dues until the team's read.
+@riverpod
+String duesWord(Ref ref, GroupId id) =>
+    ref.watch(groupProvider(id).select((g) => g.value?.duesWord)) ?? 'dues';
+
 /// The most players [id] can have (#205): its plan's limit, which the
 /// server holds it to, so "A team can have up to 150 players." says the
 /// one that stopped it. [Limits.playersPerGroupMax] until the team's read.

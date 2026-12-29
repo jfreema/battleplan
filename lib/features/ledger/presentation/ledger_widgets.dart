@@ -34,25 +34,30 @@ String ledgerMonthName(AppLocalizations l10n, String month) {
   return d == null ? month : DateFormat.yMMMM(l10n.localeName).format(d);
 }
 
-/// A category in words (LEDGER-1).
-String ledgerCategoryName(AppLocalizations l10n, LedgerCategory c) =>
-    switch (c) {
-      LedgerCategory.dues => l10n.ledgerCategoryDues,
-      LedgerCategory.fees => l10n.ledgerCategoryFees,
-      LedgerCategory.tournaments => l10n.ledgerCategoryTournaments,
-      LedgerCategory.uniforms => l10n.ledgerCategoryUniforms,
-      LedgerCategory.equipment => l10n.ledgerCategoryEquipment,
-      LedgerCategory.fields => l10n.ledgerCategoryFields,
-      LedgerCategory.officials => l10n.ledgerCategoryOfficials,
-      LedgerCategory.travel => l10n.ledgerCategoryTravel,
-      LedgerCategory.food => l10n.ledgerCategoryFood,
-      LedgerCategory.fundraising => l10n.ledgerCategoryFundraising,
-      LedgerCategory.sponsorship => l10n.ledgerCategorySponsorship,
-      LedgerCategory.donation => l10n.ledgerCategoryDonation,
-      LedgerCategory.refund => l10n.ledgerCategoryRefund,
-      LedgerCategory.startingBalance => l10n.ledgerCategoryStartingBalance,
-      LedgerCategory.other => l10n.ledgerCategoryOther,
-    };
+/// A category in words (LEDGER-1). [word] is the team's for dues (#241):
+/// on one that says Fees, what families pay it is "Fees collected", apart
+/// from "Fees and registration", which the team pays.
+String ledgerCategoryName(
+  AppLocalizations l10n,
+  LedgerCategory c, {
+  required String word,
+}) => switch (c) {
+  LedgerCategory.dues => l10n.ledgerCategoryDues(word),
+  LedgerCategory.fees => l10n.ledgerCategoryFees,
+  LedgerCategory.tournaments => l10n.ledgerCategoryTournaments,
+  LedgerCategory.uniforms => l10n.ledgerCategoryUniforms,
+  LedgerCategory.equipment => l10n.ledgerCategoryEquipment,
+  LedgerCategory.fields => l10n.ledgerCategoryFields,
+  LedgerCategory.officials => l10n.ledgerCategoryOfficials,
+  LedgerCategory.travel => l10n.ledgerCategoryTravel,
+  LedgerCategory.food => l10n.ledgerCategoryFood,
+  LedgerCategory.fundraising => l10n.ledgerCategoryFundraising,
+  LedgerCategory.sponsorship => l10n.ledgerCategorySponsorship,
+  LedgerCategory.donation => l10n.ledgerCategoryDonation,
+  LedgerCategory.refund => l10n.ledgerCategoryRefund,
+  LedgerCategory.startingBalance => l10n.ledgerCategoryStartingBalance,
+  LedgerCategory.other => l10n.ledgerCategoryOther,
+};
 
 /// How it was paid, in words (LEDGER-3).
 String ledgerMethodName(AppLocalizations l10n, LedgerMethod m) => switch (m) {
@@ -94,10 +99,11 @@ String ledgerPersonName(
 String ledgerRemovedLine(
   AppLocalizations l10n,
   LedgerEntry e,
-  String Function(String uid) name,
-) => switch (e.removedReason) {
-  LedgerRemovedReason.paymentUndone => l10n.ledgerRemovedPaymentUndone,
-  LedgerRemovedReason.dueDeleted => l10n.ledgerRemovedDueDeleted,
+  String Function(String uid) name, {
+  required String word,
+}) => switch (e.removedReason) {
+  LedgerRemovedReason.paymentUndone => l10n.ledgerRemovedPaymentUndone(word),
+  LedgerRemovedReason.dueDeleted => l10n.ledgerRemovedDueDeleted(word),
   null => l10n.ledgerRemovedBy(name(e.removedBy ?? '')),
 };
 
@@ -219,9 +225,12 @@ class LedgerRow extends StatelessWidget {
 /// (LEDGER-1): "$1,240 balance · $3,100 in · $1,860 out", and what's
 /// unpaid across every due once the team has had dues.
 class LedgerTotalsPanel extends StatelessWidget {
-  const new({required this.summary, super.key});
+  const new({required this.summary, required this.word, super.key});
 
   final LedgerSummary summary;
+
+  /// The team's word for dues (#241).
+  final String word;
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +278,13 @@ class LedgerTotalsPanel extends StatelessWidget {
       container: true,
       label: unpaid == null
           ? l10n.ledgerTotalsSentence(balance, moneyIn, moneyOut)
-          : l10n.ledgerTotalsSentenceDues(balance, moneyIn, moneyOut, unpaid),
+          : l10n.ledgerTotalsSentenceDues(
+              word,
+              balance,
+              moneyIn,
+              moneyOut,
+              unpaid,
+            ),
       excludeSemantics: true,
       child: Wrap(
         spacing: 24,
@@ -278,7 +293,7 @@ class LedgerTotalsPanel extends StatelessWidget {
           figure(l10n.ledgerBalance, balance),
           figure(l10n.ledgerMoneyIn, moneyIn),
           figure(l10n.ledgerMoneyOut, moneyOut),
-          if (unpaid != null) figure(l10n.ledgerUnpaidDues, unpaid),
+          if (unpaid != null) figure(l10n.ledgerUnpaidDues(word), unpaid),
         ],
       ),
     );

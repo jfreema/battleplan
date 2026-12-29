@@ -470,6 +470,19 @@ void main() {
       notificationLevelHelp(l10n, NotificationLevel.important),
       contains('dues'),
     );
+    // On a team that says Fees (#241), and for someone on one of each.
+    String label(String word) =>
+        notificationPrefLabel(l10n, NotificationPref.dues, duesWord: word);
+    expect(label('fees'), 'Fees');
+    expect(label('both'), 'Dues and fees');
+    expect(
+      notificationLevelHelp(
+        l10n,
+        NotificationLevel.important,
+        duesWord: 'fees',
+      ),
+      'Replies to you, event changes, reminders, fees, and admin alerts.',
+    );
   });
 
   testWidgets('the Dues switch turns the pushes off', (tester) async {

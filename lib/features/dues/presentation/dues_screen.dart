@@ -96,6 +96,7 @@ class DuesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final runs = isDuesAdmin(ref, groupId);
     // Coaches share how to pay too (DUES-3, TEAM-3); dues stay the admins',
@@ -109,7 +110,7 @@ class DuesScreen extends ConsumerWidget {
 
     return GumdropScaffold(
       maxWidth: 560,
-      title: l10n.duesTitle,
+      title: l10n.duesTitle(word),
       // Opened from the Team tab's card (SPEC §5.3).
       backLabel: backLabelFrom(
         context,
@@ -128,8 +129,8 @@ class DuesScreen extends ConsumerWidget {
                 children: [
                   PageRow(
                     icon: AppIcons.tune,
-                    title: l10n.duesManage,
-                    subtitle: l10n.duesManageSub,
+                    title: l10n.duesManage(word),
+                    subtitle: l10n.duesManageSub(word),
                     subtitleMaxLines: null,
                     onTap: () => unawaited(
                       context.push('/g/${groupId.value}/dues/manage'),
@@ -173,12 +174,13 @@ class _DuesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final isGroup = group?.isGroup ?? false;
     return _DuesList(
       children: [
         ...top,
-        _Lede(isGroup ? l10n.duesGroupLede : l10n.duesLede),
+        _Lede(isGroup ? l10n.duesGroupLede(word) : l10n.duesLede(word)),
         const SizedBox(height: 18),
         _MyDues(groupId: groupId, viewer: viewer),
         const SizedBox(height: 24),
@@ -250,21 +252,22 @@ class DuesManageScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final isGroup = group?.isGroup ?? false;
     final archived = group?.isArchived ?? false;
     final runs = isDuesAdmin(ref, groupId);
     return GumdropScaffold(
       maxWidth: 560,
-      title: l10n.duesManage,
+      title: l10n.duesManage(word),
       // Dues is what's under it on a web reload; Team settings says so when
       // it's opened from there.
-      backLabel: backLabelFrom(context, l10n.duesTitle),
+      backLabel: backLabelFrom(context, l10n.duesTitle(word)),
       // The owner's Dues Admins (DUES-6), like the ledger's Treasurers.
       actions: [
         if (ref.watch(canManageDuesAdminsProvider(groupId)) && group != null)
           IconButton(
-            tooltip: l10n.duesAdmins,
+            tooltip: l10n.duesAdmins(word),
             icon: const Icon(AppIcons.duesAdmins),
             onPressed: () => unawaited(
               context.push('/g/${groupId.value}/dues/manage/admins'),
@@ -272,10 +275,14 @@ class DuesManageScreen extends ConsumerWidget {
           ),
       ],
       body: !runs
-          ? Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly))
+          ? Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly(word)))
           : _DuesList(
               children: [
-                _Lede(isGroup ? l10n.duesGroupManageLede : l10n.duesManageLede),
+                _Lede(
+                  isGroup
+                      ? l10n.duesGroupManageLede(word)
+                      : l10n.duesManageLede(word),
+                ),
                 const SizedBox(height: 18),
                 _AdminDues(groupId: groupId, group: group),
                 const SizedBox(height: 24),
@@ -312,10 +319,11 @@ class DuesPreviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final runs = isDuesAdmin(ref, groupId);
     final Widget body;
     if (!runs) {
-      body = Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly));
+      body = Center(child: DuesQuiet(l10n.duesPeopleAdminsOnly(word)));
     } else {
       final isPlayer = type == ParticipantType.player;
       final player = isPlayer
@@ -354,8 +362,8 @@ class DuesPreviewScreen extends ConsumerWidget {
                       name == null
                           ? l10n.duesSeeAsNote
                           : isPlayer
-                          ? l10n.duesSeeAsFamilyNote(name)
-                          : l10n.duesSeeAsNameNote(name),
+                          ? l10n.duesSeeAsFamilyNote(word, name)
+                          : l10n.duesSeeAsNameNote(word, name),
                       style: duesMuted(
                         GumdropColors.of(context),
                       ).copyWith(color: GumdropColors.of(context).textPrimary),
@@ -371,8 +379,8 @@ class DuesPreviewScreen extends ConsumerWidget {
     }
     return GumdropScaffold(
       maxWidth: 560,
-      title: l10n.duesTitle,
-      backLabel: l10n.duesManage,
+      title: l10n.duesTitle(word),
+      backLabel: l10n.duesManage(word),
       body: body,
     );
   }
@@ -389,6 +397,7 @@ class _SeeAsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = group.duesWord;
     final id = group.id;
     final me = ref.watch(authUserProvider.select((a) => a.value?.uid));
     final roster = ref.watch(rosterProvider(id));
@@ -449,7 +458,7 @@ class _SeeAsSheet extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              l10n.duesSeeAsPick,
+              l10n.duesSeeAsPick(word),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
@@ -499,6 +508,7 @@ class _AdminDuesState extends ConsumerState<_AdminDues> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(widget.groupId));
     final groupId = widget.groupId;
     final group = widget.group;
     final archived = group?.isArchived ?? false;
@@ -521,6 +531,7 @@ class _AdminDuesState extends ConsumerState<_AdminDues> {
         if (all != null && (list?.isNotEmpty ?? false)) ...[
           DuesTotalsPanel(
             totals: dueTotals(all),
+            word: word,
             onWhoOwesWhat: () => unawaited(
               context.push('/g/${groupId.value}/dues/manage/people'),
             ),
@@ -537,7 +548,7 @@ class _AdminDuesState extends ConsumerState<_AdminDues> {
                   context.push('/g/${groupId.value}/dues/manage/new'),
                 ),
                 icon: const Icon(AppIcons.add),
-                label: Text(l10n.duesNew),
+                label: Text(l10n.duesNew(word)),
               ),
             if (group != null)
               OutlinedButton.icon(
@@ -560,7 +571,9 @@ class _AdminDuesState extends ConsumerState<_AdminDues> {
         else if (list == null)
           const SkeletonList()
         else if (list.isEmpty)
-          DuesQuiet(archived ? l10n.duesEmptyArchived : l10n.duesEmptyAdmin)
+          DuesQuiet(
+            archived ? l10n.duesEmptyArchived(word) : l10n.duesEmptyAdmin(word),
+          )
         else
           for (final due in list) ...[
             _DueCard(
@@ -760,6 +773,7 @@ class _MyDues extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final c = GumdropColors.of(context);
     final (charges, whom) = switch (viewer) {
       null => (myChargesProvider(groupId), myPayersProvider(groupId)),
@@ -819,7 +833,7 @@ class _MyDues extends ConsumerWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(l10n.duesPlayersOnly, style: muted),
+                Text(l10n.duesPlayersOnly(word), style: muted),
                 // Not on an archived team, nor for a read-only member,
                 // who claims nobody (TEAM-18), nor for a super admin who
                 // isn't on the team, nor on someone else's page (DUES-8).
@@ -1256,6 +1270,7 @@ class DueDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final c = GumdropColors.of(context);
     final duesAsync = ref.watch(teamDuesProvider(groupId));
     final dues = duesAsync.value;
@@ -1269,9 +1284,9 @@ class DueDetailScreen extends ConsumerWidget {
     final totals = dueTotals(charges);
     return GumdropScaffold(
       maxWidth: 560,
-      title: due?.title ?? l10n.duesTitle,
+      title: due?.title ?? l10n.duesTitle(word),
       // Manage dues, or Who owes what when opened from there.
-      backLabel: backLabelFrom(context, l10n.duesManage),
+      backLabel: backLabelFrom(context, l10n.duesManage(word)),
       actions: [
         if (due != null && canEdit)
           PopupMenuButton<String>(
@@ -1285,8 +1300,11 @@ class DueDetailScreen extends ConsumerWidget {
                   )
                 : unawaited(_delete(context, ref, due)),
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'edit', child: Text(l10n.duesEdit)),
-              PopupMenuItem(value: 'delete', child: Text(l10n.duesDelete)),
+              PopupMenuItem(value: 'edit', child: Text(l10n.duesEdit(word))),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text(l10n.duesDelete(word)),
+              ),
             ],
           ),
       ],
@@ -1297,7 +1315,7 @@ class DueDetailScreen extends ConsumerWidget {
                   )
                 : const SkeletonList())
           : due == null
-          ? Center(child: DuesQuiet(l10n.duesNotFound))
+          ? Center(child: DuesQuiet(l10n.duesNotFound(word)))
           : Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -1356,7 +1374,7 @@ class DueDetailScreen extends ConsumerWidget {
                       const SkeletonList()
                     else ...[
                       const SizedBox(height: 6),
-                      DuesTotalsPanel(totals: totals),
+                      DuesTotalsPanel(totals: totals, word: word),
                       DuesQuiet(_summary(l10n, totals)),
                       if (canEdit && group != null)
                         _Remind(due: due, group: group, charges: charges),
@@ -1434,6 +1452,7 @@ class DueDetailScreen extends ConsumerWidget {
     List<DueCharge> charges,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final word = group.duesWord;
     final onIt = {for (final x in charges) x.participantId};
     final picked = await showCardDialog<List<DuePayer>>(
       context: context,
@@ -1441,7 +1460,10 @@ class DueDetailScreen extends ConsumerWidget {
     );
     if (picked == null || picked.isEmpty || !context.mounted) return;
     if (onIt.length + picked.length > Limits.duesChargesMax) {
-      showAppSnackBar(context, l10n.duesTooManyPayers(Limits.duesChargesMax));
+      showAppSnackBar(
+        context,
+        l10n.duesTooManyPayers(word, Limits.duesChargesMax),
+      );
       return;
     }
     try {
@@ -1462,11 +1484,12 @@ class DueDetailScreen extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref, Due due) async {
     final l10n = AppLocalizations.of(context);
+    final word = ref.read(duesWordProvider(groupId));
     final ok = await showConfirmDialog(
       context,
-      title: l10n.duesDeleteTitle,
+      title: l10n.duesDeleteTitle(word),
       message: l10n.duesDeleteBody,
-      confirmLabel: l10n.duesDelete,
+      confirmLabel: l10n.duesDelete(word),
       cancelLabel: l10n.cancel,
       destructive: true,
     );
@@ -1605,6 +1628,7 @@ class _AddPeopleDialogState extends ConsumerState<_AddPeopleDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final word = widget.group.duesWord;
     final everyone = _everyone(ref, widget.group);
     final others = [
       for (final p in everyone.list ?? const <DuePayer>[])
@@ -1624,7 +1648,7 @@ class _AddPeopleDialogState extends ConsumerState<_AddPeopleDialog> {
                       )
                     : const SizedBox(height: 48))
               : others.isEmpty
-              ? Text(l10n.duesAddNone)
+              ? Text(l10n.duesAddNone(word))
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1734,6 +1758,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
     List<DueCharge> charges,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final word = ref.read(duesWordProvider(widget.groupId));
     // Editing needs the due; never fall back to adding a new one.
     if (_isEdit && editing == null) return;
     final cents = _cents;
@@ -1748,7 +1773,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
         : !_isEdit && payers.isEmpty
         ? l10n.duesPickSomeone
         : !_isEdit && payers.length > Limits.duesChargesMax
-        ? l10n.duesTooManyPayers(Limits.duesChargesMax)
+        ? l10n.duesTooManyPayers(word, Limits.duesChargesMax)
         : null;
     setState(() => _error = error);
     if (error != null || cents == null) return;
@@ -1839,6 +1864,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(widget.groupId));
     final c = GumdropColors.of(context);
     final group = ref.watch(settledGroupProvider(widget.groupId)).value;
     final duesAsync = _isEdit
@@ -1862,7 +1888,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
       _dueOn = editing.dueOn;
     }
     // Edit goes back to the due it came from; New due to Manage dues.
-    final back = _isEdit ? editing?.title : l10n.duesManage;
+    final back = _isEdit ? editing?.title : l10n.duesManage(word);
     if (group == null || (_isEdit && editing == null)) {
       // On the edit route, nothing to save until the due loads: a list
       // that failed, or a due that's gone, says so.
@@ -1875,10 +1901,10 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
                 : const SkeletonList()
           : group == null
           ? const SkeletonList()
-          : Center(child: DuesQuiet(l10n.duesNotFound));
+          : Center(child: DuesQuiet(l10n.duesNotFound(word)));
       return GumdropScaffold(
         maxWidth: 560,
-        title: _isEdit ? l10n.duesEdit : l10n.duesNew,
+        title: _isEdit ? l10n.duesEdit(word) : l10n.duesNew(word),
         backLabel: back,
         body: body,
       );
@@ -1888,7 +1914,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
     final everyone = everyoneAsync?.list;
     return GumdropScaffold(
       maxWidth: 560,
-      title: _isEdit ? l10n.duesEdit : l10n.duesNew,
+      title: _isEdit ? l10n.duesEdit(word) : l10n.duesNew(word),
       backLabel: back,
       body: Align(
         alignment: Alignment.topCenter,
@@ -1968,7 +1994,7 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
                 // Who's on it, not who sees it (#153, owner: "make sure
                 // that if i check "everyone who owes it sees this" doesn't
                 // mean they can see what other people owe as well").
-                DuesQuiet(l10n.duesWhoPrivate),
+                DuesQuiet(l10n.duesWhoPrivate(word)),
                 if (everyone == null && (everyoneAsync?.failed ?? false))
                   DuesLoadError(
                     inline: true,

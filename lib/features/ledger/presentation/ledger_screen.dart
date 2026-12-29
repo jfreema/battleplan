@@ -133,6 +133,7 @@ class _LedgerList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final c = GumdropColors.of(context);
     final lines = ref.watch(ledgerLinesProvider(groupId));
     final summary = ref.watch(ledgerSummaryProvider(groupId)).value;
@@ -166,6 +167,7 @@ class _LedgerList extends ConsumerWidget {
       ),
       const SizedBox(height: 16),
       LedgerTotalsPanel(
+        word: word,
         summary: duesOn
             ? summary ?? const LedgerSummary()
             : (summary ?? const LedgerSummary()).copyWith(
@@ -194,7 +196,7 @@ class _LedgerList extends ConsumerWidget {
             ),
             for (final cat in LedgerCategory.values)
               chip(
-                ledgerCategoryName(l10n, cat),
+                ledgerCategoryName(l10n, cat, word: word),
                 selected: filter.category == cat,
                 onTap: () => options.setCategory(cat),
               ),
@@ -234,7 +236,7 @@ class _LedgerList extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Text(
             lines.entries.isEmpty
-                ? (canWrite ? l10n.ledgerEmpty : l10n.ledgerEmptyRead)
+                ? (canWrite ? l10n.ledgerEmpty(word) : l10n.ledgerEmptyRead)
                 : l10n.ledgerNoneShown,
             style: ledgerMuted(c),
           ),
@@ -343,6 +345,7 @@ Future<void> exportLedger(
   String teamName,
 ) async {
   final l10n = AppLocalizations.of(context);
+  final word = ref.read(duesWordProvider(groupId));
   final today = ref.read(clockProvider)();
   final range = await showCardDialog<LedgerExportRange>(
     context: context,
@@ -384,10 +387,10 @@ Future<void> exportLedger(
         l10n.ledgerCsvEditedBy,
       ],
       direction: (e) => e.isIn ? l10n.ledgerCsvIn : l10n.ledgerCsvOut,
-      category: (cat) => ledgerCategoryName(l10n, cat),
+      category: (cat) => ledgerCategoryName(l10n, cat, word: word),
       method: (m) => ledgerMethodName(l10n, m),
       source: (s) => s == LedgerSource.dues
-          ? l10n.ledgerCsvSourceDues
+          ? l10n.ledgerCsvSourceDues(word)
           : l10n.ledgerCsvSourceManual,
       name: (uid) => uid.isEmpty ? '' : names[uid] ?? l10n.ledgerFormerMember,
       // Plain numbers a spreadsheet adds up: "-12.50".

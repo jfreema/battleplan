@@ -441,6 +441,13 @@ class FakeGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> setDuesAsFees(GroupId id, {required bool on}) async {
+    updates.add('duesAsFees $on');
+    final g = groups[id.value];
+    if (g != null) setGroup(g.copyWith(duesAsFees: on));
+  }
+
+  @override
   Future<void> setHidePastReminders(GroupId id, {required bool on}) async {
     updates.add('hidePastReminders $on');
     final g = groups[id.value];
@@ -4796,6 +4803,7 @@ class FakeAdminRepository implements AdminRepository {
     NotificationLevel? newMemberNotificationLevel,
     bool? duesEnabled,
     bool? ledgerEnabled,
+    bool? duesAsFees,
     bool? hidePastReminders,
     int? notGoingAlertHours,
     bool? coachesRsvp,
@@ -4819,6 +4827,7 @@ class FakeAdminRepository implements AdminRepository {
         'newMemberNotificationLevel=${newMemberNotificationLevel.value}',
       if (duesEnabled != null) 'duesEnabled=$duesEnabled',
       if (ledgerEnabled != null) 'ledgerEnabled=$ledgerEnabled',
+      if (duesAsFees != null) 'duesAsFees=$duesAsFees',
       if (hidePastReminders != null) 'hidePastReminders=$hidePastReminders',
       if (notGoingAlertHours != null) 'notGoingAlertHours=$notGoingAlertHours',
       if (coachesRsvp != null) 'coachesRsvp=$coachesRsvp',

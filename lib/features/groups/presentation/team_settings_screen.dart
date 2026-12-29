@@ -999,14 +999,16 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                   // (TEAM-17). Each is its own field on the team, and off
                   // only hides it: nothing in it is deleted.
                   switchCard(l10n.featuresSection, [
-                    for (final f in TeamFeature.values)
+                    for (final f in TeamFeature.values) ...[
                       switchRow(
                         title: switch (f) {
-                          TeamFeature.dues => l10n.duesTitle,
+                          TeamFeature.dues => l10n.duesTitle(group.duesWord),
                           TeamFeature.ledger => l10n.ledgerTitle,
                         },
                         subtitle: switch (f) {
-                          TeamFeature.dues => l10n.featureDuesHelp,
+                          TeamFeature.dues => l10n.featureDuesHelp(
+                            group.duesWord,
+                          ),
                           TeamFeature.ledger => l10n.featureLedgerHelp,
                         },
                         value: group.has(f),
@@ -1017,6 +1019,23 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                           ),
                         ),
                       ),
+                      // Fees for Dues, the word alone, for everyone here
+                      // (#241; the owner, 2026-12-28: "add a toggle to the
+                      // team admin that can switch the term "Dues" to
+                      // "Fees""). Nothing to name while Dues is off.
+                      if (f == TeamFeature.dues && group.has(f))
+                        switchRow(
+                          title: l10n.duesAsFees,
+                          subtitle: l10n.duesAsFeesHelp,
+                          value: group.duesAsFees,
+                          onChanged: (on) => unawaited(
+                            _save(
+                              () => repo.setDuesAsFees(group.id, on: on),
+                              announce: false,
+                            ),
+                          ),
+                        ),
+                    ],
                   ]),
                   gap,
                   // Reminder cards in the chat hide themselves a day after

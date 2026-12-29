@@ -125,6 +125,7 @@ abstract interface class AdminRepository {
     NotificationLevel? newMemberNotificationLevel,
     bool? duesEnabled,
     bool? ledgerEnabled,
+    bool? duesAsFees,
     bool? hidePastReminders,
     int? notGoingAlertHours,
     bool? coachesRsvp,

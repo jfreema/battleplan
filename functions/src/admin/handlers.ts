@@ -374,8 +374,8 @@ async function adminListSpecialTeams() {
  * Changes the profile and settings of a team the super admin isn't on
  * (ADMIN-3): any of name, description, color, sport, timeZone, settings
  * (merged), chatTheme, photoPath, backgroundPath (the chat look's photo),
- * Dues and the ledger turned on or off (TEAM-17), Hide past event
- * reminders (#190), how close to an event a player's Can't go tells
+ * Dues and the ledger turned on or off (TEAM-17), Fees instead of Dues
+ * (#241), Hide past event reminders (#190), how close to an event a player's Can't go tells
  * the coaches (#197), Coaches RSVP too on a team (#199,
  * `not-a-team` in a basic group), and Pester mode with its days and hours
  * on a team whose plan has it (#202, #205, `not-a-team`, `not-in-plan`),

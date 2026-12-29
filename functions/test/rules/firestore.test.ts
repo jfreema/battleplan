@@ -1226,10 +1226,10 @@ describe('Hide past event reminders turned on or off (#190)', () => {
   });
 });
 
-describe('Dues and the ledger turned on or off (TEAM-17)', () => {
+describe('Dues and the ledger turned on or off (TEAM-17), and Fees for Dues (#241)', () => {
   const set = (uid: string, g: string, field: string, on: unknown) =>
     as(uid).doc(`groups/${g}`).update({ [field]: on, updatedAt: now() });
-  const fields = ['duesEnabled', 'ledgerEnabled'];
+  const fields = ['duesEnabled', 'ledgerEnabled', 'duesAsFees'];
 
   it("lets every team's admins turn each on and off", async () => {
     for (const field of fields) {
@@ -1264,6 +1264,7 @@ describe('Dues and the ledger turned on or off (TEAM-17)', () => {
         .doc('groups/teamA')
         .update({ 'settings.ledgerEnabled': true, updatedAt: now() }),
     );
+    await assertFails(as('alice').doc('groups/teamA').update({ 'settings.duesAsFees': true, updatedAt: now() }));
   });
 
   it('leaves a super admin who is not an admin to adminUpdateGroup', async () => {

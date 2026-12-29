@@ -255,6 +255,8 @@ export async function copyTeamForSeason(
       // did; a team that never did takes the defaults the same way.
       ...(typeof old.duesEnabled === 'boolean' ? { duesEnabled: old.duesEnabled } : {}),
       ...(typeof old.ledgerEnabled === 'boolean' ? { ledgerEnabled: old.ledgerEnabled } : {}),
+      // Fees instead of Dues (#241), if the admins ever picked.
+      ...(typeof old.duesAsFees === 'boolean' ? { duesAsFees: old.duesAsFees } : {}),
       // Hide past event reminders as the admins turned it (#190), if they did.
       ...(typeof old.hidePastReminders === 'boolean' ? { hidePastReminders: old.hidePastReminders } : {}),
       // How close to an event a player's Can't go tells the coaches, as the admins picked it (#197), if they did.

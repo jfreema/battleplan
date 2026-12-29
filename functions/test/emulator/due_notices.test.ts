@@ -10,7 +10,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveDueTags } from '../../src/admin/due_tags.js';
 import { deleteDue, remindDue, saveDue } from '../../src/dues/handlers.js';
-import { sendDueNotices } from '../../src/dues/notices.js';
+import { dueDay, sendDueNotices } from '../../src/dues/notices.js';
 import { pester } from '../../src/ops/jobs.js';
 import { addDays, dateInZone } from '../../src/schedule/recurrence.js';
 import { db } from '../../src/shared/admin.js';
@@ -219,6 +219,13 @@ describe('a due that was just added (#231)', () => {
     expect(pushes()).toEqual(['dana: New due for Emma: Fall league fee, was due Dec 15. Tap to see it.']);
   });
 
+  it('says New fee on a team that says Fees (#241)', async () => {
+    await db().collection(Collections.groups).doc(G).update({ duesAsFees: true });
+    await add('2099-01-01', ['emma']);
+    expect(pushes()).toEqual(['dana: New fee for Emma: Fall league fee, due Jan 1. Tap to see it.']);
+    expect((await items('dana'))[0].body).toBe('New fee for Emma: Fall league fee, due Jan 1. Tap to see it.');
+  });
+
   it('tells the members on it in a basic group', async () => {
     await db().collection(Collections.groups).doc('clubC').set({ name: 'Book club', kind: 'group', timeZone: ZONE });
     await person('clubC', 'hana', { role: 'owner' });
@@ -284,10 +291,9 @@ describe('due soon and past due, from the hourly job (#231)', () => {
     await setShare('d1', 'luke', { status: 'waived' });
     await setShare('d1', 'emma', { paidCents: 2000, payments: [{ id: 'p1', amountCents: 2000 }] });
     await sendDueNotices(at(day));
-    const sent = pushes();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatch(/^dana: Uniform for Emma is past due\./);
-    expect(sent[0]).not.toMatch(/20|25|\$/);
+    // The whole message, so no amount is in it: a look for "20" alone finds
+    // the date on the days it's Dec 20.
+    expect(pushes()).toEqual([`dana: Uniform for Emma is past due. It was due ${dueDay(addDays(day, -10))}.`]);
   });
 
   it("waits for 9 AM where the team is, makes up a missed hour, and stops at 9 PM", async () => {

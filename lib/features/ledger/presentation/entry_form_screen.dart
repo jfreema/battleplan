@@ -266,6 +266,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(widget.groupId));
     final c = GumdropColors.of(context);
     final canWrite = ref.watch(canWriteLedgerProvider(widget.groupId));
     final editingAsync = _isEdit
@@ -383,7 +384,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
                     for (final cat in LedgerCategory.values)
                       DropdownMenuItem(
                         value: cat,
-                        child: Text(ledgerCategoryName(l10n, cat)),
+                        child: Text(ledgerCategoryName(l10n, cat, word: word)),
                       ),
                   ],
                   onChanged: (v) => setState(() => _category = v ?? _category),
@@ -394,7 +395,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    l10n.ledgerDuesHint,
+                    l10n.ledgerDuesHint(word),
                     style: ledgerMuted(c).copyWith(fontSize: 16),
                   ),
                 ),

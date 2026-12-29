@@ -654,6 +654,8 @@ export interface GroupEdit {
   duesEnabled?: boolean;
   /** The ledger turned on or off (TEAM-17). */
   ledgerEnabled?: boolean;
+  /** Fees instead of Dues on the team, or Dues again (#241). */
+  duesAsFees?: boolean;
   /** Hide past event reminders turned on or off (#190). */
   hidePastReminders?: boolean;
   /** How close to an event's start a player's Can't go tells the coaches and admins (#197), in hours; 0 is any time. */
@@ -699,6 +701,7 @@ export async function updateGroupProfile(
       'newMemberNotificationLevel',
       'duesEnabled',
       'ledgerEnabled',
+      'duesAsFees',
       'hidePastReminders',
       'notGoingAlertHours',
       'coachesRsvp',

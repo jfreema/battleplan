@@ -49,6 +49,7 @@ class DuesAdminsScreen extends ConsumerWidget {
     required bool on,
   }) async {
     final l10n = AppLocalizations.of(context);
+    final word = ref.read(duesWordProvider(groupId));
     try {
       await ref
           .read(duesRepositoryProvider)
@@ -57,8 +58,8 @@ class DuesAdminsScreen extends ConsumerWidget {
       showAppSnackBar(
         context,
         on
-            ? l10n.duesAdminSet(m.displayName)
-            : l10n.duesAdminRemoved(m.displayName),
+            ? l10n.duesAdminSet(word, m.displayName)
+            : l10n.duesAdminRemoved(word, m.displayName),
       );
     } on AppFailure catch (e) {
       if (!context.mounted) return;
@@ -76,8 +77,9 @@ class DuesAdminsScreen extends ConsumerWidget {
     List<Membership> candidates,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final word = ref.read(duesWordProvider(groupId));
     if (candidates.isEmpty) {
-      showAppSnackBar(context, l10n.duesAdminNoOne);
+      showAppSnackBar(context, l10n.duesAdminNoOne(word));
       return;
     }
     final who = await showCardSheet<Membership>(
@@ -115,11 +117,12 @@ class DuesAdminsScreen extends ConsumerWidget {
     Membership m,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final word = ref.read(duesWordProvider(groupId));
     final ok = await showConfirmDialog(
       context,
       title: m.displayName,
-      message: l10n.duesAdminRemoveBody,
-      confirmLabel: l10n.duesAdminRemove,
+      message: l10n.duesAdminRemoveBody(word),
+      confirmLabel: l10n.duesAdminRemove(word),
       cancelLabel: l10n.cancel,
       destructive: true,
     );
@@ -130,14 +133,15 @@ class DuesAdminsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final word = ref.watch(duesWordProvider(groupId));
     final manage = ref.watch(canManageDuesAdminsProvider(groupId));
     final group = ref.watch(settledGroupProvider(groupId)).value;
     final archived = group?.isArchived ?? false;
-    final back = backLabelFrom(context, l10n.duesManage);
+    final back = backLabelFrom(context, l10n.duesManage(word));
     if (!manage) {
       return GumdropScaffold(
         maxWidth: 560,
-        title: l10n.duesAdmins,
+        title: l10n.duesAdmins(word),
         backLabel: back,
         body: Padding(
           padding: const EdgeInsets.all(20),
@@ -169,7 +173,7 @@ class DuesAdminsScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (rows.isEmpty)
-            DuesQuiet(l10n.duesAdminsNone)
+            DuesQuiet(l10n.duesAdminsNone(word))
           else
             PageRows(
               children: [
@@ -195,7 +199,7 @@ class DuesAdminsScreen extends ConsumerWidget {
               child: FilledButton.icon(
                 onPressed: () => unawaited(_add(context, ref, candidates)),
                 icon: const Icon(AppIcons.add),
-                label: Text(l10n.duesAdminAdd),
+                label: Text(l10n.duesAdminAdd(word)),
               ),
             ),
           ],
@@ -204,7 +208,7 @@ class DuesAdminsScreen extends ConsumerWidget {
     }
     return GumdropScaffold(
       maxWidth: 560,
-      title: l10n.duesAdmins,
+      title: l10n.duesAdmins(word),
       backLabel: back,
       body: Align(
         alignment: Alignment.topCenter,
@@ -218,8 +222,8 @@ class DuesAdminsScreen extends ConsumerWidget {
               32,
             ).aboveSystemBar(context),
             children: [
-              DuesQuiet(l10n.duesAdminsLede),
-              DuesQuiet(l10n.duesAdminsAdminsToo),
+              DuesQuiet(l10n.duesAdminsLede(word)),
+              DuesQuiet(l10n.duesAdminsAdminsToo(word)),
               const SizedBox(height: 8),
               list,
             ],

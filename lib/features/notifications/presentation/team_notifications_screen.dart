@@ -125,7 +125,12 @@ class TeamNotificationsScreen extends ConsumerWidget {
                     value: level,
                     title: Text(notificationLevelLabel(l10n, level)),
                     subtitle: Text(
-                      notificationLevelHelp(l10n, level, group: isGroup),
+                      notificationLevelHelp(
+                        l10n,
+                        level,
+                        group: isGroup,
+                        duesWord: ref.watch(duesWordProvider(groupId)),
+                      ),
                     ),
                   ),
               ],

@@ -965,6 +965,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(admin.calls.last, 'team t1 ledgerEnabled=true');
 
+      // Fees instead of Dues (#241).
+      final fees = find.widgetWithText(
+        SwitchListTile,
+        'Say Fees instead of Dues',
+      );
+      await tester.ensureVisible(fees);
+      await tester.tap(fees);
+      await tester.pumpAndSettle();
+      expect(admin.calls.last, 'team t1 duesAsFees=true');
+
       // Hide past event reminders turned off (#190).
       final hide = find.widgetWithText(
         SwitchListTile,

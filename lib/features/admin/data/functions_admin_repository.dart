@@ -468,6 +468,7 @@ class FunctionsAdminRepository implements AdminRepository {
     NotificationLevel? newMemberNotificationLevel,
     bool? duesEnabled,
     bool? ledgerEnabled,
+    bool? duesAsFees,
     bool? hidePastReminders,
     int? notGoingAlertHours,
     bool? coachesRsvp,
@@ -509,6 +510,8 @@ class FunctionsAdminRepository implements AdminRepository {
     // A feature turned on or off (TEAM-17).
     'duesEnabled': ?duesEnabled,
     'ledgerEnabled': ?ledgerEnabled,
+    // Fees instead of Dues, or Dues again (#241).
+    'duesAsFees': ?duesAsFees,
     // Hide past event reminders on or off (#190).
     'hidePastReminders': ?hidePastReminders,
     // How close to an event a player's Can't go tells the coaches (#197).

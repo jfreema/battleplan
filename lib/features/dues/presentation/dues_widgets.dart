@@ -508,9 +508,17 @@ class DuesBar extends StatelessWidget {
 /// readers hear it as one sentence. With [onWhoOwesWhat], a row under it
 /// opens Who owes what.
 class DuesTotalsPanel extends StatelessWidget {
-  const new({required this.totals, this.onWhoOwesWhat, super.key});
+  const new({
+    required this.totals,
+    required this.word,
+    this.onWhoOwesWhat,
+    super.key,
+  });
 
   final DueTotals totals;
+
+  /// The team's word for dues (#241).
+  final String word;
   final VoidCallback? onWhoOwesWhat;
 
   @override
@@ -640,7 +648,7 @@ class DuesTotalsPanel extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      l10n.duesWhoOwesWhatSub,
+                                      l10n.duesWhoOwesWhatSub(word),
                                       style: duesMuted(c)
                                           .copyWith(fontSize: 16),
                                     ),
