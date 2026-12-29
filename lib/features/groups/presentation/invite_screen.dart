@@ -15,6 +15,7 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -170,9 +171,16 @@ const double _buttonsMaxWidth = 400;
 Widget _column(List<Widget> children, {double top = 2}) => Center(
   child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: _columnMaxWidth),
-    child: ListView(
-      padding: EdgeInsets.fromLTRB(Space.page, top, Space.page, Space.xl),
-      children: children,
+    child: Builder(
+      builder: (context) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          Space.page,
+          top,
+          Space.page,
+          Space.xl,
+        ).aboveSystemBar(context),
+        children: children,
+      ),
     ),
   ),
 );

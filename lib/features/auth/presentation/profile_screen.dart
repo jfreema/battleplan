@@ -12,6 +12,7 @@ import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/time_zone_picker.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/application/session_service.dart';
@@ -135,7 +136,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, Space.xl),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        10,
+                        20,
+                        Space.xl,
+                      ).aboveSystemBar(context),
                       children: [
                         PageRows(
                           children: [

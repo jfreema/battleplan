@@ -1937,6 +1937,7 @@ Build these once in `core/` and reuse them everywhere:
 - Snackbar
 - Confirm dialog (destructive actions in red, with the verb on the button: "Delete message")
 - Bottom sheet on phones, dialog or popover on wide screens. A tall sheet stops below the header of the screen it opens from, so the header and its back stay in view under the sheet's shade, even for one over the whole app, tabs included, like a person's card (#154, owner: "Its cool that the user profile card can be swiped down but i dont like how it hides the header board that makes it more obvious how to back out"); a tap there closes it, as a swipe down does. Never under half the window.
+- **Nothing ends under the phone's own bar** (#239, 1.5.23; the owner, 2026-12-28: "the bottom of the fee card gets blocked ou tby the android UI on this samsung phone.", then "fix it so it doesnt have that problem on any modern phones."): Android's three buttons, its gesture bar, or the iPhone's home bar. What's in a sheet stays above it, with the sheet's own color going on down behind it. A page's list scrolls on behind it and ends above it.
 
 Sheets, dialogs, menus, snack bars, inputs, buttons, chips, and switches take their look from the app theme, so every screen the Boot Camp Mix mockups don't draw (Docs, Team, profile, sign-in, dialogs, sheets) follows the same rules on today's layout and wording; dialogs and sheets are panels.
 

@@ -5,6 +5,7 @@ import 'package:battleplan/core/design/fonts.dart';
 import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
@@ -47,7 +48,12 @@ class DuesPeopleScreen extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              6,
+              20,
+              32,
+            ).aboveSystemBar(context),
             children: [
               Text(
                 l10n.duesPeopleLede,

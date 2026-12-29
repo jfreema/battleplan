@@ -9,6 +9,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
@@ -114,7 +115,7 @@ class _LeaveTeamScreenState extends ConsumerState<LeaveTeamScreen> {
               14,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               // Which team it is.
               TeamCard(group: group),

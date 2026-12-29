@@ -14,6 +14,7 @@ import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/dues/domain/due.dart' show dayKey;
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -290,7 +291,12 @@ class _LedgerList extends ConsumerWidget {
         constraints: const BoxConstraints(maxWidth: 560),
         child: ListView(
           // Clear of Add entry at the end.
-          padding: EdgeInsets.fromLTRB(20, 6, 20, canWrite ? 96 : 32),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            6,
+            20,
+            canWrite ? 96 : 32,
+          ).aboveSystemBar(context),
           children: children,
         ),
       ),

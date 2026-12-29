@@ -10,6 +10,7 @@ import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -99,7 +100,8 @@ class MediaScreen extends ConsumerWidget {
       content = RefreshIndicator(
         onRefresh: () => ref.refresh(teamMediaProvider(groupId).future),
         child: ListView.separated(
-          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          padding: const EdgeInsets.symmetric(vertical: Space.sm)
+              .aboveSystemBar(context),
           itemCount: items.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (_, i) => _MediaRow(

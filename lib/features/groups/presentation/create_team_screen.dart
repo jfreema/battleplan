@@ -10,6 +10,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/services/time_zone_names.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/admin.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/auth.dart';
@@ -265,7 +266,7 @@ class _CreateTeamScreenState extends ConsumerState<CreateTeamScreen> {
                 14,
                 Space.page,
                 Space.xl,
-              ),
+              ).aboveSystemBar(context),
               children: [
                 // What's needed before anything is typed (#33).
                 if (unverified) ...[

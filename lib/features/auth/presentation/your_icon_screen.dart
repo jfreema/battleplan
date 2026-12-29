@@ -8,6 +8,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/presentation/profile_photo.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -83,7 +84,7 @@ class _YourIconScreenState extends ConsumerState<YourIconScreen> {
                     6,
                     20 - _Swatches.reach,
                     32,
-                  ),
+                  ).aboveSystemBar(context),
                   children: [
                     _inset(
                       Text(

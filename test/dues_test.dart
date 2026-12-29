@@ -2243,6 +2243,33 @@ void main() {
       handle.dispose();
     });
 
+    // The owner's Samsung, 2026-12-28: "the bottom of the fee card gets
+    // blocked ou tby the android UI on this samsung phone."
+    testWidgets("the phone's own bar never covers who waived it and why "
+        '(#239)', (tester) async {
+      final dues = FakeDuesRepository()
+        ..charges.add(
+          withWaiver(share('emma', 'Emma #7'), 1000, note: 'Coach discount'),
+        );
+      await pumpDues(tester, dues, playerRepo: linkedToEmma());
+      // Three buttons, 48 tall, drawn over the app.
+      final bar = 48 * tester.view.devicePixelRatio;
+      tester.view.padding = FakeViewPadding(bottom: bar);
+      tester.view.viewPadding = FakeViewPadding(bottom: bar);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await go(tester, '/g/a/dues');
+      await tester.tap(find.text('Uniform fee'));
+      await tester.pumpAndSettle();
+      final window =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      expect(tester.getRect(find.byType(BottomSheet)).bottom, window);
+      expect(
+        tester.getRect(find.text('Waived by Coach Lee\nCoach discount')).bottom,
+        lessThanOrEqualTo(window - 48),
+      );
+    });
+
     testWidgets("editing the due keeps each person's waiver, and never goes "
         'below what was paid plus waived', (tester) async {
       final dues = FakeDuesRepository()

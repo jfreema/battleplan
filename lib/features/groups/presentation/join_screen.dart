@@ -12,6 +12,7 @@ import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/app_store_badge.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/google_play_badge.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -398,7 +399,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
             14,
             Space.page,
             Space.xl,
-          ),
+          ).aboveSystemBar(context),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
@@ -550,7 +551,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
       appBar: const CampAppBar(),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Space.xl),
+          padding: const EdgeInsets.all(Space.xl).aboveSystemBar(context),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: body,

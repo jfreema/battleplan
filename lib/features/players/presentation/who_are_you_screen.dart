@@ -12,6 +12,7 @@ import 'package:battleplan/core/widgets/bottom_action_bar.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -542,7 +543,11 @@ class _WhoAreYouScreenState extends ConsumerState<WhoAreYouScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: ListView(
-              padding: const EdgeInsets.all(Space.xl),
+              // The bar with the button is above the phone's own already
+              // (#239).
+              padding: ask != null && barFits
+                  ? const EdgeInsets.all(Space.xl)
+                  : const EdgeInsets.all(Space.xl).aboveSystemBar(context),
               children: [body],
             ),
           ),

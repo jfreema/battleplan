@@ -7,6 +7,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/adaptive_sheet.dart';
 import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/chat.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -194,7 +195,8 @@ class PersonScreen extends ConsumerWidget {
       body: unknown
           ? EmptyState(icon: AppIcons.person, message: l10n.personNotFound)
           : ListView(
-              padding: const EdgeInsets.symmetric(vertical: Space.xl),
+              padding: const EdgeInsets.symmetric(vertical: Space.xl)
+                  .aboveSystemBar(context),
               children: [
                 Center(
                   child: Avatar(

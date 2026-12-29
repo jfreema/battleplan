@@ -17,6 +17,7 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -184,7 +185,7 @@ class PlayerCardScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(
             horizontal: Space.page,
             vertical: Space.xl,
-          ),
+          ).aboveSystemBar(context),
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,

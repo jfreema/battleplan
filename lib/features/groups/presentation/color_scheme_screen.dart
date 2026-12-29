@@ -10,6 +10,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/logging.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/scheme_swatch.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/application/providers.dart'
     show themeOverridesProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -168,7 +169,7 @@ class ColorSchemeScreen extends ConsumerWidget {
               6,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               Text(
                 lede,

@@ -10,6 +10,7 @@ import 'package:battleplan/core/widgets/avatar.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/chat/application/chat_search.dart';
@@ -174,7 +175,8 @@ class _ChatSearchScreenState extends ConsumerState<ChatSearchScreen> {
     } else {
       final more = !search.reachedEnd;
       results = ListView.builder(
-        padding: const EdgeInsets.only(bottom: Space.xxl),
+        padding: const EdgeInsets.only(bottom: Space.xxl)
+            .aboveSystemBar(context),
         itemCount: search.results.length + (more ? 1 : 0),
         itemBuilder: (context, i) {
           if (i >= search.results.length - 3 && more && !search.failed) {

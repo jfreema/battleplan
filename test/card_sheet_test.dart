@@ -1,10 +1,12 @@
 // Sheets never cover the header with the back on it (#154, owner: "fix
 // that please so that the profile card/edit screen doesnt. block the top
-// header that has the back button on it").
+// header that has the back button on it"), and neither a sheet nor a page
+// ends under the phone's own bar (#239).
 
 import 'package:battleplan/core/constants.g.dart';
 import 'package:battleplan/core/design/app_theme.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
+import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,5 +80,113 @@ void main() {
       appBar: AppBar(toolbarHeight: 500, title: const Text('Header')),
     );
     expect(tester.getRect(find.byType(BottomSheet)).top, 350);
+  });
+
+  group("the phone's own bar at the bottom (#239)", () {
+    /// Opens a short sheet of [content] on a phone whose own bar takes the
+    /// bottom [bar].
+    Future<void> open(
+      WidgetTester tester, {
+      required double bar,
+      required Widget content,
+    }) async {
+      tester.view.physicalSize = const Size(390, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = FakeViewPadding(bottom: bar);
+      tester.view.viewPadding = FakeViewPadding(bottom: bar);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.of(TeamScheme.light),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showCardSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  builder: (_) => content,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    const last = SizedBox(height: 40, child: Text('Last'));
+    const plain = SingleChildScrollView(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [last]),
+    );
+    // Android's three buttons, its gesture bar, and the iPhone's home bar.
+    for (final (name, bar) in [
+      ("Android's three buttons", 48.0),
+      ("Android's gesture bar", 24.0),
+      ("the iPhone's home bar", 34.0),
+    ]) {
+      testWidgets("a sheet that doesn't make room itself stays above $name", (
+        tester,
+      ) async {
+        await open(tester, bar: bar, content: plain);
+        expect(tester.getRect(find.byWidget(last)).bottom, 700 - bar);
+        // The sheet's own color still goes down behind it.
+        expect(tester.getRect(find.byType(BottomSheet)).bottom, 700);
+      });
+    }
+
+    testWidgets('a sheet that makes room itself gets it once', (tester) async {
+      await open(tester, bar: 48, content: const SafeArea(child: plain));
+      expect(tester.getRect(find.byWidget(last)).bottom, 700 - 48);
+      Navigator.of(tester.element(find.byWidget(last))).pop();
+      await tester.pumpAndSettle();
+      // A list with no padding of its own makes room too.
+      await open(
+        tester,
+        bar: 48,
+        content: ListView(shrinkWrap: true, children: const [last]),
+      );
+      expect(tester.getRect(find.byWidget(last)).bottom, 700 - 48);
+    });
+
+    testWidgets('with no bar, as on the web, there is no gap', (tester) async {
+      await open(tester, bar: 0, content: plain);
+      expect(tester.getRect(find.byWidget(last)).bottom, 700);
+    });
+
+    testWidgets("a page's list goes on behind it, and ends above it", (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      addTearDown(tester.view.reset);
+      Future<double> endOf(Widget? bar) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.of(TeamScheme.light),
+            home: Scaffold(
+              bottomNavigationBar: bar,
+              body: const PageList(children: [SizedBox(height: 2000), last]),
+            ),
+          ),
+        );
+        expect(
+          tester.getRect(find.byType(ListView)).bottom,
+          bar == null ? 700 : 600,
+        );
+        await tester.drag(find.byType(ListView), const Offset(0, -3000));
+        await tester.pumpAndSettle();
+        return tester.getRect(find.byWidget(last)).bottom;
+      }
+
+      expect(await endOf(null), 700 - 48 - 24);
+      // Over a tab bar, which makes its own room, it's as it was.
+      expect(await endOf(const SizedBox(height: 100)), 600 - 24);
+    });
   });
 }

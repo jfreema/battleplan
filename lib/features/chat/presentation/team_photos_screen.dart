@@ -6,6 +6,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/chat/presentation/photo_grid.dart';
 import 'package:battleplan/features/chat/presentation/photo_viewer.dart';
@@ -67,7 +68,12 @@ class TeamPhotosScreen extends ConsumerWidget {
           final tile = (width - gap * (columns - 1)) / columns;
           final more = !state.reachedEnd;
           return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, Space.xxl),
+            padding: const EdgeInsets.fromLTRB(
+              gutter,
+              14,
+              gutter,
+              Space.xxl,
+            ).aboveSystemBar(context),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: gap,

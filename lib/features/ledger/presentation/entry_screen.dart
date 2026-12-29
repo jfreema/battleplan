@@ -11,6 +11,7 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/documents/documents.dart'
@@ -130,7 +131,12 @@ class LedgerEntryScreen extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              6,
+              20,
+              32,
+            ).aboveSystemBar(context),
             children: [
               Text(
                 e.title,

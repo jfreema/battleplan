@@ -4,6 +4,7 @@ import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/invite.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
@@ -127,7 +128,7 @@ class _EmailInvitesScreenState extends ConsumerState<EmailInvitesScreen> {
               14,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               Text(l10n.emailInvitesHelp),
               const SizedBox(height: Space.md),

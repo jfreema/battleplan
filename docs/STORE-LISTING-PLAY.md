@@ -167,7 +167,17 @@ BattlePlan for Android: team chat, the schedule and RSVPs (each player on their 
 
 Google Play's limit is 500 characters for each language. Release Android uploads a production build as a draft (`.github/workflows/release-android.yml`), with no notes: in the Play Console, open **Test and release → Production**, edit the draft, paste the newest notes below under en-US, then **Next** and send it for review.
 
-**1.5.22** (ROADMAP task 648; 346 characters so far: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). It follows 1.5.21 (`92bd1a5b`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+**1.5.23** (ROADMAP task 651; 427 characters so far: nothing hidden behind the phone's own bar (652, #239), and all of 1.5.22: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). It follows 1.5.21 (`92bd1a5b`) on Google Play, since 1.5.22 was never released there or in the App Store. [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
+
+```
+• The bottom of a card or a page no longer hides behind your phone's own buttons
+• Dues are in order: the one due soonest is on top, and what's paid is at the bottom
+• Dues shows admins just what their own family owes. Everyone's dues are in Manage dues, in Team settings
+• Admins can see any family's Dues page as that family sees it, without changing a thing
+• Ledger: no more monthly totals between your entries and receipts
+```
+
+**1.5.22** (ROADMAP task 648; never released at either store: the owner stopped it on 2026-12-28 for 1.5.23, which has its lines; 346 characters: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). It follows 1.5.21 (`92bd1a5b`). [STORE-LISTING.md](STORE-LISTING.md) has the App Store's What's New, the same lines. Each feature's commit adds its line here; at most 500 characters, no emoji):
 
 ```
 • Dues are in order: the one due soonest is on top, and what's paid is at the bottom

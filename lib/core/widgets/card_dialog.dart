@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:battleplan/core/design/team_theme.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// [showDialog] with its content in the card context (SPEC §7.4): a dialog
@@ -23,7 +24,8 @@ Future<T?> showCardDialog<T>({
 /// the header and its back stay in view (#154, owner: "fix that please so
 /// that the profile card/edit screen doesnt. block the top header that has
 /// the back button on it"); a tap there closes it, as anywhere above it
-/// does, and it still swipes down.
+/// does, and it still swipes down. What's in it stays above the phone's own
+/// bar at the bottom ([AboveSystemBar], #239).
 Future<T?> showCardSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -47,7 +49,9 @@ Future<T?> showCardSheet<T>({
         : (Theme.of(context).bottomSheetTheme.constraints ??
                   const BoxConstraints(maxWidth: 640))
               .copyWith(maxHeight: math.max(height - top, height / 2)),
-    builder: (_) => GumdropSurface(child: Builder(builder: builder)),
+    builder: (_) => GumdropSurface(
+      child: AboveSystemBar(child: Builder(builder: builder)),
+    ),
   );
 }
 

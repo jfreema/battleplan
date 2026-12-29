@@ -4,6 +4,7 @@ import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/kill_switches.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/results_screen.dart';
@@ -153,7 +154,7 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
               14,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               Text(l10n.addPeopleHelp),
               const SizedBox(height: Space.md),

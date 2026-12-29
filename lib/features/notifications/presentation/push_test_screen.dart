@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/notifications/application/providers.dart';
 import 'package:battleplan/features/notifications/domain/push_repository.dart';
 import 'package:flutter/services.dart';
@@ -56,7 +57,7 @@ class _PushTestScreenState extends ConsumerState<PushTestScreen> {
     return Scaffold(
       appBar: const CampAppBar(title: Text('Push test (dev only)')),
       body: ListView(
-        padding: const EdgeInsets.all(Space.lg),
+        padding: const EdgeInsets.all(Space.lg).aboveSystemBar(context),
         children: [
           FilledButton(
             key: const Key('registerPush'),

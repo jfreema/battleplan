@@ -7,6 +7,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
 import 'package:battleplan/features/groups/domain/season.dart';
@@ -206,7 +207,7 @@ class _NewSeasonScreenState extends ConsumerState<NewSeasonScreen> {
                 14,
                 Space.page,
                 Space.xl,
-              ),
+              ).aboveSystemBar(context),
               children: [
                 SettingsPanel(
                   radius: Corners.panel,

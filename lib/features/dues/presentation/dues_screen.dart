@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart';
@@ -203,7 +204,12 @@ class _DuesList extends StatelessWidget {
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+        padding: const EdgeInsets.fromLTRB(
+          20,
+          6,
+          20,
+          32,
+        ).aboveSystemBar(context),
         children: children,
       ),
     ),
@@ -1286,7 +1292,12 @@ class DueDetailScreen extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    6,
+                    20,
+                    32,
+                  ).aboveSystemBar(context),
                   children: [
                     // The bar's title is one line: a long one in full here.
                     if (_titleCut(context, due.title))
@@ -1873,7 +1884,12 @@ class _NewDueScreenState extends ConsumerState<NewDueScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              6,
+              20,
+              32,
+            ).aboveSystemBar(context),
             children: [
               LabeledField(
                 label: l10n.duesFieldTitle,

@@ -9,6 +9,7 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/dues/presentation/dues_widgets.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -210,7 +211,12 @@ class DuesAdminsScreen extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              6,
+              20,
+              32,
+            ).aboveSystemBar(context),
             children: [
               DuesQuiet(l10n.duesAdminsLede),
               DuesQuiet(l10n.duesAdminsAdminsToo),

@@ -11,6 +11,7 @@ import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/chat/application/direct_chats.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
@@ -67,7 +68,7 @@ class MessagesScreen extends ConsumerWidget {
             inTab ? 10 : 0,
             Space.page,
             96,
-          ),
+          ).aboveSystemBar(context),
           itemCount: list.length,
           itemBuilder: (_, i) => PageListRow(
             index: i,

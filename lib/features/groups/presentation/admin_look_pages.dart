@@ -7,6 +7,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/application/providers.dart'
     show plansProvider, themeOverridesProvider;
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -29,9 +30,16 @@ import 'package:material_ui/material_ui.dart';
 Widget _page(Widget child) => Center(
   child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 560),
-    child: ListView(
-      padding: const EdgeInsets.fromLTRB(Space.page, 14, Space.page, Space.xl),
-      children: [child],
+    child: Builder(
+      builder: (context) => ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.page,
+          14,
+          Space.page,
+          Space.xl,
+        ).aboveSystemBar(context),
+        children: [child],
+      ),
     ),
   ),
 );

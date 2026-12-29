@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/camp_lettering.dart';
 import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:go_router/go_router.dart';
@@ -252,7 +253,7 @@ class PageList extends StatelessWidget {
           14,
           Space.page,
           Space.xl,
-        ),
+        ).aboveSystemBar(context),
         children: children,
       ),
     ),

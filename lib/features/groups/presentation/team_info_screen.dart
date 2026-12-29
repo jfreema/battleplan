@@ -5,6 +5,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/schemes.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -71,7 +72,7 @@ class TeamInfoScreen extends ConsumerWidget {
               14,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               // Which team these are for.
               if (group != null) ...[

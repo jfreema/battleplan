@@ -6,6 +6,7 @@ import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/version.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/auth/application/session_service.dart';
 import 'package:battleplan/features/auth/auth.dart';
@@ -54,7 +55,7 @@ class SettingsScreen extends ConsumerWidget {
               14,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               PageHeading(l10n.account),
               headingGap,

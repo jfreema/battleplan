@@ -10,6 +10,7 @@ import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/plays_icon.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -100,7 +101,12 @@ class SavedPlaysScreen extends ConsumerWidget {
           // A grid of pictures on a tablet or laptop, a list on a phone.
           final columns = (box.maxWidth / 300).floor().clamp(1, 4);
           return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, Space.xl),
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              14,
+              16,
+              Space.xl,
+            ).aboveSystemBar(context),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: 12,

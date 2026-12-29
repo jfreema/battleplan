@@ -2,6 +2,7 @@ import 'package:battleplan/core/design/gumdrop_colors.dart';
 import 'package:battleplan/core/design/team_theme.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A bottom sheet on phones and a dialog on wide screens (SPEC §7.5). With
@@ -77,23 +78,27 @@ Future<T?> _showDropdownPanel<T>(
       child: child,
     ),
     pageBuilder: (_, _, _) => themes.wrap(
-      CustomSingleChildLayout(
-        delegate: _BelowAnchor(rect),
-        child: Builder(
-          builder: (themed) => Material(
-            elevation: 3,
-            // Shadows only on floating things (SPEC §7.3).
-            shadowColor: Theme.of(themed).colorScheme.shadow,
-            // A card: its content is in the card context below. (Material's
-            // high container is the pop-up color, Candy Pop's deeper blue,
-            // #72.)
-            color: GumdropColors.of(themed).surface,
-            borderRadius: BorderRadius.circular(Corners.card),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.only(top: Space.md),
-              // On the panel, in the card context.
-              child: GumdropSurface(child: Builder(builder: builder)),
+      // A long one stops above the phone's own bar, as a sheet's content
+      // does (#239): a big phone on its side is wide enough for a panel.
+      AboveSystemBar(
+        child: CustomSingleChildLayout(
+          delegate: _BelowAnchor(rect),
+          child: Builder(
+            builder: (themed) => Material(
+              elevation: 3,
+              // Shadows only on floating things (SPEC §7.3).
+              shadowColor: Theme.of(themed).colorScheme.shadow,
+              // A card: its content is in the card context below. (Material's
+              // high container is the pop-up color, Candy Pop's deeper blue,
+              // #72.)
+              color: GumdropColors.of(themed).surface,
+              borderRadius: BorderRadius.circular(Corners.card),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.only(top: Space.md),
+                // On the panel, in the card context.
+                child: GumdropSurface(child: Builder(builder: builder)),
+              ),
             ),
           ),
         ),

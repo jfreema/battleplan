@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/camo.dart';
 import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/scheme_swatch.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/admin.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/domain/auth_user.dart';
@@ -113,7 +114,12 @@ class TeamsScreen extends ConsumerWidget {
       );
     } else {
       body = ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, Space.xl),
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          10,
+          16,
+          Space.xl,
+        ).aboveSystemBar(context),
         children: [
           for (final t in active) ...[
             _TeamCard(team: t, onTap: () => open(t.group.id)),
@@ -515,7 +521,12 @@ class _Welcome extends StatelessWidget {
     final c = GumdropColors.of(context);
     final theme = Theme.of(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, Space.xl, 20, Space.xl),
+      padding: const EdgeInsets.fromLTRB(
+        20,
+        Space.xl,
+        20,
+        Space.xl,
+      ).aboveSystemBar(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

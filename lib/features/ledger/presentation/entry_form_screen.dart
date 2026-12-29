@@ -11,6 +11,7 @@ import 'package:battleplan/core/services/service_providers.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/admin.dart' show mayUpload;
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/dues/domain/due.dart'
@@ -318,7 +319,12 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              6,
+              20,
+              32,
+            ).aboveSystemBar(context),
             children: [
               SegmentedButton<LedgerDirection>(
                 segments: [

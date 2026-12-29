@@ -6,6 +6,7 @@ import 'package:battleplan/core/failure.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -244,7 +245,7 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: ListView(
-              padding: _padding,
+              padding: _padding.aboveSystemBar(context),
               children: [
                 ProposePlayerForm(
                   canBeSelf: canBeSelf,
@@ -286,7 +287,7 @@ class _AddPlayersScreenState extends ConsumerState<AddPlayersScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: _padding,
+            padding: _padding.aboveSystemBar(context),
             children: [
               SegmentedButton<bool>(
                 segments: [

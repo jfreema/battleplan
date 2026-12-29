@@ -15,6 +15,7 @@ import 'package:battleplan/core/widgets/about_battleplan.dart';
 import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/team_badge.dart';
 import 'package:battleplan/core/widgets/time_zone_picker.dart';
 import 'package:battleplan/features/admin/admin.dart';
@@ -549,7 +550,7 @@ class _TeamSettingsScreenState extends ConsumerState<TeamSettingsScreen> {
                 14,
                 Space.page,
                 Space.xl,
-              ),
+              ).aboveSystemBar(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

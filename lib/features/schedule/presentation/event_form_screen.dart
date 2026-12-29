@@ -17,6 +17,7 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/event_time_picker.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/application/providers.dart'
     show switchedOffProvider;
 import 'package:battleplan/features/auth/application/providers.dart';
@@ -996,7 +997,11 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
             // scroll to any of them (#17): a list lets go of what's far
             // off screen, and a field it let go of can't be found.
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Space.lg),
+              // The bar with the button is above the phone's own already
+              // (#239).
+              padding: canAddAnother && barFits
+                  ? const EdgeInsets.all(Space.lg)
+                  : const EdgeInsets.all(Space.lg).aboveSystemBar(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

@@ -6,6 +6,7 @@ import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/schedule/application/providers.dart';
 import 'package:battleplan/features/schedule/domain/event.dart';
 import 'package:battleplan/features/schedule/domain/recurrence.dart';
@@ -113,7 +114,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     final add = widget.onAdd;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: Space.xxxl * 2),
+      padding: const EdgeInsets.only(bottom: Space.xxxl * 2)
+          .aboveSystemBar(context),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.sm),

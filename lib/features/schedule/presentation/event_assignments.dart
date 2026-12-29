@@ -15,6 +15,7 @@ import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/domain/group.dart';
@@ -222,7 +223,7 @@ class EventAssignmentsScreen extends ConsumerWidget {
               14,
               Space.page,
               Space.xxl,
-            ),
+            ).aboveSystemBar(context),
             children: [
               if (!fromEvent) ...[
                 Text(

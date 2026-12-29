@@ -9,6 +9,7 @@ import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/viewer_zone.dart';
 import 'package:battleplan/features/chat/application/providers.dart';
 import 'package:battleplan/features/documents/application/providers.dart';
@@ -61,7 +62,7 @@ class ReportsScreen extends ConsumerWidget {
               14,
               Space.page,
               Space.xl,
-            ),
+            ).aboveSystemBar(context),
             itemCount: value.length,
             separatorBuilder: (_, _) => const Divider(height: Space.xl),
             itemBuilder: (_, i) => _ReportCard(report: value[i]),

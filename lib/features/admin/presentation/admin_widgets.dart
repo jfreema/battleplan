@@ -17,6 +17,7 @@ import 'package:battleplan/core/widgets/card_dialog.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/info_tag.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/domain/admin.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -625,7 +626,7 @@ class AdminBody extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: ListView(
-          padding: EdgeInsets.all(Space.gutter(width)),
+          padding: EdgeInsets.all(Space.gutter(width)).aboveSystemBar(context),
           children: children,
         ),
       ),

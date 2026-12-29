@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/widgets/camp_app_bar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/groups/presentation/gumdrop_rows.dart';
 import 'package:battleplan/features/groups/presentation/join_screen.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -80,7 +81,7 @@ class _EnterCodeScreenState extends State<EnterCodeScreen> {
             14,
             Space.page,
             Space.xl,
-          ),
+          ).aboveSystemBar(context),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(

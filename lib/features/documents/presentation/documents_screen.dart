@@ -9,6 +9,7 @@ import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/documents/application/providers.dart';
 import 'package:battleplan/features/documents/domain/document.dart';
@@ -126,7 +127,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       // while filtering, the first row draws its own.
       final photosAbove = view.filter.trim().isEmpty;
       body = ListView.builder(
-        padding: const EdgeInsets.only(bottom: Space.xxxl * 2),
+        padding: const EdgeInsets.only(bottom: Space.xxxl * 2)
+            .aboveSystemBar(context),
         itemCount: (noMatches ? 1 : shown.length) + (more ? 1 : 0),
         itemBuilder: (context, i) {
           if (noMatches && i == 0) {

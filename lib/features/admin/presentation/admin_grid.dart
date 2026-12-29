@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/tokens.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/grid_layout.dart';
 import 'package:battleplan/l10n/gen/app_localizations.dart';
@@ -711,7 +712,7 @@ class AdminTableBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final padding = EdgeInsets.all(Space.gutter(width));
+    final padding = EdgeInsets.all(Space.gutter(width)).aboveSystemBar(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxHeight < _minTableRoom) {

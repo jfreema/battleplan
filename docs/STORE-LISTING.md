@@ -47,7 +47,17 @@ Also new:
 • On a team, RSVPs are for players, each on their own row: parents answer for each of their kids, and adult players answer for themselves
 ```
 
-**What's New in 1.5.22** (ROADMAP task 648; made 2026-12-28, with 1.5.21 (`92bd1a5b`) live at both stores, so main carries the version being worked on. What people see since 1.5.21: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed with it, so paste that again too.)
+**What's New in 1.5.23** (ROADMAP task 651; made 2026-12-28, when the owner stopped 1.5.22 on its way to the stores to have this fix in: neither released it, so its lines are here too. What people see since 1.5.21 (`92bd1a5b`), live at both stores: nothing hidden behind the phone's own bar (652, #239), and all of 1.5.22: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed since 1.5.21, so paste that again too.)
+
+```
+• The bottom of a card or a page no longer hides behind your phone's own buttons
+• Dues are in order: the one due soonest is on top, and what's paid is at the bottom
+• Dues shows admins just what their own family owes. Everyone's dues are in Manage dues, in Team settings
+• Admins can see any family's Dues page as that family sees it, without changing a thing
+• Ledger: no more monthly totals between your entries and receipts
+```
+
+**What's New in 1.5.22** (ROADMAP task 648; never released at either store: the owner stopped it on 2026-12-28 for 1.5.23, above, which has its lines; made 2026-12-28, with 1.5.21 (`92bd1a5b`) live at both stores, so main carried the version being worked on. What people see since 1.5.21: dues in due-date order, Manage dues in Team settings, and See as a family (649, #237), and a ledger without monthly totals (650, #238). Each feature's commit adds its line below, in the same words as the Play notes; leave out what only super admins see, and don't advertise plans (Free, Pro and Premium, that is). No emoji. The review notes' Dues line below changed with it, so paste that again too.)
 
 ```
 • Dues are in order: the one due soonest is on top, and what's paid is at the bottom

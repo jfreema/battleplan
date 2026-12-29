@@ -16,6 +16,7 @@ import 'package:battleplan/core/widgets/info_tag.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/auth/auth.dart';
 import 'package:battleplan/features/chat/chat.dart';
@@ -225,7 +226,8 @@ class _RosterScreenState extends ConsumerState<RosterScreen> {
             ];
             return ListView(
               // Clear of the coral + at the end.
-              padding: EdgeInsets.only(bottom: Space.xl + (canAdd ? 72 : 0)),
+              padding: EdgeInsets.only(bottom: Space.xl + (canAdd ? 72 : 0))
+                  .aboveSystemBar(context),
               children: [
                 // The team, with Invite and Dues (SPEC §5.3): who owes what
                 // for admins, my own for everyone else (DUES-1).

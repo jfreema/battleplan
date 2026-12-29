@@ -10,6 +10,7 @@ import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -307,7 +308,7 @@ class _PlayerDetailsScreenState extends ConsumerState<PlayerDetailsScreen> {
                 ? AutovalidateMode.onUserInteraction
                 : AutovalidateMode.disabled,
             child: ListView(
-              padding: const EdgeInsets.all(Space.lg),
+              padding: const EdgeInsets.all(Space.lg).aboveSystemBar(context),
               children: [
                 if (_saving) const LinearProgressIndicator(),
                 Text(

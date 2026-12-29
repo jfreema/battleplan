@@ -585,7 +585,12 @@ class _PlanPageState extends ConsumerState<_PlanPage> {
             PlanKind.practice => _activities(context, plan),
             PlanKind.game => _lineup(context, plan),
           },
-          _section(top: Space.xl, bottom: Space.xxl, child: _notesBox(context)),
+          _section(
+            top: Space.xl,
+            // Above the phone's own bar (#239).
+            bottom: Space.xxl + MediaQuery.paddingOf(context).bottom,
+            child: _notesBox(context),
+          ),
         ],
       );
     }

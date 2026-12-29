@@ -2,6 +2,7 @@ import 'package:battleplan/core/design/app_icons.dart';
 import 'package:battleplan/core/design/tokens.dart';
 import 'package:battleplan/core/ids.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -60,7 +61,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           14,
           Space.page,
           Space.xl,
-        ),
+        ).aboveSystemBar(context),
         children: [
           Text(l10n.importIntro, style: theme.textTheme.bodyLarge),
           const SizedBox(height: Space.lg),
@@ -156,7 +157,12 @@ class _Done extends StatelessWidget {
     final theme = Theme.of(context);
     return ListView(
       // 20 px in, level with the title (#14).
-      padding: const EdgeInsets.fromLTRB(Space.page, 14, Space.page, Space.xl),
+      padding: const EdgeInsets.fromLTRB(
+        Space.page,
+        14,
+        Space.page,
+        Space.xl,
+      ).aboveSystemBar(context),
       children: [
         const Icon(AppIcons.going, size: 48),
         const SizedBox(height: Space.md),

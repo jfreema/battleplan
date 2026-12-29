@@ -29,6 +29,7 @@ import 'package:battleplan/core/widgets/focus_ring_ink.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
 import 'package:battleplan/core/widgets/skeleton.dart';
 import 'package:battleplan/core/widgets/snackbar.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/core/widgets/whole_words.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
@@ -534,7 +535,12 @@ class _Details extends ConsumerWidget {
     return Stack(
       children: [
         ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          padding: const EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            32,
+          ).aboveSystemBar(context),
           children: [
             _Hero(event: event, zone: zone),
             const SizedBox(height: 8),

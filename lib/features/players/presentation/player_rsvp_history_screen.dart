@@ -6,6 +6,7 @@ import 'package:battleplan/core/services/time_zones.dart';
 import 'package:battleplan/core/widgets/empty_state.dart';
 import 'package:battleplan/core/widgets/info_tag.dart';
 import 'package:battleplan/core/widgets/load_error.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/auth/application/providers.dart';
 import 'package:battleplan/features/groups/application/providers.dart';
 import 'package:battleplan/features/groups/groups.dart';
@@ -94,7 +95,10 @@ class _PlayerRsvpHistoryScreenState
                 horizontal: Space.page,
               ),
               child: ListView(
-                padding: const EdgeInsets.only(top: 14, bottom: Space.lg),
+                padding: const EdgeInsets.only(
+                  top: 14,
+                  bottom: Space.lg,
+                ).aboveSystemBar(context),
                 children: [
                   if (player != null)
                     Padding(

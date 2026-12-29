@@ -17,6 +17,7 @@ import 'package:battleplan/core/widgets/candy_box.dart';
 import 'package:battleplan/core/widgets/candy_sprinkles.dart';
 import 'package:battleplan/core/widgets/confirm_dialog.dart';
 import 'package:battleplan/core/widgets/sweater_knit.dart';
+import 'package:battleplan/core/widgets/system_bar.dart';
 import 'package:battleplan/features/admin/application/providers.dart';
 import 'package:battleplan/features/admin/domain/color_groups.dart';
 import 'package:battleplan/features/admin/presentation/admin_widgets.dart';
@@ -845,15 +846,18 @@ Future<Color?> showCampColorChooser(
   useSafeArea: true,
   showDragHandle: true,
   // On the sheet's card color, in its lettering (Candy Pop's navy on white).
+  // Its last colors stay above the phone's own bar (#239).
   builder: (_) => GumdropSurface(
     child: FractionallySizedBox(
       heightFactor: 0.85,
-      child: _ColorChooser(
-        title: title,
-        current: current,
-        original: original,
-        custom: custom,
-        emptiable: emptiable,
+      child: AboveSystemBar(
+        child: _ColorChooser(
+          title: title,
+          current: current,
+          original: original,
+          custom: custom,
+          emptiable: emptiable,
+        ),
       ),
     ),
   ),
@@ -1107,67 +1111,69 @@ Future<HeaderStyle?> showHeaderChooser(
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return GumdropSurface(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.adminThemeChooseHeader,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: Space.md),
-            Wrap(
-              spacing: Space.md,
-              runSpacing: Space.md,
-              children: [
-                for (final style in HeaderStyle.values)
-                  Semantics(
-                    button: true,
-                    selected: style == current,
-                    label: headerStyleLabel(
-                      l10n,
-                      style,
-                      plain: palette.touches.plainHeader,
-                    ),
-                    child: InkWell(
-                      key: ValueKey('header-${style.value}'),
-                      onTap: () => Navigator.of(context).pop(style),
-                      child: ExcludeSemantics(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 150,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: style == current
-                                      ? theme.colorScheme.primary
-                                      : palette.ink,
-                                  width: style == current ? 4 : 2,
+      child: AboveSystemBar(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.adminThemeChooseHeader,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.md,
+                runSpacing: Space.md,
+                children: [
+                  for (final style in HeaderStyle.values)
+                    Semantics(
+                      button: true,
+                      selected: style == current,
+                      label: headerStyleLabel(
+                        l10n,
+                        style,
+                        plain: palette.touches.plainHeader,
+                      ),
+                      child: InkWell(
+                        key: ValueKey('header-${style.value}'),
+                        onTap: () => Navigator.of(context).pop(style),
+                        child: ExcludeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 150,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: style == current
+                                        ? theme.colorScheme.primary
+                                        : palette.ink,
+                                    width: style == current ? 4 : 2,
+                                  ),
+                                ),
+                                child: CustomPaint(
+                                  painter: CamoPainter(palette, style: style),
                                 ),
                               ),
-                              child: CustomPaint(
-                                painter: CamoPainter(palette, style: style),
+                              const SizedBox(height: Space.xs),
+                              Text(
+                                headerStyleLabel(
+                                  l10n,
+                                  style,
+                                  plain: palette.touches.plainHeader,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: Space.xs),
-                            Text(
-                              headerStyleLabel(
-                                l10n,
-                                style,
-                                plain: palette.touches.plainHeader,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
